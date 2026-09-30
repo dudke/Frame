@@ -1,0 +1,13 @@
+@API_HostAddress = http://localhost:5251
+
+# OpenAPI 文档（开发环境）
+GET {{API_HostAddress}}/swagger/v1/swagger.json
+
+###
+# 查询最近的操作日志
+GET {{API_HostAddress}}/api/operation-logs
+Accept: application/json
+
+###
+# 不存在的路由，预期返回统一 404 响应
+GET {{API_HostAddress}}/api/missing
