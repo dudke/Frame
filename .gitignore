@@ -7,6 +7,72 @@ bin-release/
 # Other files and folders
 .settings/
 
+# C# / .NET / Visual Studio
+.vs/
+[Aa]rtifacts/
+[Tt]est[Rr]esults/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.rsuser
+*.userprefs
+*.nupkg
+*.snupkg
+*.pdb
+*.cache
+*.publishsettings
+*.pubxml.user
+coverage/
+*.coverage
+*.coveragexml
+appsettings.Local.json
+appsettings.*.Local.json
+
+# Vue / Node.js
+node_modules/
+dist/
+dist-ssr/
+.vite/
+.nuxt/
+.output/
+.cache/
+.eslintcache
+*.tsbuildinfo
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+.yarn/build-state.yml
+.yarn/install-state.gz
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.env
+.env.local
+.env.*.local
+
+# uni-app / HBuilderX
+unpackage/
+.hbuilderx/
+.uni/
+
+# Editors and OS
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.swp
+*.swo
+*~
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini
+
 # Executables
 *.swf
 *.air
