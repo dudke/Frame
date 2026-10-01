@@ -85,3 +85,9 @@ Desktop.ini
 
 # Runtime log directories
 logs/
+
+# Local development credentials
+.secrets/
+
+# Local database backups
+.backups/
