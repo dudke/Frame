@@ -1,13 +1,13 @@
-# Build and Release Folders
+# 构建与发布目录
 bin-debug/
 bin-release/
 [Oo]bj/
 [Bb]in/
 
-# Other files and folders
+# 其他文件和目录
 .settings/
 
-# C# / .NET / Visual Studio
+# 后端与开发工具生成的文件
 .vs/
 [Aa]rtifacts/
 [Tt]est[Rr]esults/
@@ -29,7 +29,7 @@ coverage/
 appsettings.Local.json
 appsettings.*.Local.json
 
-# Vue / Node.js
+# 前端构建与依赖缓存
 node_modules/
 dist/
 dist-ssr/
@@ -50,15 +50,16 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+*.local
 
-# uni-app / HBuilderX
+# 跨端开发工具生成的文件
 unpackage/
 .hbuilderx/
 .uni/
 
-# Editors and OS
+# 编辑器与操作系统临时文件
 .idea/
 .vscode/*
 !.vscode/settings.json
@@ -73,21 +74,19 @@ unpackage/
 Thumbs.db
 Desktop.ini
 
-# Executables
+# 可执行产物
 *.swf
 *.air
 *.ipa
 *.apk
 
-# Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
-# should NOT be excluded as they contain compiler settings and other important
-# information for Eclipse / Flash Builder.
+# 项目描述与构建配置属于源码 不应忽略
 
-# Runtime log directories
+# 运行日志目录
 logs/
 
-# Local development credentials
+# 本地开发凭据
 .secrets/
 
-# Local database backups
+# 本地数据库备份
 .backups/
