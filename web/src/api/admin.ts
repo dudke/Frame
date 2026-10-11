@@ -39,6 +39,9 @@ export interface Query {
 }
 
 export interface RegistrationSettings {
+  userNameMaxLength: number
+  nameMaxLength: number
+  codeMaxLength: number
   enabled: boolean
   timeoutSeconds: number
   passwordMinLength: number

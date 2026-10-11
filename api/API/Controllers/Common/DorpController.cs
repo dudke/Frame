@@ -20,20 +20,20 @@ public sealed class DorpController(DorpService service) : ControllerBase
     /// <summary>
     /// HTTP 响应状态枚举下拉 数值编码用于日志查询
     /// </summary>
-    /// <param name="input">关键字 编码及分页</param>
+    /// <param name="input">关键字及编码</param>
     /// <returns>状态码和枚举名称</returns>
     [HttpGet("enum-http-status-code")]
-    public ApiResponse<PageResponse<DorpOption>> HttpStatusCodes([FromQuery] DorpQuery input)
-        => ApiResponse<PageResponse<DorpOption>>.Create(HttpContext, service.EnumPage<HttpStatusCode>(input));
+    public ApiResponse<DorpOption[]> HttpStatusCodes([FromQuery] DorpQuery input)
+        => ApiResponse<DorpOption[]>.Create(HttpContext, service.EnumList<HttpStatusCode>(input));
     #endregion
 
     /// <summary>
     /// 按名称或编码搜索 已选编码可精确回显
     /// </summary>
     /// <param name="resource">已注册的资源</param>
-    /// <param name="input">关键字编码及分页</param>
+    /// <param name="input">关键字及编码</param>
     /// <returns>统一下拉选项</returns>
     [HttpGet("{resource}")]
-    public async Task<ApiResponse<PageResponse<DorpOption>>> PageAsync(string resource, [FromQuery] DorpQuery input)
-        => ApiResponse<PageResponse<DorpOption>>.Create(HttpContext, await service.PageAsync(resource, input));
+    public async Task<ApiResponse<DorpOption[]>> ListAsync(string resource, [FromQuery] DorpQuery input)
+        => ApiResponse<DorpOption[]>.Create(HttpContext, await service.ListAsync(resource, input));
 }

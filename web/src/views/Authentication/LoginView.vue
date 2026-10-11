@@ -38,10 +38,6 @@ async function register() {
     error.value = t('请完整填写组织和账号信息')
     return
   }
-  if (!/^[a-z][a-z0-9_]{1,31}$/.test(signup.organizationCode)) {
-    error.value = t('组织编码为 2–32 位小写字母、数字或下划线，以字母开头')
-    return
-  }
   if (signup.password !== signup.confirm) {
     error.value = t('两次密码不一致')
     return
@@ -183,7 +179,7 @@ function toggleRegistration() {
             :placeholder="t('请输入登录账号')"
             autocomplete="username"
             size="large"
-            maxlength="100"
+            :maxlength="registration?.userNameMaxLength"
             :disabled="auth.loading || choosing"
             ><template #prefix><AppIcon name="users" :size="18" /></template
           ></el-input>
@@ -195,7 +191,7 @@ function toggleRegistration() {
             :placeholder="t('请输入密码')"
             autocomplete="current-password"
             size="large"
-            maxlength="200"
+            :maxlength="registration?.passwordMaxLength"
             :disabled="auth.loading || choosing"
             show-password
             ><template #prefix><AppIcon name="key" :size="18" /></template
@@ -239,7 +235,7 @@ function toggleRegistration() {
           ><el-input
             id="register-org"
             v-model="signup.organizationName"
-            maxlength="100"
+            :maxlength="registration?.nameMaxLength"
             :disabled="choosing"
             :placeholder="t('例如 星河科技')"
           />
@@ -247,7 +243,7 @@ function toggleRegistration() {
           ><el-input
             id="register-code"
             v-model="signup.organizationCode"
-            maxlength="32"
+            :maxlength="registration?.codeMaxLength"
             :disabled="choosing"
             :placeholder="t('例如 xinghe，创建后不可更改')"
           />
@@ -255,7 +251,7 @@ function toggleRegistration() {
           ><el-input
             id="register-account"
             v-model="signup.userName"
-            maxlength="100"
+            :maxlength="registration?.userNameMaxLength"
             autocomplete="username"
             :disabled="choosing"
           />
@@ -263,7 +259,7 @@ function toggleRegistration() {
           ><el-input
             id="register-name"
             v-model="signup.displayName"
-            maxlength="100"
+            :maxlength="registration?.nameMaxLength"
             :disabled="choosing"
           />
           <label for="register-password">{{ t('密码') }}</label

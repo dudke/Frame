@@ -35,6 +35,12 @@ public interface IRepository<T> where T : BaseEntity, new()
     /// <returns>未删除的数据</returns>
     Task<List<T>> ListAsync(Expression<Func<T, bool>>? scope = null, int? limit = null);
     /// <summary>
+    /// 完整查询下拉数据 不应用分页数量上限
+    /// </summary>
+    /// <param name="scope">业务和权限过滤</param>
+    /// <returns>全部符合条件的未删除数据</returns>
+    Task<List<T>> AllAsync(Expression<Func<T, bool>> scope);
+    /// <summary>
     /// 分页查询
     /// </summary>
     /// <param name="input">分页入参</param>
@@ -109,6 +115,17 @@ public sealed class BaseRepository<T>(DatabaseConnections connections, IHttpCont
     public async Task<List<T>> ListAsync(Expression<Func<T, bool>>? scope = null, int? limit = null)
     {
         var rows = await Query(scope).OrderByDescending(x => x.CreatedAt).OrderBy(x => x.Id).Take(limit ?? options.MaxPageSize).ToListAsync();
+        foreach (var row in rows) NormalizeUtc(row);
+        return rows;
+    }
+    /// <summary>
+    /// 完整读取符合数据范围的实体 下拉数据不截断
+    /// </summary>
+    /// <param name="scope">数据范围过滤</param>
+    /// <returns>全部未删除数据</returns>
+    public async Task<List<T>> AllAsync(Expression<Func<T, bool>> scope)
+    {
+        var rows = await Query(scope).OrderByDescending(x => x.CreatedAt).OrderBy(x => x.Id).ToListAsync();
         foreach (var row in rows) NormalizeUtc(row);
         return rows;
     }

@@ -44,7 +44,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
     public async Task<bool> StatusAsync(string tableName)
     {
         RequireEnabled();
-        if (string.IsNullOrEmpty(tableName) || tableName.Length > 50 || !Regex.IsMatch(tableName, "^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$"))
+        if (string.IsNullOrEmpty(tableName) || tableName.Length > configuration.GetValue<int>("CodeGeneration:IdentifierMaxLength") || !Regex.IsMatch(tableName, "^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$"))
             throw new BusinessException("表名格式无效");
         var resource = Resource(tableName);
         return repository.DefinitionExists(resource) && await repository.CompletedAsync(current.OrganizationId, tableName);
@@ -144,7 +144,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
             || input.DetailFields is null || input.Remark is null || input.EnglishName is null || input.IndexFields is null || input.DetailIndexFields is null) throw new BusinessException("生成参数不能为空");
         ValidateTable(input.TableName, input.Description, input.Fields);
         ValidateIndexes(input.IndexFields, input.Fields, false);
-        if (input.Remark.Length > 1000 || input.EnglishName.Length > 100) throw new BusinessException("备注或英文名称过长");
+        if (input.Remark.Length > configuration.GetValue<int>("CodeGeneration:RemarkMaxLength") || input.EnglishName.Length > configuration.GetValue<int>("CodeGeneration:DescriptionMaxLength")) throw new BusinessException("备注或英文名称过长");
         if (input.CreateMenu)
         {
             var parent = input.ParentMenuId.HasValue ? await menus.GetAsync(input.ParentMenuId.Value) : null;
@@ -220,8 +220,8 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
     /// <param name="fields">字段集合</param>
     private void ValidateTable(string name, string description, List<GeneratorField> fields)
     {
-        if (!Regex.IsMatch(name, "^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$") || name.Length > 50)
-            throw new BusinessException("表名必须包含模块前缀 使用小写字母数字及单下划线 最多五十字符");
+        if (!Regex.IsMatch(name, "^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$") || name.Length > configuration.GetValue<int>("CodeGeneration:IdentifierMaxLength"))
+            throw new BusinessException("表名必须包含模块前缀 使用小写字母数字及单下划线 长度须符合配置限制");
         if (typeof(BaseEntity).Assembly.GetTypes().Any(type => type.Name == Pascal(name) || type.Name == Pascal(name) + "Dto"
             || type.Name == Pascal(name) + "Controller" || type.Name == Pascal(name) + "Service" || type.Name == Pascal(name) + "Repository"))
             throw new BusinessException("生成名称与已有类型冲突 " + name, 409);
@@ -232,13 +232,13 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
         foreach (var field in fields)
         {
             if (field is null || field.Name is null || field.Type is null || field.Description is null || field.QueryType is null || field.EnglishName is null || field.ReferenceResource is null) throw new BusinessException("字段参数不能为空");
-            if (!Regex.IsMatch(field.Name, "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$") || field.Name.Length > 50 || Reserved.Contains(field.Name)
+            if (!Regex.IsMatch(field.Name, "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$") || field.Name.Length > configuration.GetValue<int>("CodeGeneration:IdentifierMaxLength") || Reserved.Contains(field.Name)
                 || !names.Add(Pascal(field.Name)) || Pascal(field.Name) == Pascal(name)) throw new BusinessException("字段名称无效 重复或与公共字段冲突 " + field.Name);
             ValidateDescription(field.Description);
             if (field.Name == "code" && (field.Type != "NAME" || field.Nullable))
                 throw new BusinessException("编码字段必须是不可为空的 NAME 类型");
             if (!Types.ContainsKey(field.Type)) throw new BusinessException("不支持的字段类型 " + field.Type);
-            if (field.EnglishName.Length > 100) throw new BusinessException("英文字段名称过长");
+            if (field.EnglishName.Length > configuration.GetValue<int>("CodeGeneration:DescriptionMaxLength")) throw new BusinessException("英文字段名称过长");
             var queryType = Types[field.Type].Query;
             if (field.QueryType.Length > 0 && field.QueryType != queryType) throw new BusinessException("查询类型必须与存储类型一致 " + field.Name);
             if (field.IsPrimaryKey) throw new BusinessException("主键固定为框架生成的 id 雪花主键");
@@ -252,10 +252,10 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
     /// 表及字段描述保持中文且不含标点
     /// </summary>
     /// <param name="value">中文说明</param>
-    private static void ValidateDescription(string value)
+    private void ValidateDescription(string value)
     {
-        if (value.Length is < 1 or > 100 || !Regex.IsMatch(value, "^[\\p{IsCJKUnifiedIdeographs}A-Za-z0-9 ]+$")
-            || !Regex.IsMatch(value, "[\\p{IsCJKUnifiedIdeographs}]")) throw new BusinessException("表和字段描述必须包含中文且不含标点 最多一百字符");
+        if (value.Length < 1 || value.Length > configuration.GetValue<int>("CodeGeneration:DescriptionMaxLength") || !Regex.IsMatch(value, "^[\\p{IsCJKUnifiedIdeographs}A-Za-z0-9 ]+$")
+            || !Regex.IsMatch(value, "[\\p{IsCJKUnifiedIdeographs}]")) throw new BusinessException("表和字段描述必须包含中文且不含标点 长度须符合配置限制");
     }
     /// <summary>
     /// 数据库名称转换为大驼峰类名
@@ -355,10 +355,11 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
         }
         """);
         var rules = string.Join("\n", fields.Where(f => !f.Nullable).Select(f => f.Type == "NAME"
-            ? $"        RuleFor(x => x.{Pascal(f.Name)}).NotEmpty().WithMessage({Quote(f.Description + "不能为空")}){(f.Name == "code" ? ".MaximumLength(100).WithMessage(\"编码最多一百字符\")" : "")};"
+            ? $"        RuleFor(x => x.{Pascal(f.Name)}).NotEmpty().WithMessage({Quote(f.Description + "不能为空")}){(f.Name == "code" ? ".MaximumLength(options.CodeMaxLength).WithMessage(\"编码长度超过配置限制\")" : "")};"
             : ""));
         yield return new($"api/API/Services/Generated/{name}/{name}Validator.cs", $$"""
         // 生成业务模块 {{description}}字段校验
+        using API.Common;
         using API.Dtos;
         using FluentValidation;
         namespace API.Services;
@@ -370,7 +371,8 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
             /// <summary>
             /// 定义必填字段规则
             /// </summary>
-            public {{name}}Validator()
+            /// <param name="options">统一字段校验配置</param>
+            public {{name}}Validator(ValidationOptions options)
             {
         {{rules}}
             }

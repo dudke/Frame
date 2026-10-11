@@ -106,7 +106,7 @@ HTTP `4xx` 记警告，`5xx` 记错误；NG 包含业务拒绝，不全是程序
 执行 `node tools/test-code-generator.cjs` 在系统临时目录创建源码副本和独立测试主库 / 组织库，验证生成源码构建、字段写入范围、菜单与文件补偿、主子表事务、软删除及组织隔离，结束后清理。脚本使用现有本机 PostgreSQL 与项目依赖，不修改原有 Frame 库；本机数据库客户端路径在脚本顶部 psql 配置。
 
 
-统一下拉分页配置：`appsettings.json → Dorp:DefaultPageSize` 默认 20，`MaxPageSize` 默认 100，同时受 Framework:MaxPageSize 约束。关键字长度复用 Framework:MaxFilterLength。无新增依赖或数据库字段，后端源码更新后重新构建并重启。
+统一下拉不分页，完整返回符合搜索条件及数据范围的选项，不受 Framework:MaxPageSize 截断。关键字长度复用 Framework:MaxFilterLength。无新增依赖或数据库字段，后端源码更新后重新构建并重启。
 
 `ConnectionStrings:Default` 指向共享主库 Frame，当前已保存账号、组织目录、会话、刷新令牌和登录日志；各组织库仍按 Frame-组织编码保存业务数据，不再额外创建共享库。代码生成器仅使用五列字段表格模板，不接受 SQL；表归属、默认值及索引配置随生成源码生效，构建重启后由结构同步创建新表和索引。
 

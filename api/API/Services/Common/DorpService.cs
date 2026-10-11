@@ -10,22 +10,17 @@ namespace API.Services;
 /// </summary>
 /// <param name="repository">下拉公共仓储</param>
 /// <param name="current">当前登录者</param>
-/// <param name="configuration">分页配置</param>
-public sealed class DorpService(DorpRepository repository, CurrentUser current, IConfiguration configuration)
+public sealed class DorpService(DorpRepository repository, CurrentUser current)
 {
     #region 枚举下拉
     /// <summary>
     /// 已注册枚举转换为统一下拉选项 保留数值编码 支持搜索和回显
     /// </summary>
     /// <typeparam name="TEnum">由控制器明确注册的枚举</typeparam>
-    /// <param name="input">搜索及分页条件</param>
-    /// <returns>枚举选项分页</returns>
-    public PageResponse<DorpOption> EnumPage<TEnum>(DorpQuery input) where TEnum : struct, Enum
+    /// <param name="input">搜索及回显条件</param>
+    /// <returns>全部匹配的枚举选项</returns>
+    public DorpOption[] EnumList<TEnum>(DorpQuery input) where TEnum : struct, Enum
     {
-        var maximum = Math.Min(configuration.GetValue<int>("Dorp:MaxPageSize"), current.Options.MaxPageSize);
-        var page = new PageQuery { Page = input.Page, PageSize = input.PageSize ?? Math.Min(configuration.GetValue<int>("Dorp:DefaultPageSize"), maximum) };
-        page.EnsureValid();
-        if (page.PageSize > maximum) throw new BusinessException("下拉每页数量超过配置上限");
         var keyword = input.Keyword?.Trim() ?? "";
         if (keyword.Length > current.Options.MaxFilterLength || (input.Code?.Length ?? 0) > current.Options.MaxFilterLength)
             throw new BusinessException("下拉查询内容过长或无效");
@@ -36,7 +31,7 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
             return new DorpOption(0, code, code + " " + name);
         }).Where(option => (string.IsNullOrEmpty(input.Code) || option.Code == input.Code)
             && (keyword.Length == 0 || option.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase))).ToArray();
-        return new(options.Skip((page.Page - 1) * page.PageSize).Take(page.PageSize).ToArray(), options.Length, page.Page, page.PageSize);
+        return options;
     }
     #endregion
 
@@ -46,24 +41,20 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
     /// <param name="resource">下拉资源编码</param>
     /// <param name="input">查询条件</param>
     /// <returns>名称与编码选项</returns>
-    public async Task<PageResponse<DorpOption>> PageAsync(string resource, DorpQuery input)
+    public async Task<DorpOption[]> ListAsync(string resource, DorpQuery input)
     {
-        var maximum = Math.Min(configuration.GetValue<int>("Dorp:MaxPageSize"), current.Options.MaxPageSize);
-        var page = new PageQuery { Page = input.Page, PageSize = input.PageSize ?? Math.Min(configuration.GetValue<int>("Dorp:DefaultPageSize"), maximum) };
-        page.EnsureValid();
-        if (page.PageSize > maximum) throw new BusinessException("下拉每页数量超过配置上限");
         input.Keyword ??= "";
         if (input.Keyword.Length > current.Options.MaxFilterLength || (input.Code?.Length ?? 0) > current.Options.MaxFilterLength)
             throw new BusinessException("下拉查询内容过长或无效");
         // 权限按真实资源校验 新资源不能因为共用接口自动放行
         return resource switch
         {
-            "users" => await ReadAsync<User>(resource, input, page, nameof(User.UserName), nameof(User.DisplayName)),
-            "roles" => await ReadAsync<Role>(resource, input, page, nameof(Role.Code), nameof(Role.Name)),
-            "menus" => await ReadAsync<Menu>(resource, input, page, nameof(Menu.Code), nameof(Menu.Name)),
-            "positions" => await ReadAsync<Position>(resource, input, page, nameof(Position.Code), nameof(Position.Name)),
-            "organizations" => await ReadAsync<Organization>(resource, input, page, nameof(Organization.Code), nameof(Organization.Name)),
-            _ => await ReadGeneratedAsync(resource, input, page)
+            "users" => await ReadAsync<User>(resource, input, nameof(User.UserName), nameof(User.DisplayName)),
+            "roles" => await ReadAsync<Role>(resource, input, nameof(Role.Code), nameof(Role.Name)),
+            "menus" => await ReadAsync<Menu>(resource, input, nameof(Menu.Code), nameof(Menu.Name)),
+            "positions" => await ReadAsync<Position>(resource, input, nameof(Position.Code), nameof(Position.Name)),
+            "organizations" => await ReadAsync<Organization>(resource, input, nameof(Organization.Code), nameof(Organization.Name)),
+            _ => await ReadGeneratedAsync(resource, input)
         };
     }
     /// <summary>
@@ -72,14 +63,13 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
     /// <typeparam name="T">实体类型</typeparam>
     /// <param name="resource">权限前缀</param>
     /// <param name="input">下拉条件</param>
-    /// <param name="page">分页条件</param>
     /// <param name="code">编码属性</param>
     /// <param name="name">名称属性</param>
-    /// <returns>选项分页</returns>
-    private async Task<PageResponse<DorpOption>> ReadAsync<T>(string resource, DorpQuery input, PageQuery page, string code, string name) where T : BaseEntity, new()
+    /// <returns>完整选项</returns>
+    private async Task<DorpOption[]> ReadAsync<T>(string resource, DorpQuery input, string code, string name) where T : BaseEntity, new()
     {
         if (!await current.CanAsync(resource + ":dorp")) await current.RequireAsync(resource + ":read");
-        return await repository.PageAsync<T>(input, page, current.OrganizationId, code, name);
+        return await repository.ListAsync<T>(input, current.OrganizationId, code, name);
     }
     /// <summary>
     /// 从已编译生成模块解析资源 不接受任意表名
@@ -102,13 +92,12 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
     /// </summary>
     /// <param name="resource">资源编码</param>
     /// <param name="input">查询条件</param>
-    /// <param name="page">分页</param>
     /// <returns>名称与编码</returns>
-    private Task<PageResponse<DorpOption>> ReadGeneratedAsync(string resource, DorpQuery input, PageQuery page)
+    private Task<DorpOption[]> ReadGeneratedAsync(string resource, DorpQuery input)
     {
         var source = Source(resource);
-        return (Task<PageResponse<DorpOption>>)GetType().GetMethod(nameof(ReadAsync), BindingFlags.NonPublic | BindingFlags.Instance)!
-            .MakeGenericMethod(source.Type).Invoke(this, [resource, input, page, source.Code, source.Name])!;
+        return (Task<DorpOption[]>)GetType().GetMethod(nameof(ReadAsync), BindingFlags.NonPublic | BindingFlags.Instance)!
+            .MakeGenericMethod(source.Type).Invoke(this, [resource, input, source.Code, source.Name])!;
     }
     /// <summary>
     /// 导出关联编码时按来源权限批量读取名称

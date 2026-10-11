@@ -1,10 +1,8 @@
 // 基础设施 服务注册 数据库连接与请求管道
-using API.Dtos;
 using API.Common;
 using API.Entities;
 using API.Repositories;
 using API.Services;
-using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -17,7 +15,7 @@ using System.Threading.RateLimiting;
 
 namespace API.Infrastructure;
 /// <summary>
-/// 身份认证 三层服务 验证器与限流的集中注册
+/// 身份认证 配置与限流注册 业务依赖由 Autofac 模块扫描
 /// </summary>
 public static class ApplicationServices
 {
@@ -36,65 +34,41 @@ public static class ApplicationServices
         var limits = configuration.GetSection("Framework").Get<FrameworkOptions>() ?? throw new InvalidOperationException("缺少 Framework 配置");
         limits.Validate();
         services.AddSingleton(limits);
-        services.AddScoped<OrganizationContext>();
-        services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options => options.MultipartBodyLengthLimit = limits.MaxUploadBytes + 1048576);
-        services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(options => options.Limits.MaxRequestBodySize = limits.MaxUploadBytes + 1048576);
+        var rules = configuration.GetRequiredSection("Validation").Get<ValidationOptions>() ?? throw new InvalidOperationException("缺少 Validation 配置");
+        rules.Validate();
+        if (configuration.GetValue<int>("CodeGeneration:IdentifierMaxLength") is < 1 or > 50
+            || configuration.GetValue<int>("CodeGeneration:DescriptionMaxLength") is < 1 or > 100
+            || configuration.GetValue<int>("CodeGeneration:RemarkMaxLength") is < 1 or > 1000
+            || configuration.GetValue<int>("Monitoring:DatabaseTimeoutSeconds") is < 1 or > 15
+            || configuration.GetValue<int>("Monitoring:CpuSampleMilliseconds") is < 100 or > 2000)
+            throw new InvalidOperationException("代码生成长度或监控采样配置超出允许范围");
+        services.AddSingleton(rules);
+        var requestOverhead = configuration.GetValue<long>("Security:MultipartOverheadBytes");
+        var clockSkew = configuration.GetValue<int>("Jwt:ClockSkewSeconds");
+        if (requestOverhead <= 0 || clockSkew < 0 || clockSkew > 300)
+            throw new InvalidOperationException("上传请求余量必须大于零 JWT 时钟容差必须在零至三百秒之间");
+        var authWindow = configuration.GetValue<int>("Security:AuthWindowSeconds");
+        var authQueue = configuration.GetValue<int>("Security:AuthQueueLimit");
+        if (authWindow <= 0 || authQueue < 0) throw new InvalidOperationException("认证限流窗口必须大于零 队列长度不能为负数");
+        services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(options => options.MultipartBodyLengthLimit = checked(limits.MaxUploadBytes + requestOverhead));
+        services.Configure<Microsoft.AspNetCore.Server.Kestrel.Core.KestrelServerOptions>(options => options.Limits.MaxRequestBodySize = checked(limits.MaxUploadBytes + requestOverhead));
         services.AddCors(options => options.AddPolicy("admin", policy =>
         {
             var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
             if (origins.Length > 0) policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Content-Disposition");
         }));
-        services.AddScoped(typeof(IRepository<>), typeof(BaseRepository<>));
-        services.AddScoped<DatabaseUnitOfWork>();
-        services.AddScoped<DorpRepository>();
-        services.AddScoped<DorpService>();
-        services.AddScoped<DashboardRepository>();
-        services.AddScoped<DashboardService>();
-        services.AddScoped<SystemMonitorService>();
-        services.AddScoped<IdentityRepository>();
-        services.AddScoped<AuthorizationRepository>();
-        services.AddScoped<CurrentUser>();
-        services.AddScoped<AuthService>();
-        services.AddScoped<UserService>();
-        services.AddScoped<AuthorizationService>();
-        services.AddScoped<LogService>();
-        services.AddScoped<AuditService>();
-        services.AddScoped<DatabaseSeeder>();
-        services.AddScoped<OrganizationRepository>();
-        services.AddScoped<OrganizationProvisioningService>();
-        services.AddScoped<OrganizationService>();
-        services.AddScoped<PermissionFilter>();
-        services.AddScoped<CodeGeneratorRepository>();
-        services.AddScoped<CodeGeneratorService>();
-        // 生成模块按实体标记自动注册 仓储与业务文件无需修改公共注册代码
-        foreach (var dto in typeof(BaseDto).Assembly.GetTypes().Where(type => Attribute.IsDefined(type, typeof(GeneratedEntityAttribute))))
-        {
-            var prefix = dto.Name[..^3];
-            var assembly = dto.Assembly;
-            var validator = assembly.GetType("API.Services." + prefix + "Validator")!;
-            services.AddScoped(typeof(IValidator<>).MakeGenericType(dto), validator);
-            foreach (var name in new[] { "API.Services." + prefix + "Service", "API.Repositories." + prefix + "Repository" })
-                if (assembly.GetType(name) is Type implementation) services.AddScoped(implementation);
-        }
-        services.AddScoped(typeof(ManagementService<,>));
-        services.AddScoped<IValidator<LoginDto>, LoginValidator>();
-        services.AddScoped<IValidator<RefreshDto>, RefreshValidator>();
-        services.AddScoped<IValidator<UserDto>, UserValidator>();
-        services.AddScoped<IValidator<RoleDto>, RoleValidator>();
-        services.AddScoped<IValidator<MenuDto>, MenuValidator>();
-        services.AddScoped<IValidator<OrganizationDto>, OrganizationValidator>();
-        services.AddScoped<IValidator<PositionDto>, PositionValidator>();
+        // Service Repository 和验证器统一由 ApiAutofacModule 注册 此处仅保留框架集成
         // Identity 负责密码摘要 强度 账号规范化 安全标识和登录锁定 数据存储使用 SqlSugar
         services.AddIdentityCore<User>(options =>
         {
             options.Password.RequiredLength = limits.PasswordMinLength;
-            options.Password.RequireDigit = false;
-            options.Password.RequireUppercase = false;
-            options.Password.RequireLowercase = false;
-            options.Password.RequireNonAlphanumeric = false;
+            options.Password.RequireDigit = configuration.GetValue<bool>("Identity:RequireDigit");
+            options.Password.RequireUppercase = configuration.GetValue<bool>("Identity:RequireUppercase");
+            options.Password.RequireLowercase = configuration.GetValue<bool>("Identity:RequireLowercase");
+            options.Password.RequireNonAlphanumeric = configuration.GetValue<bool>("Identity:RequireNonAlphanumeric");
             options.Lockout.MaxFailedAccessAttempts = limits.LockoutAttempts;
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(limits.LockoutMinutes);
-            options.User.AllowedUserNameCharacters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._@";
+            options.User.AllowedUserNameCharacters = rules.AllowedUserNameCharacters;
         }).AddUserStore<IdentityStore>().AddDefaultTokenProviders();
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
         {
@@ -104,7 +78,7 @@ public static class ApplicationServices
                 ValidateAudience = true, ValidAudience = configuration["Jwt:Audience"],
                 ValidateIssuerSigningKey = true, IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:SigningKey"]!)),
                 ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
-                ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(10)
+                ValidateLifetime = true, ClockSkew = TimeSpan.FromSeconds(clockSkew)
             };
             options.Events = new JwtBearerEvents
             {
@@ -132,7 +106,7 @@ public static class ApplicationServices
         {
             options.RejectionStatusCode = 429;
             options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ =>
-                new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue<int>("Security:AuthRequestsPerMinute"), Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+                new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue<int>("Security:AuthRequestsPerMinute"), Window = TimeSpan.FromSeconds(authWindow), QueueLimit = authQueue }));
         });
         return services;
     }

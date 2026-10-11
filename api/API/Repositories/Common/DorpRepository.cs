@@ -11,16 +11,15 @@ namespace API.Repositories;
 public sealed class DorpRepository(IServiceProvider services)
 {
     /// <summary>
-    /// 名称和编码组合检索 复用分页及删除过滤 并显式限制当前组织
+    /// 名称和编码组合检索 复用删除过滤 完整返回选项 并显式限制当前组织
     /// </summary>
     /// <typeparam name="T">业务实体</typeparam>
     /// <param name="input">查询条件</param>
-    /// <param name="page">已校验分页</param>
     /// <param name="organizationId">当前登录组织</param>
     /// <param name="codeField">注册编码属性</param>
     /// <param name="nameField">注册名称属性</param>
-    /// <returns>统一下拉分页</returns>
-    public async Task<PageResponse<DorpOption>> PageAsync<T>(DorpQuery input, PageQuery page, long organizationId,
+    /// <returns>完整下拉选项</returns>
+    public async Task<DorpOption[]> ListAsync<T>(DorpQuery input, long organizationId,
         string codeField, string nameField) where T : BaseEntity, new()
     {
         var codeProperty = typeof(T).GetProperty(codeField)!;
@@ -44,13 +43,13 @@ public sealed class DorpRepository(IServiceProvider services)
                 Expression.Call(code, nameof(string.Contains), Type.EmptyTypes, keyword),
                 Expression.Call(name, nameof(string.Contains), Type.EmptyTypes, keyword)));
         }
-        var result = await services.GetRequiredService<IRepository<T>>().PageAsync(page, Expression.Lambda<Func<T, bool>>(scope, row));
-        var options = result.Items.Select(item => {
+        var result = await services.GetRequiredService<IRepository<T>>().AllAsync(Expression.Lambda<Func<T, bool>>(scope, row));
+        var options = result.Select(item => {
             var value = (string?)codeProperty.GetValue(item) ?? "";
             var label = (string?)nameProperty.GetValue(item);
             return new DorpOption(item.Id, value, string.IsNullOrWhiteSpace(label) ? value : label);
         }).ToArray();
-        return new(options, result.Total, result.Page, result.PageSize);
+        return options;
     }
     /// <summary>
     /// 批量转换关联编码名称 不跨组织读取 不受下拉启用状态影响

@@ -57,7 +57,7 @@ public sealed class SystemMonitorService(DatabaseFactory factory, OrganizationCo
     /// <returns>是否可访问</returns>
     private async Task<bool> DatabaseAvailableAsync(string database)
     {
-        var timeout = Math.Clamp(configuration.GetValue<int>("Monitoring:DatabaseTimeoutSeconds", 3), 1, 15);
+        var timeout = configuration.GetValue<int>("Monitoring:DatabaseTimeoutSeconds");
         try
         {
             var builder = new NpgsqlConnectionStringBuilder(factory.ConnectionString(database)) { Timeout = timeout, CommandTimeout = timeout };
@@ -81,7 +81,7 @@ public sealed class SystemMonitorService(DatabaseFactory factory, OrganizationCo
         {
             var before = CpuTimes();
             if (before is null) return null;
-            await Task.Delay(Math.Clamp(configuration.GetValue<int>("Monitoring:CpuSampleMilliseconds", 250), 100, 2000));
+            await Task.Delay(configuration.GetValue<int>("Monitoring:CpuSampleMilliseconds"));
             var after = CpuTimes();
             if (after is null || after.Value.Total <= before.Value.Total || after.Value.Idle < before.Value.Idle) return null;
             return Math.Round(Math.Clamp(100d * (1d - (double)(after.Value.Idle - before.Value.Idle) / (after.Value.Total - before.Value.Total)), 0, 100), 1);

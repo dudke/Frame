@@ -118,9 +118,9 @@ NAME / DATE / INT / DECIMAL / BOOL 分别生成文本、带时区日期、整数
 
 ## 统一下拉接口
 
-`GET /api/dorp/{resource}?keyword=名称或编码&page=1`，可选 pageSize；`?code=已选编码` 精确回显。统一返回分页 items，每项仅 id、code、name；用户 code 取 UserName，name 取 DisplayName，无新增用户字段。默认注册 users、roles、menus、positions、organizations，均只查询未删除且启用的数据，范围为当前登录组织（组织选项为本组织）。权限需要来源资源 read 或 dorp，管理员直接通过。
+`GET /api/dorp/{resource}?keyword=名称或编码`，不分页；`?code=已选编码` 精确回显。统一返回完整选项数组，每项仅 id、code、name；用户 code 取 UserName，name 取 DisplayName，无新增用户字段。默认注册 users、roles、menus、positions、organizations，均只查询未删除且启用的数据，范围为当前登录组织（组织选项为本组织）。权限需要来源资源 read 或 dorp，管理员直接通过。
 
-代码位置：`Controllers/Common/DorpController.cs` → `Services/Common/DorpService.cs` → `Repositories/Common/DorpRepository.cs`。新表在 DorpService 的资源分支添加 `ReadAsync<实体>(resource, input, page, nameof(实体.Code), nameof(实体.Name))`；字段必须是字符串，由开发者注册，客户端不能传表名或列名。复用公共仓储分页、组织及删除过滤，查询使用参数表达式，结果不包含密码或其他实体信息。
+代码位置：`Controllers/Common/DorpController.cs` → `Services/Common/DorpService.cs` → `Repositories/Common/DorpRepository.cs`。新表在 DorpService 的资源分支添加 `ReadAsync<实体>(resource, input, nameof(实体.Code), nameof(实体.Name))`；字段必须是字符串，由开发者注册，客户端不能传表名或列名。复用公共仓储组织及删除过滤，不截断选项，查询使用参数表达式，结果不包含密码或其他实体信息。
 
 生成历史接口的 filters 支持 tableName、description、action、status、createMenu、createdAt，与公共查询语法一致，拒绝查询结构及源码快照字段。
 

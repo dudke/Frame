@@ -1,6 +1,8 @@
 using API.Common;
 using API.Infrastructure;
 using API.Services;
+using Autofac;
+using Autofac.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.OpenApi;
@@ -37,6 +39,9 @@ internal static class Program
             var builder = WebApplication.CreateBuilder(args.Where(x =>
                 !string.Equals(x, "--migrate", StringComparison.OrdinalIgnoreCase)).ToArray());
             #region 服务注册
+            // Autofac 接管容器 框架服务由适配器自动导入 业务类型按约定扫描注册
+            builder.Host.UseServiceProviderFactory(new AutofacServiceProviderFactory());
+            builder.Host.ConfigureContainer<ContainerBuilder>(container => container.RegisterModule(new ApiAutofacModule()));
             // 使用配置创建正式日志 引导日志负责记录服务注册前的启动错误
             builder.Services.AddSerilog((services, logger) => logger
                 .ReadFrom.Configuration(builder.Configuration)

@@ -75,7 +75,7 @@ npm run build 执行类型检查和构建；npm run format 格式化源码。
 
 ## 编码下拉查询
 
-公共组件 `src/components/DorpSelect.vue`：`<DorpSelect v-model="userCode" resource="users" />`，按名称或编码远程搜索，选中后展示名称，下拉选项附带编码，绑定值始终是 code，支持分页加载及已选编码回显。
+公共组件 `src/components/DorpSelect.vue`：`<DorpSelect v-model="userCode" resource="users" />`，按名称或编码远程搜索，选中后展示名称，下拉选项附带编码，绑定值始终是 code，完整返回匹配选项并支持已选编码精确回显，不分页。
 
 列表查询在对应 `src/modules/资源名.ts` 或 `src/generated/资源名.ts` 的 queryFields 写 `{ key: 'userCode', dorp: 'users' }`，选中后发送 eq 和 code；目标字段应存储同一种字符串编码。登录日志与操作审计的 userName 已接入用户下拉。缺少来源资源 read / dorp 权限时保留文本查询。
 

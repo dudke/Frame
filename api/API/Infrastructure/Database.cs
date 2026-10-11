@@ -152,7 +152,9 @@ public static class DatabaseExtensions
         services.AddSingleton<DatabaseFactory>();
         services.AddScoped<DatabaseConnections>();
         services.AddScoped<DatabaseSchemaSynchronizer>();
-        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(5));
+        var healthTimeout = configuration.GetValue<int>("Database:HealthTimeoutSeconds");
+        if (healthTimeout < 1) throw new InvalidOperationException("数据库健康检查超时必须大于零");
+        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(healthTimeout));
         return services;
     }
 }
@@ -209,8 +211,8 @@ public sealed class DatabaseHealthCheck(IConfiguration configuration) : IHealthC
         {
             var connectionString = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("Default"))
             {
-                Timeout = 3,
-                CommandTimeout = 3
+                Timeout = configuration.GetValue<int>("Database:HealthTimeoutSeconds"),
+                CommandTimeout = configuration.GetValue<int>("Database:HealthTimeoutSeconds")
             };
             await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
             await connection.OpenAsync(cancellationToken);

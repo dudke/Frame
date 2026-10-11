@@ -15,11 +15,12 @@ namespace API.Controllers;
 /// <param name="current">当前用户</param>
 /// <param name="registration">注册组织业务</param>
 /// <param name="configuration">注册开关与限制</param>
+/// <param name="rules">字段校验配置</param>
 [ApiController]
 [AuthenticatedOnly]
 [Authorize]
 [Route("api/auth")]
-public sealed class AuthController(AuthService service, CurrentUser current, OrganizationProvisioningService registration, IConfiguration configuration) : ControllerBase
+public sealed class AuthController(AuthService service, CurrentUser current, OrganizationProvisioningService registration, IConfiguration configuration, ValidationOptions rules) : ControllerBase
 {
     /// <summary>
     /// 验证账号密码并读取登录组织选项
@@ -47,7 +48,10 @@ public sealed class AuthController(AuthService service, CurrentUser current, Org
         enabled = configuration.GetValue<bool>("Database:RegistrationEnabled"),
         timeoutSeconds = configuration.GetValue<int>("Database:ProvisionTimeoutSeconds"),
         passwordMinLength = current.Options.PasswordMinLength,
-        passwordMaxLength = current.Options.PasswordMaxLength
+        passwordMaxLength = current.Options.PasswordMaxLength,
+        userNameMaxLength = rules.UserNameMaxLength,
+        nameMaxLength = rules.NameMaxLength,
+        codeMaxLength = rules.CodeMaxLength
     });
     /// <summary>
     /// 注册普通账号及新组织 完成后返回登录页选择新组织

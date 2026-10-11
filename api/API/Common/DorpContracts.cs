@@ -13,14 +13,7 @@ public sealed class DorpQuery
     /// 已选编码 精确读取用于回显
     /// </summary>
     public string? Code { get; set; }
-    /// <summary>
-    /// 页码
-    /// </summary>
-    public int Page { get; set; } = 1;
-    /// <summary>
-    /// 每页数量 留空使用服务端默认配置
-    /// </summary>
-    public int? PageSize { get; set; }
+
 }
 /// <summary>
 /// 所有资源统一的下拉选项

@@ -6,7 +6,6 @@ using API.Repositories;
 using FluentValidation;
 using Mapster;
 using Microsoft.AspNetCore.Identity;
-using System.Text.RegularExpressions;
 namespace API.Services;
 /// <summary>
 /// 组织创建入口 公开注册与管理员新建使用同一校验和建库流程
@@ -17,8 +16,9 @@ namespace API.Services;
 /// <param name="validator">账号格式校验</param>
 /// <param name="options">密码配置</param>
 /// <param name="configuration">注册开关</param>
+/// <param name="rules">账号及组织校验配置</param>
 public sealed class OrganizationProvisioningService(OrganizationRepository repository, IdentityRepository identity, UserManager<User> manager,
-    IValidator<UserDto> validator, FrameworkOptions options, IConfiguration configuration)
+    IValidator<UserDto> validator, FrameworkOptions options, IConfiguration configuration, ValidationOptions rules)
 {
     /// <summary>
     /// 公开注册 创建普通账号并授予新组织内的管理角色
@@ -33,6 +33,8 @@ public sealed class OrganizationProvisioningService(OrganizationRepository repos
         AuthService.ValidatePassword(input.Password, options);
         if (await identity.UserNameReservedAsync(dto.UserName.ToUpperInvariant())) throw new BusinessException("登录账号已存在", 409);
         var user = new User { UserName = dto.UserName, NormalizedUserName = dto.UserName.ToUpperInvariant(), DisplayName = dto.DisplayName, IsAdministrator = false };
+        foreach (var passwordValidator in manager.PasswordValidators)
+            AuthService.Ensure(await passwordValidator.ValidateAsync(manager, user, input.Password));
         user.PasswordHash = manager.PasswordHasher.HashPassword(user, input.Password);
         return await CreateAsync(new OrganizationDto { Name = input.OrganizationName, Code = input.OrganizationCode }, user);
     }
@@ -58,8 +60,8 @@ public sealed class OrganizationProvisioningService(OrganizationRepository repos
     {
         var name = (input.Name ?? "").Trim();
         var code = (input.Code ?? "").Trim().ToLowerInvariant();
-        if (name.Length is < 1 or > 100) throw new BusinessException("组织名称长度为一至一百字符");
-        if (!Regex.IsMatch(code, "^[a-z][a-z0-9_]{1,31}$")) throw new BusinessException("组织编码必须为二至三十二位小写字母数字或下划线 且以字母开头");
+        if (name.Length < 1 || name.Length > rules.NameMaxLength) throw new BusinessException("组织名称长度不符合配置限制");
+        if (!rules.IsOrganizationCodeAllowed(code)) throw new BusinessException("组织编码不符合配置规则");
         var org = new Organization { Name = name, Code = code, ParentId = input.ParentId, Enabled = input.Enabled, CreatedByUserId = owner?.Id };
         return (await repository.CreateAsync(org, owner, DatabaseSeeder.CreateMenus(org.Id))).Adapt<OrganizationDto>();
     }

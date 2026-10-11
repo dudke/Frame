@@ -1,5 +1,6 @@
 // 公共基础复用 业务规则
 using API.Dtos;
+using API.Common;
 using FluentValidation;
 
 namespace API.Services;
@@ -12,10 +13,12 @@ public sealed class LoginValidator : AbstractValidator<LoginDto>
     /// <summary>
     /// 配置登录规则
     /// </summary>
-    public LoginValidator()
+    /// <param name="rules">统一字段校验配置</param>
+    /// <param name="limits">密码长度配置</param>
+    public LoginValidator(ValidationOptions rules, FrameworkOptions limits)
     {
-        RuleFor(x => x.UserName).NotEmpty().MaximumLength(100).WithMessage("登录账号不能为空且最多一百字符");
-        RuleFor(x => x.Password).NotEmpty().MaximumLength(200).WithMessage("密码不能为空且最多两百字符");
+        RuleFor(x => x.UserName).NotEmpty().MaximumLength(rules.UserNameMaxLength).WithMessage("登录账号不能为空且长度须符合配置限制");
+        RuleFor(x => x.Password).NotEmpty().MaximumLength(limits.PasswordMaxLength).WithMessage("密码不能为空且长度须符合配置限制");
     }
 }
 /// <summary>
@@ -36,11 +39,13 @@ public sealed class UserValidator : AbstractValidator<UserDto>
     /// <summary>
     /// 配置用户规则
     /// </summary>
-    public UserValidator()
+    /// <param name="rules">统一字段校验配置</param>
+    /// <param name="limits">密码长度配置</param>
+    public UserValidator(ValidationOptions rules, FrameworkOptions limits)
     {
-        RuleFor(x => x.UserName).NotEmpty().MaximumLength(100).Matches("^[a-zA-Z0-9_.@-]+$").WithMessage("账号只允许字母 数字和下划线等常用账号字符");
-        RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(100).WithMessage("显示名称不能为空且最多一百字符");
-        RuleFor(x => x.Password).MaximumLength(200).WithMessage("密码最多两百字符");
+        RuleFor(x => x.UserName).NotEmpty().MaximumLength(rules.UserNameMaxLength).Must(rules.IsUserNameAllowed).WithMessage("账号长度或字符不符合配置规则");
+        RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(rules.NameMaxLength).WithMessage("显示名称不能为空且长度须符合配置限制");
+        RuleFor(x => x.Password).MaximumLength(limits.PasswordMaxLength).WithMessage("密码长度超过配置限制");
     }
 }
 /// <summary>
@@ -51,10 +56,11 @@ public sealed class RoleValidator : AbstractValidator<RoleDto>
     /// <summary>
     /// 配置角色规则
     /// </summary>
-    public RoleValidator()
+    /// <param name="rules">统一字段校验配置</param>
+    public RoleValidator(ValidationOptions rules)
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(100).WithMessage("角色名称不能为空且最多一百字符");
-        RuleFor(x => x.Code).NotEmpty().MaximumLength(100).Matches("^[a-zA-Z0-9_:-]+$").WithMessage("角色编码格式错误");
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(rules.NameMaxLength).WithMessage("角色名称不能为空且长度须符合配置限制");
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(rules.CodeMaxLength).Must(rules.IsCodeAllowed).WithMessage("角色编码格式错误");
     }
 }
 
@@ -66,13 +72,14 @@ public sealed class MenuValidator : AbstractValidator<MenuDto>
     /// <summary>
     /// 配置菜单规则
     /// </summary>
-    public MenuValidator()
+    /// <param name="rules">统一字段校验配置</param>
+    public MenuValidator(ValidationOptions rules)
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(100).WithMessage("菜单名称不能为空且最多一百字符");
-        RuleFor(x => x.Code).NotEmpty().MaximumLength(100).Matches("^[a-zA-Z0-9_:-]+$").WithMessage("菜单编码格式错误");
-        RuleFor(x => x.Path).MaximumLength(300).WithMessage("路径最多三百字符");
-        RuleFor(x => x.Component).MaximumLength(300).WithMessage("组件最多三百字符");
-        RuleFor(x => x.PermissionCode).MaximumLength(100).WithMessage("权限编码最多一百字符");
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(rules.NameMaxLength).WithMessage("菜单名称不能为空且长度须符合配置限制");
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(rules.CodeMaxLength).Must(rules.IsCodeAllowed).WithMessage("菜单编码格式错误");
+        RuleFor(x => x.Path).MaximumLength(rules.PathMaxLength).WithMessage("路径长度超过配置限制");
+        RuleFor(x => x.Component).MaximumLength(rules.PathMaxLength).WithMessage("组件长度超过配置限制");
+        RuleFor(x => x.PermissionCode).MaximumLength(rules.CodeMaxLength).WithMessage("权限编码长度超过配置限制");
         RuleFor(x => x.Kind).Must(x => x is "directory" or "menu" or "button").WithMessage("菜单类型必须为 directory menu 或 button");
     }
 }
@@ -84,10 +91,11 @@ public sealed class OrganizationValidator : AbstractValidator<OrganizationDto>
     /// <summary>
     /// 配置组织规则
     /// </summary>
-    public OrganizationValidator()
+    /// <param name="rules">统一字段校验配置</param>
+    public OrganizationValidator(ValidationOptions rules)
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(100).WithMessage("组织名称不能为空且最多一百字符");
-        RuleFor(x => x.Code).NotEmpty().MaximumLength(100).Matches("^[a-zA-Z0-9_:-]+$").WithMessage("组织编码格式错误");
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(rules.NameMaxLength).WithMessage("组织名称不能为空且长度须符合配置限制");
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(rules.CodeMaxLength).Must(rules.IsOrganizationCodeAllowed).WithMessage("组织编码格式错误");
     }
 }
 /// <summary>
@@ -98,10 +106,11 @@ public sealed class PositionValidator : AbstractValidator<PositionDto>
     /// <summary>
     /// 配置岗位规则
     /// </summary>
-    public PositionValidator()
+    /// <param name="rules">统一字段校验配置</param>
+    public PositionValidator(ValidationOptions rules)
     {
-        RuleFor(x => x.Name).NotEmpty().MaximumLength(100).WithMessage("岗位名称不能为空且最多一百字符");
-        RuleFor(x => x.Code).NotEmpty().MaximumLength(100).Matches("^[a-zA-Z0-9_:-]+$").WithMessage("岗位编码格式错误");
+        RuleFor(x => x.Name).NotEmpty().MaximumLength(rules.NameMaxLength).WithMessage("岗位名称不能为空且长度须符合配置限制");
+        RuleFor(x => x.Code).NotEmpty().MaximumLength(rules.CodeMaxLength).Must(rules.IsCodeAllowed).WithMessage("岗位编码格式错误");
     }
 }
 #endregion
