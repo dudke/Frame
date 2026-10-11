@@ -1,128 +1,226 @@
+// 基础设施 服务注册 数据库连接与请求管道
+using API.Common;
 using API.Entities;
+using API.Services;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Npgsql;
 using SqlSugar;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
-
 namespace API.Infrastructure;
-
-#region 数据库服务注册
 /// <summary>
-/// PostgreSQL 与 SqlSugar 服务注册
+/// 主库和组织库的统一连接工厂 业务层不接受客户端传入连接字符串
 /// </summary>
-public static class DatabaseExtensions
+/// <param name="configuration">数据库配置</param>
+public sealed class DatabaseFactory(IConfiguration configuration)
 {
-    #region 服务注册
     /// <summary>
-    /// 注册按请求隔离的数据库客户端与表结构同步服务
+    /// 主库名称
     /// </summary>
-    /// <param name="services">依赖注入容器</param>
-    /// <param name="configuration">应用配置</param>
-    /// <returns>服务容器</returns>
-    public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration configuration)
+    public string CatalogName => new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("Default")).Database
+        ?? throw new InvalidOperationException("主库连接缺少数据库名称");
+    /// <summary>
+    /// 只在主库保存的实体 其他业务实体默认进入独立组织库
+    /// </summary>
+    /// <param name="type">实体类型</param>
+    /// <returns>是否属于主库</returns>
+    public static bool IsCatalog(Type type) => IsShared(type) || type == typeof(User) || type == typeof(Organization)
+        || type == typeof(AuthSession) || type == typeof(RefreshToken) || type == typeof(LoginLog);
+    /// <summary>
+    /// 是否跨组织共享的配置表
+    /// </summary>
+    /// <param name="type">实体类型</param>
+    /// <returns>是否共享</returns>
+    public static bool IsShared(Type type) => Attribute.IsDefined(type, typeof(API.Common.SharedConfigurationAttribute));
+    /// <summary>
+    /// 生成指定数据库连接 仅改变数据库名
+    /// </summary>
+    /// <param name="database">经过组织目录校验的数据库名</param>
+    /// <param name="pooling">是否使用连接池</param>
+    /// <returns>连接字符串</returns>
+    public string ConnectionString(string database, bool pooling = true) => new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("Default"))
+    { Database = database, Timezone = "UTC", Pooling = pooling, MaxPoolSize = configuration.GetValue<int>("Database:MaxPoolSize") }.ConnectionString;
+    /// <summary>
+    /// 创建带统一蛇形字段映射的 SqlSugar 客户端
+    /// </summary>
+    /// <param name="database">数据库名</param>
+    /// <param name="pooling">是否使用连接池</param>
+    /// <returns>需由调用者释放的客户端</returns>
+    public SqlSugarClient Create(string database, bool pooling = true) => new(new ConnectionConfig
     {
-        services.AddScoped<ISqlSugarClient>(provider =>
+        ConnectionString = ConnectionString(database, pooling), DbType = DbType.PostgreSQL, IsAutoCloseConnection = true,
+        InitKeyType = InitKeyType.Attribute,
+        ConfigureExternalServices = new ConfigureExternalServices
         {
-            var connectionString = configuration.GetConnectionString("Default");
-            if (string.IsNullOrWhiteSpace(connectionString))
-                throw new InvalidOperationException("缺少 ConnectionStrings:Default 配置。");
-            return new SqlSugarClient(new ConnectionConfig
+            EntityNameService = (_, entity) => entity.IsDisabledDelete = true,
+            EntityService = (property, column) =>
             {
-                ConnectionString = connectionString,
-                DbType = DbType.PostgreSQL,
-                IsAutoCloseConnection = true,
-                InitKeyType = InitKeyType.Attribute,
-                ConfigureExternalServices = new ConfigureExternalServices
-                {
-                    // 自动同步不删除数据库列 删除操作必须明确确认后单独执行
-                    EntityNameService = (_, entity) => entity.IsDisabledDelete = true,
-                    // 普通属性自动转为小写下划线 特殊映射仍尊重显式列名
-                    EntityService = (property, column) =>
-                    {
-                        if (string.IsNullOrWhiteSpace(property.GetCustomAttribute<SugarColumn>()?.ColumnName))
-                            column.DbColumnName = JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name);
-                    }
-                }
-            });
-        });
-        services.AddScoped<DatabaseSchemaSynchronizer>();
-        return services;
-    }
-    #endregion
-}
-#endregion
-
-#region 数据库结构同步
-/// <summary>
-/// 根据业务实体自动同步数据库表结构
-/// </summary>
-/// <param name="db">用于同步的数据库客户端</param>
-/// <param name="logger">同步过程日志</param>
-public sealed class DatabaseSchemaSynchronizer(ISqlSugarClient db,
-    ILogger<DatabaseSchemaSynchronizer> logger)
-{
-    #region 自动同步
+                if (string.IsNullOrWhiteSpace(property.GetCustomAttribute<SugarColumn>()?.ColumnName))
+                    column.DbColumnName = JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name);
+            }
+        }
+    });
     /// <summary>
-    /// 扫描业务实体 自动创建或更新表 字段 注释和实体声明的索引
+    /// 打开非池化维护连接 用于创建数据库和会话级排他锁
     /// </summary>
-    /// <returns>同步完成任务</returns>
-    public async Task SynchronizeAsync()
+    /// <returns>维护连接</returns>
+    public async Task<NpgsqlConnection> OpenMaintenanceAsync()
     {
-        // 只扫描业务实体命名空间且声明了表映射的具体类 避免将请求对象创建为表
-        var entityNamespace = typeof(BaseEntity).Namespace!;
-        var entities = typeof(BaseEntity).Assembly.GetTypes()
-            .Where(type => type.IsClass && !type.IsAbstract && !type.ContainsGenericParameters
-                && (type.Namespace == entityNamespace
-                    || type.Namespace?.StartsWith(entityNamespace + ".", StringComparison.Ordinal) == true)
-                && type.GetCustomAttribute<SugarTable>() is not null)
-            .OrderBy(type => type.FullName, StringComparer.Ordinal)
-            .ToArray();
-        if (entities.Length == 0)
-            return;
-
+        var connection = new NpgsqlConnection(ConnectionString(configuration["Database:MaintenanceDatabase"] ?? "postgres", false));
+        try { await connection.OpenAsync(); return connection; }
+        catch { await connection.DisposeAsync(); throw; }
+    }
+    /// <summary>
+    /// 生成数据库名并检查 PostgreSQL 标识符字节限制
+    /// </summary>
+    /// <param name="code">规范组织编码</param>
+    /// <returns>主库名减号组织编码</returns>
+    public string TenantName(string code)
+    {
+        var name = CatalogName + "-" + code;
+        if (Encoding.UTF8.GetByteCount(name) > 63) throw new BusinessException("主库名称加组织编码超过 PostgreSQL 六十三字节限制");
+        return name;
+    }
+    /// <summary>
+    /// 自动同步指定类别的表 同库并发同步使用事务锁
+    /// </summary>
+    /// <param name="database">数据库名</param>
+    /// <param name="catalog">是否主库</param>
+    /// <returns>同步任务</returns>
+    public async Task SynchronizeAsync(string database, bool catalog)
+    {
+        using var db = Create(database, false);
+        var entities = typeof(BaseEntity).Assembly.GetTypes().Where(type => type.IsClass && !type.IsAbstract
+            && type.IsSubclassOf(typeof(BaseEntity)) && type.GetCustomAttribute<SugarTable>() is not null && IsCatalog(type) == catalog).ToArray();
         await db.Ado.BeginTranAsync();
         try
         {
-            // 事务锁保证多个实例不会同时改表 同步失败则回滚本次结构变更
             await db.Ado.GetScalarAsync("SELECT pg_advisory_xact_lock(724091832)");
-            await RenameLegacyTablesAsync();
             db.CodeFirst.InitTables(entities);
             await db.Ado.CommitTranAsync();
-            logger.LogInformation("数据库结构同步完成 实体数量 {EntityCount}", entities.Length);
         }
-        catch
-        {
-            await db.Ado.RollbackTranAsync();
-            throw;
-        }
+        catch { await db.Ado.RollbackTranAsync(); throw; }
     }
-
-    /// <summary>
-    /// 为已有项目表补齐模块前缀 使用改名操作保留原数据
-    /// </summary>
-    /// <returns>表名称兼容处理任务</returns>
-    private async Task RenameLegacyTablesAsync()
-    {
-        // 只处理本项目之前创建的表 新实体直接声明带模块前缀的表名
-        var names = new[]
-        {
-            (Old: "operation_logs", New: "log_operation_log"),
-            (Old: "notes", New: "sys_notes"),
-            (Old: "schema_migrations", New: "sys_schema_migrations")
-        };
-        foreach (var name in names)
-        {
-            if (!db.DbMaintenance.IsAnyTable(name.Old, false))
-                continue;
-            if (db.DbMaintenance.IsAnyTable(name.New, false))
-                throw new InvalidOperationException($"新旧表同时存在 请先确认数据来源 {name.Old} {name.New}");
-            db.DbMaintenance.RenameTable(name.Old, name.New);
-            logger.LogInformation("表名称规范更新 {OldTable} {NewTable}", name.Old, name.New);
-        }
-        await db.Ado.ExecuteCommandAsync("""
-            ALTER INDEX IF EXISTS public.ix_operation_logs_created_at
-            RENAME TO ix_log_operation_log_created_at
-            """);
-    }
-    #endregion
 }
-#endregion
+/// <summary>
+/// 请求内复用连接 主库与登录组织库明确分离 禁止缺失组织时回退主库
+/// </summary>
+/// <param name="factory">连接工厂</param>
+/// <param name="organization">已验证组织</param>
+public sealed class DatabaseConnections(DatabaseFactory factory, OrganizationContext organization) : IDisposable
+{
+    private SqlSugarClient? catalog;
+    private SqlSugarClient? tenant;
+    /// <summary>
+    /// 身份目录主库
+    /// </summary>
+    public SqlSugarClient Catalog => catalog ??= factory.Create(factory.CatalogName);
+    /// <summary>
+    /// 登录时选定的组织库
+    /// </summary>
+    public SqlSugarClient Tenant => tenant ??= factory.Create(organization.DatabaseName ?? throw new BusinessException("请先选择组织并登录", 401));
+    /// <summary>
+    /// 按实体归属选定连接
+    /// </summary>
+    /// <param name="type">实体类型</param>
+    /// <returns>请求连接</returns>
+    public SqlSugarClient For(Type type) => DatabaseFactory.IsCatalog(type) ? Catalog : Tenant;
+    /// <summary>
+    /// 请求结束释放连接
+    /// </summary>
+    public void Dispose() { tenant?.Dispose(); catalog?.Dispose(); }
+}
+/// <summary>
+/// 数据库服务注册
+/// </summary>
+public static class DatabaseExtensions
+{
+    /// <summary>
+    /// 注册主库与组织库连接 表同步及健康检查
+    /// </summary>
+    /// <param name="services">容器</param>
+    /// <param name="configuration">配置</param>
+    /// <returns>容器</returns>
+    public static IServiceCollection AddDatabase(this IServiceCollection services, IConfiguration configuration)
+    {
+        var workId = configuration.GetValue<int>("Snowflake:WorkId");
+        if (workId is < 0 or > 31) throw new InvalidOperationException("Snowflake WorkId 必须在零至三十一之间");
+        if (configuration.GetValue<int>("Database:MaxPoolSize") < 1) throw new InvalidOperationException("Database MaxPoolSize 必须大于零");
+        if (configuration.GetValue<int>("Database:ProvisionTimeoutSeconds") < 1) throw new InvalidOperationException("Database ProvisionTimeoutSeconds 必须大于零");
+        SnowFlakeSingle.WorkId = workId;
+        services.AddSingleton<DatabaseFactory>();
+        services.AddScoped<DatabaseConnections>();
+        services.AddScoped<DatabaseSchemaSynchronizer>();
+        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database", tags: ["ready"], timeout: TimeSpan.FromSeconds(5));
+        return services;
+    }
+}
+/// <summary>
+/// 同步主库及已完成初始化的所有组织库 新注册组织立即同步不依赖重启
+/// </summary>
+/// <param name="factory">连接工厂</param>
+/// <param name="logger">启动日志</param>
+public sealed class DatabaseSchemaSynchronizer(DatabaseFactory factory, ILogger<DatabaseSchemaSynchronizer> logger)
+{
+    /// <summary>
+    /// 创建缺失主库并同步目录和所有组织表结构
+    /// </summary>
+    /// <returns>同步任务</returns>
+    public async Task SynchronizeAsync()
+    {
+        await using (var connection = await factory.OpenMaintenanceAsync())
+        {
+            await using var lockCommand = new NpgsqlCommand("SELECT pg_advisory_lock(hashtext(@name))", connection);
+            lockCommand.Parameters.AddWithValue("name", "catalog:" + factory.CatalogName);
+            await lockCommand.ExecuteNonQueryAsync();
+            await using var exists = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname=@name)", connection);
+            exists.Parameters.AddWithValue("name", factory.CatalogName);
+            if (!(bool)(await exists.ExecuteScalarAsync())!)
+            {
+                await using var create = new NpgsqlCommand("CREATE DATABASE " + new NpgsqlCommandBuilder().QuoteIdentifier(factory.CatalogName) + " TEMPLATE template0", connection);
+                await create.ExecuteNonQueryAsync();
+            }
+        }
+        await factory.SynchronizeAsync(factory.CatalogName, true);
+        using var catalog = factory.Create(factory.CatalogName);
+        if (await catalog.Queryable<Organization>().Where(x => x.DatabaseName == "").AnyAsync())
+            throw new InvalidOperationException("检测到旧版单库组织数据 本次不提供旧数据兼容 请备份或删除旧开发主库后重新启动");
+        var organizations = await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.IsReady).ToListAsync();
+        foreach (var org in organizations) await factory.SynchronizeAsync(org.DatabaseName, false);
+        logger.LogInformation("数据库结构同步完成 主库一个 组织库 {Count}", organizations.Count);
+    }
+}
+/// <summary>
+/// 就绪检查 使用独立连接验证数据库可访问 不返回连接信息
+/// </summary>
+/// <param name="configuration">数据库配置</param>
+public sealed class DatabaseHealthCheck(IConfiguration configuration) : IHealthCheck
+{
+    /// <summary>
+    /// 检查数据库连接和简单查询 设置超时避免探针长时间等待
+    /// </summary>
+    /// <param name="context">检查上下文</param>
+    /// <param name="cancellationToken">超时或请求取消标识</param>
+    /// <returns>数据库健康状态</returns>
+    public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var connectionString = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("Default"))
+            {
+                Timeout = 3,
+                CommandTimeout = 3
+            };
+            await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
+            await connection.OpenAsync(cancellationToken);
+            await using var command = new NpgsqlCommand("SELECT 1", connection);
+            await command.ExecuteScalarAsync(cancellationToken);
+            return HealthCheckResult.Healthy();
+        }
+        catch (Exception exception)
+        {
+            return HealthCheckResult.Unhealthy("数据库不可用", exception);
+        }
+    }
+}

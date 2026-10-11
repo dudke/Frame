@@ -1,4 +1,7 @@
+// 基础设施 服务注册 数据库连接与请求管道
 using API.Common;
+using FluentValidation;
+using Npgsql;
 using Microsoft.AspNetCore.Diagnostics;
 using System.Diagnostics;
 
@@ -20,16 +23,29 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
         var traceId = Activity.Current?.Id ?? httpContext.TraceIdentifier;
-        var statusCode = exception is BadHttpRequestException badRequest
-            ? badRequest.StatusCode : StatusCodes.Status500InternalServerError;
+        var statusCode = exception switch
+        {
+            BusinessException business => business.StatusCode,
+            ValidationException => 400,
+            BadHttpRequestException request => request.StatusCode,
+            PostgresException { SqlState: "23505" } => 409,
+            _ => 500
+        };
         if (statusCode >= 500)
             logger.LogError(exception, "请求处理失败，TraceId={TraceId}", traceId);
         else
             logger.LogWarning("请求格式错误，StatusCode={StatusCode} TraceId={TraceId}", statusCode, traceId);
         httpContext.Response.StatusCode = statusCode;
-        await httpContext.Response.WriteAsJsonAsync(
-            ApiResponse<object>.Create(httpContext, null, statusCode,
-                statusCode >= 500 ? "服务器内部错误" : "请求格式错误"), cancellationToken);
+        var errors = exception is ValidationException validation
+            ? validation.Errors.GroupBy(x => x.PropertyName).ToDictionary(x => x.Key, x => x.Select(e => e.ErrorMessage).ToArray()) : null;
+        var message = exception switch
+        {
+            BusinessException business => business.Message,
+            ValidationException => "参数验证失败",
+            PostgresException { SqlState: "23505" } => "账号或编码已存在 软删除后编码仍保留",
+            _ => statusCode >= 500 ? "服务器内部错误" : "请求格式错误"
+        };
+        await httpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Create(httpContext, errors, statusCode, message), cancellationToken);
         return true;
     }
     #endregion

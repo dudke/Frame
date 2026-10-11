@@ -1,3 +1,4 @@
+// 数据库实体 公共字段及表字段描述
 using SqlSugar;
 
 namespace API.Entities;
@@ -22,8 +23,8 @@ public sealed class OperationLog : BaseEntity
     /// <summary>
     /// 认证用户标识 未登录时为空
     /// </summary>
-    [SugarColumn(ColumnDescription = "用户标识", Length = 200, IsNullable = true)]
-    public string? UserId { get; set; }
+    [SugarColumn(ColumnDescription = "用户标识", IsNullable = true)]
+    public long? UserId { get; set; }
     /// <summary>
     /// 认证用户名 未登录时记为匿名用户
     /// </summary>

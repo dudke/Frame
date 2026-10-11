@@ -1,7 +1,11 @@
 using API.Common;
 using API.Infrastructure;
+using API.Services;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.OpenApi;
 using Serilog;
+using Serilog.Events;
 using System.Diagnostics;
 using System.Text;
 
@@ -38,7 +42,7 @@ internal static class Program
                 .ReadFrom.Configuration(builder.Configuration)
                 .ReadFrom.Services(services).Enrich.FromLogContext());
             // 控制器参数校验失败时返回统一响应 并保持 HTTP 400 状态
-            builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+            builder.Services.AddControllers(options => options.Filters.Add<PermissionFilter>()).ConfigureApiBehaviorOptions(options =>
             {
                 options.InvalidModelStateResponseFactory = context =>
                 {
@@ -47,15 +51,30 @@ internal static class Program
                             string.IsNullOrEmpty(e.ErrorMessage) ? "参数格式无效" : e.ErrorMessage).ToArray());
                     return new BadRequestObjectResult(ApiResponse<object>.Create(context.HttpContext, errors, 400, "参数验证失败"));
                 };
-            });
+            }).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new SnowflakeJsonConverter()));
             // Swagger 从接口声明与 XML 文档注释生成请求和响应说明
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddSwaggerGen(options =>
-                options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, "API.xml")));
+            {
+                // 雪花标识以字符串返回 Swagger 同样声明为字符串以免前端误用数字
+                options.MapType<long>(() => new OpenApiSchema { Type = JsonSchemaType.String, Pattern = "^-?[0-9]+$", Description = "六十四位整数字符串 雪花标识请原样传递" });
+                options.IncludeXmlComments(Path.Combine(AppContext.BaseDirectory, "API.xml"));
+                options.AddSecurityDefinition("bearer", new OpenApiSecurityScheme
+                {
+                    Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT",
+                    Description = "填写登录返回的 accessToken 无需填写 Bearer 前缀"
+                });
+                options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+                {
+                    [new OpenApiSecuritySchemeReference("bearer", document)] = []
+                });
+            });
             // 注册统一异常处理 数据库连接和结构同步由独立服务负责
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
             builder.Services.AddProblemDetails();
             builder.Services.AddDatabase(builder.Configuration);
+            // 三层业务服务 Identity JWT 接口权限和登录限流统一注册
+            builder.Services.AddApplicationServices(builder.Configuration, builder.Environment);
             #endregion
 
             var app = builder.Build();
@@ -66,6 +85,8 @@ internal static class Program
             {
                 using var scope = app.Services.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<DatabaseSchemaSynchronizer>().SynchronizeAsync();
+                // 补齐默认权限和首个管理员 既有数据不会被重置
+                await scope.ServiceProvider.GetRequiredService<DatabaseSeeder>().SeedAsync();
             }
             if (migrationOnly)
             {
@@ -77,10 +98,18 @@ internal static class Program
 
             #region 请求管道
             // 请求日志包裹异常处理 记录处理后的真实 HTTP 状态与耗时
-            app.UseSerilogRequestLogging(options => options.EnrichDiagnosticContext = (diagnostic, context) =>
-                diagnostic.Set("TraceId", Activity.Current?.Id ?? context.TraceIdentifier));
+            app.UseSerilogRequestLogging(options =>
+            {
+                // 将失败请求提升日志等级 认证拒绝等没有抛异常的请求也能进入 NG 文件
+                options.GetLevel = (context, _, exception) => exception is not null || context.Response.StatusCode >= 500
+                    ? LogEventLevel.Error : context.Response.StatusCode >= 400 ? LogEventLevel.Warning : LogEventLevel.Information;
+                options.EnrichDiagnosticContext = (diagnostic, context) =>
+                    diagnostic.Set("TraceId", Activity.Current?.Id ?? context.TraceIdentifier);
+            });
             // 先匹配控制器路由 操作日志才能识别业务模块和方法
             app.UseRouting();
+            // 仅放行明确配置的前端来源 允许登录接口及带 Authorization 的预检
+            app.UseCors("admin");
             // 操作日志包裹异常处理 使失败请求也记录最终状态码
             app.UseMiddleware<OperationLogMiddleware>();
             app.UseExceptionHandler(new ExceptionHandlerOptions { SuppressDiagnosticsCallback = _ => true });
@@ -89,16 +118,38 @@ internal static class Program
             {
                 var http = context.HttpContext;
                 await http.Response.WriteAsJsonAsync(ApiResponse<object>.Create(http, null,
-                    http.Response.StatusCode, "请求未成功"));
+                    http.Response.StatusCode, http.Response.StatusCode switch
+                    {
+                        401 => "请先登录或令牌已失效", 403 => "没有该操作的权限",
+                        404 => "接口不存在", 405 => "请求方法不支持", 429 => "请求过于频繁 请稍后重试", _ => "请求未成功"
+                    }));
             });
+            // 验证令牌签名 用户状态和数据库会话 身份会供后续授权及审计使用
+            app.UseAuthentication();
             // 仅开发环境公开 Swagger 页面 正式环境仍保留业务接口
             if (app.Environment.IsDevelopment())
             {
                 app.UseSwagger();
                 app.UseSwaggerUI();
+                // 服务就绪后由应用独立打开浏览器 不绑定浏览器关闭与应用生命周期
+                if (app.Configuration.GetValue<bool>("Swagger:OpenOnStartup"))
+                    app.Lifetime.ApplicationStarted.Register(() => OpenSwaggerInBrowser(app));
             }
             app.UseAuthorization();
+            // 限流放在异常与状态码统一处理内部 拒绝请求也返回统一 JSON
+            app.UseRateLimiter();
             app.MapControllers();
+            // 存活检查供进程监控 就绪检查供流量调度 不公开数据库异常细节
+            app.MapHealthChecks("/health/live", new HealthCheckOptions
+            {
+                Predicate = _ => false,
+                ResponseWriter = WriteHealthResponseAsync
+            }).AllowAnonymous();
+            app.MapHealthChecks("/health/ready", new HealthCheckOptions
+            {
+                Predicate = check => check.Tags.Contains("ready"),
+                ResponseWriter = WriteHealthResponseAsync
+            }).AllowAnonymous();
             await app.RunAsync();
             #endregion
         }
@@ -114,5 +165,35 @@ internal static class Program
             await Log.CloseAndFlushAsync();
         }
     }
+    /// <summary>
+    /// 打开默认浏览器访问实际监听地址的 Swagger 浏览器关闭不影响服务运行
+    /// </summary>
+    /// <param name="app">已启动的后台应用</param>
+    private static void OpenSwaggerInBrowser(WebApplication app)
+    {
+        var address = app.Urls.FirstOrDefault(url => url.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            ?? app.Urls.FirstOrDefault();
+        if (address is null) return;
+        var url = $"{address.TrimEnd('/')}/swagger";
+        try
+        {
+            // 只交给系统打开页面 不等待浏览器退出 释放进程句柄不会关闭浏览器
+            using var browser = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception exception)
+        {
+            // 浏览器不可用时仍保持后端运行 可按日志中的地址手动访问
+            Log.Warning(exception, "Swagger 浏览器打开失败 请手动访问 {SwaggerUrl}", url);
+        }
+    }
+    /// <summary>
+    /// 输出最小健康状态 就绪失败由健康检查中间件设置为五零三
+    /// </summary>
+    /// <param name="context">请求上下文</param>
+    /// <param name="report">健康检查结果</param>
+    /// <returns>响应写入任务</returns>
+    private static Task WriteHealthResponseAsync(HttpContext context, Microsoft.Extensions.Diagnostics.HealthChecks.HealthReport report)
+        => context.Response.WriteAsJsonAsync(ApiResponse<object>.Create(context, new { status = report.Status.ToString() },
+            context.Response.StatusCode, context.Response.StatusCode == 200 ? "健康" : "暂不可用"), context.RequestAborted);
     #endregion
 }

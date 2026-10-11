@@ -1,8 +1,10 @@
+// 基础设施 服务注册 数据库连接与请求管道
 using System.Diagnostics;
 using System.Security.Claims;
 using API.Entities;
 using Microsoft.AspNetCore.Mvc.Controllers;
-using SqlSugar;
+using API.Services;
+using API.Repositories;
 
 namespace API.Infrastructure;
 /// <summary>
@@ -23,12 +25,9 @@ public sealed class OperationLogMiddleware(RequestDelegate next, ILogger<Operati
     {
         var action = context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>();
         var method = context.Request.Method;
-        if (action is null || !(HttpMethods.IsPost(method) || HttpMethods.IsPut(method)
-            || HttpMethods.IsPatch(method) || HttpMethods.IsDelete(method)))
-        {
-            await next(context);
-            return;
-        }
+        if (action is null) { await next(context); return; }
+        var auditRequired = HttpMethods.IsPost(method) || HttpMethods.IsPut(method) || HttpMethods.IsPatch(method)
+            || HttpMethods.IsDelete(method) || action.ActionName == "Export";
 
         // 在业务请求执行前保存路由信息 避免异常处理改变当前终结点
         var startedAt = DateTime.UtcNow;
@@ -40,16 +39,22 @@ public sealed class OperationLogMiddleware(RequestDelegate next, ILogger<Operati
         {
             // 使用独立客户端 防止业务事务失败影响操作日志持久化
             using var scope = scopeFactory.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<ISqlSugarClient>();
+            var requestOrganization = context.RequestServices.GetRequiredService<OrganizationContext>();
+            if (requestOrganization.Id is not long org) return;
+            scope.ServiceProvider.GetRequiredService<OrganizationContext>().Establish(org, requestOrganization.IsAdministrator, requestOrganization.DatabaseName!);
+            await scope.ServiceProvider.GetRequiredService<DashboardRepository>().RecordAsync(org, context.Response.StatusCode >= 400);
+            if (!auditRequired) return;
+            var audit = scope.ServiceProvider.GetRequiredService<AuditService>();
             var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier)
-                ?? context.User.FindFirstValue("sub");
-            var userName = context.User.Identity?.Name ?? "anonymous";
-            await db.Insertable(new OperationLog
+                ?? context.User.FindFirstValue("sub") ?? context.Items["AuditUserId"]?.ToString();
+            var userName = context.User.Identity?.Name ?? context.Items["AuditUserName"]?.ToString() ?? "anonymous";
+            await audit.WriteAsync(new OperationLog
             {
+                OrganizationId = org,
                 CreatedAt = startedAt,
                 Module = action.ControllerName,
                 Action = action.ActionName,
-                UserId = userId is null ? null : userId[..Math.Min(userId.Length, 200)],
+                UserId = long.TryParse(userId, out var actorId) && actorId > 0 ? actorId : null,
                 UserName = userName[..Math.Min(userName.Length, 200)],
                 HttpMethod = method,
                 RequestPath = context.Request.Path.Value ?? string.Empty,
@@ -58,7 +63,7 @@ public sealed class OperationLogMiddleware(RequestDelegate next, ILogger<Operati
                 StatusCode = context.Response.StatusCode,
                 IsSuccess = context.Response.StatusCode is >= 200 and < 300,
                 ElapsedMilliseconds = watch.ElapsedMilliseconds
-            }).ExecuteCommandAsync();
+            });
         }
         catch (Exception exception)
         {

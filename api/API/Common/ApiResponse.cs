@@ -1,3 +1,4 @@
+// 公共契约 响应 分页 查询及序列化
 using System.Diagnostics;
 
 namespace API.Common;
@@ -9,7 +10,17 @@ namespace API.Common;
 /// <param name="Message">结果说明</param>
 /// <param name="Data">业务数据</param>
 /// <param name="TraceId">请求链路标识</param>
-public sealed record ApiResponse<T>(int Code, string Message, T? Data, string TraceId)
+public record BaseResponse<T>(int Code, string Message, T? Data, string TraceId);
+
+/// <summary>
+/// API 响应构造器 继承统一基础响应 并补齐当前请求链路
+/// </summary>
+/// <typeparam name="T">业务数据类型</typeparam>
+/// <param name="Code">HTTP 状态码</param>
+/// <param name="Message">结果说明</param>
+/// <param name="Data">业务数据</param>
+/// <param name="TraceId">请求链路标识</param>
+public sealed record ApiResponse<T>(int Code, string Message, T? Data, string TraceId) : BaseResponse<T>(Code, Message, Data, TraceId)
 {
     #region 响应创建
     /// <summary>

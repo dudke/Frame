@@ -1,0 +1,188 @@
+import { t } from '@/i18n'
+import { download, request, type TokenPair } from './client'
+
+/** 雪花标识始终用字符串，不在前端转成 Number。 */
+export type Id = string
+export type Row = Record<string, unknown> & { id: Id }
+export interface UserInfo extends Row {
+  userName: string
+  displayName: string
+  organizationId: Id | null
+}
+export interface MenuInfo extends Row {
+  name: string
+  code: string
+  parentId: Id | null
+  path: string
+  permissionCode: string
+  kind: 'directory' | 'menu' | 'button'
+  sort: number
+}
+export interface Profile {
+  user: UserInfo
+  roles: string[]
+  permissions: string[]
+  menus: MenuInfo[]
+  organizationId: Id
+  isAdministrator: boolean
+}
+export interface Page<T = Row> {
+  items: T[]
+  total: number
+  page: number
+  pageSize: number
+}
+export interface Query {
+  page: number
+  pageSize: number
+  filters?: FieldFilter[]
+}
+
+export interface RegistrationSettings {
+  enabled: boolean
+  timeoutSeconds: number
+  passwordMinLength: number
+  passwordMaxLength: number
+}
+export interface RegistrationInput {
+  organizationName: string
+  organizationCode: string
+  userName: string
+  displayName: string
+  password: string
+}
+export const authApi = {
+  registrationSettings: () =>
+    request<RegistrationSettings>('/auth/registration-settings', { public: true }),
+  register: (body: RegistrationInput, timeout: number) =>
+    request<Row>('/auth/register', { method: 'POST', body, public: true, timeout }),
+  organizations: (userName: string, password: string) =>
+    request<Row[]>('/auth/organizations', {
+      method: 'POST',
+      body: { userName, password },
+      public: true,
+    }),
+  settings: () => request<FrameworkSettings>('/auth/settings'),
+  login: (userName: string, password: string, organizationId: Id) =>
+    request<TokenPair>('/auth/login', {
+      method: 'POST',
+      body: { userName, password, organizationId },
+      public: true,
+    }),
+  profile: () => request<Profile>('/auth/me'),
+  logout: () => request('/auth/logout', { method: 'POST' }),
+  password: (currentPassword: string, password: string) =>
+    request('/auth/password', { method: 'PUT', body: { currentPassword, password } }),
+}
+
+export interface FieldDefinition {
+  key: string
+  label: string
+  type: 'text' | 'date' | 'number' | 'boolean'
+  searchable: boolean
+  importable: boolean
+  dorp?: string
+  choices?: { label: string; value: string }[]
+}
+export interface FieldFilter {
+  field: string
+  operator: string
+  values: string[]
+}
+export interface FrameworkSettings {
+  maxPageSize: number
+  maxImportRows: number
+  maxExportRows: number
+  maxUploadBytes: number
+  maxTreeNodes: number
+  maxFilterValues: number
+  maxFilterLength: number
+  importTimeoutSeconds: number
+  passwordMinLength: number
+  passwordMaxLength: number
+  dashboardDays: number
+}
+export interface ImportPreview {
+  columns: { column: string; label: string }[]
+  fields: FieldDefinition[]
+  maxRows: number
+}
+export interface ImportMapping {
+  sourceColumn: string
+  targetField: string
+}
+export interface DashboardData {
+  users: number
+  roles: number
+  organizations: number
+  requests: string
+  trend: { date: string; requests: string; failures: string }[]
+  loginTrend: { date: string; successes: number; failures: number }[]
+}
+export interface SystemSnapshot {
+  cpuPercent: number | null
+  diskName: string
+  diskTotalBytes: string | null
+  diskFreeBytes: string | null
+  processMemoryBytes: string
+  uptimeSeconds: string
+  startedAt: string
+  sampledAt: string
+  catalogAvailable: boolean
+  tenantAvailable: boolean
+  status: 'running' | 'degraded'
+}
+export const adminApi = {
+  system: () => request<SystemSnapshot>('/dashboard/system'),
+  fields: (resource: string) => request<FieldDefinition[]>(`/${resource}/fields`),
+  detailFields: (resource: string) => request<FieldDefinition[]>(`/${resource}/details/fields`),
+  detailPage(resource: string, id: Id, query: Query, signal?: AbortSignal) {
+    const search = new URLSearchParams({
+      page: String(query.page),
+      pageSize: String(query.pageSize),
+    })
+    if (query.filters?.length) search.set('filters', JSON.stringify(query.filters))
+    return request<Page>(`/${resource}/${id}/details?${search}`, { signal })
+  },
+  dashboard: () => request<DashboardData>('/dashboard'),
+  options: (resource: string, id: Id, kind: string) =>
+    request<Row[]>(`/${resource}/${id}/${kind}/options`),
+  preview(resource: string, file: File, timeout: number) {
+    const body = new FormData()
+    body.append('file', file)
+    return request<ImportPreview>(`/${resource}/import-preview`, { method: 'POST', body, timeout })
+  },
+  page(resource: string, query: Query, signal?: AbortSignal) {
+    const search = new URLSearchParams({
+      page: String(query.page),
+      pageSize: String(query.pageSize),
+    })
+    if (query.filters?.length) search.set('filters', JSON.stringify(query.filters))
+    return request<Page>(`/${resource}?${search}`, { signal })
+  },
+  get: (resource: string, id: Id) => request<Row>(`/${resource}/${id}`),
+  create: (resource: string, body: Record<string, unknown>) =>
+    request<Row>(`/${resource}`, { method: 'POST', body }),
+  update: (resource: string, id: Id, body: Record<string, unknown>) =>
+    request<Row>(`/${resource}/${id}`, { method: 'PUT', body }),
+  remove: (resource: string, id: Id) => request(`/${resource}/${id}`, { method: 'DELETE' }),
+  resetPassword: (id: Id, password: string) =>
+    request(`/users/${id}/password`, { method: 'PUT', body: { password } }),
+  relations: (resource: string, id: Id, kind: string) =>
+    request<Id[]>(`/${resource}/${id}/${kind}`),
+  assign: (resource: string, id: Id, kind: string, ids: Id[]) =>
+    request(`/${resource}/${id}/${kind}`, { method: 'PUT', body: { ids } }),
+  export: (resource: string, name: string, filters: FieldFilter[] = []) =>
+    download(
+      `/${resource}/export?${new URLSearchParams({ filters: JSON.stringify(filters) })}`,
+      `${name}.xlsx`,
+    ),
+  template: (resource: string, name: string) =>
+    download(`/${resource}/import-template`, t('{0}导入模板.xlsx', [name])),
+  import(resource: string, file: File, mapping: ImportMapping[], timeout: number) {
+    const body = new FormData()
+    body.append('file', file)
+    body.append('mapping', JSON.stringify(mapping))
+    return request<number>(`/${resource}/import`, { method: 'POST', body, timeout })
+  },
+}
