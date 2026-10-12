@@ -1,3 +1,4 @@
+// 通用接口请求封装及前后端数据类型。
 import { t } from '@/i18n'
 import { download, request, type TokenPair } from './client'
 
@@ -19,6 +20,7 @@ export interface MenuInfo extends Row {
   sort: number
 }
 export interface Profile {
+  managementResources?: string[]
   user: UserInfo
   roles: string[]
   permissions: string[]

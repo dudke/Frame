@@ -1,0 +1,14 @@
+{
+  "业务模块": "Module",
+  "操作账号": "Account",
+  "日志审计": "Logs and audit",
+  "查询登录结果、失败原因与客户端地址": "Search sign-in results, failure reasons and client addresses",
+  "状态码": "Status code",
+  "登录日志": "Sign-in logs",
+  "登录时间": "Sign-in time",
+  "登录结果": "Sign-in result",
+  "结果说明": "Result description",
+  "耗时": "Duration",
+  "请求路径": "Request path",
+  "追踪操作结果、接口耗时与请求链路": "Track operation results, API duration and request traces"
+}

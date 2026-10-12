@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "API": {
+      "commandName": "Project",
+      "launchBrowser": false
+    }
+  }
+}

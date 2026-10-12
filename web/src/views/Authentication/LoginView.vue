@@ -1,12 +1,13 @@
+<!-- 账号登录、组织选择与注册页面。 -->
 <script setup lang="ts">
 import { t } from '@/i18n'
-import LanguageSwitch from '@/components/LanguageSwitch.vue'
+import LanguageSwitch from '@/components/common/ui/LanguageSwitch.vue'
 
 import { reactive, ref, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { authApi, type Row, type RegistrationSettings } from '@/api/admin'
-import AppIcon from '@/components/AppIcon.vue'
+import AppIcon from '@/components/common/ui/AppIcon.vue'
 const auth = useAuthStore()
 const router = useRouter()
 const route = useRoute()

@@ -1,9 +1,11 @@
+// 前端应用初始化、组件及表格指令注册。
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import {
   ElAlert,
   ElAutoResizer,
   ElButton,
+  ElCascader,
   ElCheckbox,
   ElCheckboxGroup,
   ElConfigProvider,
@@ -24,17 +26,21 @@ import {
   ElPopover,
   ElSelect,
   ElSwitch,
+  ElTable,
+  ElTableColumn,
   ElTableV2,
+  ElTabs,
+  ElTabPane,
   ElTag,
   ElTreeV2,
   ElDatePicker,
 } from 'element-plus'
 import 'element-plus/dist/index.css'
 import './styles.css'
-import App from './App.vue'
+import App from '@/App.vue'
 import router from './router'
 import { useAuthStore } from './stores/auth'
-import { resizableTable } from './resizable-table'
+import { resizableTable } from '@/components/common/table'
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -46,6 +52,7 @@ for (const component of [
   ElAlert,
   ElAutoResizer,
   ElButton,
+  ElCascader,
   ElCheckbox,
   ElCheckboxGroup,
   ElConfigProvider,
@@ -65,7 +72,11 @@ for (const component of [
   ElPopover,
   ElSelect,
   ElSwitch,
+  ElTable,
+  ElTableColumn,
   ElTableV2,
+  ElTabs,
+  ElTabPane,
   ElTag,
   ElTreeV2,
   ElDatePicker,

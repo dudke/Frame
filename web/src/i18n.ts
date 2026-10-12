@@ -5,7 +5,7 @@ export type Language = 'zh-CN' | 'en-US'
 const stored = localStorage.getItem('frame.language')
 export const language = ref<Language>(stored === 'en-US' ? 'en-US' : 'zh-CN')
 const dictionaries = import.meta.glob<{ default: Record<string, string> }>(
-  './generated/*.locale.json',
+  ['./views/Generated/**/*.locale.json', './locales/*/en.json'],
   { eager: true },
 )
 const dictionary: Record<string, string> = {

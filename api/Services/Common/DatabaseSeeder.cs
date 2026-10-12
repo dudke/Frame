@@ -1,0 +1,106 @@
+// 公共基础复用 业务规则
+using API.Dtos;
+using API.Entities;
+using API.Repositories;
+using SqlSugar;
+namespace API.Services;
+/// <summary>
+/// 初始账号和菜单定义 不覆盖已有密码
+/// </summary>
+/// <param name="identity">账号目录</param>
+/// <param name="provisioning">组织初始化业务</param>
+/// <param name="configuration">初次启动配置</param>
+/// <param name="departmentMenus">新增部门菜单初始化</param>
+public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProvisioningService provisioning, IConfiguration configuration, DepartmentMenuService departmentMenus,
+    InfrastructurePermissionService infrastructurePermissions)
+{
+    /// <summary>
+    /// 为已有组织拆分平台管理与系统管理，保留页面主键、按钮及角色授权。
+    /// </summary>
+    /// <param name="db">已同步结构的组织库</param>
+    /// <param name="organizationId">所属组织</param>
+    /// <returns>菜单同步任务</returns>
+    public static async Task SynchronizeMenuGroupsAsync(SqlSugarClient db, long organizationId)
+    {
+        await db.Ado.BeginTranAsync();
+        try
+        {
+            await db.Ado.GetScalarAsync("SELECT pg_advisory_xact_lock(hashtext(@key))", new { key = "management:" + organizationId });
+            var menus = await db.Queryable<Menu>().Where(x => x.OrganizationId == organizationId).ToListAsync();
+            var system = menus.FirstOrDefault(x => !x.IsDeleted && x.Code == "system" && x.Kind == "directory");
+            // 兼容旧版曾把 system 目录直接重命名为平台管理的情况。
+            if (system?.Name == "平台管理")
+                await db.Updateable<Menu>().SetColumns(x => new Menu { Name = "系统管理", UpdatedAt = DateTime.UtcNow })
+                    .Where(x => x.Id == system.Id).ExecuteCommandAsync();
+            var platform = menus.FirstOrDefault(x => x.Code == "platform");
+            var pages = menus.Where(x => !x.IsDeleted && x.Kind == "menu" && (x.Code == "organizations" || x.Code == "code-generator")).ToArray();
+            if (platform is null && pages.Length > 0)
+            {
+                platform = new Menu { Code = "platform", Name = "平台管理", Kind = "directory", OrganizationId = organizationId, Sort = 0 };
+                await db.Insertable(platform).ExecuteCommandAsync();
+            }
+            // 不恢复用户已删除或修改用途的同名目录，也不覆盖自定义页面层级。
+            if (platform is { IsDeleted: false, Kind: "directory" })
+            {
+                var legacyGroups = menus.Where(x => !x.IsDeleted && x.Kind == "directory" && (x.Code == "system" || x.Code == "organization"))
+                    .Select(x => x.Id).ToHashSet();
+                foreach (var page in pages.Where(x => x.ParentId is null || legacyGroups.Contains(x.ParentId.Value)))
+                    await db.Updateable<Menu>().SetColumns(x => new Menu { ParentId = platform.Id, UpdatedAt = DateTime.UtcNow })
+                        .Where(x => x.Id == page.Id).ExecuteCommandAsync();
+            }
+            await db.Ado.CommitTranAsync();
+        }
+        catch { await db.Ado.RollbackTranAsync(); throw; }
+    }
+
+    /// <summary>
+    /// 第一次启动创建默认组织库和全局管理员
+    /// </summary>
+    /// <returns>初始化任务</returns>
+    public async Task SeedAsync()
+    {
+        if (!configuration.GetValue<bool>("Bootstrap:Enabled")) return;
+        var name = configuration["Bootstrap:AdminUserName"] ?? throw new InvalidOperationException("缺少初始账号");
+        if (!await identity.UserNameReservedAsync(name.ToUpperInvariant())) await provisioning.BootstrapAsync(name, configuration["Bootstrap:AdminPassword"] ?? throw new InvalidOperationException("缺少初始密码"));
+        var code = configuration["Bootstrap:DefaultOrganizationCode"] ?? "demo";
+        if (!await identity.OrganizationCodeReservedAsync(code))
+            await provisioning.CreateAsync(new OrganizationDto { Code = code, Name = configuration["Bootstrap:DefaultOrganizationName"] ?? "演示组织" });
+        await departmentMenus.SeedAsync();
+        await infrastructurePermissions.SeedAsync();
+    }
+    /// <summary>
+    /// 生成组织专属目录 菜单和按钮
+    /// </summary>
+    /// <param name="organizationId">组织标识</param>
+    /// <returns>菜单树平面集合</returns>
+    public static List<Menu> CreateMenus(long organizationId)
+    {
+        var result = new List<Menu>();
+        var groups = new Dictionary<string, Menu>();
+        foreach (var (code, name) in new[] { ("platform", "平台管理"), ("system", "系统管理"), ("organization", "组织管理"), ("logs", "日志审计") })
+        {
+            var directory = new Menu { Name = name, Code = code, Kind = "directory", OrganizationId = organizationId, Sort = groups.Count };
+            result.Add(directory);
+            groups[code] = directory;
+        }
+        foreach (var (code, name, group) in new[] { ("users", "用户维护", "system"), ("roles", "角色维护", "system"), ("menus", "菜单维护", "system"), ("code-generator", "代码生成器", "platform"),
+            ("organizations", "组织维护", "platform"), ("positions", "岗位维护", "organization"), ("departments", "部门维护", "organization"), ("organization-members", "组织成员维护", "organization"), ("sessions", "会话维护", "system"), ("login-logs", "登录日志", "logs"), ("operation-logs", "操作审计", "logs") })
+        {
+            var page = new Menu { Name = name, Code = code, Kind = "menu", ParentId = groups[group].Id, Path = "/system/" + code,
+                PermissionCode = code + ":read", OrganizationId = organizationId };
+            result.Add(page);
+            if (group == "logs") continue;
+            if (code == "code-generator") { result.Add(new Menu { Name = "生成代码", Code = code + ":create", PermissionCode = code + ":create", Kind = "button", ParentId = page.Id, OrganizationId = organizationId }); continue; }
+            var actions = new List<(string, string)> { ("create", "新增"), ("update", "修改"), ("delete", "删除"), ("import", "导入"), ("export", "导出") };
+            if (code == "organizations") actions.RemoveAll(x => x.Item1 == "import" || x.Item1 == "delete");
+            if (code == "sessions") actions = [("delete", "撤销会话")];
+            if (code == "organization-members") actions.RemoveAll(x => x.Item1 == "import");
+            if (code == "organization-members") actions.Add(("assign-roles", "分配角色"));
+            if (code == "users") actions.AddRange([("reset-password", "重置密码"), ("assign-roles", "分配角色")]);
+            if (code == "roles") actions.Add(("assign-menus", "分配菜单"));
+            foreach (var (action, label) in actions) result.Add(new Menu { Name = label, Code = code + ":" + action,
+                PermissionCode = code + ":" + action, Kind = "button", ParentId = page.Id, OrganizationId = organizationId });
+        }
+        return result;
+    }
+}

@@ -1,21 +1,41 @@
+<!-- 后台导航、菜单折叠、账号操作与页面布局。 -->
 <script setup lang="ts">
 import { t } from '@/i18n'
-import LanguageSwitch from '@/components/LanguageSwitch.vue'
-import MenuBreadcrumb from '@/components/MenuBreadcrumb.vue'
+import LanguageSwitch from '@/components/common/ui/LanguageSwitch.vue'
+import MenuBreadcrumb from '@/components/common/navigation/MenuBreadcrumb.vue'
 
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onMounted } from 'vue'
+import { request } from '@/api/client'
+import { organizationOptions, selectedOrganizationIds, establishGlobalScope, rowOrganizations } from '@/api/management-context'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { canOpen, navigation } from '@/navigation'
-import { moduleByResource } from '@/modules'
-import AppIcon from '@/components/AppIcon.vue'
-import PasswordDialog from '@/components/PasswordDialog.vue'
-import WidthHandle from '@/components/WidthHandle.vue'
+import { canOpen, navigation } from '@/modules/navigation'
+import { moduleByResource } from '@/modules/navigation'
+import AppIcon from '@/components/common/ui/AppIcon.vue'
+import PasswordDialog from '@/components/common/authorization/PasswordDialog.vue'
+import WidthHandle from '@/components/common/ui/WidthHandle.vue'
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 const sidebarOpen = ref(false)
+const organizationLoading = ref(true)
+const scopeVersion = ref(0)
+function changeOrganization() {
+  if (!selectedOrganizationIds.value.length && auth.profile) selectedOrganizationIds.value=[auth.profile.organizationId]
+  rowOrganizations.clear()
+  establishGlobalScope(String(route.meta.resource || 'dashboard'))
+  scopeVersion.value++
+}
+onMounted(async()=>{
+  try {
+    organizationOptions.value=await request('/auth/managed-organizations?resource=global')
+    selectedOrganizationIds.value=[organizationOptions.value.find(item=>item.id===auth.profile?.organizationId)?.id || organizationOptions.value[0]?.id || ''].filter(Boolean)
+    changeOrganization()
+  } catch(cause) {ElMessage.error(cause instanceof Error?cause.message:t('组织读取失败'))}
+  finally {organizationLoading.value=false}
+})
+watch(()=>route.meta.resource,()=>establishGlobalScope(String(route.meta.resource || 'dashboard')))
 const collapsed = ref(false)
 const sidebarWidth = ref(232)
 const expandedGroups = ref<string[]>([])
@@ -27,7 +47,17 @@ function toggleGroup(group: string) {
 const passwordVisible = ref(false)
 const refreshing = ref(false)
 const entries = computed(() => navigation(auth.profile))
-const groups = ['系统管理', '组织管理', '日志审计']
+const groups = computed(() => [
+  ...new Set([
+    '平台管理',
+    '系统管理',
+    '组织管理',
+    '日志审计',
+
+    ...entries.value.map((entry) => entry.group).filter(group=>group!=='配置与功能'),
+  ]),
+  '配置与功能',
+])
 watch(
   () => route.path,
   (path) => {
@@ -41,7 +71,7 @@ const userName = computed(() => auth.profile?.user.displayName || auth.profile?.
 watch(
   () => auth.profile,
   (profile) => {
-    const current = moduleByResource(String(route.params.resource))
+    const current = moduleByResource(String(route.meta.resource))
     if (profile && current && !canOpen(current, profile)) void router.replace('/403')
   },
 )
@@ -51,6 +81,9 @@ async function command(action: string) {
     refreshing.value = true
     try {
       await auth.loadProfile()
+      organizationOptions.value=await request('/auth/managed-organizations?resource=global')
+      selectedOrganizationIds.value=selectedOrganizationIds.value.filter(id=>organizationOptions.value.some(item=>item.id===id))
+      changeOrganization()
       await router.replace(route.fullPath)
       ElMessage.success(t('权限已更新'))
     } catch (cause) {
@@ -120,7 +153,13 @@ async function passwordSaved() {
             <AppIcon
               class="nav-group-icon"
               :name="
-                group === '系统管理' ? 'settings' : group === '组织管理' ? 'organizations' : 'logs'
+                ['平台管理', '系统管理'].includes(group)
+                  ? 'settings'
+                  : group === '组织管理'
+                    ? 'organizations'
+                    : group === '日志审计'
+                      ? 'logs'
+                      : 'menu'
               "
             />
             <span>{{ t(group) }}</span
@@ -130,9 +169,11 @@ async function passwordSaved() {
               :class="{ rotated: expandedGroups.includes(group) }"
             />
           </button>
+          <div class="nav-group-children" :class="{expanded:expandedGroups.includes(group)}" :inert="!expandedGroups.includes(group)">
+            <div class="nav-group-links">
           <RouterLink
             v-for="entry in entries.filter(
-              (item) => item.group === group && expandedGroups.includes(group),
+              (item) => item.group === group,
             )"
             :key="entry.resource"
             :to="entry.path"
@@ -144,6 +185,8 @@ async function passwordSaved() {
               t(entry.label)
             }}</span></RouterLink
           >
+            </div>
+          </div>
         </div>
       </nav>
       <div class="sidebar-footer">
@@ -168,6 +211,11 @@ async function passwordSaved() {
           ><MenuBreadcrumb />
         </div>
         <div class="topbar-right">
+          <el-select v-model="selectedOrganizationIds" multiple collapse-tags collapse-tags-tooltip
+            :loading="organizationLoading" :disabled="organizationLoading" :placeholder="t('选择组织')"
+            :aria-label="t('组织')" class="global-organization-select" @change="changeOrganization">
+            <el-option v-for="organization in organizationOptions" :key="organization.id" :label="organization.name" :value="organization.id"/>
+          </el-select>
           <LanguageSwitch />
           <el-dropdown @command="command" trigger="click"
             ><button class="profile-trigger">
@@ -190,7 +238,7 @@ async function passwordSaved() {
         </div>
       </header>
       <main class="workspace-main">
-        <RouterView :key="String(route.params.resource || route.name)" />
+        <RouterView v-if="!organizationLoading" :key="String(route.meta.resource || route.name)+':'+scopeVersion" />
       </main>
       <footer class="workspace-footer">{{ t('Frame · 简洁、有序、可追溯') }}</footer>
     </div>

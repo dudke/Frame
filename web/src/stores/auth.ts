@@ -1,8 +1,10 @@
+// 登录资料、组织上下文及权限状态管理。
 import { t } from '@/i18n'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { authApi, type Profile, type FrameworkSettings } from '@/api/admin'
 import { hasSession, setSession } from '@/api/client'
+import { managementContext, selectedOrganizationIds, organizationOptions, rowOrganizations } from '@/api/management-context'
 
 export const useAuthStore = defineStore('auth', () => {
   const profile = ref<Profile | null>(null)
@@ -12,7 +14,7 @@ export const useAuthStore = defineStore('auth', () => {
   let initializing: Promise<void> | null = null
   let version = 0
   const can = (permission: string) =>
-    !!profile.value?.isAdministrator || permissionSet.value.has(permission)
+    !!profile.value?.isAdministrator || (managementContext.value ? managementContext.value.permissions.includes(permission) : permissionSet.value.has(permission))
 
   async function loadProfile() {
     const current = version
@@ -43,6 +45,10 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
   function clear() {
+    managementContext.value=null
+    selectedOrganizationIds.value=[]
+    organizationOptions.value=[]
+    rowOrganizations.clear()
     version++
     setSession(null)
     profile.value = null

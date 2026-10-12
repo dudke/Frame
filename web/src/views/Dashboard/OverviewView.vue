@@ -1,3 +1,4 @@
+<!-- 工作台统计、趋势及服务器监控页面。 -->
 <script setup lang="ts">
 import { language, t } from '@/i18n'
 
@@ -10,8 +11,10 @@ import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/compon
 import { CanvasRenderer } from 'echarts/renderers'
 import { adminApi, type DashboardData } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
-import AppIcon from '@/components/AppIcon.vue'
-import SystemMonitor from '@/components/SystemMonitor.vue'
+import AppIcon from '@/components/common/ui/AppIcon.vue'
+import SystemMonitor from '@/components/Dashboard/SystemMonitor.vue'
+import InfrastructureOverview from '@/components/Dashboard/InfrastructureOverview.vue'
+const infrastructure = ref<InstanceType<typeof InfrastructureOverview>>()
 use([BarChart, LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 const auth = useAuthStore()
 const data = ref<DashboardData | null>(null),
@@ -24,6 +27,7 @@ let chart: ECharts | undefined,
   observer: ResizeObserver | undefined,
   disposed = false
 async function load() {
+  void infrastructure.value?.refresh()
   if (loading.value) return
   loading.value = true
   error.value = ''
@@ -124,14 +128,16 @@ onBeforeUnmount(() => {
     <div class="dashboard-welcome">
       <div>
         <h2>{{ t('你好，') }}{{ t(auth.profile?.user.displayName) }}</h2>
-        <p>{{ t('当前登录组织运行概况') }}</p>
       </div>
       <el-button type="info" @click="load"
         ><AppIcon name="refresh" :size="16" />{{ t('刷新统计') }}</el-button
       >
     </div>
     <el-alert v-if="error" :title="t(error)" type="error" :closable="false" />
-    <div class="metric-grid">
+    <div class="dashboard-summary">
+    <section class="summary-card content-card">
+      <div class="chart-heading"><strong>{{ t('所选组织运行概况') }}</strong></div>
+    <div class="summary-metrics">
       <div
         v-for="item in [
           {
@@ -144,16 +150,19 @@ onBeforeUnmount(() => {
           { label: t('组织'), value: data?.organizations, icon: 'organizations' },
         ]"
         :key="item.label"
-        class="metric-card content-card"
+        class="summary-metric"
       >
-        <div class="metric-icon"><AppIcon :name="item.icon" :size="24" /></div>
+        <div class="summary-icon"><AppIcon :name="item.icon" :size="18" /></div>
         <div>
           <span>{{ t(item.label) }}</span
           ><strong>{{ t(item.value == null ? '—' : Number(item.value).toLocaleString()) }}</strong>
         </div>
       </div>
     </div>
+    </section>
     <SystemMonitor />
+    </div>
+    <InfrastructureOverview ref="infrastructure" />
     <div class="dashboard-charts">
       <div class="content-card dashboard-chart">
         <div class="chart-heading">
@@ -172,3 +181,15 @@ onBeforeUnmount(() => {
     </div>
   </section>
 </template>
+
+<style scoped>
+.dashboard-summary { display: grid; grid-template-columns: minmax(260px, .8fr) minmax(0, 1.6fr); gap: 16px; margin-bottom: 16px; align-items: stretch; }
+.summary-card { padding: 16px 18px; min-width: 0; }
+.summary-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin-top: 18px; }
+.summary-metric { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.summary-icon { color: #637de3; display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-left: 3px solid #a5b6f5; }
+.summary-metric span { display: block; color: #7c8a9c; font-size: 12px; overflow-wrap: anywhere; }
+.summary-metric strong { display: block; font-size: 24px; line-height: 1.3; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .dashboard-summary { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .summary-metrics { gap: 14px 10px; } }
+</style>

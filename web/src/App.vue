@@ -1,3 +1,4 @@
+<!-- 应用根组件、语言及全局界面配置。 -->
 <script setup lang="ts">
 import { computed } from 'vue'
 import { language } from '@/i18n'

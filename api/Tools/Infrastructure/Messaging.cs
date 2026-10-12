@@ -1,0 +1,115 @@
+using API.Services;
+using API.Tools.Common;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.SignalR;
+using System.Net.Http.Headers;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+namespace API.Infrastructure;
+
+/// <summary>
+/// 邮件发送契约 业务调用方不依赖具体 SMTP 实现
+/// </summary>
+public interface IEmailSender
+{
+    /// <summary>
+    /// 向收件人发送邮件正文 支持 HTML 格式和调用方取消
+    /// </summary>
+    /// <param name="to">收件人地址</param>
+    /// <param name="subject">邮件主题</param>
+    /// <param name="body">邮件正文</param>
+    /// <param name="html">是否发送 HTML 正文</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>异步操作完成任务</returns>
+    Task SendAsync(string to, string subject, string body, bool html = false, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// 命名 Webhook 目标与签名密钥 目标地址由服务端配置
+/// </summary>
+public sealed class WebhookEndpoint
+{
+    /// <summary>
+    /// 服务端配置的回调地址
+    /// </summary>
+    public string Url { get; set; } = "";
+    /// <summary>
+    /// 用于生成请求签名的共享密钥
+    /// </summary>
+    public string Secret { get; set; } = "";
+}
+/// <summary>
+/// 只允许调用服务端命名目标的 Webhook 发送契约
+/// </summary>
+public interface IWebhookSender
+{
+    /// <summary>
+    /// 向服务端命名的 Webhook 目标发送 JSON 载荷并签名 支持取消
+    /// </summary>
+    /// <param name="endpoint">服务端配置的 Webhook 目标名称</param>
+    /// <param name="payload">待发送的 JSON 载荷</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>异步操作完成任务</returns>
+    Task SendAsync<T>(string endpoint, T payload, CancellationToken cancellationToken = default);
+}
+
+/// <summary>
+/// 仅访问服务端预先配置的地址 HMAC SHA256 签名 禁用自动重定向
+/// </summary>
+/// <param name="clients">HTTP 客户端工厂</param>
+/// <param name="configuration">应用配置</param>
+public sealed class HttpWebhookSender(IHttpClientFactory clients, IConfiguration configuration) : IWebhookSender
+{
+    /// <summary>
+    /// 向服务端命名的 Webhook 目标发送 JSON 载荷并签名 支持取消
+    /// </summary>
+    /// <param name="endpoint">服务端配置的 Webhook 目标名称</param>
+    /// <param name="payload">待发送的 JSON 载荷</param>
+    /// <param name="cancellationToken">取消令牌</param>
+    /// <returns>异步操作完成任务</returns>
+    public async Task SendAsync<T>(string endpoint, T payload, CancellationToken cancellationToken = default)
+    {
+        var endpoints = configuration.GetSection("Infrastructure:Webhooks:Endpoints").Get<Dictionary<string, WebhookEndpoint>>() ?? [];
+        if (!endpoints.TryGetValue(endpoint, out var target)) throw new BusinessException("Webhook 目标未配置", 503);
+        var body = JsonSerializer.SerializeToUtf8Bytes(payload);
+        if (body.Length > 100000) throw new BusinessException("Webhook 正文过大");
+        var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var signed = Encoding.UTF8.GetBytes(timestamp + ".").Concat(body).ToArray();
+        var signature = Convert.ToHexString(HMACSHA256.HashData(Encoding.UTF8.GetBytes(target.Secret), signed)).ToLowerInvariant();
+        using var request = new HttpRequestMessage(HttpMethod.Post, target.Url) { Content = new ByteArrayContent(body) };
+        request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        request.Headers.Add("X-Webhook-Timestamp", timestamp);
+        request.Headers.Add("X-Webhook-Signature", "sha256=" + signature);
+        using var response = await clients.CreateClient("webhook").SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+}
+
+/// <summary>
+/// 只允许服务器把连接加入本人所在组织分组 不开放客户端任意订阅方法
+/// </summary>
+[Authorize]
+public sealed class NotificationHub : Hub
+{
+    /// <summary>
+    /// 构造组织与接收用户隔离的 SignalR 分组名
+    /// </summary>
+    /// <param name="organizationId">所属组织标识</param>
+    /// <param name="userId">接收用户标识</param>
+    /// <returns>处理后的字符串</returns>
+    public static string Group(long organizationId, long userId) => $"org:{organizationId}:user:{userId}";
+    /// <summary>
+    /// 根据认证用户与登录组织加入专属通知分组
+    /// </summary>
+    /// <returns>异步操作完成任务</returns>
+    public override async Task OnConnectedAsync()
+    {
+        var organization = Context.GetHttpContext()!.RequestServices.GetRequiredService<OrganizationContext>();
+        if (!long.TryParse(Context.User?.FindFirstValue(ClaimTypes.NameIdentifier), out var user)) throw new HubException("无效身份");
+        await Groups.AddToGroupAsync(Context.ConnectionId, Group(organization.RequiredId, user));
+        await base.OnConnectedAsync();
+    }
+}

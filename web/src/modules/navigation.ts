@@ -1,0 +1,150 @@
+// 页面导航目录 模块发现 菜单分组及访问权限 不包含业务字段配置
+// 导航元数据与业务字段配置分离 业务配置由各页面维护
+import type { Module } from '@/components/common/resource/resource'
+export type NavigationModule = Pick<
+  Module,
+  'resource' | 'title' | 'group' | 'readonly' | 'generated' | 'adminOnly'
+>
+const builtin: NavigationModule[] = [
+  { resource: 'audit-logs', title: '审计日志', group: '日志审计', readonly: true },
+  { resource: 'exception-logs', title: '异常日志', group: '日志审计', readonly: true },
+  { resource: 'mail', title: '邮件维护', group: '配置与功能' },
+  { resource: 'redis', title: 'Redis维护', group: '配置与功能' },
+  { resource: 'scheduled-jobs', title: '定时任务维护', group: '配置与功能' },
+  { resource: 'job-logs', title: '任务运行日志', group: '日志审计', readonly: true },
+  {
+    resource: 'users',
+    title: '用户维护',
+    group: '系统管理',
+  },
+  {
+    resource: 'roles',
+    title: '角色维护',
+    group: '系统管理',
+  },
+  {
+    resource: 'menus',
+    title: '菜单维护',
+    group: '系统管理',
+  },
+  {
+    resource: 'organizations',
+    title: '组织维护',
+    group: '平台管理',
+    adminOnly: true,
+  },
+  {
+    resource: 'positions',
+    title: '岗位维护',
+    group: '组织管理',
+  },
+  { resource: 'departments', title: '部门维护', group: '组织管理' },
+  { resource: 'organization-members', title: '组织成员维护', group: '组织管理' },
+  { resource: 'sessions', title: '登录记录维护', group: '系统管理', readonly: true },
+  {
+    resource: 'login-logs',
+    title: '登录日志',
+    group: '日志审计',
+    readonly: true,
+  },
+  {
+    resource: 'operation-logs',
+    title: '操作审计',
+    group: '日志审计',
+    readonly: true,
+  },
+  {
+    resource: 'code-generator',
+    title: '代码生成器',
+    group: '平台管理',
+    adminOnly: true,
+  },
+]
+export const generatedRoutes = Object.values(
+  import.meta.glob<{ default: { resource: string; title: string; group: string; page: string } }>(
+    '../views/Generated/**/*.route.json',
+    { eager: true },
+  ),
+).map((item) => item.default)
+export const modules: NavigationModule[] = [
+  ...builtin,
+  ...generatedRoutes.map((item) => ({
+    ...item,
+    generated: true,
+  })),
+]
+export const moduleByResource = (resource: string) =>
+  modules.find((item) => item.resource === resource)
+
+import type { Profile } from '@/api/admin'
+
+/** 业务页必须同时具备接口查询权限和菜单授权 日志使用独立查询权限 */
+export function canOpen(module: NavigationModule, profile: Profile | null) {
+  if (module.adminOnly || module.resource === 'code-generator') return !!profile?.isAdministrator
+  if (profile?.isAdministrator) return true
+  if (profile?.managementResources?.includes(module.resource)) return true
+  if (module.resource === 'redis' && profile?.permissions.includes('redis:test')) return true
+  if (!profile?.permissions.includes(`${module.resource}:read`)) return false
+  return (
+    module.readonly ||
+    profile.menus.some(
+      (menu) =>
+        menu.kind !== 'button' &&
+        (menu.code === module.resource || menu.path === `/system/${module.resource}`),
+    )
+  )
+}
+
+export function navigation(profile: Profile | null) {
+  return (
+    modules
+      .filter((module) => canOpen(module, profile))
+      // 生成模块的入口取决于当前组织菜单 关闭生成菜单时不自动添加侧栏入口
+      .filter(
+        (module) =>
+          !module.generated ||
+          profile?.menus.some(
+            (menu) =>
+              menu.kind !== 'button' &&
+              (menu.code === module.resource || menu.path === `/system/${module.resource}`),
+          ),
+      )
+      .map((module) => {
+        const menu = profile?.menus.find(
+          (item) => item.code === module.resource || item.path === `/system/${module.resource}`,
+        )
+        let parent = menu
+        const trail = menu ? [{ id: menu.id, label: (menu.name || module.title).replace(/管理$/, '维护') }] : []
+        const visited = new Set<string>()
+        while (parent?.parentId && !visited.has(parent.id)) {
+          visited.add(parent.id)
+          const ancestor = profile?.menus.find((item) => item.id === parent!.parentId)
+          if (!ancestor) break
+          if (visited.has(ancestor.id)) break
+          trail.unshift({ id: ancestor.id, label: ancestor.name })
+          parent = ancestor
+        }
+        const group = module.group
+        if (trail.length) trail[trail.length - 1]!.label = module.generated ? (menu?.name || module.title).replace(/管理$/, '维护') : module.title
+        if (!module.generated) {
+          if (trail.length > 1) trail[0] = { id: 'group:' + group, label: group }
+          else if (trail.length) trail.unshift({ id: 'group:' + group, label: group })
+        }
+        return {
+          ...module,
+          trail: trail.length
+            ? trail
+            : [
+                { id: 'group:' + group, label: group },
+                { id: 'page:' + module.resource, label: module.title },
+              ],
+          group,
+          label: module.generated ? (menu?.name || module.title).replace(/管理$/, '维护') : module.title,
+          order: menu?.sort || 0,
+          path: `/system/${module.resource}`,
+        }
+      })
+      .sort((a, b) => (a.resource === 'job-logs' ? Number.MAX_SAFE_INTEGER : a.order)
+        - (b.resource === 'job-logs' ? Number.MAX_SAFE_INTEGER : b.order))
+  )
+}

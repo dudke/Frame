@@ -84,9 +84,16 @@ Desktop.ini
 
 # 运行日志目录
 logs/
+!api/Controllers/Logs/
+!api/Services/Logs/
+!web/src/views/Logs/
+!web/src/locales/Logs/
 
 # 本地开发凭据
 .secrets/
 
 # 本地数据库备份
 .backups/
+
+# 本地私有文件存储
+api/storage/
