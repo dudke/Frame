@@ -1,0 +1,178 @@
+{
+  "api.message.0026": {
+    "zh-CN": "不能授予超出自身的数据范围",
+    "en-US": "You cannot grant a data scope beyond your own"
+  },
+  "api.message.0036": {
+    "zh-CN": "仅本人数据范围不能创建其他账号或调整所属部门",
+    "en-US": "An own-records-only data scope cannot create other accounts or change their departments"
+  },
+  "api.message.0041": {
+    "zh-CN": "会话不存在或无权访问",
+    "en-US": "Session does not exist or access is denied"
+  },
+  "api.message.0051": {
+    "zh-CN": "刷新令牌失效或已使用 请重新登录",
+    "en-US": "Refresh token has expired or has already been used; sign in again"
+  },
+  "api.message.0052": {
+    "zh-CN": "刷新令牌无效",
+    "en-US": "Invalid refresh token"
+  },
+  "api.message.0094": {
+    "zh-CN": "当前部门不可用",
+    "en-US": "Current department is unavailable"
+  },
+  "api.message.0130": {
+    "zh-CN": "没有目标组织的会话管理资格",
+    "en-US": "Session management permission for the target organization is required"
+  },
+  "api.message.0133": {
+    "zh-CN": "没有该操作的权限",
+    "en-US": "Permission for this operation is required"
+  },
+  "api.message.0144": {
+    "zh-CN": "目标部门超出自身数据范围",
+    "en-US": "Target department is outside your data scope"
+  },
+  "api.message.0188": {
+    "zh-CN": "请先分配有效部门",
+    "en-US": "Assign a valid department first"
+  },
+  "api.message.0192": {
+    "zh-CN": "请填写原密码",
+    "en-US": "Enter the current password"
+  },
+  "api.message.0196": {
+    "zh-CN": "请选择有效的所属组织",
+    "en-US": "Select a valid organization you belong to"
+  },
+  "api.message.0200": {
+    "zh-CN": "账号不可用",
+    "en-US": "Account is unavailable"
+  },
+  "api.message.0202": {
+    "zh-CN": "账号或组织不可用",
+    "en-US": "Account or organization is unavailable"
+  },
+  "api.message.0213": {
+    "zh-CN": "部门树超出配置上限",
+    "en-US": "Department tree exceeds the configured limit"
+  },
+  "auth.invalidCredentials": {
+    "zh-CN": "账号或密码错误",
+    "en-US": "Invalid account or password"
+  },
+  "auth.locked": {
+    "zh-CN": "账号暂时锁定 请稍后重试",
+    "en-US": "Account is temporarily locked; try again later"
+  },
+  "auth.passwordLength": {
+    "zh-CN": "密码长度必须为 {0} 至 {1} 字符",
+    "en-US": "Password must contain {0} to {1} characters"
+  },
+  "auth.identityInvalid": {
+    "zh-CN": "账号或密码不符合要求",
+    "en-US": "Account or password does not meet requirements"
+  },
+  "identity.PasswordTooShort": {
+    "zh-CN": "密码太短 请按密码长度要求填写",
+    "en-US": "Password is too short; follow the configured length requirements"
+  },
+  "identity.PasswordRequiresNonAlphanumeric": {
+    "zh-CN": "密码必须包含特殊字符",
+    "en-US": "Password must contain a special character"
+  },
+  "identity.PasswordRequiresDigit": {
+    "zh-CN": "密码必须包含数字",
+    "en-US": "Password must contain a digit"
+  },
+  "identity.PasswordRequiresLower": {
+    "zh-CN": "密码必须包含小写字母",
+    "en-US": "Password must contain a lowercase letter"
+  },
+  "identity.PasswordRequiresUpper": {
+    "zh-CN": "密码必须包含大写字母",
+    "en-US": "Password must contain an uppercase letter"
+  },
+  "identity.PasswordRequiresUniqueChars": {
+    "zh-CN": "密码中不同字符的数量不足",
+    "en-US": "Password contains too few distinct characters"
+  },
+  "identity.DuplicateUserName": {
+    "zh-CN": "登录账号已被使用",
+    "en-US": "Login account is already in use"
+  },
+  "identity.InvalidUserName": {
+    "zh-CN": "登录账号包含不允许的字符",
+    "en-US": "Login account contains unsupported characters"
+  },
+  "identity.InvalidEmail": {
+    "zh-CN": "电子邮箱格式无效",
+    "en-US": "Invalid email address format"
+  },
+  "identity.DuplicateEmail": {
+    "zh-CN": "电子邮箱已被使用",
+    "en-US": "Email address is already in use"
+  },
+  "identity.PasswordMismatch": {
+    "zh-CN": "原密码不正确",
+    "en-US": "Current password is incorrect"
+  },
+  "identity.InvalidToken": {
+    "zh-CN": "验证令牌无效",
+    "en-US": "Invalid verification token"
+  },
+  "identity.ConcurrencyFailure": {
+    "zh-CN": "数据已被修改 请刷新后重试",
+    "en-US": "Record has changed; refresh and try again"
+  },
+  "identity.DefaultError": {
+    "zh-CN": "账号操作失败 请稍后重试",
+    "en-US": "Account operation failed; try again later"
+  },
+  "identity.UserAlreadyHasPassword": {
+    "zh-CN": "账号已设置密码",
+    "en-US": "Account already has a password"
+  },
+  "identity.UserLockoutNotEnabled": {
+    "zh-CN": "账号未启用锁定功能",
+    "en-US": "Account lockout is not enabled"
+  },
+  "identity.UserAlreadyInRole": {
+    "zh-CN": "账号已拥有该角色",
+    "en-US": "Account already has this role"
+  },
+  "identity.UserNotInRole": {
+    "zh-CN": "账号未拥有该角色",
+    "en-US": "Account does not have this role"
+  },
+  "identity.InvalidRoleName": {
+    "zh-CN": "角色名称无效",
+    "en-US": "Invalid role name"
+  },
+  "identity.DuplicateRoleName": {
+    "zh-CN": "角色名称已被使用",
+    "en-US": "Role name is already in use"
+  },
+  "identity.LoginAlreadyAssociated": {
+    "zh-CN": "外部登录已关联其他账号",
+    "en-US": "External login is already associated with another account"
+  },
+  "identity.RecoveryCodeRedemptionFailed": {
+    "zh-CN": "恢复代码无效",
+    "en-US": "Invalid recovery code"
+  },
+  "security.invalidPolicy": {
+    "zh-CN": "账号安全策略无效 请检查密码长度和锁定范围",
+    "en-US": "Invalid account security policy; check password lengths and lockout ranges"
+  },
+  "security.platformOnly": {
+    "zh-CN": "仅平台管理员可以维护共享账号策略",
+    "en-US": "Only platform administrators can maintain shared account policies"
+  },
+  "session.revokeFailed": {
+    "zh-CN": "会话退出失败 请刷新后重试",
+    "en-US": "Unable to terminate the session; refresh and try again"
+  }
+}

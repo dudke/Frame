@@ -73,7 +73,7 @@ public sealed class HttpWebhookSender(IHttpClientFactory clients, IConfiguration
     public async Task SendAsync<T>(string endpoint, T payload, CancellationToken cancellationToken = default)
     {
         var endpoints = configuration.GetSection("Infrastructure:Webhooks:Endpoints").Get<Dictionary<string, WebhookEndpoint>>() ?? [];
-        if (!endpoints.TryGetValue(endpoint, out var target)) throw new BusinessException("Webhook 目标未配置", 503);
+        if (!endpoints.TryGetValue(endpoint, out var target)) throw new BusinessException("Webhook 目标未配置", HttpStatusCode.ServiceUnavailable);
         var body = JsonSerializer.SerializeToUtf8Bytes(payload);
         if (body.Length > 100000) throw new BusinessException("Webhook 正文过大");
         var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -102,6 +102,12 @@ public sealed class NotificationHub : Hub
     /// <returns>处理后的字符串</returns>
     public static string Group(long organizationId, long userId) => $"org:{organizationId}:user:{userId}";
     /// <summary>
+    /// 构造不可复用的登录会话推送分组
+    /// </summary>
+    /// <param name="sessionId">登录会话</param>
+    /// <returns>推送分组</returns>
+    public static string SessionGroup(long sessionId) => "session:" + sessionId;
+    /// <summary>
     /// 根据认证用户与登录组织加入专属通知分组
     /// </summary>
     /// <returns>异步操作完成任务</returns>
@@ -110,6 +116,8 @@ public sealed class NotificationHub : Hub
         var organization = Context.GetHttpContext()!.RequestServices.GetRequiredService<OrganizationContext>();
         if (!long.TryParse(Context.User?.FindFirstValue(ClaimTypes.NameIdentifier), out var user)) throw new HubException("无效身份");
         await Groups.AddToGroupAsync(Context.ConnectionId, Group(organization.RequiredId, user));
+        if (!long.TryParse(Context.User?.FindFirstValue("sid"), out var sessionId)) throw new HubException("无效会话");
+        await Groups.AddToGroupAsync(Context.ConnectionId, SessionGroup(sessionId));
         await base.OnConnectedAsync();
     }
 }

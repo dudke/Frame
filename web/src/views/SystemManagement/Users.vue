@@ -17,6 +17,8 @@ const module = {
   fields: [
     { key: 'userName', label: '登录账号', required: true, immutable: true, maxLength: 100 },
     { key: 'displayName', label: '显示名称', required: true, maxLength: 100 },
+    { key: 'allowMultipleSessions', label: '允许多处登录', type: 'switch', default: false,
+      hint: '默认关闭，再次登录会让该账号其他位置退出；关闭此项会撤销已有会话，需要重新登录' },
     {
       key: 'password',
       label: '初始密码',
@@ -40,6 +42,7 @@ const module = {
   columns: [
     { key: 'displayName', label: '用户' },
     { key: 'userName', label: '登录账号' },
+    { key: 'allowMultipleSessions', label: '允许多处登录', format: 'status' },
     ...commonColumns,
   ],
 } satisfies Module

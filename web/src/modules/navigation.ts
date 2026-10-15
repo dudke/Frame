@@ -6,6 +6,9 @@ export type NavigationModule = Pick<
   'resource' | 'title' | 'group' | 'readonly' | 'generated' | 'adminOnly'
 >
 const builtin: NavigationModule[] = [
+  { resource: 'system-config', title: '系统配置', group: '配置与功能' },
+  { resource: 'language-resources', title: '语言资源维护', group: '配置与功能' },
+  { resource: 'dictionary', title: '业务字典', group: '配置与功能' },
   { resource: 'audit-logs', title: '审计日志', group: '日志审计', readonly: true },
   { resource: 'exception-logs', title: '异常日志', group: '日志审计', readonly: true },
   { resource: 'mail', title: '邮件维护', group: '配置与功能' },
@@ -40,7 +43,7 @@ const builtin: NavigationModule[] = [
   },
   { resource: 'departments', title: '部门维护', group: '组织管理' },
   { resource: 'organization-members', title: '组织成员维护', group: '组织管理' },
-  { resource: 'sessions', title: '登录记录维护', group: '系统管理', readonly: true },
+  { resource: 'sessions', title: '登录会话管理', group: '系统管理', readonly: true },
   {
     resource: 'login-logs',
     title: '登录日志',
@@ -113,8 +116,9 @@ export function navigation(profile: Profile | null) {
         const menu = profile?.menus.find(
           (item) => item.code === module.resource || item.path === `/system/${module.resource}`,
         )
+        const label = menu?.name || module.title
         let parent = menu
-        const trail = menu ? [{ id: menu.id, label: (menu.name || module.title).replace(/管理$/, '维护') }] : []
+        const trail = menu ? [{ id: menu.id, label }] : []
         const visited = new Set<string>()
         while (parent?.parentId && !visited.has(parent.id)) {
           visited.add(parent.id)
@@ -125,7 +129,7 @@ export function navigation(profile: Profile | null) {
           parent = ancestor
         }
         const group = module.group
-        if (trail.length) trail[trail.length - 1]!.label = module.generated ? (menu?.name || module.title).replace(/管理$/, '维护') : module.title
+        if (trail.length) trail[trail.length - 1]!.label = label
         if (!module.generated) {
           if (trail.length > 1) trail[0] = { id: 'group:' + group, label: group }
           else if (trail.length) trail.unshift({ id: 'group:' + group, label: group })
@@ -139,7 +143,7 @@ export function navigation(profile: Profile | null) {
                 { id: 'page:' + module.resource, label: module.title },
               ],
           group,
-          label: module.generated ? (menu?.name || module.title).replace(/管理$/, '维护') : module.title,
+          label,
           order: menu?.sort || 0,
           path: `/system/${module.resource}`,
         }

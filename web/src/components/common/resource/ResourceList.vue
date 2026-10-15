@@ -169,7 +169,7 @@ const {
     />
     <el-dialog draggable
       v-model="detailVisible"
-      :title="t(t('{0}详情', [module.title.replace(/(?:管理|维护)$/, '')]))"
+      :title="t(t('{0}详情', [t(module.title.replace(/(?:管理|维护)$/, ''))]))"
       :width="module.detail ? 'min(1200px, 95vw)' : 'min(900px, 95vw)'"
       destroy-on-close
       ><el-descriptions :column="detailEntries.length > 4 ? 2 : 1" border class="entity-details"

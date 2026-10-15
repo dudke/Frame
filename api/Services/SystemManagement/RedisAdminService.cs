@@ -74,7 +74,7 @@ public sealed class RedisAdminService(IntegrationAdminRepository repository, IDa
     public async Task<ConnectionMultiplexer> ConnectAsync(CancellationToken token, RedisConnectionSetting? setting = null)
     {
         var row = setting ?? await repository.FirstAsync<RedisConnectionSetting>();
-        if (row is null || !row.Enabled) throw new BusinessException("请保存并启用当前组织的Redis配置", 409);
+        if (row is null || !row.Enabled) throw new BusinessException("请保存并启用当前组织的Redis配置", HttpStatusCode.Conflict);
         var options = new ConfigurationOptions { AbortOnConnectFail = true, ConnectTimeout = 5000, SyncTimeout = 5000,
             AsyncTimeout = 5000, ConnectRetry = 0, DefaultDatabase = row.Database, Ssl = row.Ssl, User = row.User,
             Password = row.ProtectedPassword.Length == 0 ? null : Protector.Unprotect(row.ProtectedPassword) };
@@ -96,7 +96,7 @@ public sealed class RedisAdminService(IntegrationAdminRepository repository, IDa
         var watch = Stopwatch.StartNew();
         try
         {
-            if (row is null || !row.Enabled) throw new BusinessException("请保存并启用当前组织的Redis配置", 409);
+            if (row is null || !row.Enabled) throw new BusinessException("请保存并启用当前组织的Redis配置", HttpStatusCode.Conflict);
             using var redis = await ConnectAsync(token, row);
             var latency = await redis.GetDatabase().PingAsync();
             record.IsSuccess = true;

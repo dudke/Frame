@@ -6,7 +6,7 @@
   "岗位维护": "Position maintenance",
   "部门维护": "Department maintenance",
   "组织成员维护": "Member maintenance",
-  "登录记录维护": "Sign-in records",
+  "登录会话管理": "Login session management",
   "邮件维护": "Email maintenance",
   "Redis维护": "Redis maintenance",
   "Redis连接测试": "Redis connection test",

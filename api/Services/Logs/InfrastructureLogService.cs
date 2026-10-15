@@ -28,11 +28,11 @@ public sealed class InfrastructureLogService(IRepository<BusinessAuditLog> audit
     /// </summary>
     /// <param name="id">记录主键</param>
     /// <returns>异步操作的业务结果 未命中时按契约返回空或默认值</returns>
-    public async Task<BusinessAuditLog> AuditAsync(long id) => await audits.GetAsync(id) ?? throw new BusinessException("审计日志不存在", 404);
+    public async Task<BusinessAuditLog> AuditAsync(long id) => await audits.GetAsync(id) ?? throw new BusinessException("审计日志不存在", HttpStatusCode.NotFound);
     /// <summary>
     /// 读取有权限的异常详情 不存在时返回业务错误
     /// </summary>
     /// <param name="id">记录主键</param>
     /// <returns>异步操作的业务结果 未命中时按契约返回空或默认值</returns>
-    public async Task<ExceptionLog> ExceptionAsync(long id) => await exceptions.GetAsync(id) ?? throw new BusinessException("异常日志不存在", 404);
+    public async Task<ExceptionLog> ExceptionAsync(long id) => await exceptions.GetAsync(id) ?? throw new BusinessException("异常日志不存在", HttpStatusCode.NotFound);
 }

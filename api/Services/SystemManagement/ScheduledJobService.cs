@@ -25,10 +25,10 @@ public sealed class ScheduledJobService(IConfiguration configuration, IServicePr
     /// <returns>异步操作完成任务</returns>
     public async Task TriggerAsync(string name, CancellationToken cancellationToken)
     {
-        if (!configuration.GetValue<bool>("Infrastructure:Scheduler:Enabled")) throw new BusinessException("定时任务未启用", 503);
+        if (!configuration.GetValue<bool>("Infrastructure:Scheduler:Enabled")) throw new BusinessException("定时任务未启用", HttpStatusCode.ServiceUnavailable);
         var scheduler = await services.GetRequiredService<ISchedulerFactory>().GetScheduler(cancellationToken);
         var key = new JobKey(name, "frame");
-        if (!await scheduler.CheckExists(key, cancellationToken)) throw new BusinessException("任务不存在", 404);
+        if (!await scheduler.CheckExists(key, cancellationToken)) throw new BusinessException("任务不存在", HttpStatusCode.NotFound);
         await scheduler.TriggerJob(key, cancellationToken);
     }
 }

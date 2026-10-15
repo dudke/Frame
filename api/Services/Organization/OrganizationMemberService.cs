@@ -30,7 +30,7 @@ public sealed class OrganizationMemberService(IRepository<OrganizationMember> re
     public async Task RequireManagementAsync()
     {
         if (!Current.IsAdministrator && await Current.MemberAsync() is not { IsOrganizationAdministrator: true })
-            throw new BusinessException("没有目标组织的管理资格", 403);
+            throw new BusinessException("没有目标组织的管理资格", HttpStatusCode.Forbidden);
     }
     /// <summary>
     /// 校验共享账号与目标组织引用

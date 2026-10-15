@@ -3,7 +3,7 @@
 import { t } from '@/i18n'
 import LanguageSwitch from '@/components/common/ui/LanguageSwitch.vue'
 
-import { reactive, ref, watch, onMounted } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { authApi, type Row, type RegistrationSettings } from '@/api/admin'
@@ -25,6 +25,7 @@ const signup = reactive({
   confirm: '',
 })
 onMounted(async () => {
+  void loadOrganizations()
   try {
     registration.value = await authApi.registrationSettings()
   } catch {
@@ -71,6 +72,8 @@ async function register() {
     signup.confirm = ''
     registering.value = false
     registered.value = t('组织“{0}”已创建，请输入密码登录', [result.name])
+    await loadOrganizations()
+    organizationId.value = result.id
   } catch (cause) {
     error.value = cause instanceof Error ? cause.message : t('注册失败')
   } finally {
@@ -80,27 +83,31 @@ async function register() {
 const organizations = ref<Row[]>([])
 const organizationId = ref('')
 const choosing = ref(false)
-watch(
-  () => [form.userName, form.password],
-  () => {
-    organizations.value = []
-    organizationId.value = ''
-  },
-)
+/**
+ * 页面初始化加载组织 修改账号密码不重复查询
+ * @returns 组织选项加载完成
+ */
+async function loadOrganizations() {
+  choosing.value = true
+  error.value = ''
+  try {
+    organizations.value = await authApi.organizations()
+    organizationId.value = organizations.value[0]?.id || ''
+    if (!organizations.value.length) error.value = t('没有可登录的组织，请联系管理员')
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : t('组织读取失败')
+  } finally {
+    choosing.value = false
+  }
+}
 async function submit() {
+  if (auth.loading || choosing.value) return
   if (!form.userName.trim() || !form.password) {
     error.value = t('请填写账号和密码')
     return
   }
   error.value = ''
   try {
-    if (!organizations.value.length) {
-      choosing.value = true
-      organizations.value = await authApi.organizations(form.userName.trim(), form.password)
-      if (!organizations.value.length) throw new Error(t('没有可登录的组织，请联系管理员'))
-      if (organizations.value.length === 1) organizationId.value = organizations.value[0]!.id
-      return
-    }
     if (!organizationId.value) {
       error.value = t('请选择登录组织')
       return
@@ -153,7 +160,7 @@ function toggleRegistration() {
             t(
               registering
                 ? t('独立组织，独立数据库。创建后管理自己的团队。')
-                : t('输入账号密码，再选择登录组织。'),
+                : t('填写账号密码，选择组织后直接登录。'),
             )
           }}
         </p>
@@ -197,7 +204,6 @@ function toggleRegistration() {
             show-password
             ><template #prefix><AppIcon name="key" :size="18" /></template
           ></el-input>
-          <template v-if="organizations.length">
             <label for="login-organization">{{ t('登录组织') }}</label>
             <el-select
               id="login-organization"
@@ -205,22 +211,24 @@ function toggleRegistration() {
               :placeholder="t('请选择组织')"
               size="large"
               style="width: 100%"
+              :loading="choosing"
+              :disabled="auth.loading || choosing"
             >
               <el-option
                 v-for="org in organizations"
                 :key="org.id"
-                :label="t(String(org.name))"
+                :label="String(org.name)"
                 :value="org.id"
               />
             </el-select>
-          </template>
+          <el-button v-if="!organizations.length && !choosing" link type="primary" @click="loadOrganizations">{{ t('重新加载组织') }}</el-button>
           <el-button
             type="primary"
             size="large"
             native-type="submit"
             :loading="auth.loading || choosing"
             class="login-submit"
-            >{{ t(organizations.length ? t('登录') : t('下一步'))
+            >{{ t('登录')
             }}<AppIcon name="arrow" :size="17"
           /></el-button>
         </form>

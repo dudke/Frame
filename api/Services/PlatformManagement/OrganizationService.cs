@@ -20,7 +20,7 @@ public sealed class OrganizationService(IRepository<Organization> repository, IV
     : ManagementService<Organization, OrganizationDto>(repository, validator, current, unit, provider)
 {
     /// <summary>组织目录永久保留，只能通过启用状态停用。</summary>
-    public override Task DeleteAsync(long id) => throw new BusinessException("组织不能删除，请停用组织", 405);
+    public override Task DeleteAsync(long id) => throw new BusinessException("组织不能删除，请停用组织", HttpStatusCode.MethodNotAllowed);
     /// <summary>
     /// 列表附带组织数据库真实占用和表数量
     /// </summary>
@@ -67,7 +67,7 @@ public sealed class OrganizationService(IRepository<Organization> repository, IV
     /// <returns>初始化完成的组织</returns>
     public override async Task<OrganizationDto> CreateAsync(OrganizationDto input)
     {
-        if (!Current.IsAdministrator) throw new BusinessException("只有管理员可以创建其他组织", 403);
+        if (!Current.IsAdministrator) throw new BusinessException("只有管理员可以创建其他组织", HttpStatusCode.Forbidden);
         if (input.ParentId is long parent && await Repository.GetAsync(parent) is null) throw new BusinessException("上级组织不存在");
         return await provisioning.CreateAsync(input);
     }

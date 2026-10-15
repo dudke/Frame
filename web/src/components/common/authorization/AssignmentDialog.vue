@@ -87,7 +87,7 @@ async function save() {
   <el-dialog draggable
     v-model="visible"
     :title="
-      t(t('{0} · {1}', [assignment?.label || t('分配'), record?.name || record?.displayName || '']))
+      t(t('{0} · {1}', [t(assignment?.label || '分配'), record?.name || record?.displayName || '']))
     "
     width="650px"
     :show-close="!saving"

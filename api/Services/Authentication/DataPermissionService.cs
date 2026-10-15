@@ -190,7 +190,7 @@ public sealed class DataPermissionService(CurrentUser current, AuthorizationRepo
         if (allowed == DataScope.Organization || allowed == requested
             || allowed == DataScope.DepartmentTree && requested is DataScope.Department or DataScope.Self
             || allowed == DataScope.Department && requested == DataScope.Self) return;
-        throw new BusinessException("不能授予超出自身的数据范围", 403);
+        throw new BusinessException("不能授予超出自身的数据范围", HttpStatusCode.Forbidden);
     }
 
     /// <summary>
@@ -206,17 +206,17 @@ public sealed class DataPermissionService(CurrentUser current, AuthorizationRepo
         if (scope == DataScope.Self)
         {
             if (previous is null || target.UserId != current.Id || previous.DepartmentId != target.DepartmentId)
-                throw new BusinessException("仅本人数据范围不能创建其他账号或调整所属部门", 403);
+                throw new BusinessException("仅本人数据范围不能创建其他账号或调整所属部门", HttpStatusCode.Forbidden);
             return;
         }
         var actor = await current.MemberAsync();
         if (target.DepartmentId is not long targetId || actor?.DepartmentId is not long actorId)
-            throw new BusinessException("请先分配有效部门", 403);
+            throw new BusinessException("请先分配有效部门", HttpStatusCode.Forbidden);
         var org = current.OrganizationId;
         var nodes = await connections.Tenant.Queryable<Department>()
             .Where(x => !x.IsDeleted && x.Enabled && x.OrganizationId == org).Take(current.Options.MaxTreeNodes + 1).ToListAsync();
         if (nodes.Count > current.Options.MaxTreeNodes) throw new BusinessException("部门树超出配置上限");
-        if (!nodes.Any(x => x.Id == actorId)) throw new BusinessException("当前部门不可用", 403);
+        if (!nodes.Any(x => x.Id == actorId)) throw new BusinessException("当前部门不可用", HttpStatusCode.Forbidden);
         var allowed = new HashSet<long> { actorId };
         if (scope == DataScope.DepartmentTree)
         {
@@ -226,6 +226,6 @@ public sealed class DataPermissionService(CurrentUser current, AuthorizationRepo
             while (queue.TryDequeue(out var parent))
                 foreach (var child in children[parent]) if (allowed.Add(child.Id)) queue.Enqueue(child.Id);
         }
-        if (!allowed.Contains(targetId)) throw new BusinessException("目标部门超出自身数据范围", 403);
+        if (!allowed.Contains(targetId)) throw new BusinessException("目标部门超出自身数据范围", HttpStatusCode.Forbidden);
     }
 }

@@ -25,7 +25,7 @@ public sealed class OrganizationRedisPool : IDisposable
     public async Task<ConnectionMultiplexer> GetAsync(ConfigurationOptions options)
     {
         var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(options.ToString(includePassword: true))));
-        if (connections.Count >= 256 && !connections.ContainsKey(key)) throw new BusinessException("Redis连接配置缓存已满，请重启服务释放旧配置连接", 503);
+        if (connections.Count >= 256 && !connections.ContainsKey(key)) throw new BusinessException("Redis连接配置缓存已满，请重启服务释放旧配置连接", HttpStatusCode.ServiceUnavailable);
         var lazy = connections.GetOrAdd(key, _ => new(() => ConnectionMultiplexer.ConnectAsync(options)));
         try { return await lazy.Value; }
         catch { connections.TryRemove(key, out _); throw; }

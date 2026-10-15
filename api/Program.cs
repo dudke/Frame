@@ -11,6 +11,7 @@ using Serilog.Events;
 using System.Diagnostics;
 using System.Text;
 using API.Tools.Common;
+using Microsoft.AspNetCore.Localization;
 
 namespace API;
 /// <summary>
@@ -40,6 +41,13 @@ internal static class Program
             var builder = WebApplication.CreateBuilder(args.Where(x =>
                 !string.Equals(x, "--migrate", StringComparison.OrdinalIgnoreCase)).ToArray());
             #region 服务注册
+            builder.Services.Configure<RequestLocalizationOptions>(options =>
+            {
+                options.SetDefaultCulture("zh-CN").AddSupportedCultures("zh-CN", "en-US", "zh", "en")
+                    .AddSupportedUICultures("zh-CN", "en-US", "zh", "en");
+                options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
+                options.ApplyCurrentCultureToResponseHeaders = true;
+            });
             // Autofac 接管容器 框架服务由适配器自动导入 业务类型按约定扫描注册
             builder.Host.UseServiceProviderFactory(new AutofacServiceProviderFactory());
             builder.Host.ConfigureContainer<ContainerBuilder>(container => container.RegisterModule(new ApiAutofacModule()));
@@ -53,9 +61,9 @@ internal static class Program
                 options.InvalidModelStateResponseFactory = context =>
                 {
                     var errors = context.ModelState.Where(x => x.Value?.Errors.Count > 0)
-                        .ToDictionary(x => x.Key, x => x.Value!.Errors.Select(e =>
-                            string.IsNullOrEmpty(e.ErrorMessage) ? "参数格式无效" : e.ErrorMessage).ToArray());
-                    return new BadRequestObjectResult(ApiResponse<object>.Create(context.HttpContext, errors, 400, "参数验证失败"));
+                        .ToDictionary(x => x.Key, x => x.Value!.Errors.Select(_ =>
+                            ApiMessages.Text("参数 {0} 无效", [x.Key])).ToArray());
+                    return new BadRequestObjectResult(ApiResponse<object>.Create(context.HttpContext, errors, (int)HttpStatusCode.BadRequest, "参数验证失败"));
                 };
             }).AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new SnowflakeJsonConverter()));
             // Swagger 从接口声明与 XML 文档注释生成请求和响应说明
@@ -91,6 +99,7 @@ internal static class Program
             #endregion
 
             var app = builder.Build();
+            ApiMessages.Configure(app.Services.GetRequiredService<IHttpContextAccessor>());
             app.UseForwardedHeaders();
             #region 数据库同步
             // migrate 参数仅同步数据库 不启动 HTTP 服务
@@ -111,12 +120,14 @@ internal static class Program
             #endregion
 
             #region 请求管道
+            // 语言先于异常处理和认证生效 仅使用语言请求头 不改变业务数据
+            app.UseRequestLocalization();
             // 请求日志包裹异常处理 记录处理后的真实 HTTP 状态与耗时
             app.UseSerilogRequestLogging(options =>
             {
                 // 将失败请求提升日志等级 认证拒绝等没有抛异常的请求也能进入 NG 文件
-                options.GetLevel = (context, _, exception) => exception is not null || context.Response.StatusCode >= 500
-                    ? LogEventLevel.Error : context.Response.StatusCode >= 400 ? LogEventLevel.Warning : LogEventLevel.Information;
+                options.GetLevel = (context, _, exception) => exception is not null || context.Response.StatusCode >= (int)HttpStatusCode.InternalServerError
+                    ? LogEventLevel.Error : context.Response.StatusCode >= (int)HttpStatusCode.BadRequest ? LogEventLevel.Warning : LogEventLevel.Information;
                 options.EnrichDiagnosticContext = (diagnostic, context) =>
                     diagnostic.Set("TraceId", Activity.Current?.Id ?? context.TraceIdentifier);
             });
@@ -134,15 +145,22 @@ internal static class Program
                 await http.Response.WriteAsJsonAsync(ApiResponse<object>.Create(http, null,
                     http.Response.StatusCode, http.Response.StatusCode switch
                     {
-                        401 => "请先登录或令牌已失效", 403 => "没有该操作的权限",
-                        404 => "接口不存在", 405 => "请求方法不支持", 429 => "请求过于频繁 请稍后重试", _ => "请求未成功"
+                        (int)HttpStatusCode.Unauthorized => "请先登录或令牌已失效", (int)HttpStatusCode.Forbidden => "没有该操作的权限",
+                        (int)HttpStatusCode.NotFound => "接口不存在", (int)HttpStatusCode.MethodNotAllowed => "请求方法不支持", (int)HttpStatusCode.TooManyRequests => "请求过于频繁 请稍后重试", _ => "请求未成功"
                     }));
             });
             // 验证令牌签名 用户状态和数据库会话 身份会供后续授权及审计使用
+            app.Use(async (context, next) =>
+            {
+                if (context.Request.Path.StartsWithSegments("/api"))
+                    await context.RequestServices.GetRequiredService<SecurityPolicyService>().ApplyAsync(context);
+                await next(context);
+            });
             app.UseAuthentication();
             app.Use(async (context, next) =>
             {
                 await context.RequestServices.GetRequiredService<OrganizationAccessService>().SelectAsync(context);
+                await context.RequestServices.GetRequiredService<RuntimeSettingsService>().ApplyAsync(context);
                 await next(context);
             });
             // 按配置开关公开 Swagger 页面

@@ -1,0 +1,50 @@
+{
+  "api.message.0016": {
+    "zh-CN": "不支持此资源的组织筛选",
+    "en-US": "Organization filtering is not supported for this resource"
+  },
+  "api.message.0023": {
+    "zh-CN": "不能删除当前登录成员",
+    "en-US": "You cannot delete your current membership"
+  },
+  "api.message.0029": {
+    "zh-CN": "不能禁用自己或撤销自己的组织管理资格",
+    "en-US": "You cannot disable yourself or revoke your own organization administrator status"
+  },
+  "api.message.0043": {
+    "zh-CN": "全部组织仅限平台管理员读取日志或会话",
+    "en-US": "Only platform administrators can read logs or sessions across all organizations"
+  },
+  "api.message.0044": {
+    "zh-CN": "共享账号不存在或已停用",
+    "en-US": "Shared account does not exist or is disabled"
+  },
+  "api.message.0078": {
+    "zh-CN": "岗位不存在或已停用",
+    "en-US": "Position does not exist or is disabled"
+  },
+  "api.message.0096": {
+    "zh-CN": "成员账号不可更改",
+    "en-US": "Member account cannot be changed"
+  },
+  "api.message.0127": {
+    "zh-CN": "此接口不允许选择管理组织",
+    "en-US": "This endpoint does not allow selecting a management organization"
+  },
+  "api.message.0131": {
+    "zh-CN": "没有目标组织的管理资格",
+    "en-US": "Administrator permission for the target organization is required"
+  },
+  "api.message.0143": {
+    "zh-CN": "目标组织不存在或已停用",
+    "en-US": "Target organization does not exist or is disabled"
+  },
+  "api.message.0185": {
+    "zh-CN": "该账号已加入此组织或成员已删除",
+    "en-US": "Account has already joined this organization or its membership was deleted"
+  },
+  "api.message.0210": {
+    "zh-CN": "部门不存在或已停用",
+    "en-US": "Department does not exist or is disabled"
+  }
+}

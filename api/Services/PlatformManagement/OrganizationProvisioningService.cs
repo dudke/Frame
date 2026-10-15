@@ -27,11 +27,11 @@ public sealed class OrganizationProvisioningService(OrganizationRepository repos
     /// <returns>新组织信息</returns>
     public async Task<OrganizationDto> RegisterAsync(RegisterDto input)
     {
-        if (!configuration.GetValue<bool>("Database:RegistrationEnabled")) throw new BusinessException("当前未开放注册", 403);
+        if (!configuration.GetValue<bool>("Database:RegistrationEnabled")) throw new BusinessException("当前未开放注册", HttpStatusCode.Forbidden);
         var dto = new UserDto { UserName = (input.UserName ?? "").Trim(), DisplayName = (input.DisplayName ?? "").Trim(), Password = input.Password };
         await validator.ValidateAndThrowAsync(dto);
         AuthService.ValidatePassword(input.Password, options);
-        if (await identity.UserNameReservedAsync(dto.UserName.ToUpperInvariant())) throw new BusinessException("登录账号已存在", 409);
+        if (await identity.UserNameReservedAsync(dto.UserName.ToUpperInvariant())) throw new BusinessException("登录账号已存在", HttpStatusCode.Conflict);
         var user = new User { UserName = dto.UserName, NormalizedUserName = dto.UserName.ToUpperInvariant(), DisplayName = dto.DisplayName, IsAdministrator = false };
         foreach (var passwordValidator in manager.PasswordValidators)
             AuthService.Ensure(await passwordValidator.ValidateAsync(manager, user, input.Password));

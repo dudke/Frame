@@ -120,7 +120,7 @@ public sealed class DatabaseConnections(DatabaseFactory factory, OrganizationCon
     /// <summary>
     /// 本次请求经过验证的目标组织库
     /// </summary>
-    public SqlSugarClient Tenant => tenant ??= factory.Create(organization.DatabaseName ?? throw new BusinessException("请先选择组织并登录", 401));
+    public SqlSugarClient Tenant => tenant ??= factory.Create(organization.DatabaseName ?? throw new BusinessException("请先选择组织并登录", HttpStatusCode.Unauthorized));
     /// <summary>
     /// 按实体归属选定连接
     /// </summary>

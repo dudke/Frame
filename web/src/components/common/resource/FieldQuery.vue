@@ -233,7 +233,7 @@ function reset() {
               type="button"
               class="query-operator-trigger"
               :title="t(activeOperator(item).label)"
-              :aria-label="t('匹配方式：{0}', [activeOperator(item).label])"
+              :aria-label="t('匹配方式：{0}', [t(activeOperator(item).label)])"
             >
               <AppIcon :name="activeOperator(item).icon" :size="17" /><AppIcon
                 name="chevron"

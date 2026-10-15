@@ -1,6 +1,6 @@
 import { modules } from '@/modules/navigation'
 export const moduleLabels: Record<string, string> = {
-  Auth: '登录认证', Sessions: '登录记录维护', Users: '用户维护', Roles: '角色维护', Menus: '菜单维护',
+  Auth: '登录认证', Sessions: '登录会话管理', Users: '用户维护', Roles: '角色维护', Menus: '菜单维护',
   Organizations: '组织维护', Positions: '岗位维护', Departments: '部门维护', OrganizationMembers: '组织成员维护',
   CodeGenerator: '代码生成', Files: '文件存储', Notifications: '站内通知', InfrastructureMessaging: '邮件与Webhook',
   SystemInfrastructure: '系统配置与字典', ScheduledJobs: '定时任务维护', OperationLogs: '操作审计', LoginLogs: '登录日志',

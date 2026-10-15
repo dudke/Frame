@@ -155,7 +155,7 @@ public sealed class BaseRepository<T>(DatabaseConnections connections, IHttpCont
     {
         input.EnsureValid();
         var query = await QueryAsync(scope);
-        if (input.PageSize > options.MaxPageSize) throw new BusinessException($"每页不能超过 {options.MaxPageSize} 条");
+        if (input.PageSize > options.MaxPageSize) throw new BusinessException("每页不能超过 {0} 条", HttpStatusCode.BadRequest, options.MaxPageSize);
         var predicate = FieldCatalog.Predicate<T>(input.Filters, options);
         if (predicate is not null) query = query.Where(predicate);
         RefAsync<int> count = 0;
@@ -172,7 +172,7 @@ public sealed class BaseRepository<T>(DatabaseConnections connections, IHttpCont
     public async Task InsertAsync(T entity)
     {
         var id = organization.RequiredId;
-        if (!DatabaseFactory.IsCatalog(typeof(T)) && entity.OrganizationId.HasValue && entity.OrganizationId != id) throw new BusinessException("业务数据只能写入本次登录的组织库", 403);
+        if (!DatabaseFactory.IsCatalog(typeof(T)) && entity.OrganizationId.HasValue && entity.OrganizationId != id) throw new BusinessException("业务数据只能写入本次登录的组织库", HttpStatusCode.Forbidden);
         if (!DatabaseFactory.IsShared(typeof(T)) && (!organization.IsAdministrator || entity.OrganizationId is null)) entity.OrganizationId = id;
         await db.Insertable(entity).ExecuteCommandAsync();
 
@@ -185,12 +185,12 @@ public sealed class BaseRepository<T>(DatabaseConnections connections, IHttpCont
     public async Task UpdateAsync(T entity)
     {
         var organizationId = organization.RequiredId;
-        if (!DatabaseFactory.IsShared(typeof(T)) && !organization.IsAdministrator && entity.OrganizationId != organizationId) throw new BusinessException("不能操作其他组织的数据", 403);
-        if (!await (await QueryAsync(null)).Where(x => x.Id == entity.Id).AnyAsync()) throw new BusinessException("数据不存在或无权访问", 404);
+        if (!DatabaseFactory.IsShared(typeof(T)) && !organization.IsAdministrator && entity.OrganizationId != organizationId) throw new BusinessException("不能操作其他组织的数据", HttpStatusCode.Forbidden);
+        if (!await (await QueryAsync(null)).Where(x => x.Id == entity.Id).AnyAsync()) throw new BusinessException("数据不存在或无权访问", HttpStatusCode.NotFound);
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdateByUserId = CurrentUser.ActorId(http.HttpContext);
         var affected = await db.Updateable(entity).Where(x => x.Id == entity.Id && !x.IsDeleted).WhereIF(!DatabaseFactory.IsShared(typeof(T)) && !organization.IsAdministrator, x => x.OrganizationId == organizationId).ExecuteCommandAsync();
-        if (affected == 0) throw new BusinessException("数据已删除或不存在 请刷新后重试", 409);
+        if (affected == 0) throw new BusinessException("数据已删除或不存在 请刷新后重试", HttpStatusCode.Conflict);
     }
     /// <summary>
     /// 只更新软删除标记 修改时间和最后修改用户
@@ -201,7 +201,7 @@ public sealed class BaseRepository<T>(DatabaseConnections connections, IHttpCont
     {
         var organizationId = organization.RequiredId;
         var actorId = CurrentUser.ActorId(http.HttpContext);
-        if (!await (await QueryAsync(null)).Where(x => x.Id == entity.Id).AnyAsync()) throw new BusinessException("数据不存在或无权访问", 404);
+        if (!await (await QueryAsync(null)).Where(x => x.Id == entity.Id).AnyAsync()) throw new BusinessException("数据不存在或无权访问", HttpStatusCode.NotFound);
         // 仅更新删除标记 防止读取之后其他请求的字段变化被覆盖
         await db.Updateable<T>().SetColumns(x => new T { IsDeleted = true, UpdatedAt = DateTime.UtcNow })
             .SetColumnsIF(actorId.HasValue, x => x.UpdateByUserId == actorId.GetValueOrDefault())
@@ -237,6 +237,7 @@ public sealed class DatabaseUnitOfWork(DatabaseConnections connections, ILogger<
     private SqlSugarClient db = null!;
     private bool active;
     private bool rollbackOnly;
+    private string? externalManagementLockKey;
     /// <summary>
     /// 获取当前事务的跨实例锁 调用者必须位于事务中
     /// </summary>
@@ -245,6 +246,8 @@ public sealed class DatabaseUnitOfWork(DatabaseConnections connections, ILogger<
     public async Task LockAsync(string key)
     {
         if (!active) throw new InvalidOperationException("事务锁必须在 ExecuteAsync 内获取");
+        // 独立连接已经持有该锁 当前事务再次申请会等待自身且无法提交释放
+        if (string.Equals(externalManagementLockKey, key, StringComparison.Ordinal)) return;
         await db.Ado.GetScalarAsync("SELECT pg_advisory_xact_lock(hashtext(@key))", new { key });
     }
     /// <summary>
@@ -300,11 +303,15 @@ public sealed class DatabaseUnitOfWork(DatabaseConnections connections, ILogger<
         await db.Ado.BeginTranAsync();
         active = true;
         rollbackOnly = false;
+        externalManagementLockKey = managementLock is null ? null : lockKey;
         try
         {
+            // 同时约束事务内的行锁和咨询锁 避免请求无限等待
+            await db.Ado.GetScalarAsync("SELECT set_config('lock_timeout', @timeout, true)",
+                new { timeout = configuration.GetValue<int>("Database:ManagementLockTimeoutSeconds") + "s" });
             if (lockKey is not null) await LockAsync(lockKey);
             var result = await action();
-            if (rollbackOnly) throw new BusinessException("事务中的部分操作失败 本次修改已全部撤销", 409);
+            if (rollbackOnly) throw new BusinessException("事务中的部分操作失败 本次修改已全部撤销", HttpStatusCode.Conflict);
             await db.Ado.CommitTranAsync();
             return result;
         }
@@ -314,7 +321,7 @@ public sealed class DatabaseUnitOfWork(DatabaseConnections connections, ILogger<
             catch (Exception rollbackError) { logger.LogError(rollbackError, "事务回滚失败"); }
             throw;
         }
-        finally { active = false; rollbackOnly = false; }
+        finally { active = false; rollbackOnly = false; externalManagementLockKey = null; }
     }
 }
 #endregion

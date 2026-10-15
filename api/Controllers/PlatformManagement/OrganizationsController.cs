@@ -22,5 +22,5 @@ public sealed class OrganizationsController(OrganizationService service) : BaseC
     /// <returns></returns>
     /// <exception cref="BusinessException"></exception>
     [NonAction]
-    public new Task<ApiResponse<object>> DeleteAsync(long id) => throw new BusinessException("组织不能删除，请停用组织", 405);
+    public new Task<ApiResponse<object>> DeleteAsync(long id) => throw new BusinessException("组织不能删除，请停用组织", HttpStatusCode.MethodNotAllowed);
 }

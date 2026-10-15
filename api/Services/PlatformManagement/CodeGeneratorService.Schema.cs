@@ -30,7 +30,7 @@ public sealed partial class CodeGeneratorService
         if (field.Type == "BOOL" && bool.TryParse(value, out var boolean)) return boolean;
         if (field.Type == "DATE" && Regex.IsMatch(value, @"^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$")
             && DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return date.UtcDateTime;
-        throw new BusinessException("默认值与字段类型不匹配 " + field.Name + " 日期必须带时区 不支持函数表达式");
+        throw new BusinessException("默认值与字段类型不匹配 {0} 日期必须带时区 不支持函数表达式", HttpStatusCode.BadRequest, field.Name);
     }
 
     /// <summary>

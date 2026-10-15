@@ -131,7 +131,7 @@ public partial class BaseService<TEntity, TDto>(IRepository<TEntity> repository,
     /// </summary>
     /// <param name="id">主键</param>
     /// <returns>现有实体</returns>
-    protected async Task<TEntity> FindAsync(long id) => await Repository.GetAsync(id) ?? throw new BusinessException("数据不存在或无权访问", 404);
+    protected async Task<TEntity> FindAsync(long id) => await Repository.GetAsync(id) ?? throw new BusinessException("数据不存在或无权访问", HttpStatusCode.NotFound);
     /// <summary>
     /// 事务新增数据
     /// </summary>
@@ -240,7 +240,7 @@ public partial class BaseService<TEntity, TDto>(IRepository<TEntity> repository,
     /// <returns>检查任务</returns>
     protected virtual Task CheckTargetScopeAsync(TEntity entity, long? previousOrganizationId = null)
     {
-        if (!DatabaseFactory.IsShared(typeof(TEntity)) && (!Current.IsAdministrator || !UsesCatalog) && entity.OrganizationId != Current.OrganizationId) throw new BusinessException("不能向其他组织写入数据", 403);
+        if (!DatabaseFactory.IsShared(typeof(TEntity)) && (!Current.IsAdministrator || !UsesCatalog) && entity.OrganizationId != Current.OrganizationId) throw new BusinessException("不能向其他组织写入数据", HttpStatusCode.Forbidden);
         return Task.CompletedTask;
     }
     /// <summary>

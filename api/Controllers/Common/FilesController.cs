@@ -22,7 +22,7 @@ public sealed class FilesController(IFileStorage storage, FrameworkOptions limit
     /// <returns>包含业务结果和请求链路标识的统一响应</returns>
     public async Task<ApiResponse<StoredFile>> Upload(IFormFile file, CancellationToken cancellationToken)
     {
-        if (file.Length <= 0 || file.Length > limits.MaxUploadBytes) throw new BusinessException("文件为空或超过上传限制", 413);
+        if (file.Length <= 0 || file.Length > limits.MaxUploadBytes) throw new BusinessException("文件为空或超过上传限制", HttpStatusCode.RequestEntityTooLarge);
         await using var input = file.OpenReadStream();
         return ApiResponse<StoredFile>.Create(HttpContext, await storage.SaveAsync(input, file.FileName, cancellationToken));
     }

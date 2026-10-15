@@ -13,11 +13,26 @@ namespace API.Repositories;
 public sealed class InfrastructureRepository(DatabaseConnections connections, OrganizationContext organization)
 {
     /// <summary>
+    /// 按内置类型查询字典项
+    /// </summary>
+    /// <param name="type">内置字典类型</param>
+    /// <param name="includeDisabled">是否包含停用项</param>
+    /// <returns>字典条目</returns>
+    public Task<List<DictionaryItem>> DictionaryAsync(BuiltInDictionaryType type, bool includeDisabled)
+        => DictionaryAsync(type.Code(), includeDisabled);
+    /// <summary>
+    /// 按内置类型查询字典类型定义
+    /// </summary>
+    /// <param name="type">内置字典类型</param>
+    /// <returns>类型定义</returns>
+    public Task<DictionaryType?> DictionaryDefinitionAsync(BuiltInDictionaryType type)
+        => DictionaryDefinitionAsync(type.Code());
+    /// <summary>
     /// 读取当前组织有效配置 限制最大返回条数
     /// </summary>
     /// <returns>符合当前组织与筛选范围的记录集合</returns>
     public Task<List<SystemConfig>> ConfigsAsync() => connections.Tenant.Queryable<SystemConfig>()
-        .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId).OrderBy(x => x.Code).Take(1000).ToListAsync();
+        .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && !x.Code.StartsWith("runtime:")).OrderBy(x => x.Code).Take(1000).ToListAsync();
 
     /// <summary>
     /// 按组织和编码读取有效配置
@@ -26,6 +41,39 @@ public sealed class InfrastructureRepository(DatabaseConnections connections, Or
     /// <returns>异步操作的业务结果 未命中时按契约返回空或默认值</returns>
     public Task<SystemConfig?> ConfigAsync(string code) => connections.Tenant.Queryable<SystemConfig>()
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && x.Code == code).FirstAsync()!;
+
+    /// <summary>在当前组织软删除配置并记录修改人。</summary>
+    public Task DeleteConfigAsync(string code, long actor) => connections.Tenant.Updateable<SystemConfig>()
+        .SetColumns(x => new SystemConfig { IsDeleted = true, UpdatedAt = DateTime.UtcNow, UpdateByUserId = actor })
+        .Where(x => x.Code == code && x.OrganizationId == organization.RequiredId && !x.IsDeleted).ExecuteCommandAsync();
+
+    /// <summary>列出当前组织仍有有效条目的字典类型，包含停用条目。</summary>
+    public Task<List<string>> DictionaryTypesAsync() => connections.Tenant.Queryable<DictionaryItem>()
+        .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId)
+        .GroupBy(x => x.Type).OrderBy(x => x.Type).Select(x => x.Type).ToListAsync();
+
+    /// <summary>读取组织字典类型，包括尚无条目的类型。</summary>
+    public Task<List<DictionaryType>> DictionaryDefinitionsAsync() => connections.Tenant.Queryable<DictionaryType>()
+        .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId).OrderBy(x => x.Code).ToListAsync();
+
+    /// <summary>读取组织内单个类型。</summary>
+    public Task<DictionaryType?> DictionaryDefinitionAsync(string code) => connections.Tenant.Queryable<DictionaryType>()
+        .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && x.Code == code).FirstAsync()!;
+
+    /// <summary>保存类型元数据。</summary>
+    public Task SaveDictionaryDefinitionAsync(DictionaryType row) => connections.Tenant.Ado.ExecuteCommandAsync("""
+        INSERT INTO sys_dictionary_type (id,created_at,created_by_user_id,is_deleted,organization_id,code,name,remark,enabled)
+        VALUES (@Id,@CreatedAt,@CreatedByUserId,false,@OrganizationId,@Code,@Name,@Remark,@Enabled)
+        ON CONFLICT (code) DO UPDATE SET name=EXCLUDED.name,remark=EXCLUDED.remark,enabled=EXCLUDED.enabled,
+          is_deleted=false,updated_at=EXCLUDED.created_at,update_by_user_id=EXCLUDED.created_by_user_id
+        """, new { row.Id, row.CreatedAt, row.CreatedByUserId, row.OrganizationId, row.Code, row.Name, row.Remark, row.Enabled });
+
+    /// <summary>类型有有效条目时拒绝删除。</summary>
+    public Task<int> DeleteDictionaryDefinitionAsync(string code, long actor) => connections.Tenant.Ado.ExecuteCommandAsync("""
+        UPDATE sys_dictionary_type SET is_deleted=true,updated_at=@now,update_by_user_id=@actor
+        WHERE code=@code AND organization_id=@organizationId AND is_deleted=false
+          AND NOT EXISTS(SELECT 1 FROM sys_dictionary WHERE type=@code AND organization_id=@organizationId AND is_deleted=false)
+        """, new { code, actor, now = DateTime.UtcNow, organizationId = organization.RequiredId });
 
     /// <summary>
     /// 按唯一编码原子新增或更新 仅更新业务列并保留创建信息
@@ -36,11 +84,11 @@ public sealed class InfrastructureRepository(DatabaseConnections connections, Or
     {
         // 冲突时只更新业务列 保留原始创建者 雪花主键与创建时间
         await connections.Tenant.Ado.ExecuteCommandAsync("""
-            INSERT INTO sys_config (id, created_at, created_by_user_id, is_deleted, organization_id, code, name, value)
-            VALUES (@Id, @CreatedAt, @CreatedByUserId, false, @OrganizationId, @Code, @Name, @Value)
-            ON CONFLICT (code) DO UPDATE SET name=EXCLUDED.name, value=EXCLUDED.value,
+            INSERT INTO sys_config (id, created_at, created_by_user_id, is_deleted, organization_id, code, name, value, remark)
+            VALUES (@Id, @CreatedAt, @CreatedByUserId, false, @OrganizationId, @Code, @Name, @Value, @Remark)
+            ON CONFLICT (code) DO UPDATE SET name=EXCLUDED.name, value=EXCLUDED.value, remark=EXCLUDED.remark,
               is_deleted=false, updated_at=EXCLUDED.created_at, update_by_user_id=EXCLUDED.created_by_user_id
-            """, row);
+            """, new { row.Id, row.CreatedAt, row.CreatedByUserId, row.OrganizationId, row.Code, row.Name, row.Value, row.Remark });
     }
 
     /// <summary>
@@ -59,11 +107,11 @@ public sealed class InfrastructureRepository(DatabaseConnections connections, Or
     /// <param name="row">待保存的实体记录</param>
     /// <returns>异步操作完成任务</returns>
     public Task SaveDictionaryAsync(DictionaryItem row) => connections.Tenant.Ado.ExecuteCommandAsync("""
-        INSERT INTO sys_dictionary (id, created_at, created_by_user_id, is_deleted, organization_id, type, code, name, sort, enabled)
-        VALUES (@Id, @CreatedAt, @CreatedByUserId, false, @OrganizationId, @Type, @Code, @Name, @Sort, @Enabled)
-        ON CONFLICT (type, code) DO UPDATE SET name=EXCLUDED.name, sort=EXCLUDED.sort, enabled=EXCLUDED.enabled,
+        INSERT INTO sys_dictionary (id, created_at, created_by_user_id, is_deleted, organization_id, type, code, name, sort, enabled, remark)
+        VALUES (@Id, @CreatedAt, @CreatedByUserId, false, @OrganizationId, @Type, @Code, @Name, @Sort, @Enabled, @Remark)
+        ON CONFLICT (type, code) DO UPDATE SET name=EXCLUDED.name, sort=EXCLUDED.sort, enabled=EXCLUDED.enabled, remark=EXCLUDED.remark,
           is_deleted=false, updated_at=EXCLUDED.created_at, update_by_user_id=EXCLUDED.created_by_user_id
-        """, row);
+        """, new { row.Id, row.CreatedAt, row.CreatedByUserId, row.OrganizationId, row.Type, row.Code, row.Name, row.Sort, row.Enabled, row.Remark });
 
     /// <summary>
     /// 在当前组织范围软删除字典项并维护修改人
@@ -117,14 +165,22 @@ public sealed class InfrastructureRepository(DatabaseConnections connections, Or
         return rows;
     }
     /// <summary>
-    /// 仅标记当前组织当前接收用户的通知为已读
+    /// 统计当前组织当前接收用户的全部未读通知
     /// </summary>
-    /// <param name="id">记录主键</param>
     /// <param name="user">接收用户标识</param>
     /// <returns>异步操作完成任务</returns>
+    public Task<int> UnreadNotificationsAsync(long user) => connections.Tenant.Queryable<UserNotification>()
+        .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && x.UserId == user && x.ReadAt == null).CountAsync();
+
+    /// <summary>仅标记当前组织当前接收用户的通知为已读，重复调用不改变阅读时间。</summary>
     public Task MarkReadAsync(long id, long user) => connections.Tenant.Updateable<UserNotification>()
         .SetColumns(x => new UserNotification { ReadAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, UpdateByUserId = user })
         .Where(x => x.Id == id && x.UserId == user && x.OrganizationId == organization.RequiredId && !x.IsDeleted && x.ReadAt == null).ExecuteCommandAsync();
+
+    /// <summary>将当前用户当前组织的全部未读通知标记已读，包括尚未加载的分页。</summary>
+    public Task MarkAllReadAsync(long user) => connections.Tenant.Updateable<UserNotification>()
+        .SetColumns(x => new UserNotification { ReadAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, UpdateByUserId = user })
+        .Where(x => x.UserId == user && x.OrganizationId == organization.RequiredId && !x.IsDeleted && x.ReadAt == null).ExecuteCommandAsync();
     /// <summary>
     /// 插入当前组织业务审计记录
     /// </summary>

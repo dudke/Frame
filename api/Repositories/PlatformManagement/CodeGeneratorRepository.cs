@@ -96,7 +96,7 @@ public sealed class CodeGeneratorRepository(IWebHostEnvironment environment, ICo
         {
             var target = Path.GetFullPath(Path.Combine(Root, file.Path));
             if (!target.StartsWith(Root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new BusinessException("生成路径越界");
-            if (File.Exists(target)) throw new BusinessException("目标文件已存在 不覆盖 " + file.Path, 409);
+            if (File.Exists(target)) throw new BusinessException("目标文件已存在 不覆盖 {0}", HttpStatusCode.Conflict, file.Path);
             var directory = new DirectoryInfo(Path.GetDirectoryName(target)!);
             for (var current = directory; current is not null; current = current.Parent)
             {

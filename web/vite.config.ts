@@ -18,6 +18,12 @@ export default defineConfig((context) => {
       port: 6660,
       strictPort: true,
       proxy: {
+        '/hubs': {
+          target: process.env.API_PROXY_TARGET || env.API_PROXY_TARGET || 'http://localhost:6661',
+          changeOrigin: true,
+          ws: true,
+          xfwd: true,
+        },
         '/api': {
           target: process.env.API_PROXY_TARGET || env.API_PROXY_TARGET || 'http://localhost:6661',
           changeOrigin: true,

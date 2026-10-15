@@ -25,6 +25,23 @@ async function load() {
   if (tab.value==='drafts') { const result=await api.drafts(page.value,size.value,'',JSON.stringify(filters.drafts)); drafts.value=result.items; total.value=result.total }
   else { const result=await api.history(page.value,size.value,'',undefined,JSON.stringify(filters.history)); history.value=result.items; total.value=result.total }
 }
+// 保存后重新读取数据库配置 密码不会回显
+async function saveConfig() {
+  if (selectedOrganizationIds.value.length !== 1) throw new Error(t('邮件配置请选择一个组织'))
+  await api.saveMailConfig(config)
+  Object.assign(config, await api.mailConfig(), {password:''})
+}
+async function testConfig() {
+  await saveConfig()
+  await api.testMail()
+}
+async function initialize() {
+  if (selectedOrganizationIds.value.length === 1) {
+    Object.assign(config, await api.mailConfig(), {password:''})
+    if (!config.configured || !config.enabled) tab.value = 'config'
+  }
+  await load()
+}
 // 查询或切换标签时回到第一页
 function reset() { page.value=1; void run(load) }
 // 从草稿恢复正文与附件引用 新邮件使用空白内容
@@ -33,7 +50,7 @@ function compose(row?: MailDraft) {editing.value=row?.id; viewing.value=false; O
 async function save(send=false) {
   if (send && (!draft.to.trim() || !draft.subject.trim() || !draft.body.trim())) throw new Error(t('请填写收件人、主题和正文'))
   const row=await api.saveDraft(draft,editing.value); editing.value=row.id
-  if(send) await api.sendDraft(row.id)
+  if(send) { try { await api.sendDraft(row.id) } finally { await load() } }
   visible.value=false; await load()
 }
 // 逐个上传附件 使用后端返回的实际长度和组织文件键
@@ -43,7 +60,7 @@ async function chooseFiles(event:Event){
   await run(async()=>{if(files.length+draft.attachments.length>10)throw new Error(t('最多选择10个附件'));for(const file of files)draft.attachments.push(await api.uploadAttachment(file))})
   input.value=''
 }
-onMounted(()=>run(load))
+onMounted(()=>run(initialize))
 </script>
 <template>
   <section class="resource-page integration-page" :class="{'page-list-layout':tab!=='config'}">
@@ -54,18 +71,21 @@ onMounted(()=>run(load))
       <el-tab-pane :label="t('邮件配置')" name="config" />
     </el-tabs>
     <div v-if="tab==='config'" class="content-card integration-config">
-      <el-form :model="config" label-width="120px" class="entity-form two-columns" :disabled="busy || !auth.can('mail:configure')">
+      <el-alert v-if="selectedOrganizationIds.length!==1" :title="t('邮件配置请选择一个组织')" type="warning" :closable="false" />
+      <el-alert :title="t('当前组织的SMTP配置保存到数据库，保存后发送即使用新配置，密码加密保存且不回显。')" type="info" :closable="false" />
+      <el-form :model="config" label-width="120px" class="entity-form two-columns" :disabled="busy || !auth.can('mail:configure') || selectedOrganizationIds.length!==1">
         <el-form-item :label="t('SMTP主机')" required><el-input v-model="config.host" maxlength="200" /></el-form-item>
         <el-form-item :label="t('端口')" required><el-input-number v-model="config.port" :min="1" :max="65535" /></el-form-item>
         <el-form-item :label="t('加密方式')" required><el-select v-model="config.security"><el-option label="STARTTLS" value="StartTls"/><el-option label="SSL/TLS" value="SslOnConnect"/><el-option :label="t('无加密（开发）')" value="None"/></el-select></el-form-item>
         <el-form-item :label="t('发件人')" required><el-input v-model="config.from" maxlength="200" /></el-form-item>
         <el-form-item :label="t('登录账号')"><el-input v-model="config.userName" maxlength="200" /></el-form-item>
-        <el-form-item :label="t('密码')"><el-input v-model="config.password" type="password" show-password autocomplete="new-password" :placeholder="config.hasPassword?t('已保存，留空保持原密码'):''" /></el-form-item>
+        <el-form-item :label="t('密码或授权码')"><el-input v-model="config.password" type="password" show-password autocomplete="new-password" :placeholder="config.hasPassword?t('已保存，留空保持原密码'):''" /></el-form-item>
         <el-form-item :label="t('启用状态')"><el-switch v-model="config.enabled" /></el-form-item>
       </el-form>
+      <p>{{t('多数邮箱需要开启SMTP服务并填写授权码，而不是网页登录密码。465通常使用SSL/TLS，587通常使用STARTTLS。')}}</p>
       <div class="integration-toolbar" v-if="auth.can('mail:configure')">
-        <el-button type="primary" :loading="busy" @click="run(async()=>{await api.saveMailConfig(config);await load()},'配置已保存')">{{t('保存')}}</el-button>
-        <el-button type="success" :disabled="busy" @click="run(()=>api.testMail(),'连接测试成功')">{{t('测试连接（已保存配置）')}}</el-button>
+        <el-button type="primary" :loading="busy" @click="run(saveConfig,'配置已保存')">{{t('保存')}}</el-button>
+        <el-button type="success" :disabled="busy" @click="run(testConfig,'连接测试成功')">{{t('保存并测试连接')}}</el-button>
       </div>
     </div>
     <template v-else>
@@ -78,7 +98,7 @@ onMounted(()=>run(load))
       <el-table-column v-if="selectedOrganizationIds.length>1" prop="organizationName" :label="t('所属组织')" min-width="160"/>
         <el-table-column prop="to" :label="t('收件人')" min-width="200"/><el-table-column prop="subject" :label="t('主题')" min-width="200" show-overflow-tooltip/>
         <el-table-column :label="t('状态')" width="100"><template #default="{row}">{{t(row.status==='Failed'?'发送失败':'草稿')}}</template></el-table-column>
-        <el-table-column prop="error" :label="t('结果说明')" min-width="200" show-overflow-tooltip/>
+        <el-table-column prop="error" :label="t('结果说明')" min-width="200" show-overflow-tooltip><template #default="{row}">{{t(row.error)}}</template></el-table-column>
         <el-table-column :label="t('创建时间')" width="190"><template #default="{row}">{{date(row.createdAt)}}</template></el-table-column>
         <el-table-column :label="t('操作')" width="230"><template #default="{row}">
           <el-button v-if="auth.can('mail:write')" link type="primary" :disabled="busy" @click="compose(row)">{{t('编辑')}}</el-button>
@@ -90,7 +110,7 @@ onMounted(()=>run(load))
       <el-table-column v-if="selectedOrganizationIds.length>1" prop="organizationName" :label="t('所属组织')" min-width="160"/>
         <el-table-column prop="to" :label="t('收件人')" min-width="200"/><el-table-column prop="subject" :label="t('主题')" min-width="200"/>
         <el-table-column :label="t('发送结果')" width="110"><template #default="{row}"><el-tag :type="row.isSuccess?'success':'danger'">{{t(row.isSuccess?'成功':'失败')}}</el-tag></template></el-table-column>
-        <el-table-column prop="result" :label="t('结果说明')" min-width="240"/><el-table-column :label="t('耗时')" width="100"><template #default="{row}">{{row.elapsedMilliseconds}} ms</template></el-table-column>
+        <el-table-column prop="result" :label="t('结果说明')" min-width="240"><template #default="{row}">{{t(row.result)}}</template></el-table-column><el-table-column :label="t('耗时')" width="100"><template #default="{row}">{{row.elapsedMilliseconds}} ms</template></el-table-column>
         <el-table-column :label="t('发送时间')" width="190"><template #default="{row}">{{date(row.createdAt)}}</template></el-table-column>
         <el-table-column :label="t('操作')" width="100"><template #default="{row}"><el-button link type="primary" @click="run(async()=>{const message=await api.message(row.messageId);Object.assign(draft,message,{attachments:JSON.parse(message.attachmentsJson || '[]')});viewing=true;visible=true})">{{t('详情')}}</el-button></template></el-table-column>
       </el-table>
@@ -108,7 +128,7 @@ onMounted(()=>run(load))
           <div class="mail-attachments">
             <input v-if="!viewing" type="file" multiple :disabled="busy" @change="chooseFiles" />
             <div v-for="(file,index) in draft.attachments" :key="file.key" class="mail-attachment">
-              <el-button link type="primary" @click="run(()=>download('/mail/attachments?'+new URLSearchParams({key:file.key,name:file.name}),file.name))">{{file.name}}</el-button>
+              <el-button link type="primary" @click="run(()=>download('/mail/attachments?'+'key='+encodeURIComponent(file.key)+'&name='+encodeURIComponent(file.name),file.name))">{{file.name}}</el-button>
               <span>{{(file.length/1024).toFixed(1)}} KB</span><el-button v-if="!viewing" link type="danger" @click="draft.attachments.splice(index,1)">{{t('移除附件')}}</el-button>
             </div>
           </div>

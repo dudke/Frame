@@ -64,7 +64,7 @@ public sealed class StorageKeys(OrganizationContext organization)
     public string Validate(string key)
     {
         if (string.IsNullOrWhiteSpace(key) || !Regex.IsMatch(key, $"^{organization.RequiredId}/[a-f0-9]{{32}}(\\.[a-z0-9]{{1,10}})?$",
-            RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100))) throw new BusinessException("文件标识无效或不属于当前组织", 404);
+            RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100))) throw new BusinessException("文件标识无效或不属于当前组织", HttpStatusCode.NotFound);
         return key;
     }
 }
@@ -90,7 +90,7 @@ public static class StorageCopy
         while ((read = await input.ReadAsync(buffer, token)) > 0)
         {
             total += read;
-            if (total > maxBytes) throw new BusinessException("文件超过上传大小限制", 413);
+            if (total > maxBytes) throw new BusinessException("文件超过上传大小限制", HttpStatusCode.RequestEntityTooLarge);
             await output.WriteAsync(buffer.AsMemory(0, read), token);
         }
         return total;
@@ -143,7 +143,7 @@ public sealed class LocalFileStorage(StorageKeys keys, IWebHostEnvironment envir
     {
         cancellationToken.ThrowIfCancellationRequested();
         var path = Resolve(key);
-        if (!File.Exists(path)) throw new BusinessException("文件不存在", 404);
+        if (!File.Exists(path)) throw new BusinessException("文件不存在", HttpStatusCode.NotFound);
         return Task.FromResult<Stream>(new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true));
     }
     /// <summary>

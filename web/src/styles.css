@@ -1567,7 +1567,11 @@ button:disabled {
 .mail-attachments { width:100%; display:grid; gap:10px; }
 .mail-attachment { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:8px 12px; border:1px solid var(--el-border-color-lighter); border-radius:6px; }
 .mail-attachment > span { color:var(--el-text-color-secondary); font-size:12px; }
-@media(max-width:760px){.global-organization-select{width:150px;max-width:34vw}}
+@media(max-width:760px){
+  .global-organization-select{width:120px;max-width:30vw}
+  .topbar{height:auto;min-height:61px;flex-wrap:wrap;gap:10px;padding-top:10px;padding-bottom:10px}
+  .topbar-right{gap:12px;max-width:100%;margin-left:auto}
+}
 
 /* 导航交互平滑过渡并保留键盘焦点提示 */
 .nav-entry:active {
@@ -1768,3 +1772,20 @@ button:disabled {
   height: 10dvh;
   box-sizing: border-box;
 }
+
+/* 导航分组统一背景、颜色和行距，层级由图标与缩进表达。 */
+.nav-group { margin: 0; }
+.nav-group > .group-toggle {
+  height: 42px;
+  margin: 3px 0;
+  padding: 0 15px;
+  background: transparent;
+  color: #90a5b7;
+  font-size: 14px;
+  font-weight: 500;
+}
+.nav-group > .group-toggle:hover,
+.nav-group > .group-toggle:focus-visible { background: #ffffff12; color: #e1eaf0; }
+.nav-group > .group-toggle > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-shell:not(.sidebar-collapsed) .nav-group-links { margin: 0; padding-left: 16px; border: 0; }
+.admin-shell:not(.sidebar-collapsed) .nav-group-links .nav-entry { height: 38px; margin: 3px 0; padding: 0 15px; font-size: 13px; gap: 12px; }

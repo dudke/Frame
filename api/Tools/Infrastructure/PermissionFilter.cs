@@ -69,6 +69,6 @@ public sealed class PermissionFilter(CurrentUser current) : IAsyncAuthorizationF
         var code = explicitCode ?? (resource is not null && action is not null ? resource.Resource + ":" + action : null);
         var authenticatedOnly = context.ActionDescriptor.EndpointMetadata.OfType<AuthenticatedOnlyAttribute>().Any();
         if ((code is null && (resource is not null || !authenticatedOnly)) || (code is not null && !await current.CanAsync(code)))
-            context.Result = new ObjectResult(ApiResponse<object>.Create(context.HttpContext, null, 403, "没有该操作的权限")) { StatusCode = 403 };
+            context.Result = new ObjectResult(ApiResponse<object>.Create(context.HttpContext, null, (int)HttpStatusCode.Forbidden, "没有该操作的权限")) { StatusCode = (int)HttpStatusCode.Forbidden };
     }
 }

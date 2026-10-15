@@ -60,13 +60,13 @@ public sealed class OrganizationRepository(DatabaseConnections connections, Data
         await using var maintenance = await factory.OpenMaintenanceAsync();
         await using var lease = new NpgsqlCommand("SELECT pg_try_advisory_lock(hashtext(@key))", maintenance) { CommandTimeout = timeout };
         lease.Parameters.AddWithValue("key", "organization:" + database);
-        if (!(bool)(await lease.ExecuteScalarAsync(cancellation.Token))!) throw new BusinessException("该组织正在创建 请稍后重试", 409);
+        if (!(bool)(await lease.ExecuteScalarAsync(cancellation.Token))!) throw new BusinessException("该组织正在创建 请稍后重试", HttpStatusCode.Conflict);
         var catalog = connections.Catalog;
         if (await catalog.Queryable<Organization>().Where(x => x.Code == org.Code || x.DatabaseName == database).AnyAsync())
-            throw new BusinessException("组织编码已被使用 包括已软删除的组织", 409);
+            throw new BusinessException("组织编码已被使用 包括已软删除的组织", HttpStatusCode.Conflict);
         await using var exists = new NpgsqlCommand("SELECT oid::bigint FROM pg_database WHERE datname=@name", maintenance);
         exists.Parameters.AddWithValue("name", database);
-        if (await exists.ExecuteScalarAsync(cancellation.Token) is not null) throw new BusinessException("组织编码对应的数据库已存在 请更换组织编码", 409);
+        if (await exists.ExecuteScalarAsync(cancellation.Token) is not null) throw new BusinessException("组织编码对应的数据库已存在 请更换组织编码", HttpStatusCode.Conflict);
         long? createdOid = null;
         try
         {
@@ -86,7 +86,7 @@ public sealed class OrganizationRepository(DatabaseConnections connections, Data
                 // PostgreSQL 不允许在事务连接内创建数据库 使用独立维护连接执行
                 await using var create = new NpgsqlCommand("CREATE DATABASE " + new NpgsqlCommandBuilder().QuoteIdentifier(database) + " TEMPLATE template0", maintenance) { CommandTimeout = timeout };
                 try { await create.ExecuteNonQueryAsync(cancellation.Token); }
-                catch (PostgresException error) when (error.SqlState == "42P04") { throw new BusinessException("组织数据库已存在 请更换组织编码", 409); }
+                catch (PostgresException error) when (error.SqlState == "42P04") { throw new BusinessException("组织数据库已存在 请更换组织编码", HttpStatusCode.Conflict); }
                 // 建库成功后必须取得标识 即使请求已超时也要保留失败清理的依据
                 createdOid = Convert.ToInt64(await exists.ExecuteScalarAsync());
                 await factory.SynchronizeAsync(database, false);

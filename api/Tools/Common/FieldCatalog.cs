@@ -88,7 +88,7 @@ public static class FieldCatalog
         {
             if (filter is null || string.IsNullOrWhiteSpace(filter.Field)) throw new BusinessException("查询字段不能为空");
             var field = For(typeof(T)).FirstOrDefault(x => x.Searchable && x.Key.Equals(filter.Field, StringComparison.OrdinalIgnoreCase))
-                ?? throw new BusinessException("不支持的查询字段 " + filter.Field);
+                ?? throw new BusinessException("不支持的查询字段 {0}", HttpStatusCode.BadRequest, filter.Field);
             var property = typeof(T).GetProperty(field.Key, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)!;
             var member = Expression.Property(row, property);
             var values = filter.Values ?? [];
@@ -121,7 +121,7 @@ public static class FieldCatalog
                         _ => throw new BusinessException("字段查询运算符或值不正确")
                     };
                 }
-                catch (Exception error) when (error is FormatException or OverflowException or ArgumentException or InvalidOperationException) { throw new BusinessException(field.Label + "查询值格式错误"); }
+                catch (Exception error) when (error is FormatException or OverflowException or ArgumentException or InvalidOperationException) { throw new BusinessException("{0}查询值格式错误", HttpStatusCode.BadRequest, field.Key); }
             }
             body = Expression.AndAlso(body, condition);
         }

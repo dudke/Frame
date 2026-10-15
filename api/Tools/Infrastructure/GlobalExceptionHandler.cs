@@ -26,12 +26,12 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
         var statusCode = exception switch
         {
             BusinessException business => business.StatusCode,
-            ValidationException => 400,
+            ValidationException => (int)HttpStatusCode.BadRequest,
             BadHttpRequestException request => request.StatusCode,
-            PostgresException { SqlState: "23505" } => 409,
-            _ => 500
+            PostgresException { SqlState: "23505" or "55P03" } => (int)HttpStatusCode.Conflict,
+            _ => (int)HttpStatusCode.InternalServerError
         };
-        if (statusCode >= 500)
+        if (statusCode >= (int)HttpStatusCode.InternalServerError)
         {
             logger.LogError(exception, "请求处理失败，TraceId={TraceId}", traceId);
             await exceptionLogs.WriteAsync(httpContext, exception, traceId, statusCode);
@@ -40,15 +40,17 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             logger.LogWarning("请求格式错误，StatusCode={StatusCode} TraceId={TraceId}", statusCode, traceId);
         httpContext.Response.StatusCode = statusCode;
         var errors = exception is ValidationException validation
-            ? validation.Errors.GroupBy(x => x.PropertyName).ToDictionary(x => x.Key, x => x.Select(e => e.ErrorMessage).ToArray()) : null;
+            ? validation.Errors.GroupBy(x => x.PropertyName).ToDictionary(x => x.Key, x => x.Select(e => ApiMessages.Text(e.ErrorMessage)).ToArray()) : null;
         var message = exception switch
         {
-            BusinessException business => business.Message,
+            BusinessException business => business.MessageTemplate,
             ValidationException => "参数验证失败",
             PostgresException { SqlState: "23505" } => "账号或编码已存在 软删除后编码仍保留",
-            _ => statusCode >= 500 ? "服务器内部错误" : "请求格式错误"
+            PostgresException { SqlState: "55P03" } => "数据正在被其他操作处理 请稍后重试",
+            _ => statusCode >= (int)HttpStatusCode.InternalServerError ? "服务器内部错误" : "请求格式错误"
         };
-        await httpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Create(httpContext, errors, statusCode, message), cancellationToken);
+        var parameters = exception is BusinessException expected ? expected.Parameters : null;
+        await httpContext.Response.WriteAsJsonAsync(ApiResponse<object>.Create(httpContext, errors, statusCode, message, parameters), cancellationToken);
         return true;
     }
     #endregion

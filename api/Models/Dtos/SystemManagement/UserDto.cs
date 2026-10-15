@@ -12,6 +12,10 @@ public sealed class UserDto : BaseDto
     /// 是否管理员 仅管理员可设置
     /// </summary>
     public bool IsAdministrator { get; set; }
+    /// <summary>
+    /// 是否允许多处登录 仅平台管理员维护
+    /// </summary>
+    public bool AllowMultipleSessions { get; set; }
 
     /// <summary>
     /// 登录账号

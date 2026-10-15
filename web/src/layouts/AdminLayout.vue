@@ -2,9 +2,11 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
 import LanguageSwitch from '@/components/common/ui/LanguageSwitch.vue'
+import NotificationCenter from '@/components/common/NotificationCenter.vue'
+import { appearance, refreshAppearance } from '@/stores/appearance'
 import MenuBreadcrumb from '@/components/common/navigation/MenuBreadcrumb.vue'
 
-import { computed, ref, watch, onMounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { request } from '@/api/client'
 import { organizationOptions, selectedOrganizationIds, establishGlobalScope, rowOrganizations } from '@/api/management-context'
 import { useRoute, useRouter } from 'vue-router'
@@ -21,10 +23,18 @@ const router = useRouter()
 const sidebarOpen = ref(false)
 const organizationLoading = ref(true)
 const scopeVersion = ref(0)
+function refreshRuntimeResources(event: Event) {
+  const organizationId = (event as CustomEvent<{organizationId:string}>).detail.organizationId
+  if (organizationId && selectedOrganizationIds.value.length === 1 && selectedOrganizationIds.value[0] !== organizationId) return
+  void refreshAppearance().catch(cause => ElMessage.error(cause instanceof Error ? cause.message : t('配置读取失败')))
+}
+window.addEventListener('frame:runtime-resources-changed', refreshRuntimeResources)
+onUnmounted(() => window.removeEventListener('frame:runtime-resources-changed', refreshRuntimeResources))
 function changeOrganization() {
   if (!selectedOrganizationIds.value.length && auth.profile) selectedOrganizationIds.value=[auth.profile.organizationId]
   rowOrganizations.clear()
   establishGlobalScope(String(route.meta.resource || 'dashboard'))
+  void refreshAppearance().catch(cause => ElMessage.error(cause instanceof Error ? cause.message : t('配置读取失败')))
   scopeVersion.value++
 }
 onMounted(async()=>{
@@ -93,15 +103,11 @@ async function command(action: string) {
     }
   }
   if (action === 'logout') {
-    try {
-      await auth.logout()
-    } catch (cause) {
-      ElMessage.warning(
-        cause instanceof Error ? cause.message : t('服务暂不可用，本机登录状态已清除'),
-      )
-    } finally {
-      await router.replace('/login')
-    }
+    const revocation = auth.logout().catch(cause => {
+      ElMessage.warning(cause instanceof Error ? cause.message : t('服务暂不可用，本机登录状态已清除'))
+    })
+    await router.replace('/login')
+    await revocation
   }
 }
 async function passwordSaved() {
@@ -127,8 +133,8 @@ async function passwordSaved() {
         @change="sidebarWidth = $event"
       />
       <RouterLink to="/" class="sidebar-brand" @click="sidebarOpen = false"
-        ><span class="brand-mark">F</span
-        ><span>Frame<span class="brand-subtitle">ADMIN WORKSPACE</span></span></RouterLink
+        ><span class="brand-mark">{{ appearance.systemName.slice(0, 1) }}</span
+        ><span class="sidebar-brand-text"><span class="sidebar-brand-title" :title="appearance.systemName">{{ appearance.systemName }}</span><span class="brand-subtitle">ADMIN WORKSPACE</span></span></RouterLink
       >
       <nav class="sidebar-nav" :aria-label="t('主导航')">
         <RouterLink
@@ -153,13 +159,7 @@ async function passwordSaved() {
             <AppIcon
               class="nav-group-icon"
               :name="
-                ['平台管理', '系统管理'].includes(group)
-                  ? 'settings'
-                  : group === '组织管理'
-                    ? 'organizations'
-                    : group === '日志审计'
-                      ? 'logs'
-                      : 'menu'
+                ({'平台管理':'platform','系统管理':'system','组织管理':'organization','日志审计':'audit','配置与功能':'tools'} as Record<string,string>)[group] || 'menus'
               "
             />
             <span>{{ t(group) }}</span
@@ -181,7 +181,7 @@ async function passwordSaved() {
             :title="t(entry.label)"
             :class="{ active: route.path === entry.path }"
             @click="sidebarOpen = false"
-            ><AppIcon :name="entry.readonly ? 'logs' : entry.resource" /><span>{{
+            ><AppIcon :name="entry.generated ? 'code' : entry.resource" /><span>{{
               t(entry.label)
             }}</span></RouterLink
           >
@@ -217,6 +217,7 @@ async function passwordSaved() {
             <el-option v-for="organization in organizationOptions" :key="organization.id" :label="organization.name" :value="organization.id"/>
           </el-select>
           <LanguageSwitch />
+          <NotificationCenter />
           <el-dropdown @command="command" trigger="click"
             ><button class="profile-trigger">
               <span class="profile-avatar">{{ t(userName.slice(0, 1) || 'F') }}</span
@@ -245,3 +246,6 @@ async function passwordSaved() {
     <PasswordDialog v-model="passwordVisible" @saved="passwordSaved" />
   </div>
 </template>
+<style scoped>
+.sidebar-brand-text{min-width:0}.sidebar-brand-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>

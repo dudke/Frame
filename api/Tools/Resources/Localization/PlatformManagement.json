@@ -1,0 +1,42 @@
+{
+  "api.message.0010": {
+    "zh-CN": "上级组织不存在",
+    "en-US": "Parent organization does not exist"
+  },
+  "api.message.0057": {
+    "zh-CN": "只有管理员可以创建其他组织",
+    "en-US": "Only administrators can create other organizations"
+  },
+  "api.message.0093": {
+    "zh-CN": "当前未开放注册",
+    "en-US": "Registration is currently disabled"
+  },
+  "api.message.0140": {
+    "zh-CN": "登录账号已存在",
+    "en-US": "Login account already exists"
+  },
+  "api.message.0151": {
+    "zh-CN": "组织名称长度不符合配置限制",
+    "en-US": "Organization name length does not comply with configured limits"
+  },
+  "api.message.0153": {
+    "zh-CN": "组织数据库已存在 请更换组织编码",
+    "en-US": "Organization database already exists; choose another organization code"
+  },
+  "api.message.0155": {
+    "zh-CN": "组织编码不符合配置规则",
+    "en-US": "Organization code does not comply with configured rules"
+  },
+  "api.message.0157": {
+    "zh-CN": "组织编码对应的数据库已存在 请更换组织编码",
+    "en-US": "A database matching this organization code already exists; choose another code"
+  },
+  "api.message.0158": {
+    "zh-CN": "组织编码已被使用 包括已软删除的组织",
+    "en-US": "Organization code is already in use, including by a soft-deleted organization"
+  },
+  "api.message.0184": {
+    "zh-CN": "该组织正在创建 请稍后重试",
+    "en-US": "Organization is being created; try again later"
+  }
+}

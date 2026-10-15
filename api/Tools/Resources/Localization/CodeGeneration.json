@@ -1,0 +1,150 @@
+{
+  "api.message.0011": {
+    "zh-CN": "上级菜单已失效",
+    "en-US": "Parent menu is no longer available"
+  },
+  "api.message.0018": {
+    "zh-CN": "不支持的历史查询字段",
+    "en-US": "Unsupported history query field"
+  },
+  "api.message.0019": {
+    "zh-CN": "不支持的字段类型 {0}",
+    "en-US": "Unsupported field type: {0}"
+  },
+  "api.message.0032": {
+    "zh-CN": "主表与子表名称不能相同",
+    "en-US": "Master and detail table names must be different"
+  },
+  "api.message.0033": {
+    "zh-CN": "主键固定为框架生成的 id 雪花主键",
+    "en-US": "The primary key must be the framework-generated Snowflake id"
+  },
+  "api.message.0037": {
+    "zh-CN": "代码生成未启用",
+    "en-US": "Code generation is disabled"
+  },
+  "api.message.0038": {
+    "zh-CN": "代码生成源码根目录无效 请检查 CodeGeneration SourceRoot",
+    "en-US": "Invalid code generation source directory; check CodeGeneration SourceRoot"
+  },
+  "api.message.0054": {
+    "zh-CN": "历史记录不存在",
+    "en-US": "History record does not exist"
+  },
+  "api.message.0056": {
+    "zh-CN": "只有全局管理员可以生成代码",
+    "en-US": "Only global administrators can generate code"
+  },
+  "api.message.0061": {
+    "zh-CN": "备注或英文名称过长",
+    "en-US": "Remarks or English name are too long"
+  },
+  "api.message.0063": {
+    "zh-CN": "字段参数不能为空",
+    "en-US": "Field parameters are required"
+  },
+  "api.message.0064": {
+    "zh-CN": "字段名称无效 重复或与公共字段冲突 {0}",
+    "en-US": "Invalid field name, duplicate name or conflict with a common field: {0}"
+  },
+  "api.message.0065": {
+    "zh-CN": "字段数量超过代码生成配置范围",
+    "en-US": "The number of fields exceeds the code generation limit"
+  },
+  "api.message.0066": {
+    "zh-CN": "字段查询格式错误",
+    "en-US": "Invalid field query format"
+  },
+  "api.message.0095": {
+    "zh-CN": "必填字段必须允许新增填写 {0}",
+    "en-US": "Required fields must be available when creating records: {0}"
+  },
+  "api.message.0101": {
+    "zh-CN": "数据库已存在同名表 不覆盖 {0}",
+    "en-US": "A table with this name already exists; it will not be overwritten: {0}"
+  },
+  "api.message.0109": {
+    "zh-CN": "无默认值的必填字段必须允许编辑填写 {0}",
+    "en-US": "Required fields without defaults must be available when editing: {0}"
+  },
+  "api.message.0118": {
+    "zh-CN": "有明细字段时必须填写子表名称",
+    "en-US": "A detail table name is required when detail fields are present"
+  },
+  "api.message.0124": {
+    "zh-CN": "查询类型必须与存储类型一致 {0}",
+    "en-US": "Query type must match the storage type: {0}"
+  },
+  "api.message.0128": {
+    "zh-CN": "每页数量超过配置上限",
+    "en-US": "Page size exceeds the configured limit"
+  },
+  "api.message.0134": {
+    "zh-CN": "生成参数不能为空",
+    "en-US": "Generation parameters are required"
+  },
+  "api.message.0135": {
+    "zh-CN": "生成名称与已有类型冲突 {0}",
+    "en-US": "Generated name conflicts with an existing type: {0}"
+  },
+  "api.message.0136": {
+    "zh-CN": "生成路径不能包含符号链接",
+    "en-US": "Generated paths cannot contain symbolic links"
+  },
+  "api.message.0137": {
+    "zh-CN": "生成路径越界",
+    "en-US": "Generated path is outside the permitted directory"
+  },
+  "api.message.0142": {
+    "zh-CN": "目标文件已存在 不覆盖 {0}",
+    "en-US": "Target file already exists; it will not be overwritten: {0}"
+  },
+  "api.message.0145": {
+    "zh-CN": "索引字段必须来自当前表且不能重复 最多三十二个字段",
+    "en-US": "Index fields must belong to the current table and be unique; at most 32 fields are allowed"
+  },
+  "api.message.0162": {
+    "zh-CN": "编码关联字段必须是 NAME 且指定有效资源编码",
+    "en-US": "Code reference fields must use the NAME type and specify a valid resource code"
+  },
+  "api.message.0163": {
+    "zh-CN": "编码字段必须是不可为空的 NAME 类型",
+    "en-US": "The code field must be a non-nullable NAME field"
+  },
+  "api.message.0164": {
+    "zh-CN": "编码默认值不能为空或超过一百字符",
+    "en-US": "Default code cannot be empty or exceed 100 characters"
+  },
+  "api.message.0167": {
+    "zh-CN": "英文字段名称过长",
+    "en-US": "English field name is too long"
+  },
+  "api.message.0173": {
+    "zh-CN": "菜单编码已被使用",
+    "en-US": "Menu code is already in use"
+  },
+  "api.message.0175": {
+    "zh-CN": "表名必须包含模块前缀 使用小写字母数字及单下划线 长度须符合配置限制",
+    "en-US": "Table name must include a module prefix and use lowercase letters, digits and single underscores within configured length limits"
+  },
+  "api.message.0176": {
+    "zh-CN": "表名格式无效",
+    "en-US": "Invalid table name format"
+  },
+  "api.message.0177": {
+    "zh-CN": "表和字段描述必须包含中文且不含标点 长度须符合配置限制",
+    "en-US": "Table and field descriptions must contain Chinese characters without punctuation and comply with configured length limits"
+  },
+  "api.message.0195": {
+    "zh-CN": "请选择当前组织内启用的目录或页面作为上级菜单",
+    "en-US": "Select an enabled directory or page in the current organization as the parent menu"
+  },
+  "api.message.0220": {
+    "zh-CN": "默认值不能包含空字符",
+    "en-US": "Default values cannot contain null characters"
+  },
+  "schema.invalidDefault": {
+    "zh-CN": "默认值与字段类型不匹配 {0} 日期必须带时区 不支持函数表达式",
+    "en-US": "Default value does not match field type for {0}; dates require a time zone and function expressions are unsupported"
+  }
+}

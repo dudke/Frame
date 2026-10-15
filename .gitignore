@@ -86,6 +86,7 @@ Desktop.ini
 logs/
 !api/Controllers/Logs/
 !api/Services/Logs/
+!api/Models/Entities/Logs/
 !web/src/views/Logs/
 !web/src/locales/Logs/
 

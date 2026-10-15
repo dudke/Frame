@@ -78,7 +78,7 @@ public sealed class JobAdminService(IntegrationAdminRepository repository, Organ
         if (input.Task == "webhook") await current.RequireAsync("webhook:send");
         try { using var json = System.Text.Json.JsonDocument.Parse(input.Payload); if (json.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object) throw new Exception(); }
         catch { throw new BusinessException("任务参数必须为JSON对象"); }
-        var row = id.HasValue ? await repository.GetAsync<ManagedScheduledJob>(id.Value) ?? throw new BusinessException("任务不存在", 404) : new ManagedScheduledJob();
+        var row = id.HasValue ? await repository.GetAsync<ManagedScheduledJob>(id.Value) ?? throw new BusinessException("任务不存在", HttpStatusCode.NotFound) : new ManagedScheduledJob();
         row.Code = input.Code; row.Name = input.Name; row.Cron = input.Cron; row.TimeZone = input.TimeZone; row.Task = input.Task; row.Payload = input.Payload; row.Enabled = input.Enabled;
         row.TaskGroup = string.IsNullOrWhiteSpace(input.TaskGroup) ? "默认任务组" : input.TaskGroup.Trim();
         await repository.SaveAsync(row, CurrentUser.ActorId(http.HttpContext));
@@ -95,8 +95,8 @@ public sealed class JobAdminService(IntegrationAdminRepository repository, Organ
     /// <returns>异步操作完成任务</returns>
     public async Task TriggerAsync(long id, CancellationToken token)
     {
-        if (!configuration.GetValue<bool>("Infrastructure:Scheduler:Enabled")) throw new BusinessException("调度器未启用，请设置Infrastructure:Scheduler:Enabled", 503);
-        var row = await repository.GetAsync<ManagedScheduledJob>(id) ?? throw new BusinessException("任务不存在", 404);
+        if (!configuration.GetValue<bool>("Infrastructure:Scheduler:Enabled")) throw new BusinessException("调度器未启用，请设置Infrastructure:Scheduler:Enabled", HttpStatusCode.ServiceUnavailable);
+        var row = await repository.GetAsync<ManagedScheduledJob>(id) ?? throw new BusinessException("任务不存在", HttpStatusCode.NotFound);
         if (row.Task == "email") await current.RequireAsync("mail:send");
         if (row.Task == "webhook") await current.RequireAsync("webhook:send");
         var scheduler = await services.GetRequiredService<ISchedulerFactory>().GetScheduler(token);
@@ -111,7 +111,7 @@ public sealed class JobAdminService(IntegrationAdminRepository repository, Organ
     /// <returns>异步操作完成任务</returns>
     public async Task DeleteAsync(long id)
     {
-        var row = await repository.GetAsync<ManagedScheduledJob>(id) ?? throw new BusinessException("任务不存在", 404);
+        var row = await repository.GetAsync<ManagedScheduledJob>(id) ?? throw new BusinessException("任务不存在", HttpStatusCode.NotFound);
         row.IsDeleted = true;
         await repository.SaveAsync(row, CurrentUser.ActorId(http.HttpContext));
         await audit.AuditAsync("scheduled-jobs:delete", row.Code);

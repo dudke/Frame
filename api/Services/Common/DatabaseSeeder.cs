@@ -84,7 +84,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             groups[code] = directory;
         }
         foreach (var (code, name, group) in new[] { ("users", "用户维护", "system"), ("roles", "角色维护", "system"), ("menus", "菜单维护", "system"), ("code-generator", "代码生成器", "platform"),
-            ("organizations", "组织维护", "platform"), ("positions", "岗位维护", "organization"), ("departments", "部门维护", "organization"), ("organization-members", "组织成员维护", "organization"), ("sessions", "会话维护", "system"), ("login-logs", "登录日志", "logs"), ("operation-logs", "操作审计", "logs") })
+            ("organizations", "组织维护", "platform"), ("positions", "岗位维护", "organization"), ("departments", "部门维护", "organization"), ("organization-members", "组织成员维护", "organization"), ("sessions", "登录会话管理", "system"), ("login-logs", "登录日志", "logs"), ("operation-logs", "操作审计", "logs") })
         {
             var page = new Menu { Name = name, Code = code, Kind = "menu", ParentId = groups[group].Id, Path = "/system/" + code,
                 PermissionCode = code + ":read", OrganizationId = organizationId };

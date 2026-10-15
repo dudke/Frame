@@ -1,4 +1,5 @@
 // 公共契约 响应 分页 查询及序列化
+global using System.Net;
 using System.ComponentModel.DataAnnotations;
 
 namespace API.Tools.Common;
@@ -30,7 +31,7 @@ public sealed class PageQuery : IValidatableObject
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if ((long)Page * PageSize > int.MaxValue)
-            yield return new ValidationResult("分页位置过大 请缩小页码或每页数量", [nameof(Page), nameof(PageSize)]);
+            yield return new ValidationResult(ApiMessages.Text("分页位置过大 请缩小页码或每页数量"), [nameof(Page), nameof(PageSize)]);
     }
     /// <summary>
     /// 在非 HTTP 调用中同样执行分页校验
@@ -39,7 +40,7 @@ public sealed class PageQuery : IValidatableObject
     {
         var errors = new List<ValidationResult>();
         if (!Validator.TryValidateObject(this, new ValidationContext(this), errors, true))
-            throw new BusinessException(string.Join(" ", errors.Select(x => x.ErrorMessage)));
+            throw new BusinessException("分页参数无效 请缩小页码或每页数量");
     }
 
 }
@@ -57,12 +58,22 @@ public sealed record PageResponse<T>(IReadOnlyList<T> Items, int Total, int Page
 /// </summary>
 /// <param name="message">可展示给调用者的说明</param>
 /// <param name="statusCode">对应 HTTP 状态</param>
-public sealed class BusinessException(string message, int statusCode = 400) : Exception(message)
+/// <param name="parameters">文案占位符参数</param>
+public sealed class BusinessException(string message, HttpStatusCode statusCode = HttpStatusCode.BadRequest, params object?[] parameters)
+    : Exception(ApiMessages.Text(message, parameters, System.Globalization.CultureInfo.GetCultureInfo("zh-CN")))
 {
+    /// <summary>
+    /// 未格式化文案键或兼容文案
+    /// </summary>
+    public string MessageTemplate { get; } = message;
+    /// <summary>
+    /// 文案占位符参数
+    /// </summary>
+    public IReadOnlyList<object?> Parameters { get; } = parameters;
     /// <summary>
     /// HTTP 状态
     /// </summary>
-    public int StatusCode { get; } = statusCode;
+    public int StatusCode { get; } = (int)statusCode;
 }
 #endregion
 

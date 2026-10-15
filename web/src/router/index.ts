@@ -1,5 +1,6 @@
 // 页面路由、登录状态与访问权限守卫。
 import { language, t } from '@/i18n'
+import { appearance } from '@/stores/appearance'
 import { watch, type Component } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import { hasSession, ApiError } from '@/api/client'
@@ -21,6 +22,9 @@ const router = createRouter({
       path: '/',
       component: () => import('@/layouts/AdminLayout.vue'),
       children: [
+        { path: 'system/system-config', name: 'system-config', component: () => import('@/views/SystemManagement/SystemConfig.vue'), meta: { resource: 'system-config' } },
+        { path: 'system/language-resources', name: 'language-resources', component: () => import('@/views/SystemManagement/LanguageResources.vue'), meta: { resource: 'language-resources' } },
+        { path: 'system/dictionary', name: 'dictionary', component: () => import('@/views/SystemManagement/Dictionary.vue'), meta: { resource: 'dictionary' } },
         { path: 'system/audit-logs', name: 'audit-logs', component: () => import('@/views/Logs/AuditLogs.vue'), meta: { resource: 'audit-logs' } },
         { path: 'system/exception-logs', name: 'exception-logs', component: () => import('@/views/Logs/ExceptionLogs.vue'), meta: { resource: 'exception-logs' } },
         { path: 'system/mail', name: 'mail', component: () => import('@/views/SystemManagement/Mail.vue'), meta: { resource: 'mail' } },
@@ -152,10 +156,10 @@ router.beforeEach(async (to) => {
 })
 router.afterEach((to) => {
   const title = moduleByResource(String(to.meta.resource))?.title || to.meta.title || 'Frame'
-  document.title = `${t(title)} · Frame`
+  document.title = `${t(title)} · ${appearance.systemName}`
 })
-watch(language, () => {
+watch([language, () => appearance.systemName], () => {
   const route = router.currentRoute.value
-  document.title = `${t(moduleByResource(String(route.meta.resource))?.title || route.meta.title || 'Frame')} · Frame`
+  document.title = `${t(moduleByResource(String(route.meta.resource))?.title || route.meta.title || 'Frame')} · ${appearance.systemName}`
 })
 export default router
