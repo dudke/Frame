@@ -2,14 +2,15 @@
 import { t } from '@/i18n'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { authApi, type Profile, type FrameworkSettings } from '@/api/admin'
-import { hasSession, setSession } from '@/api/client'
+import { authApi, type Profile } from '@/api/admin'
+import { hasSession, setSession, revokeCurrentSession } from '@/api/client'
+import { resetAppearance, runtimeSettings } from './appearance'
 import { managementContext, selectedOrganizationIds, organizationOptions, rowOrganizations } from '@/api/management-context'
 
 export const useAuthStore = defineStore('auth', () => {
   const profile = ref<Profile | null>(null)
   const loading = ref(false)
-  const settings = ref<FrameworkSettings | null>(null)
+  const settings = runtimeSettings
   const permissionSet = computed(() => new Set(profile.value?.permissions || []))
   let initializing: Promise<void> | null = null
   let version = 0
@@ -21,7 +22,8 @@ export const useAuthStore = defineStore('auth', () => {
     const [result, limits] = await Promise.all([authApi.profile(), authApi.settings()])
     if (current === version && hasSession()) {
       profile.value = result
-      settings.value = limits
+      if (selectedOrganizationIds.value.length !== 1 || selectedOrganizationIds.value[0] === result.organizationId || settings.value === null)
+        settings.value = limits
     }
   }
   async function initialize() {
@@ -45,6 +47,7 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
   function clear() {
+    resetAppearance()
     managementContext.value=null
     selectedOrganizationIds.value=[]
     organizationOptions.value=[]
@@ -55,11 +58,9 @@ export const useAuthStore = defineStore('auth', () => {
     settings.value = null
   }
   async function logout() {
-    try {
-      if (hasSession()) await authApi.logout()
-    } finally {
-      clear()
-    }
+    const revocation = revokeCurrentSession()
+    clear()
+    await revocation
   }
   return { profile, settings, loading, can, initialize, login, logout, clear, loadProfile }
 })

@@ -23,7 +23,7 @@ namespace API.Services;
 /// <param name="Enabled">是否启用</param>
 public sealed record MailAccountInput([Required, StringLength(200)] string Host, [Range(1,65535)] int Port,
     [Required] string Security, [Required, EmailAddress, StringLength(200)] string From,
-    [StringLength(200)] string UserName, [StringLength(1000)] string? Password, bool Enabled);
+    [Required(AllowEmptyStrings = true), StringLength(200)] string UserName, [StringLength(1000)] string? Password, bool Enabled);
 /// <summary>
 /// 附件存储引用 长度和所属组织在保存草稿时重新校验
 /// </summary>
@@ -54,8 +54,9 @@ public sealed record MailDraftInput([Required(AllowEmptyStrings = true), StringL
 /// <param name="storage">组织文件存储服务</param>
 /// <param name="keys">组织文件键生成与校验服务</param>
 /// <param name="limits">框架容量及查询限制</param>
+/// <param name="unit">组织配置保存事务边界</param>
 public sealed class MailAdminService(IntegrationAdminRepository repository, IDataProtectionProvider protection,
-    IHttpContextAccessor http, ILogger<MailAdminService> logger, SystemInfrastructureService audit, IFileStorage storage, StorageKeys keys, FrameworkOptions limits)
+    IHttpContextAccessor http, ILogger<MailAdminService> logger, SystemInfrastructureService audit, IFileStorage storage, StorageKeys keys, FrameworkOptions limits, DatabaseUnitOfWork unit)
 {
     private IDataProtector Protector => protection.CreateProtector("Frame.MailAccount.Password.v1");
     private long? Actor => CurrentUser.ActorId(http.HttpContext);
@@ -65,24 +66,33 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
     /// <returns>异步操作的业务结果 未命中时按契约返回空或默认值</returns>
     public async Task<object> ConfigAsync()
     {
-        var row = await repository.FirstAsync<MailAccount>() ?? new MailAccount();
-        return new { row.Host, row.Port, row.Security, row.From, row.UserName, row.Enabled, hasPassword = row.ProtectedPassword.Length > 0 };
+        var saved = await repository.FirstAsync<MailAccount>();
+        var row = saved ?? new MailAccount();
+        return new { configured = saved is not null, row.Host, row.Port, row.Security, row.From, row.UserName, row.Enabled, hasPassword = row.ProtectedPassword.Length > 0 };
     }
     /// <summary>
     /// 校验加密方式并保存配置 密码经数据保护服务加密
     /// </summary>
     /// <param name="input">经参数校验的业务输入</param>
     /// <returns>异步操作完成任务</returns>
-    public async Task SaveConfigAsync(MailAccountInput input)
+    public Task SaveConfigAsync(MailAccountInput input) => unit.ExecuteAsync(async () =>
     {
         if (input.Security is not ("StartTls" or "SslOnConnect" or "None")) throw new BusinessException("请选择有效的邮件加密方式");
+        var host = input.Host.Trim();
+        if (Uri.CheckHostName(host) == UriHostNameType.Unknown) throw new BusinessException("SMTP主机请填写域名或IP地址 不要填写网址");
         var row = await repository.FirstAsync<MailAccount>() ?? new MailAccount();
-        row.Host = input.Host.Trim(); row.Port = input.Port; row.Security = input.Security;
-        row.From = input.From; row.UserName = input.UserName; row.Enabled = input.Enabled;
+        var userName = input.UserName.Trim();
+        if (input.Enabled && userName.Length > 0 && string.IsNullOrEmpty(input.Password)
+            && (row.ProtectedPassword.Length == 0 || row.UserName != userName))
+            throw new BusinessException("启用邮件认证时请填写当前账号的密码或邮箱授权码");
+        row.Host = host; row.Port = input.Port; row.Security = input.Security;
+        row.From = input.From.Trim(); row.UserName = userName; row.Enabled = input.Enabled;
         if (!string.IsNullOrEmpty(input.Password)) row.ProtectedPassword = Protector.Protect(input.Password);
         await repository.SaveAsync(row, Actor);
         await audit.AuditAsync("mail:configure", "default");
-    }
+        return true;
+    }, "mail-config:default");
+
     /// <summary>
     /// 使用已启用的数据库配置连接 SMTP 连接失败时释放客户端
     /// </summary>
@@ -92,7 +102,7 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
     private async Task<SmtpClient> ConnectAsync(CancellationToken token, MailAccount? account = null)
     {
         account ??= await repository.FirstAsync<MailAccount>();
-        if (account is null || !account.Enabled) throw new BusinessException("请保存并启用当前组织的邮件配置", 409);
+        if (account is null || !account.Enabled) throw new BusinessException("请保存并启用当前组织的邮件配置", HttpStatusCode.Conflict);
         var client = new SmtpClient { Timeout = 15000 };
         try
         {
@@ -112,7 +122,7 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
     {
         try { using var smtp = await ConnectAsync(token); await smtp.DisconnectAsync(true, token); }
         catch (BusinessException) { throw; }
-        catch (Exception error) { logger.LogWarning(error, "邮件连接测试失败"); throw new BusinessException("邮件连接或认证失败，请检查主机、端口、加密方式和凭据", 400); }
+        catch (Exception error) { logger.LogWarning(error, "邮件连接测试失败"); throw new BusinessException(FailureMessage(error), HttpStatusCode.BadRequest); }
     }
     /// <summary>
     /// 在草稿和失败邮件范围内应用统一字段查询
@@ -147,7 +157,7 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
     /// </summary>
     /// <param name="id">记录主键</param>
     /// <returns>异步操作的业务结果 未命中时按契约返回空或默认值</returns>
-    public async Task<MailMessageRecord> DraftAsync(long id) => await repository.GetAsync<MailMessageRecord>(id) ?? throw new BusinessException("邮件不存在", 404);
+    public async Task<MailMessageRecord> DraftAsync(long id) => await repository.GetAsync<MailMessageRecord>(id) ?? throw new BusinessException("邮件不存在", HttpStatusCode.NotFound);
     /// <summary>
     /// 校验附件归属和实际大小后保存草稿 避免覆盖发送中的邮件
     /// </summary>
@@ -170,16 +180,16 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
             await using var file = await storage.OpenReadAsync(attachment.Key);
             // 附件大小与名称以服务端验证结果为准 不信任客户端提交的长度
             total = checked(total + file.Length);
-            if (total > limits.MaxUploadBytes) throw new BusinessException("附件总大小超过上传限制", 413);
+            if (total > limits.MaxUploadBytes) throw new BusinessException("附件总大小超过上传限制", HttpStatusCode.RequestEntityTooLarge);
             normalized.Add(new MailAttachment(attachment.Key, fileName, file.Length));
         }
         var row = id.HasValue ? await DraftAsync(id.Value) : new MailMessageRecord();
-        if (row.Status is not ("Draft" or "Failed")) throw new BusinessException("已发送或正在发送的邮件不能编辑", 409);
+        if (row.Status is not ("Draft" or "Failed")) throw new BusinessException("已发送或正在发送的邮件不能编辑", HttpStatusCode.Conflict);
         row.To = input.To; row.Subject = input.Subject; row.Body = input.Body; row.Html = input.Html; row.Status = "Draft"; row.Error = "";
         row.AttachmentsJson = JsonSerializer.Serialize(normalized, new JsonSerializerOptions(JsonSerializerDefaults.Web));
         if (id.HasValue)
         {
-            if (!await repository.UpdateDraftAsync(row, Actor)) throw new BusinessException("邮件状态已改变，请刷新列表", 409);
+            if (!await repository.UpdateDraftAsync(row, Actor)) throw new BusinessException("邮件状态已改变，请刷新列表", HttpStatusCode.Conflict);
         }
         else await repository.SaveAsync(row, Actor);
         return row;
@@ -192,9 +202,9 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
     public async Task DeleteDraftAsync(long id)
     {
         var row = await DraftAsync(id);
-        if (row.Status is not ("Draft" or "Failed")) throw new BusinessException("仅允许删除草稿", 409);
+        if (row.Status is not ("Draft" or "Failed")) throw new BusinessException("仅允许删除草稿", HttpStatusCode.Conflict);
         row.IsDeleted = true;
-        if (!await repository.UpdateDraftAsync(row, Actor)) throw new BusinessException("邮件状态已改变，请刷新列表", 409);
+        if (!await repository.UpdateDraftAsync(row, Actor)) throw new BusinessException("邮件状态已改变，请刷新列表", HttpStatusCode.Conflict);
     }
     /// <summary>
     /// 原子认领草稿后发送邮件 并记录成功或失败及耗时
@@ -207,7 +217,7 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
         var row = await DraftAsync(id);
         if (!MailboxAddress.TryParse(row.To, out _) || string.IsNullOrWhiteSpace(row.Subject) || string.IsNullOrWhiteSpace(row.Body))
             throw new BusinessException("发送前请填写有效的收件人、主题和正文");
-        if (!await repository.ClaimMailAsync(id)) throw new BusinessException("邮件已经发送或正在发送，请刷新列表", 409);
+        if (!await repository.ClaimMailAsync(id)) throw new BusinessException("邮件已经发送或正在发送，请刷新列表", HttpStatusCode.Conflict);
         row = await DraftAsync(id);
         var watch = Stopwatch.StartNew();
         var log = new MailDeliveryLog { MessageId = id, To = row.To, Subject = row.Subject };
@@ -239,7 +249,7 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
         catch (Exception error)
         {
             logger.LogError(error, "邮件发送失败 MessageId={MessageId}", id);
-            row.Status = "Failed"; row.Error = "发送失败，请检查邮件配置或网络后重试"; log.Result = row.Error;
+            row.Status = "Failed"; row.Error = FailureMessage(error); log.Result = row.Error;
         }
         finally
         {
@@ -247,8 +257,25 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
             // SMTP 无法参与数据库事务 仅将最终状态与历史记录原子保存
             await repository.SaveDeliveryAsync(row, log, Actor);
         }
-        if (!log.IsSuccess) throw new BusinessException(row.Error, 502);
+        if (!log.IsSuccess) throw new BusinessException(row.Error, HttpStatusCode.BadGateway);
     }
+    /// <summary>
+    /// 将发送异常映射为可操作提示 不向页面公开服务器原文或凭据
+    /// </summary>
+    /// <param name="error">连接或投递异常</param>
+    /// <returns>可本地化的失败说明</returns>
+    private static string FailureMessage(Exception error) => error switch
+    {
+        BusinessException business when business.Parameters.Count == 0 => business.MessageTemplate,
+        SslHandshakeException => "SMTP证书或加密握手失败 请核对端口和加密方式",
+        MailKit.Security.AuthenticationException => "SMTP认证失败 请检查账号并使用邮箱授权码或应用专用密码",
+        System.Security.Cryptography.CryptographicException => "已保存的邮件凭据无法解密 请重新填写密码并保存配置",
+        System.Net.Sockets.SocketException => "无法连接SMTP服务器 请检查主机端口和网络",
+        SmtpCommandException => "SMTP服务器拒绝邮件 请检查发件人收件人及邮箱发送限制",
+        TimeoutException or OperationCanceledException => "邮件操作超时 请检查网络并确认发送历史后再重试",
+        IOException => "邮件连接中断 请检查网络并确认发送历史后再重试",
+        _ => "邮件发送失败 请检查邮件配置并查看日志"
+    };
     /// <summary>
     /// 先持久化草稿再发送 使后台任务发送的邮件同样可追踪
     /// </summary>

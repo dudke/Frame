@@ -17,6 +17,8 @@ public sealed class SystemConfig : BaseEntity
     /// 名称
     /// </summary>
     [SugarColumn(ColumnDescription = "名称", Length = 100)] public string Name { get; set; } = "";
+    /// <summary>用途与生效位置说明。</summary>
+    [SugarColumn(Length = 1000, DefaultValue = "''")] public string Remark { get; set; } = "";
     /// <summary>
     /// 配置值或当前序列值
     /// </summary>

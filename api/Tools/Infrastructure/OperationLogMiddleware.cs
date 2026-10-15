@@ -42,7 +42,7 @@ public sealed class OperationLogMiddleware(RequestDelegate next, ILogger<Operati
             var requestOrganization = context.RequestServices.GetRequiredService<OrganizationContext>();
             if (requestOrganization.Id is not long org) return;
             scope.ServiceProvider.GetRequiredService<OrganizationContext>().Establish(org, requestOrganization.IsAdministrator, requestOrganization.DatabaseName!);
-            await scope.ServiceProvider.GetRequiredService<DashboardRepository>().RecordAsync(org, context.Response.StatusCode >= 400);
+            await scope.ServiceProvider.GetRequiredService<DashboardRepository>().RecordAsync(org, context.Response.StatusCode >= (int)HttpStatusCode.BadRequest);
             if (!auditRequired) return;
             var audit = scope.ServiceProvider.GetRequiredService<AuditService>();
             var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier)

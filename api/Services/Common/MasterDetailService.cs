@@ -116,7 +116,7 @@ public class MasterDetailService<TEntity, TDto, TDetail, TDetailDto>(IRepository
         {
             if (dto.Id < 0 || (dto.Id != 0 && !ids.Add(dto.Id))) throw new BusinessException("明细标识重复或无效");
             var item = dto.Id == 0 ? new TDetail { MasterId = masterId, OrganizationId = Current.OrganizationId, CreatedByUserId = Current.Id }
-                : existing.SingleOrDefault(x => x.Id == dto.Id) ?? throw new BusinessException("明细不属于当前主表", 409);
+                : existing.SingleOrDefault(x => x.Id == dto.Id) ?? throw new BusinessException("明细不属于当前主表", HttpStatusCode.Conflict);
             if (creating && dto.Id != 0) throw new BusinessException("新增主表不能引用已有明细");
             if (dto.Id != 0)
                 foreach (var property in typeof(TDetailDto).GetProperties())

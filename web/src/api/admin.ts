@@ -1,6 +1,9 @@
 // 通用接口请求封装及前后端数据类型。
 import { t } from '@/i18n'
-import { download, request, type TokenPair } from './client'
+import { download, request, revokeCurrentSession, type TokenPair } from './client'
+
+/** 内置字典类型编码 与后端持久化映射保持一致 */
+export const dictionaryTypes = { notificationCategory: 'notification_category' } as const
 
 /** 雪花标识始终用字符串，不在前端转成 Number。 */
 export type Id = string
@@ -61,12 +64,7 @@ export const authApi = {
     request<RegistrationSettings>('/auth/registration-settings', { public: true }),
   register: (body: RegistrationInput, timeout: number) =>
     request<Row>('/auth/register', { method: 'POST', body, public: true, timeout }),
-  organizations: (userName: string, password: string) =>
-    request<Row[]>('/auth/organizations', {
-      method: 'POST',
-      body: { userName, password },
-      public: true,
-    }),
+  organizations: () => request<Row[]>('/auth/organizations', { public: true }),
   settings: () => request<FrameworkSettings>('/auth/settings'),
   login: (userName: string, password: string, organizationId: Id) =>
     request<TokenPair>('/auth/login', {
@@ -75,7 +73,7 @@ export const authApi = {
       public: true,
     }),
   profile: () => request<Profile>('/auth/me'),
-  logout: () => request('/auth/logout', { method: 'POST' }),
+  logout: () => revokeCurrentSession(),
   password: (currentPassword: string, password: string) =>
     request('/auth/password', { method: 'PUT', body: { currentPassword, password } }),
 }

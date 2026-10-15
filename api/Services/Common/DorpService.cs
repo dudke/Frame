@@ -85,7 +85,7 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current)
         var code = type == typeof(User) ? "UserName" : "Code";
         var name = type == typeof(User) ? "DisplayName" : "Name";
         if (type is null || type.GetProperty(code)?.PropertyType != typeof(string) || type.GetProperty(name)?.PropertyType != typeof(string))
-            throw new BusinessException("下拉来源不存在或缺少字符串 code name 字段 " + resource);
+            throw new BusinessException("下拉来源不存在或缺少字符串 code name 字段 {0}", HttpStatusCode.BadRequest, resource);
         return (type, code, name);
     }
     /// <summary>

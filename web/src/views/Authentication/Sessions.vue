@@ -16,9 +16,9 @@ import ResourceList from '@/components/common/resource/ResourceList.vue'
 import { useResourceList } from '@/components/common/resource/useResourceList'
 const module = {
   resource: 'sessions',
-  title: '登录记录维护',
+  title: '登录会话管理',
   group: '系统管理',
-  description: '查看当前登录的账号，可让指定账号退出登录',
+  description: '只显示未撤销且未到期的登录会话，退出后凭据失效并从列表移除',
   readonly: true,
   revocable: true,
   fields: [],
@@ -70,8 +70,15 @@ const state: ReturnType<typeof useResourceList> = useResourceList(module, {
                     confirmButtonClass: 'el-button--danger',
                   })
                   await adminApi.remove(module.resource, row.id)
-                  ElMessage.success(t('已让对方退出登录'))
+                  // 服务端确认后移除当前行 随后重新查询核对实际状态
+                  state.rows.value = state.rows.value.filter(item => item.id !== row.id)
+                  state.total.value = Math.max(0, state.total.value - 1)
+                  state.selectedIds.value.delete(row.id)
                   await state.saved()
+                  if (state.loadError.value) return
+                  if (state.rows.value.some(item => item.id === row.id))
+                    throw new Error(t('会话尚未退出 请刷新后重试'))
+                  ElMessage.success(t('已退出该会话'))
                 }),
             },
             () => [h(AppIcon, { name: 'delete', size: 15 }), t('退出登录')],

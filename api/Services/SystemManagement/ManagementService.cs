@@ -37,7 +37,7 @@ public class ManagementService<TEntity, TDto>(IRepository<TEntity> repository, I
     {
         if (entity is Organization organization)
         {
-            if (!Current.IsAdministrator) throw new BusinessException("只有管理员可以维护组织", 403);
+            if (!Current.IsAdministrator) throw new BusinessException("只有管理员可以维护组织", HttpStatusCode.Forbidden);
             if (creating) throw new BusinessException("请通过组织初始化接口创建数据库");
             var previous = await provider.GetRequiredService<IRepository<Organization>>().GetAsync(organization.Id) ?? throw new BusinessException("组织不存在");
             if (organization.Code != previous.Code) throw new BusinessException("组织编码决定数据库名称 创建后不能修改");
@@ -108,7 +108,7 @@ public class ManagementService<TEntity, TDto>(IRepository<TEntity> repository, I
         }
         if (entity is Organization)
         {
-            throw new BusinessException("组织不能删除，请停用组织", 405);
+            throw new BusinessException("组织不能删除，请停用组织", HttpStatusCode.MethodNotAllowed);
         }
         if (entity is Department) await provider.GetRequiredService<DataPermissionService>().EnsureGrantAsync("departments", DataScope.Organization);
         if (entity is Department && (await provider.GetRequiredService<IRepository<Department>>().AnyAsync(x => x.ParentId == id)

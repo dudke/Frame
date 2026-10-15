@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <Folder Include="Tools\GeneratedDefinitions\" />
+    <EmbeddedResource Include="Tools\Resources\Localization\*.json" LogicalName="API.Localization.%(Filename).json" />
   </ItemGroup>
 
 </Project>

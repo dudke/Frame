@@ -32,7 +32,7 @@ public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository id
     /// <summary>
     /// 当前账号标识
     /// </summary>
-    public long Id => ActorId(http.HttpContext) ?? throw new BusinessException("请先登录", 401);
+    public long Id => ActorId(http.HttpContext) ?? throw new BusinessException("请先登录", HttpStatusCode.Unauthorized);
     /// <summary>
     /// 读取验证成功的审计身份
     /// </summary>
@@ -45,7 +45,7 @@ public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository id
     /// 读取账号信息
     /// </summary>
     /// <returns>有效账号</returns>
-    public async Task<User> UserAsync() => await identity.AccountAsync(Id) ?? throw new BusinessException("账号不可用", 401);
+    public async Task<User> UserAsync() => await identity.AccountAsync(Id) ?? throw new BusinessException("账号不可用", HttpStatusCode.Unauthorized);
     /// <summary>
     /// 读取本次登录可用角色
     /// </summary>
@@ -76,7 +76,7 @@ public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository id
     /// <returns>检查任务</returns>
     public async Task RequireAsync(string code)
     {
-        if (!await CanAsync(code)) throw new BusinessException("没有该操作的权限", 403);
+        if (!await CanAsync(code)) throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
     }
     /// <summary>
     /// 读取前端身份 菜单及按钮权限

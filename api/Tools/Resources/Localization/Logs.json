@@ -1,0 +1,10 @@
+{
+  "api.message.0071": {
+    "zh-CN": "审计日志不存在",
+    "en-US": "Audit log does not exist"
+  },
+  "api.message.0092": {
+    "zh-CN": "异常日志不存在",
+    "en-US": "Exception log does not exist"
+  }
+}

@@ -33,7 +33,8 @@ public static class ApplicationServices
         services.AddHttpContextAccessor();
         var limits = configuration.GetSection("Framework").Get<FrameworkOptions>() ?? throw new InvalidOperationException("缺少 Framework 配置");
         limits.Validate();
-        services.AddSingleton(limits);
+        services.AddScoped(_ => configuration.GetSection("Framework").Get<FrameworkOptions>()!);
+        services.AddMemoryCache();
         var rules = configuration.GetRequiredSection("Validation").Get<ValidationOptions>() ?? throw new InvalidOperationException("缺少 Validation 配置");
         rules.Validate();
         if (configuration.GetValue<int>("CodeGeneration:IdentifierMaxLength") is < 1 or > 50
@@ -42,7 +43,7 @@ public static class ApplicationServices
             || configuration.GetValue<int>("Monitoring:DatabaseTimeoutSeconds") is < 1 or > 15
             || configuration.GetValue<int>("Monitoring:CpuSampleMilliseconds") is < 100 or > 2000)
             throw new InvalidOperationException("代码生成长度或监控采样配置超出允许范围");
-        services.AddSingleton(rules);
+        services.AddScoped(_ => configuration.GetSection("Validation").Get<ValidationOptions>()!);
         var requestOverhead = configuration.GetValue<long>("Security:MultipartOverheadBytes");
         var clockSkew = configuration.GetValue<int>("Jwt:ClockSkewSeconds");
         if (requestOverhead <= 0 || clockSkew < 0 || clockSkew > 300)
@@ -55,7 +56,7 @@ public static class ApplicationServices
         services.AddCors(options => options.AddPolicy("admin", policy =>
         {
             var origins = configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
-            if (origins.Length > 0) policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Content-Disposition");
+            if (origins.Length > 0) policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders("Content-Disposition", "Content-Language", "X-Runtime-Version", "X-Runtime-Organization", "X-Security-Policy-Version");
         }));
         // Service Repository 和验证器统一由 ApiAutofacModule 注册 此处仅保留框架集成
         // Identity 负责密码摘要 强度 账号规范化 安全标识和登录锁定 数据存储使用 SqlSugar
@@ -70,6 +71,11 @@ public static class ApplicationServices
             options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(limits.LockoutMinutes);
             options.User.AllowedUserNameCharacters = rules.AllowedUserNameCharacters;
         }).AddUserStore<IdentityStore>().AddDefaultTokenProviders();
+        // Identity 每个请求独立读取策略 不修改 IOptionsMonitor 中的启动选项
+        services.AddScoped<Microsoft.Extensions.Options.IOptions<IdentityOptions>>(provider =>
+            new Microsoft.Extensions.Options.OptionsWrapper<IdentityOptions>(SecurityPolicyService.CreateIdentityOptions(
+                provider.GetRequiredService<Microsoft.Extensions.Options.IOptionsMonitor<IdentityOptions>>().CurrentValue,
+                provider.GetRequiredService<IHttpContextAccessor>().HttpContext?.Items[SecurityPolicyService.ItemKey] as SecurityPolicy)));
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(options =>
         {
             options.TokenValidationParameters = new TokenValidationParameters
@@ -111,7 +117,7 @@ public static class ApplicationServices
         services.AddAuthorization(options => options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
         services.AddRateLimiter(options =>
         {
-            options.RejectionStatusCode = 429;
+            options.RejectionStatusCode = (int)HttpStatusCode.TooManyRequests;
             options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ =>
                 new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue<int>("Security:AuthRequestsPerMinute"), Window = TimeSpan.FromSeconds(authWindow), QueueLimit = authQueue }));
         });

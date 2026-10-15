@@ -36,7 +36,7 @@ public partial class BaseService<TEntity, TDto>
     private async Task<MemoryStream> ReadFileAsync(IFormFile file)
     {
         if (file.Length <= 0 || file.Length > Current.Options.MaxUploadBytes || !file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
-            throw new BusinessException($"请选择不超过 {Current.Options.MaxUploadBytes / 1048576} MiB 的 xlsx 文件");
+            throw new BusinessException("请选择不超过 {0} MiB 的 xlsx 文件", HttpStatusCode.BadRequest, Current.Options.MaxUploadBytes / 1048576);
         var stream = new MemoryStream();
         try { await file.CopyToAsync(stream); stream.Position = 0; return stream; }
         catch { await stream.DisposeAsync(); throw; }
@@ -74,7 +74,7 @@ public partial class BaseService<TEntity, TDto>
         if (template && !SupportsImport) throw new BusinessException("组织需要逐个创建独立数据库 不支持批量导入");
         var properties = ExcelProperties(template);
         var rows = template ? [] : await Repository.ListAsync(FieldCatalog.Predicate<TEntity>(query?.Filters, Current.Options), Current.Options.MaxExportRows + 1);
-        if (rows.Count > Current.Options.MaxExportRows) throw new BusinessException($"单次最多导出 {Current.Options.MaxExportRows} 行");
+        if (rows.Count > Current.Options.MaxExportRows) throw new BusinessException("单次最多导出 {0} 行", HttpStatusCode.BadRequest, Current.Options.MaxExportRows);
         using var stream = new MemoryStream();
         // 字典逐行生成 只写入白名单字段 字符串按文本写入 不执行公式或读取本地路径
         var names = new Dictionary<string, Dictionary<string, string>>();
@@ -140,7 +140,7 @@ public partial class BaseService<TEntity, TDto>
             while (rows.MoveNext())
             {
                 row++;
-                if (row > Current.Options.MaxImportRows + 1) throw new BusinessException($"单次最多导入 {Current.Options.MaxImportRows} 行");
+                if (row > Current.Options.MaxImportRows + 1) throw new BusinessException("单次最多导入 {0} 行", HttpStatusCode.BadRequest, Current.Options.MaxImportRows);
                 if (rows.Current.Values.All(value => string.IsNullOrWhiteSpace(Convert.ToString(value, CultureInfo.InvariantCulture)))) continue;
                 var input = new TDto();
                 foreach (var cell in rows.Current)
@@ -151,7 +151,7 @@ public partial class BaseService<TEntity, TDto>
                     var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
                     try { property.SetValue(input, type.IsEnum ? Enum.Parse(type, Convert.ToString(value, CultureInfo.InvariantCulture)!, true) : Convert.ChangeType(value, type, CultureInfo.InvariantCulture)); }
                     catch (Exception error) when (error is FormatException or InvalidCastException or OverflowException or ArgumentException)
-                    { throw new BusinessException($"第 {row} 行 {FieldCatalog.Label(typeof(TEntity), property.Name)} 格式错误"); }
+                    { throw new BusinessException("第 {0} 行 {1} 格式错误", HttpStatusCode.BadRequest, row, property.Name); }
                 }
                 // 在配置行数范围内验证全部数据 再开启整批事务
                 inputs.Add(input);
@@ -171,7 +171,7 @@ public partial class BaseService<TEntity, TDto>
                 TEntity? existing = null;
                 if (!string.IsNullOrWhiteSpace(code))
                 {
-                    if (!seen.Add(code)) throw new BusinessException("导入编码重复 " + code);
+                    if (!seen.Add(code)) throw new BusinessException("导入编码重复 {0}", HttpStatusCode.BadRequest, code);
                     var parameter = Expression.Parameter(typeof(TEntity), "row");
                     var predicate = Expression.Lambda<Func<TEntity, bool>>(Expression.Equal(Expression.Property(parameter, typeof(TEntity) == typeof(User) ? "NormalizedUserName" : codeProperty!.Name), Expression.Constant(typeof(TEntity) == typeof(User) ? code.ToUpperInvariant() : code)), parameter);
                     existing = (await Repository.ListAsync(predicate, 2)).SingleOrDefault();
@@ -218,7 +218,7 @@ public partial class BaseService<TEntity, TDto>
             if (reader.NodeType != XmlNodeType.Element || reader.NamespaceURI != main.NamespaceName) continue;
             if (reader.LocalName == "f") throw new BusinessException("工作表不能包含公式");
             if (reader.LocalName == "row" && int.TryParse(reader.GetAttribute("r"), out var row) && row > Current.Options.MaxImportRows + 1)
-                throw new BusinessException($"单次最多导入 {Current.Options.MaxImportRows} 行");
+                throw new BusinessException("单次最多导入 {0} 行", HttpStatusCode.BadRequest, Current.Options.MaxImportRows);
             if (reader.LocalName is "c" or "dimension")
             {
                 var reference = reader.GetAttribute(reader.LocalName == "c" ? "r" : "ref");
@@ -230,7 +230,7 @@ public partial class BaseService<TEntity, TDto>
                         column = checked(column * 26 + address[index++] - 'A' + 1);
                     if (column > maxColumns) throw new BusinessException("工作表列数超出模板范围");
                     if (int.TryParse(address.AsSpan(index), out var number) && number > Current.Options.MaxImportRows + 1)
-                        throw new BusinessException($"单次最多导入 {Current.Options.MaxImportRows} 行");
+                        throw new BusinessException("单次最多导入 {0} 行", HttpStatusCode.BadRequest, Current.Options.MaxImportRows);
                 }
             }
         }

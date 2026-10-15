@@ -1,7 +1,7 @@
 // 集成维护接口 分页查询携带统一字段条件 写操作由服务端验证组织权限
 import { request } from './client'
 export interface Page<T> { items: T[]; total: number; page: number; pageSize: number }
-export interface MailConfig { host: string; port: number; security: string; from: string; userName: string; password: string; enabled: boolean; hasPassword?: boolean }
+export interface MailConfig { host: string; port: number; security: string; from: string; userName: string; password: string; enabled: boolean; hasPassword?: boolean; configured?: boolean }
 export interface MailAttachment { key: string; name: string; length: number }
 export interface MailDraft { attachmentsJson: string; id: string; to: string; subject: string; body: string; html: boolean; status: string; createdAt: string; error: string }
 export interface MailHistory { id: string; messageId: string; to: string; subject: string; isSuccess: boolean; result: string; elapsedMilliseconds: number; createdAt: string }

@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
 import SystemMonitor from '@/components/Dashboard/SystemMonitor.vue'
 import InfrastructureOverview from '@/components/Dashboard/InfrastructureOverview.vue'
+import { appearance } from '@/stores/appearance'
 const infrastructure = ref<InstanceType<typeof InfrastructureOverview>>()
 use([BarChart, LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 const auth = useAuthStore()
@@ -128,6 +129,7 @@ onBeforeUnmount(() => {
     <div class="dashboard-welcome">
       <div>
         <h2>{{ t('你好，') }}{{ t(auth.profile?.user.displayName) }}</h2>
+        <p v-if="appearance.welcomeMessage">{{ appearance.welcomeMessage }}</p>
       </div>
       <el-button type="info" @click="load"
         ><AppIcon name="refresh" :size="16" />{{ t('刷新统计') }}</el-button

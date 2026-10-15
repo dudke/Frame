@@ -42,11 +42,11 @@ const rules = computed<FormRules>(() =>
     fields.value.map((field) => {
       const checks = []
       if (field.required)
-        checks.push({ required: true, message: t('请填写{0}', [field.label]), trigger: 'blur' })
+        checks.push({ required: true, message: t('请填写{0}', [t(field.label)]), trigger: 'blur' })
       if (field.maxLength)
         checks.push({
           max: field.maxLength,
-          message: t('{0}最多 {1} 个字符', [field.label, field.maxLength]),
+          message: t('{0}最多 {1} 个字符', [t(field.label), field.maxLength]),
           trigger: 'blur',
         })
       if (field.type === 'password')
@@ -103,7 +103,7 @@ async function save() {
 <template>
   <el-dialog draggable
     v-model="visible"
-    :title="t(t('{0}{1}', [editing ? t('编辑') : t('新增'), module.title.replace(/(?:管理|维护)$/, '')]))"
+    :title="t(t('{0}{1}', [editing ? t('编辑') : t('新增'), t(module.title.replace(/(?:管理|维护)$/, ''))]))"
     :width="
       module.detail
         ? 'min(1200px, 95vw)'

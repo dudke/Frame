@@ -31,15 +31,14 @@ public sealed class AuthController(AuthService service, CurrentUser current, Org
     public async Task<ApiResponse<List<ManagedOrganizationDto>>> ManagedOrganizationsAsync([FromQuery] string resource)
         => ApiResponse<List<ManagedOrganizationDto>>.Create(HttpContext, await access.OptionsAsync(resource));
     /// <summary>
-    /// 验证账号密码并读取登录组织选项
+    /// 登录页初始化时读取组织标识与名称
     /// </summary>
-    /// <param name="input">账号密码</param>
     /// <returns>组织选项</returns>
     [AllowAnonymous]
     [EnableRateLimiting("auth")]
-    [HttpPost("organizations")]
-    public async Task<ApiResponse<OrganizationDto[]>> OrganizationsAsync(LoginDto input)
-        => ApiResponse<OrganizationDto[]>.Create(HttpContext, await service.LoginOrganizationsAsync(input));
+    [HttpGet("organizations")]
+    public async Task<ApiResponse<List<LoginOrganizationOption>>> OrganizationsAsync()
+        => ApiResponse<List<LoginOrganizationOption>>.Create(HttpContext, await service.LoginOrganizationsAsync());
     /// <summary>
     /// 前端读取统一运行限制
     /// </summary>
@@ -97,11 +96,12 @@ public sealed class AuthController(AuthService service, CurrentUser current, Org
     /// <summary>
     /// 退出当前会话 令牌立即失效
     /// </summary>
+    /// <param name="input">设备持有的刷新凭据 过期访问令牌仍可退出</param>
     /// <returns>操作响应</returns>
-    [HttpPost("logout")]
-    public async Task<ApiResponse<object>> LogoutAsync()
+    [HttpPost("logout"), AllowAnonymous]
+    public async Task<ApiResponse<object>> LogoutAsync(RefreshDto input)
     {
-        await service.LogoutAsync();
+        await service.LogoutAsync(input);
         return ApiResponse<object>.Create(HttpContext, null);
     }
     /// <summary>

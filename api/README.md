@@ -32,7 +32,7 @@ dotnet run --project API.csproj
 
 主库保存共享账号、组织成员、组织、会话、刷新令牌、登录及异常日志；组织库保存部门、岗位、角色、业务数据和组织配置。实体统一雪花主键、JSON 字符串 ID、软删除，不建外键。组织只允许停用，不提供删除。
 
-登录先验证账号密码并获取组织，再选组织登录。账号可属于多个组织，登录组织固定；管理请求通过 `X-Organization-Id` 指定有管理资格的目标组织，权限按目标组织重新校验。平台管理员在配置的默认组织授予，共享账号维护由平台管理员负责。
+登录页初始化时一次加载启用且就绪的组织，仅公开标识、名称和编码，默认组织排在首位。账号、密码和组织一次提交登录，组织列表不校验密码。身份先读取主库账号表的管理员标记，管理员跳过成员查询，普通账号校验成员资格。登录组织固定；管理请求通过 `X-Organization-Id` 指定有管理资格的目标组织，权限按目标组织重新校验。平台管理员在配置的默认组织授予，共享账号维护由平台管理员负责。
 
 角色分配菜单及按钮的 `PermissionCode`，前端控制显示，后端负责最终授权。数据范围为本组织全部、本部门、本部门及下级、仅本人；同资源有效角色取并集，无有效部门退回仅本人。部门不可形成循环，有下级或有效成员时受删除及停用限制。跨库操作不是分布式事务。
 
@@ -40,7 +40,7 @@ dotnet run --project API.csproj
 | --- | --- |
 | `GET /api/auth/registration-settings` | 注册开关与限制 |
 | `POST /api/auth/register` | 账号、密码、组织名称及编码；创建组织和独立库 |
-| `POST /api/auth/organizations` | `userName`、`password`；获取可登录组织 |
+| `GET /api/auth/organizations` | 登录页初始化加载启用组织的标识、名称和编码 |
 | `POST /api/auth/login` | 加上 `organizationId`；返回访问与刷新令牌 |
 | `POST /api/auth/refresh` | `refreshToken`；同时替换两枚令牌，旧令牌重放撤销会话 |
 | `GET /api/auth/me`、`GET /api/auth/settings` | 当前身份权限、运行限制 |
@@ -77,8 +77,12 @@ dotnet run --project API.csproj
 | Webhook | `IWebhookSender.SendAsync` 或 `/api/messages/webhooks/{endpoint}`；服务器配置命名 HTTPS 目标及至少 32 字符密钥 |
 | 定时任务 | Quartz.NET，`/api/job-maintenance` 管理数据库任务；`/api/scheduled-jobs` 管理配置文件静态任务 |
 | 日志 | `/api/audit-logs`、`/api/login-logs`、`/api/operation-logs`、`/api/exception-logs`；业务审计、登录、HTTP 操作及异常索引，堆栈写 Serilog |
-| 系统配置 | `/api/system/configs/{code}` GET/PUT；字符串值，可存 JSON；业务调用 ConfigAsync |
-| 字典 | `/api/system/dictionaries/{type}` GET、`/{code}` PUT/DELETE；支持排序、启停、软删除，业务调用 DictionaryAsync |
+| 系统配置 | 配置与功能 → 系统配置；`/api/system/configs` GET、`/{code}` GET/PUT/DELETE；字符串值，可存 JSON；业务调用 ConfigAsync |
+| 字典 | 配置与功能 → 业务字典；`/api/system/dictionary-types` 查询类型，`/api/system/dictionaries/{type}` GET、`/{code}` PUT/DELETE；支持排序、启停、软删除，业务调用 DictionaryAsync |
+
+系统配置的常用设置已接入侧栏名称、浏览器标题和工作台欢迎语，使用 `ui:system-name`、`ui:welcome-message`；`GET /api/system/appearance` 只对已登录用户返回这两个非敏感界面参数。任意自定义参数仍需对应业务模块读取后才生效。配置可填写用途说明，内置界面参数禁止删除。
+
+字典类型元数据使用 `/api/system/dictionary-definitions` GET、`/{code}` PUT/DELETE；类型为空时也可创建，删除有条目的类型会拒绝。`GET /api/system/dictionary-options/{type}` 对已登录用户返回当前组织启用类型中的启用条目。通知发送的 `category` 使用内置 `notification_category` 字典，服务端拒绝停用或不存在的类别。类别编码与发送时的中文名称一同持久化，字典修改不破坏历史通知可读性。`PUT /api/notifications/read-all` 更新本人当前组织全部未读记录，包括未加载的分页。基础数据和旧字典类型在正常结构同步与组织初始化时幂等补齐，既有值不覆盖。
 | 流水号 | `/api/system/sequences/{code}/next` POST 或 NextAsync；PostgreSQL 原子递增，按组织编码隔离，从 1 开始，允许断号 |
 
 配置、字典、流水号使用 `SystemInfrastructureService`。未实现 MinIO/S3、Hangfire、消息队列或 Outbox。
@@ -165,3 +169,29 @@ Models/Dtos 与实体采用相同的模块目录规则 每个类型独立文件
 | Generated | 代码生成的业务 DTO |
 
 实体描述持久化数据 DTO 描述接口输入输出 二者各自按职责归类 不强制一一对应
+
+
+## 在线资源与实时参数
+
+- 语言资源维护保存到组织库 `sys_language_resource` 按稳定键与语言唯一 前后端共用 仅授权的目标组织生效
+- 内置默认文案按模块保存在 `Tools/Resources/Localization` 停用或删除覆盖后回退默认值 未登录及非 HTTP 调用使用内置资源
+- 语言覆盖保留源文案中的数字占位符 参数值不翻译 新前端代码可用语义化文案键 既有前端词典也可在页面维护
+- 系统配置的实时参数使用 `sys_config` 的 `runtime:framework:` 白名单编码 数据库配置覆盖 appsettings 默认值 版本更新与参数保存及业务审计同事务提交
+- 参数作用于当前目标组织的新请求 支持分页 导入导出 上传与解压 查询 树节点 导入等待及趋势天数 多项关联约束需一起保存 上传不能超过服务启动硬上限
+- 账号安全策略位于主库 `sys_security_policy` 所有组织共享 仅平台管理员可维护 没有保存策略时回退 appsettings 密码强度用于新建 改密与重置 已有密码与锁定到期时间不重置
+- 数据库连接 JWT 密钥 雪花节点 代理 限流器及其他启动配置继续留在 appsettings 不从维护接口暴露
+- 新实体由现有结构同步流程创建 主库同步安全策略 各组织库同步语言资源 现有菜单补齐流程注册语言维护及策略动作权限 普通角色需显式授权
+- 后端每次请求检查持久化版本并复用实例内快照 浏览器在后续请求观察到版本变化时刷新界面参数和翻译 不自动重置当前页面查询
+
+
+### 中文调用 会话与参数回退
+
+业务代码直接使用中文模板 例如 `throw new BusinessException("请选择有效的所属组织")` 或 `new BusinessException("密码长度必须为 {0} 至 {1} 字符", HttpStatusCode.BadRequest, min, max)` 内置词典及组织源文案映射到对应翻译 响应仍保留稳定消息键 中文源文案变更时需同步维护词典
+
+共享账号的 AllowMultipleSessions 默认 false 新登录在主库账号锁内撤销所有旧会话和刷新令牌 再创建新会话 仅平台管理员可在用户维护中开启多处登录 关闭时撤销全部已有会话
+
+退出接口使用本机刷新凭据精确撤销 即使访问令牌过期也可退出 本机先清除状态并跳转 不等待网络响应 撤销失败会提示 已撤销会话通过推送或后续请求识别 会话页排除到期记录 软删除历史保留
+
+appsettings 的默认参数保留 数据库仅存组织覆盖 普通配置接口禁止维护或删除 runtime 前缀 恢复默认值只软删除白名单覆盖 并同事务更新版本与审计 如果旧覆盖与新默认值不兼容 请求回退整组默认参数 并在维护页面显示修复提示
+
+新增用户字段需要按现有结构同步流程更新主库 本次未自动执行结构同步

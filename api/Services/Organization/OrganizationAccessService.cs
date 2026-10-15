@@ -15,7 +15,7 @@ public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityR
     /// <summary>
     /// 允许显式选择管理组织的资源 不扩展到业务与认证接口
     /// </summary>
-    public static readonly string[] Resources = ["organization-members", "sessions", "login-logs", "operation-logs", "roles", "menus", "departments", "positions", "users", "mail", "redis", "redis-test", "scheduled-jobs", "job-logs", "audit-logs", "exception-logs", "files", "code-generator"];
+    public static readonly string[] Resources = ["organization-members", "sessions", "login-logs", "operation-logs", "roles", "menus", "departments", "positions", "users", "mail", "redis", "redis-test", "scheduled-jobs", "job-logs", "audit-logs", "exception-logs", "files", "code-generator", "system-config", "dictionary", "language-resources"];
     /// <summary>
     /// 跨组织导航只声明可打开的资源 不把动作权限合并到登录组织
     /// </summary>
@@ -23,7 +23,7 @@ public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityR
     public async Task<string[]> ManagementResourcesAsync()
     {
         if (context.IsAdministrator) return Resources;
-        var actor = CurrentUser.ActorId(http.HttpContext) ?? throw new BusinessException("请先登录", 401);
+        var actor = CurrentUser.ActorId(http.HttpContext) ?? throw new BusinessException("请先登录", HttpStatusCode.Unauthorized);
         using var catalog = factory.Create(factory.CatalogName);
         var organizations = await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady
             && SqlFunc.Subqueryable<OrganizationMember>().Where(m => !m.IsDeleted && m.Enabled && m.IsOrganizationAdministrator && m.UserId == actor && m.OrganizationId == x.Id).Any()).ToListAsync();
@@ -43,7 +43,7 @@ public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityR
     public async Task<List<ManagedOrganizationDto>> OptionsAsync(string resource)
     {
         if (resource != "global" && !Resources.Contains(resource)) throw new BusinessException("不支持此资源的组织筛选");
-        var actor = CurrentUser.ActorId(http.HttpContext) ?? throw new BusinessException("请先登录", 401);
+        var actor = CurrentUser.ActorId(http.HttpContext) ?? throw new BusinessException("请先登录", HttpStatusCode.Unauthorized);
         using var catalog = factory.Create(factory.CatalogName);
         var rows = await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady).OrderBy(x => x.Name).ToListAsync();
         var result = new List<ManagedOrganizationDto>();
@@ -83,24 +83,26 @@ public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityR
     {
         var value = request.Request.Headers["X-Organization-Id"].ToString();
         if (value.Length == 0) return;
-        if (request.User.Identity?.IsAuthenticated != true) throw new BusinessException("请先登录", 401);
+        if (request.User.Identity?.IsAuthenticated != true) throw new BusinessException("请先登录", HttpStatusCode.Unauthorized);
         var segments = request.Request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
         var resource = segments.Length > 1 && segments[0] == "api" ? segments[1] : "";
-        if (!Resources.Contains(resource) && resource is not ("dorp" or "organizations" or "job-maintenance" or "dashboard") && request.GetEndpoint()?.Metadata.GetMetadata<API.Infrastructure.ResourcePermissionAttribute>() is null) throw new BusinessException("此接口不允许选择管理组织", 403);
+        if (resource == "system" && segments.Length > 2)
+            resource = segments[2] switch { "configs" or "appearance" or "runtime-settings" => "system-config", "dictionaries" or "dictionary-types" or "dictionary-definitions" or "dictionary-options" => "dictionary", _ => resource };
+        if (!Resources.Contains(resource) && resource is not ("dorp" or "organizations" or "job-maintenance" or "dashboard") && request.GetEndpoint()?.Metadata.GetMetadata<API.Infrastructure.ResourcePermissionAttribute>() is null) throw new BusinessException("此接口不允许选择管理组织", HttpStatusCode.Forbidden);
         if (value == "all")
         {
             if (!context.IsAdministrator || request.Request.Method != "GET" || resource is not ("login-logs" or "operation-logs" or "sessions"))
-                throw new BusinessException("全部组织仅限平台管理员读取日志或会话", 403);
+                throw new BusinessException("全部组织仅限平台管理员读取日志或会话", HttpStatusCode.Forbidden);
             using var catalog = factory.Create(factory.CatalogName);
             context.SelectAll((await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady).Select(x => x.Id).ToListAsync()).ToArray());
             return;
         }
         if (!long.TryParse(value, out var id) || await identity.OrganizationAsync(id) is not { Enabled: true } org)
-            throw new BusinessException("目标组织不存在或已停用", 403);
-        var actor = CurrentUser.ActorId(request) ?? throw new BusinessException("请先登录", 401);
+            throw new BusinessException("目标组织不存在或已停用", HttpStatusCode.Forbidden);
+        var actor = CurrentUser.ActorId(request) ?? throw new BusinessException("请先登录", HttpStatusCode.Unauthorized);
         if (!context.IsAdministrator && id != context.LoginOrganizationId
             && await identity.MemberAsync(actor, id) is not { IsOrganizationAdministrator: true })
-            throw new BusinessException("没有目标组织的管理资格", 403);
+            throw new BusinessException("没有目标组织的管理资格", HttpStatusCode.Forbidden);
         context.SelectManagementTarget(id, org.DatabaseName);
     }
 }

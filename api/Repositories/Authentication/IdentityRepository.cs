@@ -2,6 +2,7 @@
 using API.Infrastructure;
 using API.Entities;
 using API.Services;
+using API.Dtos;
 using SqlSugar;
 namespace API.Repositories;
 /// <summary>
@@ -19,6 +20,12 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     public Task<bool> OrganizationCodeReservedAsync(string code) => db.Queryable<Organization>().Where(x => x.Code == code).AnyAsync();
 
     private SqlSugarClient db => connections.Catalog;
+    /// <summary>搜索组织内启用成员的有效账号，最多返回五十条。</summary>
+    public Task<List<User>> NotificationRecipientsAsync(long organizationId, string keyword) => db.Queryable<User>()
+        .Where(x => !x.IsDeleted && x.Enabled && SqlFunc.Subqueryable<OrganizationMember>()
+            .Where(m => !m.IsDeleted && m.Enabled && m.OrganizationId == organizationId && m.UserId == x.Id).Any())
+        .WhereIF(!string.IsNullOrWhiteSpace(keyword), x => x.UserName.Contains(keyword) || x.DisplayName.Contains(keyword))
+        .OrderBy(x => x.UserName).Take(50).ToListAsync();
     /// <summary>
     /// 精确查询有效组织成员 不以账号创建组织代替成员资格
     /// </summary>
@@ -88,13 +95,39 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     /// <param name="user">经过认证的账号</param>
     /// <param name="id">组织</param>
     /// <returns>是否允许</returns>
-    public Task<bool> CanLoginAsync(User user, long id) => db.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady && x.Id == id && (user.IsAdministrator || SqlFunc.Subqueryable<OrganizationMember>().Where(m => !m.IsDeleted && m.Enabled && m.UserId == user.Id && m.OrganizationId == id).Any())).AnyAsync();
+    public Task<bool> CanLoginAsync(User user, long id) => LoginOrganizationQuery(user, id).AnyAsync();
+
+    // 平台管理员身份来自主库账号表 管理员不查询组织成员关系
     /// <summary>
-    /// 验证密码后读取可选组织
+    /// 构造组织状态与当前账号登录资格查询
     /// </summary>
-    /// <param name="user">经过认证的账号</param>
+    /// <param name="user">已验证的主库账号</param>
+    /// <param name="id">所选组织标识</param>
+    /// <returns>按管理员身份区分的组织查询</returns>
+    private ISugarQueryable<Organization> LoginOrganizationQuery(User user, long id) => db.Queryable<Organization>()
+        .Where(x => !x.IsDeleted && x.Enabled && x.IsReady && x.Id == id)
+        .WhereIF(!user.IsAdministrator, x => SqlFunc.Subqueryable<OrganizationMember>()
+            .Where(m => !m.IsDeleted && m.Enabled && m.UserId == user.Id && m.OrganizationId == id).Any());
+
+    /// <summary>
+    /// 在主库一次查询组织状态与当前账号的登录资格
+    /// </summary>
+    /// <param name="user">已经验证密码的主库账号</param>
+    /// <param name="id">所选组织标识</param>
+    /// <returns>允许登录的组织或空值</returns>
+    public Task<Organization?> LoginOrganizationAsync(User user, long id) => LoginOrganizationQuery(user, id).FirstAsync()!;
+    /// <summary>
+    /// 登录页预加载启用组织 只返回公开字段
+    /// </summary>
+    /// <param name="defaultCode">默认组织编码</param>
     /// <returns>可选组织</returns>
-    public Task<List<Organization>> LoginOrganizationsAsync(User user) => db.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady && (user.IsAdministrator || SqlFunc.Subqueryable<OrganizationMember>().Where(m => !m.IsDeleted && m.Enabled && m.UserId == user.Id && m.OrganizationId == x.Id).Any())).OrderBy(x => x.CreatedAt).ToListAsync();
+    public async Task<List<LoginOrganizationOption>> LoginOrganizationsAsync(string defaultCode)
+    {
+        var rows = await db.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady)
+            .OrderBy(x => x.Name).Select(x => new { x.Id, x.Name, x.Code }).ToListAsync();
+        return rows.OrderByDescending(x => x.Code == defaultCode)
+            .Select(x => new LoginOrganizationOption(x.Id, x.Name, x.Code)).ToList();
+    }
     /// <summary>
     /// 精确查询会话 仅供令牌验证
     /// </summary>
@@ -108,11 +141,42 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     /// <returns>刷新记录</returns>
     public async Task<RefreshToken?> FindRefreshAsync(string hash) => BaseRepository<RefreshToken>.NormalizeUtc(await db.Queryable<RefreshToken>().Where(x => !x.IsDeleted && x.TokenHash == hash).FirstAsync());
     /// <summary>
+    /// 查询账号仍有效的会话 可限制通知所属组织
+    /// </summary>
+    /// <param name="userId">账号</param>
+    /// <param name="organizationId">通知组织或空值</param>
+    /// <returns>有效会话标识</returns>
+    public Task<List<long>> ActiveSessionIdsAsync(long userId, long? organizationId = null) => db.Queryable<AuthSession>()
+        .Where(x => x.UserId == userId && !x.IsDeleted && x.ExpiresAt > DateTime.UtcNow)
+        .WhereIF(organizationId.HasValue, x => x.OrganizationId == organizationId).Select(x => x.Id).ToListAsync();
+    /// <summary>
     /// 撤销账号全部会话
     /// </summary>
     /// <param name="userId">账号</param>
     /// <returns>撤销任务</returns>
-    public async Task RevokeSessionsAsync(long userId) => await db.Updateable<AuthSession>().SetColumns(x => new AuthSession { IsDeleted = true, UpdatedAt = DateTime.UtcNow }).Where(x => x.UserId == userId && !x.IsDeleted).ExecuteCommandAsync();
+    public async Task RevokeSessionsAsync(long userId)
+    {
+        await db.Updateable<AuthSession>().SetColumns(x => new AuthSession { IsDeleted = true, UpdatedAt = DateTime.UtcNow })
+            .Where(x => x.UserId == userId && !x.IsDeleted).ExecuteCommandAsync();
+        await db.Updateable<RefreshToken>().SetColumns(x => new RefreshToken { IsDeleted = true, UpdatedAt = DateTime.UtcNow })
+            .Where(x => !x.IsDeleted && SqlFunc.Subqueryable<AuthSession>().Where(s => s.Id == x.SessionId && s.UserId == userId).Any()).ExecuteCommandAsync();
+    }
+    /// <summary>
+    /// 精确撤销凭据所属会话及全部刷新令牌 不依赖列表数据权限
+    /// </summary>
+    /// <param name="sessionId">会话标识</param>
+    /// <param name="userId">凭据所属账号</param>
+    /// <param name="actor">操作账号</param>
+    /// <returns>撤销任务</returns>
+    public async Task RevokeSessionAsync(long sessionId, long userId, long actor)
+    {
+        await db.Updateable<AuthSession>().SetColumns(x => new AuthSession { IsDeleted = true, UpdatedAt = DateTime.UtcNow, UpdateByUserId = actor })
+            .Where(x => x.Id == sessionId && x.UserId == userId && !x.IsDeleted).ExecuteCommandAsync();
+        await db.Updateable<RefreshToken>().SetColumns(x => new RefreshToken { IsDeleted = true, UpdatedAt = DateTime.UtcNow, UpdateByUserId = actor })
+            .Where(x => x.SessionId == sessionId && !x.IsDeleted
+                && SqlFunc.Subqueryable<AuthSession>().Where(s => s.Id == x.SessionId && s.UserId == userId).Any()).ExecuteCommandAsync();
+    }
+
     /// <summary>
     /// 在认证失败时记录最小登录日志 不能查询任何组织数据
     /// </summary>

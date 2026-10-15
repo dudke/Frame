@@ -11,6 +11,7 @@ namespace API.Controllers;
 /// 会话查询与撤销
 /// </summary>
 [ApiController]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Authorize]
 [Route("api/sessions")]
 [ResourcePermission("sessions")]

@@ -28,12 +28,12 @@ public sealed class AuthorizationService(IRepository<Role> roles, IRepository<Me
         if (kind == "roles")
         {
             if (!current.IsAdministrator && await current.MemberAsync() is not { IsOrganizationAdministrator: true })
-                throw new BusinessException("没有目标组织管理资格", 403);
-            if (!await members.AnyAsync(x => x.UserId == id && x.Enabled)) throw new BusinessException("目标成员不存在 已停用或超出数据范围", 403);
+                throw new BusinessException("没有目标组织管理资格", HttpStatusCode.Forbidden);
+            if (!await members.AnyAsync(x => x.UserId == id && x.Enabled)) throw new BusinessException("目标成员不存在 已停用或超出数据范围", HttpStatusCode.Forbidden);
             return current.OrganizationId;
         }
         BaseEntity? owner = kind == "menus" ? await roles.GetAsync(id) : null;
-        if (owner?.OrganizationId != current.OrganizationId) throw new BusinessException("对象不属于目标组织或无权访问", 403);
+        if (owner?.OrganizationId != current.OrganizationId) throw new BusinessException("对象不属于目标组织或无权访问", HttpStatusCode.Forbidden);
         return owner.OrganizationId.Value;
     }
     /// <summary>

@@ -19,8 +19,8 @@ public sealed class CrossOrganizationLogRepository(DatabaseFactory factory, Orga
     public async Task<PageResponse<OperationLog>> PageAsync(PageQuery input)
     {
         input.EnsureValid();
-        if (!context.IsAdministrator || context.AllOrganizationIds is not { } ids) throw new BusinessException("没有全部组织查询权限", 403);
-        if (input.PageSize > options.MaxPageSize) throw new BusinessException($"每页不能超过 {options.MaxPageSize} 条");
+        if (!context.IsAdministrator || context.AllOrganizationIds is not { } ids) throw new BusinessException("没有全部组织查询权限", HttpStatusCode.Forbidden);
+        if (input.PageSize > options.MaxPageSize) throw new BusinessException("每页不能超过 {0} 条", HttpStatusCode.BadRequest, options.MaxPageSize);
         var predicate = FieldCatalog.Predicate<OperationLog>(input.Filters, options);
         using var catalog = factory.Create(factory.CatalogName);
         var organizations = await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady && ids.Contains(x.Id)).ToListAsync();

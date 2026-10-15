@@ -1,11 +1,13 @@
-// HTTP 请求、会话令牌、错误处理及文件下载。
-import { t } from '@/i18n'
+// HTTP 请求 会话令牌 错误处理及文件下载
+import { language, t } from '@/i18n'
 import { managementContext, selectedOrganizationIds, organizationOptions, rowOrganizations } from './management-context'
 export interface ApiResponse<T> {
   code: number
   message: string
   data: T
   traceId: string
+  messageKey?: string | null
+  messageParameters?: unknown[]
 }
 
 export interface TokenPair {
@@ -20,6 +22,8 @@ export class ApiError extends Error {
     public readonly status: number,
     public readonly traceId = '',
     public readonly fields?: Record<string, string[]>,
+    public readonly messageKey?: string | null,
+    public readonly messageParameters: unknown[] = [],
   ) {
     super(message)
     this.name = 'ApiError'
@@ -28,11 +32,27 @@ export class ApiError extends Error {
 
 const baseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 const sessionKey = 'frame.session'
+const runtimeVersions = new Map<string, string>()
+let policyVersion = ''
+function observeRuntimeVersion(response: Response) {
+  const scope = response.headers.get('X-Runtime-Organization')
+  const revision = response.headers.get('X-Runtime-Version')
+  const policy = response.headers.get('X-Security-Policy-Version')
+  let changed = false
+  if (scope && revision) {
+    const previous = runtimeVersions.get(scope)
+    changed = previous !== undefined && previous !== revision
+    runtimeVersions.set(scope, revision)
+  }
+  const policyChanged = !!policy && policyVersion !== '' && policyVersion !== policy
+  if (policy) { changed ||= policyChanged; policyVersion = policy }
+  if (changed) window.dispatchEvent(new CustomEvent('frame:runtime-resources-changed', {detail:{organizationId:policyChanged ? '' : scope || ''}}))
+}
 let tokens: TokenPair | null = readSession()
 let sessionVersion = 0
 let refreshing: Promise<void> | null = null
 
-/** 每个标签页保存独立会话，避免多个标签页同时消费同一个延长登录有效期。 */
+/** 每个标签页保存独立会话 避免多个标签页同时消费同一个延长登录有效期 */
 function readSession(): TokenPair | null {
   try {
     const value = JSON.parse(sessionStorage.getItem(sessionKey) || 'null') as TokenPair | null
@@ -44,11 +64,32 @@ function readSession(): TokenPair | null {
   }
 }
 
+/** 捕获当前设备凭据后独立撤销 不刷新令牌也不恢复本机登录状态 */
+export async function revokeCurrentSession(): Promise<void> {
+  const credential = tokens?.refreshToken
+  if (!credential) return
+  const response = await fetch(`${baseUrl}/auth/logout`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'Accept-Language': language.value },
+    body: JSON.stringify({ refreshToken: credential }),
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!response.ok) throw await responseError(response)
+}
 export function hasSession() {
   return tokens !== null
 }
 
+/** SignalR 每次连接时使用当前令牌 并复用 HTTP 的单次刷新机制 */
+export async function notificationAccessToken() {
+  if (!tokens) throw new ApiError(t('请先登录'), 401)
+  if (Date.parse(tokens.expiresAt) - Date.now() < 30000) await refreshSession()
+  return tokens!.accessToken
+}
+export const notificationHubUrl = baseUrl.replace(/\/api$/, '') + '/hubs/notifications'
+
 export function setSession(value: TokenPair | null) {
+  if (!value) { runtimeVersions.clear(); policyVersion = '' }
   sessionVersion++
   refreshing = null
   persistSession(value)
@@ -79,15 +120,17 @@ async function responseError(response: Response): Promise<ApiError> {
     : []
   return new ApiError(
     messages.length
-      ? messages.map((message) => t(message)).join('; ')
-      : t(body?.message || fallback),
+      ? messages.join('; ')
+      : body?.message || fallback,
     response.status,
     body?.traceId,
     fields,
+    body?.messageKey,
+    body?.messageParameters,
   )
 }
 
-/** 刷新只允许一个在途请求，后续请求共享结果；退出后旧刷新结果不能恢复会话。 */
+/** 刷新只允许一个在途请求 后续请求共享结果 退出后旧刷新结果不能恢复会话 */
 async function refreshSession() {
   if (!refreshing) {
     const version = sessionVersion
@@ -96,10 +139,11 @@ async function refreshSession() {
       if (!refreshToken) throw new ApiError(t('请先登录'), 401)
       const response = await fetch(`${baseUrl}/auth/refresh`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Accept-Language': language.value },
         body: JSON.stringify({ refreshToken }),
         signal: AbortSignal.timeout(30000),
       })
+      observeRuntimeVersion(response)
       if (!response.ok) throw await responseError(response)
       const body = (await response.json()) as ApiResponse<TokenPair>
       if (sessionVersion !== version) throw new ApiError(t('登录状态已改变，请重新登录后再试'), 401)
@@ -117,6 +161,7 @@ async function refreshSession() {
 }
 
 type RequestOptions = Omit<RequestInit, 'body'> & {
+  loginOrganization?: boolean
   body?: unknown
   public?: boolean
   timeout?: number
@@ -126,7 +171,7 @@ async function send(path: string, options: RequestOptions = {}, retry = true): P
   const target = managementContext.value
   const headersForTarget = new Headers(options.headers)
   const resource = path.split('/')[1]?.split('?')[0] || ''
-  const scoped = resource !== 'auth' && path !== '/dashboard/system' && !options.public
+  const scoped = resource !== 'auth' && path !== '/dashboard/system' && !options.public && !options.loginOrganization
   if (scoped && target?.organizationId && !headersForTarget.has('X-Organization-Id')) {
     const id = path.split('/').find(segment=>/^\d+$/.test(segment))
     const fileOrganization = new URL(path,'http://frame.local').searchParams.get('key')?.split('/')[0]
@@ -144,6 +189,7 @@ async function send(path: string, options: RequestOptions = {}, retry = true): P
     throw new ApiError(t('登录状态已改变，请重新登录后再试'), 401)
   const accessToken = tokens?.accessToken
   const headers = new Headers(options.headers)
+  headers.set('Accept-Language', language.value)
   if (!options.public && accessToken) headers.set('Authorization', `Bearer ${accessToken}`)
   const isForm = options.body instanceof FormData
   if (options.body !== undefined && !isForm) headers.set('Content-Type', 'application/json')
@@ -171,9 +217,10 @@ async function send(path: string, options: RequestOptions = {}, retry = true): P
   }
   if (!options.public && version !== sessionVersion)
     throw new ApiError(t('登录状态已改变，请重新登录后再试'), 401)
+  observeRuntimeVersion(response)
   if (response.status === 401 && !options.public) {
     if (retry) {
-      // 多个旧令牌请求同时返回 401 时，已经更新的令牌直接重试。
+      // 多个旧令牌请求同时返回 401 时 已经更新的令牌直接重试
       if (tokens?.accessToken === accessToken) await refreshSession()
       if (version !== sessionVersion) throw new ApiError(t('登录状态已改变，请重新登录后再试'), 401)
       return send(path, options, false)
@@ -249,7 +296,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if(items)for(const row of items){row.__rowKey=(selected[0] || '')+':'+String(row.id);if(selected[0]){rowOrganizations.set(String(row.id),selected[0]);if(row.messageId)rowOrganizations.set(String(row.messageId),selected[0]);if(row.jobId)rowOrganizations.set(String(row.jobId),selected[0])}}
   return result
 }
-/** 下载保留后端文件名，统一处理认证和 JSON 错误响应。 */
+/** 下载保留后端文件名 统一处理认证和 JSON 错误响应 */
 export async function download(path: string, fallbackName: string) {
   if(selectedOrganizationIds.value.length>1 && path.split('?')[0]?.endsWith('/export'))throw new ApiError(t('请先选择一个组织再执行此操作'),400)
   const response = await send(path, { timeout: 60000 })

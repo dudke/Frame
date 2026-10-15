@@ -23,7 +23,7 @@ public sealed class MailAdminController(MailAdminService service, IFileStorage s
     [HttpPost("attachments"), ResourceAction("write")]
     public async Task<ApiResponse<MailAttachment>> Upload(IFormFile file, CancellationToken ct)
     {
-        if (file.Length <= 0 || file.Length > limits.MaxUploadBytes) throw new BusinessException("文件为空或超过上传限制", 413);
+        if (file.Length <= 0 || file.Length > limits.MaxUploadBytes) throw new BusinessException("文件为空或超过上传限制", HttpStatusCode.RequestEntityTooLarge);
         var name = Path.GetFileName(file.FileName);
         if (name.Length > 200) throw new BusinessException("附件名称过长");
         await using var input = file.OpenReadStream();

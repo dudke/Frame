@@ -36,6 +36,7 @@ public sealed class InfrastructurePermissionService(DatabaseFactory factory)
         try
         {
             await db.Ado.GetScalarAsync("SELECT pg_advisory_xact_lock(724091832)");
+            await InfrastructureDataDefaults.SeedAsync(db, organizationId);
             var existing = await db.Queryable<Menu>().Where(x => x.OrganizationId == organizationId).ToListAsync();
             var configuration = existing.FirstOrDefault(x => x.Code == "configuration-functions");
             if (configuration is null)
@@ -53,7 +54,9 @@ public sealed class InfrastructurePermissionService(DatabaseFactory factory)
             }
             foreach (var (code, name) in new (string, string)[]
             {
-                ("system-config:read", "读取系统配置"), ("system-config:update", "维护系统配置"),
+                ("system-config:read", "读取系统配置"), ("system-config:update", "维护系统配置"), ("system-config:delete", "删除系统配置"),
+                ("language-resources:read", "读取语言资源"), ("language-resources:update", "维护语言资源"), ("language-resources:delete", "删除语言覆盖"),
+                ("security-policy:read", "读取账号安全策略"), ("security-policy:update", "维护账号安全策略"),
                 ("dictionary:read", "读取字典"), ("dictionary:update", "维护字典"), ("dictionary:delete", "删除字典"),
                 ("sequence:next", "生成流水号"), ("files:read", "下载文件"), ("files:create", "上传文件"), ("files:delete", "删除文件"),
                 ("notifications:send", "发送站内通知"), ("email:send", "发送邮件"), ("webhook:send", "发送 Webhook"),
@@ -66,6 +69,7 @@ public sealed class InfrastructurePermissionService(DatabaseFactory factory)
                 if (existing.All(x => x.Code != code)) await db.Insertable(new Menu { Code = code, Name = name,
                     PermissionCode = code, Kind = "button", ParentId = group.Id, OrganizationId = organizationId }).ExecuteCommandAsync();
             foreach (var (code, name, directory) in new[] { ("mail", "邮件维护", "configuration-functions"), ("redis", "Redis维护", "configuration-functions"),
+                ("system-config", "系统配置", "configuration-functions"), ("language-resources", "语言资源维护", "configuration-functions"), ("dictionary", "业务字典", "configuration-functions"),
                 ("scheduled-jobs", "定时任务维护", "configuration-functions"), ("job-logs", "任务运行日志", "logs"),
                 ("audit-logs", "审计日志", "logs"), ("exception-logs", "异常日志", "logs") })
                 if (existing.All(x => x.Code != code)) await db.Insertable(new Menu { Code = code, Name = name, Kind = "menu",

@@ -14,6 +14,11 @@ public sealed class User : BaseEntity
     /// </summary>
     [SugarColumn(ColumnDescription = "是否管理员")]
     public bool IsAdministrator { get; set; }
+    /// <summary>
+    /// 是否允许多处登录 默认关闭 再次登录撤销该账号全部旧会话
+    /// </summary>
+    [SugarColumn(ColumnDescription = "允许多处登录", DefaultValue = "false")]
+    public bool AllowMultipleSessions { get; set; }
 
     /// <summary>
     /// 登录账号

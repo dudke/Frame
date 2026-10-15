@@ -12,8 +12,14 @@ namespace API.Services;
 /// <param name="repository">组织数据访问仓储</param>
 /// <param name="current">当前认证用户</param>
 /// <param name="http">当前 HTTP 请求访问器</param>
-public sealed class SystemInfrastructureService(InfrastructureRepository repository, CurrentUser current, IHttpContextAccessor http)
+public sealed class SystemInfrastructureService(InfrastructureRepository repository, CurrentUser current, IHttpContextAccessor http, DatabaseUnitOfWork unit)
 {
+    // 同一组织的参数与字典写入串行化 防止删除类型与新增条目竞争 审计同事务提交
+    private async Task WriteAsync(Func<Task> action) => await unit.ExecuteAsync(async () =>
+    {
+        await action();
+        return true;
+    }, "infrastructure-data:" + current.OrganizationId);
     /// <summary>
     /// 校验配置 字典或序列编码格式 拒绝空值与非法字符
     /// </summary>
@@ -33,6 +39,59 @@ public sealed class SystemInfrastructureService(InfrastructureRepository reposit
     /// <returns>符合当前组织与筛选范围的记录集合</returns>
     public Task<List<SystemConfig>> ConfigsAsync() => repository.ConfigsAsync();
     /// <summary>
+    /// 列出当前组织字典类型
+    /// </summary>
+    public Task<List<string>> DictionaryTypesAsync() => repository.DictionaryTypesAsync();
+    /// <summary>
+    /// 类型名称与用途 供字典维护使用
+    /// </summary>
+    public Task<List<DictionaryType>> DictionaryDefinitionsAsync() => repository.DictionaryDefinitionsAsync();
+    /// <summary>
+    /// 保存类型中文名称及业务用途
+    /// </summary>
+    public Task SaveDictionaryDefinitionAsync(string code, string name, string remark, bool enabled) => WriteAsync(async () =>
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Length > 100 || remark.Length > 1000) throw new BusinessException("类型名称或说明长度无效");
+        await repository.SaveDictionaryDefinitionAsync(new DictionaryType { Code = Code(code), Name = name, Remark = remark,
+            Enabled = enabled, OrganizationId = current.OrganizationId, CreatedByUserId = current.Id });
+        await AuditAsync("dictionary:type-save", code);
+    });
+    /// <summary>
+    /// 仅允许删除空字典类型
+    /// </summary>
+    public Task DeleteDictionaryDefinitionAsync(string code) => WriteAsync(async () =>
+    {
+        if (code == BuiltInDictionaryType.NotificationCategory.Code()) throw new BusinessException("通知类别已被通知功能使用，不能删除类型");
+        if (await repository.DeleteDictionaryDefinitionAsync(Code(code), current.Id) == 0) throw new BusinessException("请先删除该类型下的字典项，或确认类型仍然存在");
+        await AuditAsync("dictionary:type-delete", code);
+    });
+    /// <summary>
+    /// 业务表单只读取启用类型中的启用选项
+    /// </summary>
+    public async Task<List<DictionaryItem>> DictionaryOptionsAsync(string type) =>
+        await repository.DictionaryDefinitionAsync(Code(type)) is { Enabled: true } ? await repository.DictionaryAsync(type, false) : [];
+    /// <summary>
+    /// 仅暴露已接入界面的非敏感配置 不返回任意自定义参数
+    /// </summary>
+    public async Task<object> AppearanceAsync()
+    {
+        var systemName = (await repository.ConfigAsync("ui:system-name"))?.Value;
+        var welcomeMessage = (await repository.ConfigAsync("ui:welcome-message"))?.Value;
+        var popup = (await repository.ConfigAsync("notifications:popup-enabled"))?.Value;
+        return new { SystemName = string.IsNullOrWhiteSpace(systemName) ? "Frame" : systemName,
+            WelcomeMessage = welcomeMessage ?? "欢迎使用管理工作台", NotificationPopupEnabled = popup != "false", Settings = current.Options };
+    }
+    /// <summary>
+    /// 软删除配置并记录业务审计
+    /// </summary>
+    public Task DeleteConfigAsync(string code) => WriteAsync(async () =>
+    {
+        if (code.StartsWith("runtime:", StringComparison.Ordinal)) throw new BusinessException("运行参数请在实时参数页面维护");
+        if (InfrastructureDataDefaults.ConfigCodes.Contains(code)) throw new BusinessException("内置界面参数不能删除，可修改其配置值");
+        await repository.DeleteConfigAsync(Code(code), current.Id);
+        await AuditAsync("config:delete", code);
+    });
+    /// <summary>
     /// 按校验后的编码读取组织配置
     /// </summary>
     /// <param name="code">组织内业务编码</param>
@@ -45,13 +104,18 @@ public sealed class SystemInfrastructureService(InfrastructureRepository reposit
     /// <param name="name">名称</param>
     /// <param name="value">待保存的值</param>
     /// <returns>异步操作完成任务</returns>
-    public async Task SaveConfigAsync(string code, string name, string value)
+    public Task SaveConfigAsync(string code, string name, string value, string remark = "") => WriteAsync(async () =>
     {
+        if (code.StartsWith("runtime:", StringComparison.Ordinal)) throw new BusinessException("运行参数请在实时参数页面维护");
         if (string.IsNullOrWhiteSpace(name) || name.Length > 100 || value.Length > 16000) throw new BusinessException("配置名称或值长度无效");
-        await repository.SaveConfigAsync(new SystemConfig { Code = Code(code), Name = name, Value = value,
+        if (remark.Length > 1000) throw new BusinessException("用途说明最多 1000 字符");
+        if (code == "ui:system-name" && (string.IsNullOrWhiteSpace(value) || value.Length > 40)) throw new BusinessException("系统名称必须为 1 至 40 字符");
+        if (code == "ui:welcome-message" && value.Length > 200) throw new BusinessException("工作台欢迎语最多 200 字符");
+        if (code == "notifications:popup-enabled" && value is not ("true" or "false")) throw new BusinessException("通知弹窗提醒只能设置为 true 或 false");
+        await repository.SaveConfigAsync(new SystemConfig { Code = Code(code), Name = name, Value = value, Remark = remark,
             OrganizationId = current.OrganizationId, CreatedByUserId = current.Id });
         await AuditAsync("config:save", code);
-    }
+    });
     /// <summary>
     /// 读取指定字典类型 可按权限包含停用项
     /// </summary>
@@ -68,24 +132,27 @@ public sealed class SystemInfrastructureService(InfrastructureRepository reposit
     /// <param name="sort">排序值</param>
     /// <param name="enabled">是否启用</param>
     /// <returns>异步操作完成任务</returns>
-    public async Task SaveDictionaryAsync(string type, string code, string name, int sort, bool enabled)
+    public Task SaveDictionaryAsync(string type, string code, string name, int sort, bool enabled, string remark = "") => WriteAsync(async () =>
     {
         if (string.IsNullOrWhiteSpace(name) || name.Length > 100) throw new BusinessException("字典名称长度必须为 1 至 100");
-        await repository.SaveDictionaryAsync(new DictionaryItem { Type = Code(type), Code = Code(code), Name = name, Sort = sort,
+        if (remark.Length > 1000) throw new BusinessException("用途说明最多 1000 字符");
+        if (await repository.DictionaryDefinitionAsync(Code(type)) is null)
+            await SaveDictionaryDefinitionAsync(type, type, "", true);
+        await repository.SaveDictionaryAsync(new DictionaryItem { Type = Code(type), Code = Code(code), Name = name, Sort = sort, Remark = remark,
             Enabled = enabled, OrganizationId = current.OrganizationId, CreatedByUserId = current.Id });
         await AuditAsync("dictionary:save", type + ":" + code);
-    }
+    });
     /// <summary>
     /// 软删除指定字典条目并记录操作审计
     /// </summary>
     /// <param name="type">字典类型编码</param>
     /// <param name="code">组织内业务编码</param>
     /// <returns>异步操作完成任务</returns>
-    public async Task DeleteDictionaryAsync(string type, string code)
+    public Task DeleteDictionaryAsync(string type, string code) => WriteAsync(async () =>
     {
         await repository.DeleteDictionaryAsync(Code(type), Code(code), current.Id);
         await AuditAsync("dictionary:delete", type + ":" + code);
-    }
+    });
     /// <summary>
     /// 获取当前组织序列下一个值 由数据库保证原子递增
     /// </summary>

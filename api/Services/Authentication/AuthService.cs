@@ -6,6 +6,7 @@ using API.Repositories;
 using FluentValidation;
 using Mapster;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
@@ -30,9 +31,12 @@ namespace API.Services;
 /// <param name="options">框架配置</param>
 /// <param name="loginValidator">登录参数验证器</param>
 /// <param name="refreshValidator">刷新参数验证器</param>
+/// <param name="hub">会话状态推送</param>
+/// <param name="logger">推送失败日志</param>
 public sealed class AuthService(UserManager<User> manager, IRepository<AuthSession> sessions, IRepository<RefreshToken> tokens, IRepository<LoginLog> logs,
     IdentityRepository identity, DatabaseUnitOfWork unit, IConfiguration configuration,
-    IHttpContextAccessor http, CurrentUser current, OrganizationContext organization, FrameworkOptions options, IValidator<LoginDto> loginValidator, IValidator<RefreshDto> refreshValidator)
+    IHttpContextAccessor http, CurrentUser current, OrganizationContext organization, FrameworkOptions options, IValidator<LoginDto> loginValidator, IValidator<RefreshDto> refreshValidator,
+    IHubContext<NotificationHub> hub, ILogger<AuthService> logger)
 {
     #region 登录与退出
     /// <summary>
@@ -43,31 +47,38 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
     public async Task<TokenDto> LoginAsync(LoginDto input)
     {
         var user = await AuthenticateAsync(input);
-        if (input.OrganizationId is not long id || !await identity.CanLoginAsync(user, id)) throw new BusinessException("请选择有效的所属组织");
-        var selected = await identity.OrganizationAsync(id) ?? throw new BusinessException("组织不可用", 401);
+        if (input.OrganizationId is not long id) throw new BusinessException("请选择有效的所属组织");
         var stamp = user.SecurityStamp;
-        organization.Establish(id, user.IsAdministrator, selected.DatabaseName);
-        http.HttpContext!.Items["AuditUserId"] = user.Id;
-        http.HttpContext.Items["AuditUserName"] = user.UserName;
-        return await unit.ExecuteAsync(async () =>
+        List<long> revoked = [];
+        var result = await unit.ExecuteAsync(async () =>
         {
             await unit.LockAsync("user:" + user.Id);
-            user = await identity.AccountAsync(user.Id) ?? throw new BusinessException("账号不可用", 401);
-            if (!user.Enabled || user.SecurityStamp != stamp || !await identity.CanLoginAsync(user, id)) throw new BusinessException("账号或组织不可用", 401);
+            user = await identity.AccountAsync(user.Id) ?? throw new BusinessException("账号不可用", HttpStatusCode.Unauthorized);
+            if (!user.Enabled || user.SecurityStamp != stamp) throw new BusinessException("账号或组织不可用", HttpStatusCode.Unauthorized);
+            var selected = await identity.LoginOrganizationAsync(user, id) ?? throw new BusinessException("请选择有效的所属组织");
+            organization.Establish(id, user.IsAdministrator, selected.DatabaseName);
+            http.HttpContext!.Items["AuditUserId"] = user.Id;
+            http.HttpContext.Items["AuditUserName"] = user.UserName;
             await logs.InsertAsync(new LoginLog { UserId = user.Id, UserName = user.UserName, OrganizationId = id,
                 CreatedByUserId = user.Id, ClientIp = RequestClient.Ip(http.HttpContext), UserAgent = RequestClient.UserAgent(http.HttpContext), TraceId = http.HttpContext?.TraceIdentifier ?? "", IsSuccess = true, Reason = "登录成功" });
+            if (!user.AllowMultipleSessions)
+            {
+                revoked = await identity.ActiveSessionIdsAsync(user.Id);
+                await identity.RevokeSessionsAsync(user.Id);
+            }
             var session = new AuthSession { UserId = user.Id, OrganizationId = id, ExpiresAt = DateTime.UtcNow.AddDays(configuration.GetValue<int>("Jwt:RefreshDays")) };
             await sessions.InsertAsync(session);
             return await IssueAsync(user, session);
         }, catalog: true);
+        await NotifyRevokedAsync(revoked);
+        return result;
     }
     /// <summary>
-    /// 验证密码后提供组织选项 不签发登录令牌 不提供运行中切换接口
+    /// 预加载可选组织 不验证账号密码 不签发令牌
     /// </summary>
-    /// <param name="input">账号密码</param>
     /// <returns>允许登录的组织</returns>
-    public async Task<OrganizationDto[]> LoginOrganizationsAsync(LoginDto input)
-        => (await identity.LoginOrganizationsAsync(await AuthenticateAsync(input))).Adapt<OrganizationDto[]>();
+    public Task<List<LoginOrganizationOption>> LoginOrganizationsAsync()
+        => identity.LoginOrganizationsAsync(configuration["Bootstrap:DefaultOrganizationCode"] ?? "demo");
     /// <summary>
     /// 统一验证账号密码 并发失败计数在事务中串行更新
     /// </summary>
@@ -78,7 +89,8 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
         await loginValidator.ValidateAndThrowAsync(input);
         var result = await unit.ExecuteAsync(async () =>
         {
-            var user = await manager.FindByNameAsync(input.UserName.Trim());
+            // 先查询默认主库账号表 确定平台管理员身份 再验证密码与组织资格
+            var user = await identity.FindUserAsync(manager.NormalizeName(input.UserName.Trim())!);
             if (user is not null)
             {
                 await unit.LockAsync("user:" + user.Id);
@@ -97,7 +109,7 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
             else Ensure(await manager.ResetAccessFailedCountAsync(user!));
             return (User: user, Error: error);
         }, "login:" + input.UserName.Trim().ToUpperInvariant(), catalog: true);
-        if (result.Error is not null) throw new BusinessException(result.Error, 401);
+        if (result.Error is not null) throw new BusinessException(result.Error, HttpStatusCode.Unauthorized);
         return result.User!;
     }
     /// <summary>
@@ -110,7 +122,7 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
         await refreshValidator.ValidateAndThrowAsync(input);
         var hash = Hash(input.RefreshToken);
         var found = await identity.FindRefreshAsync(hash);
-        if (found is null) throw new BusinessException("刷新令牌无效", 401);
+        if (found is null) throw new BusinessException("刷新令牌无效", HttpStatusCode.Unauthorized);
         var result = await unit.ExecuteAsync(async () =>
         {
             var token = await identity.FindRefreshAsync(hash);
@@ -124,7 +136,7 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
             if (token.ConsumedAt.HasValue)
             {
                 // 必须提交撤销后再返回错误 不能抛异常导致事务回滚
-                await sessions.SoftDeleteAsync(session);
+                await identity.RevokeSessionAsync(session.Id, session.UserId, session.UserId);
                 return null;
             }
             await unit.LockAsync("user:" + session.UserId);
@@ -139,21 +151,43 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
             await tokens.UpdateAsync(token);
             return await IssueAsync(user, session);
         }, "session:" + found.SessionId, catalog: true);
-        return result ?? throw new BusinessException("刷新令牌失效或已使用 请重新登录", 401);
+        return result ?? throw new BusinessException("刷新令牌失效或已使用 请重新登录", HttpStatusCode.Unauthorized);
     }
     /// <summary>
     /// 退出当前会话 对应访问令牌立即失效
     /// </summary>
+    /// <param name="input">当前设备持有的刷新凭据</param>
     /// <returns>撤销任务</returns>
-    public async Task LogoutAsync()
+    public async Task LogoutAsync(RefreshDto input)
     {
-        var sessionId = long.Parse(http.HttpContext!.User.FindFirstValue("sid")!);
+        await refreshValidator.ValidateAndThrowAsync(input);
+        var token = await identity.FindRefreshAsync(Hash(input.RefreshToken));
+        if (token is null) return;
         await unit.ExecuteAsync(async () =>
         {
-            var session = await sessions.GetAsync(sessionId);
-            if (session is not null && session.UserId == current.Id) await sessions.SoftDeleteAsync(session);
+            var session = await identity.SessionAsync(token.SessionId);
+            if (session is null) return true;
+            await unit.LockAsync("user:" + session.UserId);
+            await identity.RevokeSessionAsync(session.Id, session.UserId, session.UserId);
             return true;
-        }, "session:" + sessionId, catalog: true);
+        }, "session:" + token.SessionId, catalog: true);
+        await NotifyRevokedAsync([token.SessionId]);
+    }
+
+    /// <summary>
+    /// 已提交撤销后通知旧页面 推送失败不回滚登录结果
+    /// </summary>
+    /// <param name="ids">已撤销会话</param>
+    /// <returns>通知任务</returns>
+    private async Task NotifyRevokedAsync(IReadOnlyList<long> ids)
+    {
+        if (ids.Count == 0) return;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await hub.Clients.Groups(ids.Select(NotificationHub.SessionGroup).ToArray()).SendAsync("sessionRevoked", timeout.Token).WaitAsync(timeout.Token);
+        }
+        catch (Exception error) { logger.LogWarning(error, "会话撤销推送失败 后续请求仍会校验会话状态"); }
     }
     /// <summary>
     /// 本人修改密码 撤销全部会话
@@ -163,11 +197,11 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
     public async Task ChangePasswordAsync(PasswordDto input)
     {
         ValidatePassword(input.Password, options);
-        if (string.IsNullOrWhiteSpace(input.CurrentPassword) || input.CurrentPassword.Length > options.PasswordMaxLength) throw new BusinessException("请填写原密码");
+        if (string.IsNullOrWhiteSpace(input.CurrentPassword) || input.CurrentPassword.Length > 200) throw new BusinessException("请填写原密码");
         await unit.ExecuteAsync(async () =>
         {
             await unit.LockAsync("user:" + current.Id);
-            var user = await identity.AccountAsync(current.Id) ?? throw new BusinessException("账号不可用", 401);
+            var user = await identity.AccountAsync(current.Id) ?? throw new BusinessException("账号不可用", HttpStatusCode.Unauthorized);
             var result = await manager.ChangePasswordAsync(user, input.CurrentPassword, input.Password);
             Ensure(result);
             await identity.RevokeSessionsAsync(current.Id);
@@ -213,7 +247,7 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
     /// <param name="options">密码限制</param>
     public static void ValidatePassword(string password, FrameworkOptions options)
     {
-        if (string.IsNullOrWhiteSpace(password) || (password.Length < options.PasswordMinLength || password.Length > options.PasswordMaxLength)) throw new BusinessException($"密码长度必须为 {options.PasswordMinLength} 至 {options.PasswordMaxLength} 字符");
+        if (string.IsNullOrWhiteSpace(password) || (password.Length < options.PasswordMinLength || password.Length > options.PasswordMaxLength)) throw new BusinessException("密码长度必须为 {0} 至 {1} 字符", HttpStatusCode.BadRequest, options.PasswordMinLength, options.PasswordMaxLength);
     }
     /// <summary>
     /// 将 Identity 验证结果转换为业务错误
@@ -221,7 +255,9 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
     /// <param name="result">Identity 操作结果</param>
     public static void Ensure(IdentityResult result)
     {
-        if (!result.Succeeded) throw new BusinessException("账号或密码不符合要求 " + string.Join(" ", result.Errors.Select(x => x.Description)));
+        if (result.Succeeded) return;
+        var key = "identity." + result.Errors.FirstOrDefault()?.Code;
+        throw new BusinessException(ApiMessages.Key(key) is null ? "账号或密码不符合要求" : key);
     }
     #endregion
 }

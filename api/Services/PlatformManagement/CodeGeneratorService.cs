@@ -32,9 +32,9 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
     /// </summary>
     private void RequireEnabled()
     {
-        if (!current.IsAdministrator) throw new BusinessException("只有全局管理员可以生成代码", 403);
+        if (!current.IsAdministrator) throw new BusinessException("只有全局管理员可以生成代码", HttpStatusCode.Forbidden);
         if (!configuration.GetValue<bool>("CodeGeneration:Enabled"))
-            throw new BusinessException("代码生成未启用", 403);
+            throw new BusinessException("代码生成未启用", HttpStatusCode.Forbidden);
     }
     /// <summary>
     /// 前端开发服务器发现新文件刷新页面后查询生成状态
@@ -77,7 +77,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
     public async Task<GeneratorHistoryDetail> HistoryDetailAsync(long id)
     {
         RequireEnabled();
-        var record = await repository.GetHistoryAsync(id) ?? throw new BusinessException("历史记录不存在", 404);
+        var record = await repository.GetHistoryAsync(id) ?? throw new BusinessException("历史记录不存在", HttpStatusCode.NotFound);
         var input = JsonSerializer.Deserialize<GeneratorInput>(record.InputJson) ?? new GeneratorInput();
         var files = JsonSerializer.Deserialize<List<GeneratedFile>>(record.FilesJson) ?? [];
         record.InputJson = "";
@@ -158,7 +158,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
         }
         else if (input.DetailFields.Count > 0 || input.DetailIndexFields.Count > 0) throw new BusinessException("有明细字段时必须填写子表名称");
         foreach (var table in new[] { input.TableName, input.DetailTableName }.Where(x => x.Length > 0))
-            if (await repository.TableExistsAsync(table, !input.IsBusinessTable)) throw new BusinessException("数据库已存在同名表 不覆盖 " + table, 409);
+            if (await repository.TableExistsAsync(table, !input.IsBusinessTable)) throw new BusinessException("数据库已存在同名表 不覆盖 {0}", HttpStatusCode.Conflict, table);
         var files = Build(input);
         record.FilesJson = JsonSerializer.Serialize(files);
         repository.Check(files);
@@ -178,9 +178,9 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
             {
                 // 与菜单管理共用事务锁 避免上级被并发删除
                 var parent = input.ParentMenuId.HasValue ? await menus.GetAsync(input.ParentMenuId.Value) : null;
-                if (parent is null || !parent.Enabled || parent.Kind == "button") throw new BusinessException("上级菜单已失效", 409);
+                if (parent is null || !parent.Enabled || parent.Kind == "button") throw new BusinessException("上级菜单已失效", HttpStatusCode.Conflict);
                 var resource = Resource(input.TableName);
-                if (await menus.AnyAsync(x => x.Code == resource)) throw new BusinessException("菜单编码已被使用", 409);
+                if (await menus.AnyAsync(x => x.Code == resource)) throw new BusinessException("菜单编码已被使用", HttpStatusCode.Conflict);
                 var page = new Menu { Name = MaintenanceTitle(input.Description), Code = resource, Path = "/system/" + resource, Kind = "menu",
                     ParentId = parent.Id, PermissionCode = resource + ":read", OrganizationId = current.OrganizationId, CreatedByUserId = current.Id };
                 await menus.InsertAsync(page);
@@ -224,7 +224,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
             throw new BusinessException("表名必须包含模块前缀 使用小写字母数字及单下划线 长度须符合配置限制");
         if (typeof(BaseEntity).Assembly.GetTypes().Any(type => type.Name == Pascal(name) || type.Name == Pascal(name) + "Dto"
             || type.Name == Pascal(name) + "Controller" || type.Name == Pascal(name) + "Service" || type.Name == Pascal(name) + "Repository"))
-            throw new BusinessException("生成名称与已有类型冲突 " + name, 409);
+            throw new BusinessException("生成名称与已有类型冲突 {0}", HttpStatusCode.Conflict, name);
         ValidateDescription(description);
         var maximum = configuration.GetValue<int>("CodeGeneration:MaxFields");
         if (maximum < 1 || fields.Count < 1 || fields.Count > maximum) throw new BusinessException("字段数量超过代码生成配置范围");
@@ -233,20 +233,20 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
         {
             if (field is null || field.Name is null || field.Type is null || field.Description is null || field.QueryType is null || field.EnglishName is null || field.ReferenceResource is null) throw new BusinessException("字段参数不能为空");
             if (!Regex.IsMatch(field.Name, "^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$") || field.Name.Length > configuration.GetValue<int>("CodeGeneration:IdentifierMaxLength") || Reserved.Contains(field.Name)
-                || !names.Add(Pascal(field.Name)) || Pascal(field.Name) == Pascal(name)) throw new BusinessException("字段名称无效 重复或与公共字段冲突 " + field.Name);
+                || !names.Add(Pascal(field.Name)) || Pascal(field.Name) == Pascal(name)) throw new BusinessException("字段名称无效 重复或与公共字段冲突 {0}", HttpStatusCode.BadRequest, field.Name);
             ValidateDescription(field.Description);
             if (field.Name == "code" && (field.Type != "NAME" || field.Nullable))
                 throw new BusinessException("编码字段必须是不可为空的 NAME 类型");
-            if (!Types.ContainsKey(field.Type)) throw new BusinessException("不支持的字段类型 " + field.Type);
+            if (!Types.ContainsKey(field.Type)) throw new BusinessException("不支持的字段类型 {0}", HttpStatusCode.BadRequest, field.Type);
             if (field.EnglishName.Length > configuration.GetValue<int>("CodeGeneration:DescriptionMaxLength")) throw new BusinessException("英文字段名称过长");
             var queryType = Types[field.Type].Query;
-            if (field.QueryType.Length > 0 && field.QueryType != queryType) throw new BusinessException("查询类型必须与存储类型一致 " + field.Name);
+            if (field.QueryType.Length > 0 && field.QueryType != queryType) throw new BusinessException("查询类型必须与存储类型一致 {0}", HttpStatusCode.BadRequest, field.Name);
             if (field.IsPrimaryKey) throw new BusinessException("主键固定为框架生成的 id 雪花主键");
             if (field.ReferenceResource.Length > 0 && (field.Type != "NAME" || !Regex.IsMatch(field.ReferenceResource, "^[a-z][a-z0-9-]{0,99}$")))
                 throw new BusinessException("编码关联字段必须是 NAME 且指定有效资源编码");
             _ = DefaultConstant(field);
-            if (!field.Nullable && !field.Create && field.DefaultValue is null) throw new BusinessException("必填字段必须允许新增填写 " + field.Name);
-            if (!field.Nullable && !field.Edit && field.DefaultValue is null) throw new BusinessException("无默认值的必填字段必须允许编辑填写 " + field.Name);
+            if (!field.Nullable && !field.Create && field.DefaultValue is null) throw new BusinessException("必填字段必须允许新增填写 {0}", HttpStatusCode.BadRequest, field.Name);
+            if (!field.Nullable && !field.Edit && field.DefaultValue is null) throw new BusinessException("无默认值的必填字段必须允许编辑填写 {0}", HttpStatusCode.BadRequest, field.Name);
         }
     }
     /// <summary>
@@ -356,10 +356,11 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
         }
         """);
         var rules = string.Join("\n", fields.Where(f => !f.Nullable).Select(f => f.Type == "NAME"
-            ? $"        RuleFor(x => x.{Pascal(f.Name)}).NotEmpty().WithMessage({Quote(f.Description + "不能为空")}){(f.Name == "code" ? ".MaximumLength(options.CodeMaxLength).WithMessage(\"编码长度超过配置限制\")" : "")};"
+            ? $"        RuleFor(x => x.{Pascal(f.Name)}).NotEmpty().WithMessage(_ => ApiMessages.Text(\"{0}不能为空\", [System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == \"en\" ? {Quote(f.EnglishName.Length > 0 ? f.EnglishName : f.Name)} : {Quote(f.Description)}])){(f.Name == "code" ? ".MaximumLength(options.CodeMaxLength).WithMessage(\"编码长度超过配置限制\")" : "")};"
             : ""));
         yield return new($"api/Services/Generated/{name}/{name}Validator.cs", $$"""
         // 生成业务模块 {{description}}字段校验
+        using API.Tools.Common;
         using API.Common;
         using API.Dtos;
         using FluentValidation;
