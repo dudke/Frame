@@ -1,6 +1,7 @@
-// 表格列宽拖动、本机宽度偏好及原生表格列宽指令。
+// 表格列宽拖动 本机宽度偏好及原生表格列宽指令
 // 拖动宽度与本机偏好 不写入业务数据
 import { computed, onBeforeUnmount, ref, toValue, type MaybeRefOrGetter } from 'vue'
+// 读取已保存的列宽偏好
 export function readWidths(key: string): Record<string, number> {
   try {
     const value = JSON.parse(localStorage.getItem(key) || '{}')
@@ -14,6 +15,7 @@ export function readWidths(key: string): Record<string, number> {
     return {}
   }
 }
+// 保存用户调整后的列宽
 export function saveWidths(key: string, values: Record<string, number>) {
   try {
     localStorage.setItem(key, JSON.stringify(values))
@@ -21,6 +23,7 @@ export function saveWidths(key: string, values: Record<string, number>) {
     /* 本机存储不可用时只保留当前会话 */
   }
 }
+// 开始拖动列宽并在结束时释放监听
 export function startResize(
   event: PointerEvent,
   width: number,
@@ -45,10 +48,12 @@ export function startResize(
   window.addEventListener('pointercancel', stop)
   return stop
 }
+// 为表格管理列宽和拖动状态
 export function useColumnWidths(key: MaybeRefOrGetter<string>) {
   const changes = ref<Record<string, Record<string, number>>>({})
   const widths = computed(() => changes.value[toValue(key)] || readWidths(toValue(key)))
   let stop: (() => void) | undefined
+  // 根据拖动位置更新目标宽度
   function resize(
     event: PointerEvent,
     column: string,
@@ -80,6 +85,7 @@ interface State {
   stop?: () => void
 }
 const states = new WeakMap<HTMLTableElement, State>()
+// 为表格绑定列宽调整能力
 function attach(table: HTMLTableElement, key: string) {
   const headers = [...table.querySelectorAll<HTMLTableCellElement>('thead th')]
   const previous = states.get(table)

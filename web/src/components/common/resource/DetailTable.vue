@@ -3,7 +3,7 @@
 // 主表详情中的子表列表 复用字段查询并由后端固定主表范围
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { language, t } from '@/i18n'
-import { adminApi, type FieldDefinition, type FieldFilter, type Row } from '@/api/admin'
+import { adminApi, type FieldDefinition, type FieldFilter, type Row } from '@/api/common/admin'
 import type { Column, Module } from '@/components/common/resource/resource'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -25,6 +25,7 @@ const props = defineProps<{
 const auth = useAuthStore()
 const widthKey = computed(() => `frame.columns:${auth.profile?.user.id}:${props.resource}:details`)
 const columnWidths = ref(readWidths(widthKey.value))
+// 调整当前表格列宽并保存偏好
 function resizeColumn(
   newWidth: number,
   _oldWidth: number,
@@ -73,9 +74,11 @@ const pageSizes = computed(() =>
     .filter((size) => size <= (auth.settings?.maxPageSize || 20))
     .sort((a, b) => a - b),
 )
+// 读取字段对应的引用配置
 function reference(key: string) {
   return availableFields.value.find((field) => field.key === key)?.dorp
 }
+// 按列定义格式化展示值
 function format(row: Row, column: Column) {
   const value = row[column.key]
   if (value === null || value === undefined || value === '') return '—'
@@ -88,6 +91,7 @@ function format(row: Row, column: Column) {
   if (typeof value === 'boolean') return t(value ? '是' : '否')
   return String(value)
 }
+// 读取当前功能数据并更新加载状态
 async function load() {
   abort?.abort()
   const current = new AbortController()
@@ -122,6 +126,7 @@ async function load() {
     if (abort === current) loading.value = false
   }
 }
+// 应用查询条件并加载匹配数据
 function search(value?: FieldFilter[]) {
   if (value) {
     filters.value = value
@@ -130,6 +135,7 @@ function search(value?: FieldFilter[]) {
   page.value = 1
   void load()
 }
+// 合并表头查询条件并刷新数据
 function filterColumn(key: string, value: FieldFilter[]) {
   columnFilters.value = { ...columnFilters.value, [key]: value }
   search()
@@ -174,7 +180,7 @@ onBeforeUnmount(() => {
       @search="search"
     >
       <template #actions>
-        <el-button type="info" :loading="loading" :aria-label="t('刷新列表')" @click="load">
+        <el-button class="action-refresh" type="info" :loading="loading" :aria-label="t('刷新列表')" @click="load">
           <AppIcon name="refresh" :size="17" />
         </el-button>
       </template>

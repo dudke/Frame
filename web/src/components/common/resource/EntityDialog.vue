@@ -5,7 +5,7 @@ import { t } from '@/i18n'
 
 import { computed, reactive, ref, watch, toRaw } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { type Row } from '@/api/admin'
+import { type Row } from '@/api/common/admin'
 import type { Module } from '@/components/common/resource/resource'
 import { isMultiline } from '@/components/common/resource/resource'
 import { useAuthStore } from '@/stores/auth'
@@ -77,6 +77,7 @@ watch(visible, (value) => {
           : '')
   formRef.value?.clearValidate()
 })
+// 提交当前编辑内容并处理保存结果
 async function save() {
   if (!(await formRef.value?.validate().catch(() => false))) return
   saving.value = true
@@ -225,7 +226,7 @@ async function save() {
     <template #footer
       ><el-button :disabled="saving" @click="visible = false"
         ><AppIcon name="close" :size="16" />{{ t('取消') }}</el-button
-      ><el-button type="primary" :loading="saving" @click="save"
+      ><el-button class="action-save" type="primary" :loading="saving" @click="save"
         ><AppIcon name="check" :size="16" />{{ t('保存') }}</el-button
       ></template
     >

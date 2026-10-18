@@ -3,11 +3,7 @@
 // 语言选择跨页面持久化
 import { language, supportedLanguages, isSupportedLanguage, t } from '@/i18n'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
-/**
- * 应用已登记的菜单语言
- * @param value 菜单返回的语言编码
- * @returns 无返回值
- */
+// 应用已登记的菜单语言
 function selectLanguage(value: unknown) {
   if (isSupportedLanguage(value)) language.value = value
 }

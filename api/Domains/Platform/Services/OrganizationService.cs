@@ -22,7 +22,19 @@ public sealed class OrganizationService(IRepository<Organization> repository, IV
     CurrentUser current, DatabaseUnitOfWork unit, IServiceProvider provider, OrganizationProvisioningService provisioning, OrganizationRepository organizationRepository)
     : ManagementService<Organization, OrganizationDto>(repository, validator, current, unit, provider)
 {
-    /// <summary>组织目录永久保留，只能通过启用状态停用。</summary>
+    /// <summary>
+    /// 平台管理员查看主库统计 不暴露连接信息
+    /// </summary>
+    /// <returns>主库只读记录</returns>
+    public Task<CatalogDatabaseDto> CatalogAsync()
+    {
+        if (!Current.IsAdministrator) throw new BusinessException("只有管理员可以查看主库", HttpStatusCode.Forbidden);
+        return organizationRepository.CatalogAsync();
+    }
+
+    /// <summary>
+    /// 组织目录永久保留，只能通过启用状态停用。
+    /// </summary>
     public override Task DeleteAsync(long id) => throw new BusinessException("组织不能删除，请停用组织", HttpStatusCode.MethodNotAllowed);
     /// <summary>
     /// 列表附带组织数据库真实占用和表数量

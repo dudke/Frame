@@ -53,6 +53,9 @@ public sealed class RedisAdminService(IntegrationAdminRepository repository, IDa
     OrganizationContext organization, IHttpContextAccessor http, ILogger<RedisAdminService> logger, SystemInfrastructureService audit,
     DatabaseUnitOfWork unit)
 {
+    /// <summary>
+    /// 按业务隔离的凭据保护器 不返回解密后的凭据
+    /// </summary>
     private IDataProtector Protector => protection.CreateProtector("Frame.Redis.Password.v1");
     /// <summary>
     /// 读取配置并隐藏密码 只返回凭据是否存在

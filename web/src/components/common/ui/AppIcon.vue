@@ -26,6 +26,8 @@ const paths: Record<string, string> = {
   'exception-logs': 'M12 3 2 21h20L12 3zM12 9v5M12 18h.01',
   'code-generator': 'M3 4h18v16H3zM3 8h18M9 11l-3 3 3 3M15 11l3 3-3 3M13 10l-2 8',
   home: 'M3 10.5 12 3l9 7.5M5 9v12h5v-7h4v7h5V9',
+  notes: 'M4 3h16v18H4zM8 7h8M8 11h8M8 15h5',
+  personal: 'M4 3h16v18H4zM8 7h8M8 11h8M8 15h5',
   disk: 'M5 3h14l3 14v4H2v-4L5 3zM2 17h20M16 19h2',
   activity: 'M2 12h5l3-8 4 16 3-8h5',
   users:

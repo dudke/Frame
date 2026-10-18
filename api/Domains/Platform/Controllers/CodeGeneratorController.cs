@@ -34,6 +34,18 @@ public sealed class CodeGeneratorController(CodeGeneratorService service) : Cont
     public async Task<ApiResponse<GeneratorHistoryDetail>> HistoryDetailAsync(long id)
         => ApiResponse<GeneratorHistoryDetail>.Create(HttpContext, await service.HistoryDetailAsync(id));
     /// <summary>
+    /// 删除历史 保留生成文件和菜单
+    /// </summary>
+    /// <param name="id">历史记录标识</param>
+    /// <returns>删除结果</returns>
+    [HttpDelete("history/{id:long}"), Permission("code-generator:delete")]
+    public async Task<ApiResponse<object>> DeleteHistoryAsync(long id)
+    {
+        await service.DeleteHistoryAsync(id);
+        return ApiResponse<object>.Create(HttpContext, new { deleted = true });
+    }
+
+    /// <summary>
     /// 查询生成完成状态 用于开发模式刷新后恢复结果
     /// </summary>
     /// <param name="tableName">表名称</param>

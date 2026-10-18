@@ -6,7 +6,7 @@ import LanguageSwitch from '@/components/common/ui/LanguageSwitch.vue'
 import { reactive, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { authApi, type Row, type RegistrationSettings } from '@/api/admin'
+import { authApi, type Row, type RegistrationSettings } from '@/api/common/admin'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
 const auth = useAuthStore()
 const router = useRouter()
@@ -32,6 +32,7 @@ onMounted(async () => {
     /* 登录不依赖注册配置请求 */
   }
 })
+// 校验注册信息并创建账号
 async function register() {
   error.value = ''
   registered.value = ''
@@ -83,10 +84,7 @@ async function register() {
 const organizations = ref<Row[]>([])
 const organizationId = ref('')
 const choosing = ref(false)
-/**
- * 页面初始化加载组织 修改账号密码不重复查询
- * @returns 组织选项加载完成
- */
+// 页面初始化加载组织 修改账号密码不重复查询
 async function loadOrganizations() {
   choosing.value = true
   error.value = ''
@@ -100,6 +98,7 @@ async function loadOrganizations() {
     choosing.value = false
   }
 }
+// 校验表单后提交当前操作
 async function submit() {
   if (auth.loading || choosing.value) return
   if (!form.userName.trim() || !form.password) {
@@ -125,6 +124,7 @@ async function submit() {
     choosing.value = false
   }
 }
+// 切换登录与注册表单
 function toggleRegistration() {
   registering.value = !registering.value
   error.value = ''
@@ -227,7 +227,7 @@ function toggleRegistration() {
             size="large"
             native-type="submit"
             :loading="auth.loading || choosing"
-            class="login-submit"
+            class="login-submit action-query"
             >{{ t('登录')
             }}<AppIcon name="arrow" :size="17"
           /></el-button>
@@ -296,7 +296,7 @@ function toggleRegistration() {
             size="large"
             native-type="submit"
             :loading="choosing"
-            class="login-submit"
+            class="login-submit action-query"
             ><AppIcon name="plus" :size="16" />{{
               t(choosing ? t('正在创建组织数据库…') : t('确认注册并创建组织'))
             }}</el-button

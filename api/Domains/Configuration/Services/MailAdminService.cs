@@ -69,7 +69,13 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
     IHttpContextAccessor http, ILogger<MailAdminService> logger, SystemInfrastructureService audit, IFileStorage storage, StorageKeys keys, FrameworkOptions limits, DatabaseUnitOfWork unit,
     API.Common.Services.OrganizationContext organization)
 {
+    /// <summary>
+    /// 按业务隔离的凭据保护器 不返回解密后的凭据
+    /// </summary>
     private IDataProtector Protector => protection.CreateProtector("Frame.MailAccount.Password.v1");
+    /// <summary>
+    /// 从当前已验证请求取得操作账号标识
+    /// </summary>
     private long? Actor => CurrentUser.ActorId(http.HttpContext);
     /// <summary>
     /// 读取组织邮件配置 只返回是否已保存密码

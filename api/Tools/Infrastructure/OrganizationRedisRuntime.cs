@@ -18,6 +18,9 @@ namespace API.Infrastructure;
 /// </summary>
 public sealed class OrganizationRedisPool : IDisposable
 {
+    /// <summary>
+    /// 按目标隔离复用的 Redis 连接建立任务
+    /// </summary>
     private readonly ConcurrentDictionary<string, Lazy<Task<ConnectionMultiplexer>>> connections = new();
     /// <summary>
     /// 按配置指纹复用连接 连接失败时移除缓存以允许后续重试

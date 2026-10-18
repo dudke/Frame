@@ -8,8 +8,13 @@ namespace API.Infrastructure;
 /// </summary>
 public sealed class RequestMetrics
 {
-    /// <summary>请求内指标存储键</summary>
+    /// <summary>
+    /// 请求内指标存储键
+    /// </summary>
     public const string ItemKey = "Frame.RequestMetrics";
+    /// <summary>
+    /// 当前请求已执行的数据库命令次数
+    /// </summary>
     private int queries;
     /// <summary>
     /// 记录一次 ORM 命令

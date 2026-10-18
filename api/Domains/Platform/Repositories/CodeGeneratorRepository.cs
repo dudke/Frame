@@ -17,6 +17,9 @@ namespace API.Domains.Platform.Repositories;
 public sealed class CodeGeneratorRepository(IWebHostEnvironment environment, IConfiguration configuration,
     DatabaseConnections connections, ILogger<CodeGeneratorRepository> logger, IRepository<CodeGenerationHistory> history, FrameworkOptions options)
 {
+    /// <summary>
+    /// 串行写入生成文件，避免同时创建同一路径。
+    /// </summary>
     private static readonly SemaphoreSlim Gate = new(1, 1);
     /// <summary>
     /// 新增操作记录 组织和操作者由业务层绑定
@@ -37,13 +40,20 @@ public sealed class CodeGeneratorRepository(IWebHostEnvironment environment, ICo
     /// <returns>操作记录</returns>
     public Task<CodeGenerationHistory?> GetHistoryAsync(long id) => history.GetAsync(id);
     /// <summary>
+    /// 软删除历史 保留生成文件和菜单
+    /// </summary>
+    /// <param name="record">已校验组织的历史</param>
+    /// <returns>删除任务</returns>
+    public Task DeleteHistoryAsync(CodeGenerationHistory record) => history.SoftDeleteAsync(record);
+
+    /// <summary>
     /// 检查当前组织是否成功完成过指定表的代码生成
     /// </summary>
     /// <param name="organizationId">当前组织</param>
     /// <param name="tableName">表名称</param>
     /// <returns>是否生成成功</returns>
     public Task<bool> CompletedAsync(long organizationId, string tableName) => connections.Tenant.Queryable<CodeGenerationHistory>()
-        .Where(x => !x.IsDeleted && x.OrganizationId == organizationId && x.TableName == tableName && x.Action == "generate" && x.Status == "success").AnyAsync();
+        .Where(x => x.OrganizationId == organizationId && x.TableName == tableName && x.Action == "generate" && x.Status == "success").AnyAsync();
     /// <summary>
     /// 分页读取历史概要 不加载大型结构与源码快照
     /// </summary>

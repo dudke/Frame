@@ -21,6 +21,11 @@ namespace API.Domains.Configuration.Services;
 public sealed class SystemInfrastructureService(InfrastructureRepository repository, CurrentUser current, IHttpContextAccessor http, DatabaseUnitOfWork unit, RuntimeSettingsRepository revisions)
 {
     // 同一组织的参数与字典写入串行化 防止删除类型与新增条目竞争 审计同事务提交
+    /// <summary>
+    /// 在组织配置事务锁下执行写入 保持配置与审计一致
+    /// </summary>
+    /// <param name="action">当前事务内执行的配置写入</param>
+    /// <returns>写入完成任务</returns>
     private async Task WriteAsync(Func<Task> action) => await unit.ExecuteAsync(async () =>
     {
         await action();

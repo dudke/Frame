@@ -53,12 +53,7 @@ export const statusLabels: Record<string, string> = {
 }
 export const logChoices = (values: Record<string, string>) => Object.entries(values).map(([value, label]) => ({ value, label }))
 
-/**
- * 统一翻译日志模块 操作与状态 保留未知业务值
- * @param value 日志字段值
- * @param column 当前列定义
- * @returns 统一显示文本或交由公共列表处理
- */
+// 统一翻译日志模块 操作与状态 保留未知业务值
 export function formatLogValue(value:unknown,column:Column):string|undefined {
   const text=String(value)
   if(column.key==='module')return t(auditModuleLabels[text]||moduleLabels[text]||text)

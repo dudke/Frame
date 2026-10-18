@@ -24,10 +24,25 @@ namespace API.Authentication.Services;
 /// <param name="access">组织管理授权服务</param>
 public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository identity, AuthorizationRepository authorization, OrganizationContext organization, FrameworkOptions options, OrganizationAccessService access)
 {
+    /// <summary>
+    /// 当前请求解析出的权限编码 避免同一请求重复计算
+    /// </summary>
     private HashSet<string>? permissions;
+    /// <summary>
+    /// 当前请求的用户读取任务 复用同次身份查询
+    /// </summary>
     private Task<User>? user;
+    /// <summary>
+    /// 当前请求的角色读取任务 保持请求内一致
+    /// </summary>
     private Task<List<Role>>? roles;
+    /// <summary>
+    /// 当前请求的菜单读取任务 不跨请求缓存授权
+    /// </summary>
     private Task<List<Menu>>? menus;
+    /// <summary>
+    /// 当前请求的组织成员读取任务
+    /// </summary>
     private Task<OrganizationMember?>? member;
     /// <summary>
     /// 框架公共限制

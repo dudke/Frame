@@ -6,10 +6,10 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useResourceColumns } from '@/components/common/resource/useResourceColumns'
-import { adminApi, type Row, type FieldDefinition, type FieldFilter } from '@/api/admin'
+import { adminApi, type Row, type FieldDefinition, type FieldFilter } from '@/api/common/admin'
 import type { Module, Column } from '@/components/common/resource/resource'
 import { useAuthStore } from '@/stores/auth'
-import { rowOrganizations } from '@/api/management-context'
+import { rowOrganizations } from '@/api/common/management-context'
 
 import { isMultiline } from '@/components/common/resource/resource'
 import {
@@ -44,12 +44,7 @@ export interface ResourceOptions {
   actions?: (row: Row) => import('vue').VNode[]
   actionWidth?: number
 }
-/**
- * 管理资源列表及默认增删改查请求 页面仅覆盖具有业务差异的行为
- * @param config 页面字段与权限配置
- * @param options 业务行为覆盖项
- * @returns 列表状态与操作方法
- */
+// 管理资源列表及默认增删改查请求 页面仅覆盖具有业务差异的行为
 export function useResourceList(config: Module, options: ResourceOptions = {}) {
   const auth = useAuthStore()
   const module = computed(() => config)
@@ -97,12 +92,14 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     () =>
       `frame.query.fields:${auth.profile?.user.id}:${auth.profile?.organizationId}:${module.value?.resource}`,
   )
+  // 更新当前页选中的记录
   function selectRow(id: string, checked: boolean) {
     const next = new Set(selectedIds.value)
     if (checked) next.add(id)
     else next.delete(id)
     selectedIds.value = next
   }
+  // 合并表头查询条件并刷新数据
   function filterColumn(key: string, value: FieldFilter[]) {
     columnFilters.value = { ...columnFilters.value, [key]: value }
     page.value = 1
@@ -144,6 +141,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
       ),
     ).sort((a, b) => a - b),
   )
+  // 按当前语言格式化日期时间
   function formatDate(value: unknown) {
     if (!value) return '—'
     const date = new Date(String(value))
@@ -151,6 +149,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
       ? String(value)
       : date.toLocaleString(language.value, { hour12: false })
   }
+  // 按列定义格式化展示值
   function format(value: unknown, column: Column) {
     if (value === null || value === undefined || value === '') return '—'
     const custom = options.format?.(value, column, referenceNames.value)
@@ -177,6 +176,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
       return referenceNames.value[String(value)] || String(value)
     return String(value)
   }
+  // 读取当前功能数据并更新加载状态
   async function load() {
     if (!active) return
     abort?.abort()
@@ -207,6 +207,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
       if (abort === current) loading.value = false
     }
   }
+  // 应用查询条件并加载匹配数据
   function search(value?: FieldFilter[]) {
     if (Array.isArray(value)) {
       filters.value = value
@@ -215,6 +216,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     page.value = 1
     void load()
   }
+  // 统一控制操作状态和错误提示
   async function run(key: string, action: () => Promise<void>) {
     if (busy.value) return
     busy.value = key
@@ -227,11 +229,13 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
       busy.value = ''
     }
   }
+  // 初始化新增记录并打开编辑窗口
   function create() {
     defaults.value = options.defaults?.() || {}
     editRecord.value = null
     editVisible.value = true
   }
+  // 准备所选记录的编辑状态
   async function edit(row: Row) {
     if (row.queryOrganizationId) rowOrganizations.set(row.id, String(row.queryOrganizationId))
     defaults.value = {}
@@ -240,6 +244,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
       editVisible.value = true
     })
   }
+  // 读取完整记录后展示详情
   async function detail(row: Row) {
     if (row.queryOrganizationId) rowOrganizations.set(row.id, String(row.queryOrganizationId))
     await run(`detail:${row.id}`, async () => {
@@ -247,6 +252,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
       detailVisible.value = true
     })
   }
+  // 确认删除并刷新当前列表
   async function remove(row: Row) {
     await run(`delete:${row.id}`, async () => {
       await ElMessageBox.confirm(
@@ -266,11 +272,13 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     })
   }
   let referenceVersion = 0
+  // 批量读取当前列表使用的引用名称
   async function loadReferenceNames() {
     const version = ++referenceVersion
     const names = await options.referenceNames?.(rows.value)
     if (active && version === referenceVersion && names) referenceNames.value = names
   }
+  // 清空筛选状态并重新加载数据
   async function reset() {
     abort?.abort()
     referenceVersion++
@@ -283,6 +291,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     fields.value = await requests.fields()
     await saved()
   }
+  // 保存后刷新列表和关联选项
   async function saved() {
     await options.beforeReload?.()
     if (!active) return
@@ -367,6 +376,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     active = false
     abort?.abort()
   })
+  // 初始化当前页面的数据和权限范围
   async function initialize() {
     await options.initialize?.()
     if (!active) return

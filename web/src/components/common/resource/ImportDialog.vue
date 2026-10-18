@@ -3,10 +3,10 @@
 import AppIcon from '@/components/common/ui/AppIcon.vue'
 import { t } from '@/i18n'
 
-// 文件解析使用后端已有 MiniExcel，前端只维护一对一映射，不新增 Excel 依赖。
+// 文件解析使用后端已有 MiniExcel 前端只维护一对一映射 不新增 Excel 依赖
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
-import { adminApi, type ImportPreview } from '@/api/admin'
+import { adminApi, type ImportPreview } from '@/api/common/admin'
 import type { Module } from '@/components/common/resource/resource'
 import { useAuthStore } from '@/stores/auth'
 const props = defineProps<{ module: Module }>()
@@ -34,6 +34,7 @@ watch(visible, () => {
   sources.value = {}
   error.value = ''
 })
+// 读取并校验用户选择的文件或类型
 async function choose(event: Event) {
   const input = event.target as HTMLInputElement,
     selected = input.files?.[0]
@@ -61,7 +62,7 @@ async function choose(event: Event) {
     preview.value = result
     file.value = selected
     sources.value = {}
-    // 唯一同名中文表头自动匹配，其余列由用户手动选择。
+    // 唯一同名中文表头自动匹配 其余列由用户手动选择
     for (const field of fields.value) {
       const found = result.columns.filter(
         (column) =>
@@ -75,6 +76,7 @@ async function choose(event: Event) {
     busy.value = false
   }
 }
+// 下载当前功能的导入模板
 async function template() {
   try {
     await adminApi.template(props.module.resource, props.module.title)
@@ -82,6 +84,7 @@ async function template() {
     error.value = String(cause)
   }
 }
+// 提交当前编辑内容并处理保存结果
 async function save() {
   if (!file.value || !auth.settings) return
   const mapping = Object.entries(sources.value)

@@ -73,9 +73,21 @@ public sealed class CrossOrganizationLogRepository(DatabaseFactory factory, Orga
     /// <param name="organization">目标组织上下文</param>
 private sealed class Cursor(Organization organization)
     {
+        /// <summary>
+        /// 当前日志归并游标所属组织
+        /// </summary>
         public Organization Organization { get; } = organization;
+        /// <summary>
+        /// 当前组织待归并的日志批次
+        /// </summary>
         public Queue<OperationLog> Rows { get; set; } = new();
+        /// <summary>
+        /// 当前游标最近输出的日志 用于稳定排序
+        /// </summary>
         public OperationLog? Last { get; set; }
+        /// <summary>
+        /// 当前组织日志游标是否已全部读取
+        /// </summary>
         public bool Finished { get; set; }
     }
 }

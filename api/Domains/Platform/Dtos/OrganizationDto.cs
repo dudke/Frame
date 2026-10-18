@@ -41,3 +41,11 @@ public sealed class OrganizationDto : BaseDto
     /// </summary>
     public bool Enabled { get; set; } = true;
 }
+
+/// <summary>
+/// 主库只读信息 不作为业务组织参与编辑或授权
+/// </summary>
+/// <param name="DatabaseName">主库数据库名称</param>
+/// <param name="DatabaseSizeBytes">实际占用字节</param>
+/// <param name="TableCount">用户表数量</param>
+public sealed record CatalogDatabaseDto(string DatabaseName, long? DatabaseSizeBytes, int? TableCount);

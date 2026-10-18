@@ -26,7 +26,9 @@ public sealed record ConfigInput([Required, StringLength(100)] string Name, [Req
 public sealed record DictionaryInput([Required, StringLength(100)] string Name, int Sort = 0, bool Enabled = true,
     [Required(AllowEmptyStrings = true), StringLength(1000)] string Remark = "");
 
-/// <summary>字典类型的中文名称、用途与状态。</summary>
+/// <summary>
+/// 字典类型的中文名称、用途与状态。
+/// </summary>
 /// <param name="Name">显示名称</param>
 /// <param name="Remark">备注</param>
 /// <param name="Enabled">启用状态</param>
@@ -40,7 +42,9 @@ public sealed record DictionaryTypeInput([Required, StringLength(100)] string Na
 [ApiController, Authorize, Route("api/system")]
 public sealed class SystemInfrastructureController(SystemInfrastructureService service) : ControllerBase
 {
-    /// <summary>登录用户获取当前组织的界面参数。</summary>
+    /// <summary>
+    /// 登录用户获取当前组织的界面参数。
+    /// </summary>
     [HttpGet("appearance"), AuthenticatedOnly]
     public async Task<ApiResponse<object>> Appearance() => ApiResponse<object>.Create(HttpContext, await service.AppearanceAsync());
     /// <summary>
@@ -52,17 +56,23 @@ public sealed class SystemInfrastructureController(SystemInfrastructureService s
         appearance = await service.AppearanceAsync(),
         translations = HttpContext.Items[ApiMessages.FrontendItemKey] as Dictionary<string, Dictionary<string, string>> ?? [] });
 
-    /// <summary>业务表单获取当前组织的启用字典选项。</summary>
+    /// <summary>
+    /// 业务表单获取当前组织的启用字典选项。
+    /// </summary>
     [HttpGet("dictionary-options/{type}"), AuthenticatedOnly]
     public async Task<ApiResponse<DorpOption[]>> Options(string type, [FromQuery] DorpQuery input)
         => ApiResponse<DorpOption[]>.Create(HttpContext, await service.DictionaryOptionsAsync(type, input));
 
-    /// <summary>列出字典类型元数据。</summary>
+    /// <summary>
+    /// 列出字典类型元数据。
+    /// </summary>
     [HttpGet("dictionary-definitions"), Permission("dictionary:read")]
     public async Task<ApiResponse<List<DictionaryType>>> Definitions()
         => ApiResponse<List<DictionaryType>>.Create(HttpContext, await service.DictionaryDefinitionsAsync());
 
-    /// <summary>保存字典类型。</summary>
+    /// <summary>
+    /// 保存字典类型。
+    /// </summary>
     /// <param name="code">连接配置编码</param>
     /// <param name="input">类型名称 启用状态与说明</param>
     [HttpPut("dictionary-definitions/{code}"), Permission("dictionary:update")]
@@ -72,7 +82,9 @@ public sealed class SystemInfrastructureController(SystemInfrastructureService s
         return ApiResponse<object>.Create(HttpContext, null);
     }
 
-    /// <summary>删除空字典类型。</summary>
+    /// <summary>
+    /// 删除空字典类型。
+    /// </summary>
     /// <param name="code">连接配置编码</param>
     [HttpDelete("dictionary-definitions/{code}"), Permission("dictionary:delete")]
     public async Task<ApiResponse<object>> DeleteDefinition(string code)
@@ -80,7 +92,9 @@ public sealed class SystemInfrastructureController(SystemInfrastructureService s
         await service.DeleteDictionaryDefinitionAsync(code);
         return ApiResponse<object>.Create(HttpContext, null);
     }
-    /// <summary>删除当前组织指定编码的系统配置。</summary>
+    /// <summary>
+    /// 删除当前组织指定编码的系统配置。
+    /// </summary>
     /// <param name="code">连接配置编码</param>
     [HttpDelete("configs/{code}"), Permission("system-config:delete")]
     public async Task<ApiResponse<object>> DeleteConfig(string code)
@@ -89,7 +103,9 @@ public sealed class SystemInfrastructureController(SystemInfrastructureService s
         return ApiResponse<object>.Create(HttpContext, null);
     }
 
-    /// <summary>读取当前组织已有的业务字典类型。</summary>
+    /// <summary>
+    /// 读取当前组织已有的业务字典类型。
+    /// </summary>
     [HttpGet("dictionary-types"), Permission("dictionary:read")]
     public async Task<ApiResponse<List<string>>> DictionaryTypes()
         => ApiResponse<List<string>>.Create(HttpContext, await service.DictionaryTypesAsync());

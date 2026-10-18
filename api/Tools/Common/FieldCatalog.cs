@@ -33,7 +33,13 @@ public sealed record FieldFilter(string Field, string Operator, string[] Values)
 /// </summary>
 public static class FieldCatalog
 {
+    /// <summary>
+    /// 按实体类型缓存查询字段元数据 不缓存授权结果
+    /// </summary>
     private static readonly ConcurrentDictionary<Type, FieldDefinition[]> Cache = new();
+    /// <summary>
+    /// 实体与公开数据传输类型的注册映射
+    /// </summary>
     private static readonly Dictionary<Type, Type> Dtos = new()
     {
         [typeof(OrganizationMember)] = typeof(OrganizationMemberDto), [typeof(Department)] = typeof(DepartmentDto), [typeof(User)] = typeof(UserDto), [typeof(Role)] = typeof(RoleDto), [typeof(Menu)] = typeof(MenuDto),
@@ -62,7 +68,7 @@ public static class FieldCatalog
             var type = Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType;
             return new FieldDefinition(JsonNamingPolicy.CamelCase.ConvertName(p.Name), label,
                 type == typeof(string) ? "text" : type == typeof(DateTime) ? "date" : type == typeof(bool) ? "boolean" : "number",
-                property is not null && p.Name != "Password", (property is not null || entity == typeof(User) && p.Name == "Password") && (Dtos.ContainsKey(entity) || generated is not null) && p.Name != "Id" && !p.Name.EndsWith("Id", StringComparison.Ordinal) && p.Name is not ("MasterId" or "DatabaseName" or "CreatedAt" or "UpdatedAt" or "UpdateByUserId" or "OrganizationId") && (generated is null || p.Name == "Id" || p.GetCustomAttribute<GeneratedWriteAttribute>() is { } flags && (flags.Create || flags.Edit)));
+                property is not null && p.Name != "Password", (property is not null || entity == typeof(User) && p.Name == "Password" || entity == typeof(OrganizationMember) && (p.Name is "DepartmentCode" or "PositionCode")) && (Dtos.ContainsKey(entity) || generated is not null) && p.Name != "Id" && !p.Name.EndsWith("Id", StringComparison.Ordinal) && p.Name is not ("MasterId" or "DatabaseName" or "CreatedAt" or "UpdatedAt" or "UpdateByUserId" or "OrganizationId") && (generated is null || p.Name == "Id" || p.GetCustomAttribute<GeneratedWriteAttribute>() is { } flags && (flags.Create || flags.Edit)));
         }).ToArray();
     }
     /// <summary>

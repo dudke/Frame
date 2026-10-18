@@ -16,6 +16,9 @@ namespace API.Domains.SystemManagement.Repositories;
 /// <param name="organization">登录组织</param>
 public sealed class AuthorizationRepository(DatabaseConnections connections, IHttpContextAccessor http, OrganizationContext organization)
 {
+    /// <summary>
+    /// 当前请求使用的组织数据库连接
+    /// </summary>
     private SqlSugarClient tenant => connections.Tenant;
     /// <summary>
     /// 判断角色是否仍被有效账号使用 删除账号后的历史关联不阻止角色删除

@@ -32,10 +32,6 @@ public sealed class OrganizationMemberService(IRepository<OrganizationMember> re
     /// </summary>
     protected override string TransactionLockKey => "management:" + Current.OrganizationId;
     /// <summary>
-    /// 成员身份不能通过工作簿修改
-    /// </summary>
-    protected override bool SupportsImport => false;
-    /// <summary>
     /// 写操作必须具备目标组织管理资格
     /// </summary>
     /// <returns>检查任务</returns>
@@ -54,13 +50,30 @@ public sealed class OrganizationMemberService(IRepository<OrganizationMember> re
     protected override async Task BeforeSaveAsync(OrganizationMember entity, OrganizationMemberDto input, bool creating)
     {
         await RequireManagementAsync();
-        var account = await identity.FindUserAsync(input.UserName.ToUpperInvariant());
+        var account = await identity.FindUserAsync(input.UserName.Trim().ToUpperInvariant());
         if (account is not { Enabled: true }) throw new BusinessException("共享账号不存在或已停用");
         var previous = creating ? null : await Repository.GetAsync(entity.Id);
         if (previous is not null && previous.UserId != account.Id) throw new BusinessException("成员账号不可更改");
         entity.UserId = account.Id;
         entity.UserName = account.UserName;
         entity.OrganizationId = Current.OrganizationId;
+        // 导入使用业务编码定位当前组织的部门岗位 不接受跨组织标识
+        if (input.DepartmentCode is not null)
+        {
+            var code = input.DepartmentCode.Trim();
+            var department = await connections.Tenant.Queryable<Department>().Where(x => !x.IsDeleted && x.Enabled
+                && x.OrganizationId == Current.OrganizationId && x.Code == code).FirstAsync();
+            if (department is null) throw new BusinessException("部门不存在或已停用");
+            entity.DepartmentId = department.Id;
+        }
+        if (input.PositionCode is not null)
+        {
+            var code = input.PositionCode.Trim();
+            var position = await connections.Tenant.Queryable<Position>().Where(x => !x.IsDeleted && x.Enabled
+                && x.OrganizationId == Current.OrganizationId && x.Code == code).FirstAsync();
+            if (position is null) throw new BusinessException("岗位不存在或已停用");
+            entity.PositionId = position.Id;
+        }
         await dataPermissions.EnsureUserTargetAsync(entity, previous);
         if (creating && await connections.Catalog.Queryable<OrganizationMember>().Where(x => x.UserId == account.Id
             && x.OrganizationId == entity.OrganizationId).AnyAsync()) throw new BusinessException("该账号已加入此组织或成员已删除");
@@ -98,5 +111,7 @@ public sealed class OrganizationMemberValidator : AbstractValidator<Organization
     public OrganizationMemberValidator(ValidationOptions rules)
     {
         RuleFor(x => x.UserName).NotEmpty().MaximumLength(rules.NameMaxLength);
+        RuleFor(x => x.DepartmentCode).MaximumLength(rules.CodeMaxLength);
+        RuleFor(x => x.PositionCode).MaximumLength(rules.CodeMaxLength);
     }
 }

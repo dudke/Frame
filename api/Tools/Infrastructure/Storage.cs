@@ -48,6 +48,9 @@ public interface IFileStorage
 /// <param name="organization">已验证的当前组织上下文</param>
 public sealed class StorageKeys(OrganizationContext organization)
 {
+    /// <summary>
+    /// 私有文件键白名单 限制组织日期类型和随机文件名
+    /// </summary>
     private static readonly Regex KeyPattern = new(@"^(?<organization>[1-9][0-9]*)/(?:(?<date>[0-9]{4}/[0-9]{2}/[0-9]{2})/(图片|视频|excel|pdf|word|其他文件)/)?[a-f0-9]{32}(\.[a-z0-9]{1,10})?$",
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     /// <summary>
@@ -128,6 +131,9 @@ public static class StorageCopy
 /// <param name="limits">框架容量及查询限制</param>
 public sealed class LocalFileStorage(StorageKeys keys, IWebHostEnvironment environment, IConfiguration configuration, FrameworkOptions limits) : IFileStorage
 {
+    /// <summary>
+    /// 从部署配置解析的文件存储绝对根目录
+    /// </summary>
     private string Root => Path.GetFullPath(configuration["Infrastructure:Storage:LocalRoot"] ?? "storage", environment.ContentRootPath);
     /// <summary>
     /// 校验组织文件键后解析本地绝对文件路径

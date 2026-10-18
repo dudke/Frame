@@ -52,6 +52,9 @@ public sealed record RabbitMqMessageInput([Required, RegularExpression("^[a-zA-Z
 public sealed class RabbitMqService(IntegrationAdminRepository repository, OrganizationContext organization,
     IDataProtectionProvider protection, IHttpClientFactory clients, CurrentUser current)
 {
+    /// <summary>
+    /// 按业务隔离的凭据保护器 不返回解密后的凭据
+    /// </summary>
     private IDataProtector Protector => protection.CreateProtector("Frame.RabbitMq.Password.v1");
     /// <summary>
     /// 返回隐藏凭据的连接列表

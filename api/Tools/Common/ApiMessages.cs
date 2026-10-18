@@ -18,9 +18,21 @@ public static class ApiMessages
     /// 组织自定义中文模板到资源键的映射
     /// </summary>
     public const string AliasItemKey = "frame:language-source-aliases";
+    /// <summary>
+    /// 取得当前请求的组织和语言上下文
+    /// </summary>
     private static IHttpContextAccessor? contextAccessor;
+    /// <summary>
+    /// 内置资源所属模块索引
+    /// </summary>
     private static readonly Dictionary<string, string> Modules = new(StringComparer.Ordinal);
+    /// <summary>
+    /// 已加载的内置语言资源 按稳定键索引
+    /// </summary>
     private static readonly Dictionary<string, Dictionary<string, string>> Resources = Load();
+    /// <summary>
+    /// 中文源文案到稳定资源键的反向索引
+    /// </summary>
     private static readonly Dictionary<string, string> SourceKeys = Resources.ToDictionary(x => x.Value["zh-CN"], x => x.Key, StringComparer.Ordinal);
     /// <summary>
     /// 连接请求上下文 非 HTTP 调用仍使用内置回退

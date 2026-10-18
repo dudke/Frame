@@ -84,6 +84,10 @@ public static class InfrastructureExtensions
         return services;
     }
 
+    /// <summary>
+    /// 校验消息连接的必要字段及部署约束
+    /// </summary>
+    /// <param name="section">部署消息配置</param>
     private static void ValidateMessaging(IConfiguration section)
     {
         // SMTP由组织维护页面校验并加密保存 启动只校验服务器Webhook配置

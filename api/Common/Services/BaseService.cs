@@ -222,6 +222,9 @@ public partial class BaseService<TEntity, TDto>(IRepository<TEntity> repository,
         if (Attribute.IsDefined(typeof(TDto), typeof(GeneratedEntityAttribute))) GeneratedMapping.Apply(input, entity, creating);
         else input.Adapt(entity, InputMapping);
     }
+    /// <summary>
+    /// 保存入参的字段映射规则 排除服务端维护字段
+    /// </summary>
     private static readonly TypeAdapterConfig InputMapping = CreateInputMapping();
     /// <summary>
     /// 每个模块只创建一次写入白名单映射配置

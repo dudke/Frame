@@ -19,9 +19,21 @@ namespace API.Domains.Dashboard.Services;
 public sealed class SystemMonitorService(DatabaseFactory factory, OrganizationContext organization,
     IHostEnvironment environment, IConfiguration configuration)
 {
+    /// <summary>
+    /// 串行执行处理器采样 保证前后计数一致
+    /// </summary>
     private static readonly object CpuGate = new();
+    /// <summary>
+    /// 上次采样的处理器空闲时间和总时间
+    /// </summary>
     private static (ulong Idle, ulong Total)? previousCpu;
+    /// <summary>
+    /// 上次处理器采样的单调时钟值
+    /// </summary>
     private static long previousCpuRead;
+    /// <summary>
+    /// 最近一次有效的处理器占用率
+    /// </summary>
     private static double? lastCpuPercent;
     /// <summary>
     /// 读取主机 CPU 服务所在磁盘 进程内存和主库组织库状态

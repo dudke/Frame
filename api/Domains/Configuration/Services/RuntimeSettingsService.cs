@@ -37,7 +37,13 @@ public sealed class RuntimeSettingsService(RuntimeSettingsRepository repository,
     /// <param name="Aliases">源文案索引</param>
     private sealed record Snapshot(string Version, FrameworkOptions Settings, bool UsingDefaults,
         Dictionary<string, Dictionary<string, string>> Overrides, Dictionary<string, Dictionary<string, string>> Frontend, Dictionary<string, string> Aliases);
+    /// <summary>
+    /// 请求参数复制使用的属性集合，不包含组织认证缓存。
+    /// </summary>
     private static readonly System.Reflection.PropertyInfo[] Properties = typeof(FrameworkOptions).GetProperties();
+    /// <summary>
+    /// 当前组织是否因无效覆盖而使用默认运行参数
+    /// </summary>
     private bool usingDefaults;
     /// <summary>
     /// 已授权组织请求加载快照并覆盖请求内参数
@@ -120,8 +126,9 @@ public sealed class RuntimeSettingsService(RuntimeSettingsRepository repository,
     {
         var values = (await repository.SettingsAsync()).ToDictionary(x => x.Code, x => x.Value);
         return RuntimeSettingCatalog.Definitions.Select(x => new RuntimeSettingItem(x.Code, x.Name,
-            values.GetValueOrDefault(x.Code) ?? configuration["Framework:" + x.Property]!, configuration["Framework:" + x.Property]!,
-            x.Minimum, x.Property == "MaxUploadBytes" ? configuration.GetValue<int>("Framework:MaxUploadBytes") : x.Maximum,
+            values.GetValueOrDefault(x.Code) ?? (configuration.GetValue<int>("Framework:" + x.Property) / x.Scale).ToString(CultureInfo.InvariantCulture),
+            (configuration.GetValue<int>("Framework:" + x.Property) / x.Scale).ToString(CultureInfo.InvariantCulture),
+            x.Minimum, x.Property == "MaxUploadBytes" ? Math.Min(x.Maximum, configuration.GetValue<int>("Framework:MaxUploadBytes") / x.Scale) : x.Maximum,
             x.Unit, x.Description, "organization", usingDefaults)).ToArray();
     }
     /// <summary>
@@ -160,7 +167,7 @@ public sealed class RuntimeSettingsService(RuntimeSettingsRepository repository,
         return true;
     }, "infrastructure-data:" + current.OrganizationId);
     /// <summary>
-    /// 把白名单整数覆盖到独立参数对象并验证组合
+    /// 将白名单配置应用到运行参数 容量从 MB 转为字节后验证组合
     /// </summary>
     /// <param name="target">请求或候选参数</param>
     /// <param name="values">数据库覆盖值</param>
@@ -171,7 +178,7 @@ public sealed class RuntimeSettingsService(RuntimeSettingsRepository repository,
             if (!values.TryGetValue(item.Code, out var text)) continue;
             if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var value)
                 || value < item.Minimum || value > item.Maximum) throw new BusinessException("参数 {0} 超出允许范围", HttpStatusCode.BadRequest, item.Name);
-            typeof(FrameworkOptions).GetProperty(item.Property)!.SetValue(target, value);
+            typeof(FrameworkOptions).GetProperty(item.Property)!.SetValue(target, checked(value * item.Scale));
         }
         try { RuntimeSettingCatalog.Validate(target, configuration.GetValue<int>("Framework:MaxUploadBytes")); }
         catch (InvalidOperationException) { throw new BusinessException("参数组合无效 请检查树节点与分页上限以及上传与解压上限"); }

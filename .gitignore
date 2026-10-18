@@ -33,9 +33,6 @@ appsettings.*.Local.json
 # 真实运行数据 不能当代码缓存清理
 /api/storage/
 /api/logs/
-/logs/
-# 旧容器可能仍挂载此目录 新部署直接只读挂载 api/appsettings.json
-/docker/runtime/
 
 # 编辑器及系统临时文件
 .idea/
@@ -51,3 +48,4 @@ appsettings.*.Local.json
 .DS_Store
 Thumbs.db
 Desktop.ini
+

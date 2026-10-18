@@ -146,5 +146,9 @@
   "schema.invalidDefault": {
     "zh-CN": "默认值与字段类型不匹配 {0} 日期必须带时区 不支持函数表达式",
     "en-US": "Default value does not match field type for {0}; dates require a time zone and function expressions are unsupported"
+  },
+  "codegen.history.running": {
+    "zh-CN": "正在生成的记录不能删除",
+    "en-US": "A generation in progress cannot be deleted"
   }
 }

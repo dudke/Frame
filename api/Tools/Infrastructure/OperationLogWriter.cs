@@ -12,8 +12,14 @@ namespace API.Infrastructure;
 /// <param name="logger">后台保存异常</param>
 public sealed class OperationLogWriter(DatabaseFactory factory, ILogger<OperationLogWriter> logger) : BackgroundService
 {
+    /// <summary>
+    /// 有界日志写入队列 防止待写入日志无限占用内存
+    /// </summary>
     private readonly Channel<Entry> pending = Channel.CreateBounded<Entry>(new BoundedChannelOptions(2048)
         { SingleReader = true, FullMode = BoundedChannelFullMode.Wait });
+    /// <summary>
+    /// 只累计访问指标而不保留明细的高频监控路径
+    /// </summary>
     private static readonly HashSet<string> RoutineReads = ["/api/dashboard/presence", "/api/dashboard/system",
         "/api/dashboard/alerts", "/api/dashboard/infrastructure", "/api/notifications", "/api/notifications/unread-count",
         "/api/auth/settings", "/api/system/appearance"];
@@ -89,5 +95,8 @@ public sealed class OperationLogWriter(DatabaseFactory factory, ILogger<Operatio
         await base.StopAsync(cancellationToken);
     }
 
+    /// <summary>
+    /// 日志写入的目标数据库和保留策略
+    /// </summary>
     private sealed record Entry(string Database, OperationLog Log, bool Retain);
 }

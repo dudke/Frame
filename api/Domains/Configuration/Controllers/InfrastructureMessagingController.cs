@@ -24,18 +24,24 @@ public sealed record NotificationInput([Range(1, long.MaxValue)] long UserId, [R
 [ApiController, Authorize, Route("api/notifications")]
 public sealed class NotificationsController(NotificationService service) : ControllerBase
 {
-    /// <summary>当前组织本人全部通知标记为已读。</summary>
+    /// <summary>
+    /// 当前组织本人全部通知标记为已读。
+    /// </summary>
     [HttpPut("read-all"), AuthenticatedOnly]
     public async Task<ApiResponse<object>> ReadAll()
     {
         await service.ReadAllAsync();
         return ApiResponse<object>.Create(HttpContext, null);
     }
-    /// <summary>读取当前用户全部未读通知数量。</summary>
+    /// <summary>
+    /// 读取当前用户全部未读通知数量。
+    /// </summary>
     [HttpGet("unread-count"), AuthenticatedOnly]
     public async Task<ApiResponse<int>> Unread() => ApiResponse<int>.Create(HttpContext, await service.UnreadAsync());
 
-    /// <summary>按名称或账号搜索当前组织收件人。</summary>
+    /// <summary>
+    /// 按名称或账号搜索当前组织收件人。
+    /// </summary>
     [HttpGet("recipients"), Permission("notifications:send")]
     public async Task<ApiResponse<object>> Recipients([FromQuery, StringLength(100)] string keyword = "")
         => ApiResponse<object>.Create(HttpContext, await service.RecipientsAsync(keyword));

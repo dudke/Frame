@@ -1,5 +1,5 @@
 // 通用资源字段类型 表单辅助 查询配置转换 具体业务配置由页面维护
-import type { FieldDefinition } from '@/api/admin'
+import type { FieldDefinition } from '@/api/common/admin'
 export interface Choice {
   label: string
   value: string | number
@@ -96,7 +96,7 @@ export const commonColumns: Column[] = [
   { key: 'createdAt', label: '创建时间', width: 170, format: 'date' },
 ]
 
-/** 备注类字段统一使用多行输入并占满一行 */
+// 备注类字段统一使用多行输入并占满一行
 export function isMultiline(field: Pick<Field, 'key' | 'label' | 'type'>) {
   return (
     field.type === 'textarea' ||
@@ -112,6 +112,7 @@ export interface QueryField {
   type?: FieldDefinition['type']
   dorp?: string
 }
+// 合并查询字段配置并排除不支持的字段
 export function configureQueryFields(
   fields: FieldDefinition[],
   configured: QueryField[] = [],
@@ -138,6 +139,7 @@ export function selectableQueryFields(fields: FieldDefinition[]) {
       !['isDeleted', 'databaseName'].includes(field.key),
   )
 }
+// 按配置顺序选择默认查询字段
 export function selectQueryFields(fields: FieldDefinition[], configured: QueryField[] = []) {
   return configured.flatMap((config) => {
     const field = configureQueryFields(fields, configured).find(
@@ -146,3 +148,7 @@ export function selectQueryFields(fields: FieldDefinition[], configured: QueryFi
     return field ? [{ ...field, type: config.type ?? field.type }] : []
   })
 }
+
+// 构造查询字段的通用属性 业务字段由所属功能声明
+export const queryField = (key: string, label: string, type: FieldDefinition['type'] = 'text', choices?: FieldDefinition['choices']): FieldDefinition =>
+  ({ key, label, type, searchable: true, importable: false, ...(choices ? { choices } : {}) })

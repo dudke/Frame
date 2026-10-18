@@ -38,7 +38,7 @@ const module = {
 import { computed, nextTick, ref, onBeforeUnmount } from 'vue'
 import { ElTreeV2, ElButton } from 'element-plus'
 import { h } from 'vue'
-import { adminApi, type Row } from '@/api/admin'
+import { adminApi, type Row } from '@/api/common/admin'
 import { useAuthStore } from '@/stores/auth'
 import { buildTree } from '@/components/common/tree'
 import { t } from '@/i18n'
@@ -54,17 +54,21 @@ let treeVersion = 0
 onBeforeUnmount(() => {
   treeVersion++
 })
+// 记录当前树节点的展开状态
 function expandNode(row: Row) {
   expandedNodes.value.add(row.id)
 }
+// 记录当前树节点的收起状态
 function collapseNode(row: Row) {
   expandedNodes.value.delete(row.id)
 }
+// 切换树节点并刷新对应下级列表
 function selectNode(row: Row | null) {
   selectedNode.value = row
   state.page.value = 1
   void state.load()
 }
+// 加载当前模块的树形目录
 async function loadTree() {
   const version = ++treeVersion
   const response = await adminApi.page('departments', {
@@ -99,11 +103,13 @@ async function loadTree() {
   if (selectedNode.value) menuTree.value?.setCurrentKey(selectedNode.value.id)
 }
 
+// 以当前节点为上级初始化新增记录
 function createChild(row: Row) {
   state.defaults.value = { parentId: row.id, organizationId: row.organizationId }
   state.editRecord.value = null
   state.editVisible.value = true
 }
+// 按当前节点的上级初始化同级记录
 function createSibling() {
   state.defaults.value = {
     parentId: selectedNode.value?.parentId || null,
@@ -191,9 +197,9 @@ const state: ReturnType<typeof useResourceList> = useResourceList(module, {
         />
       </aside> </template
     ><template #after-query
-      ><el-button
+      ><el-button class="action-create"
         v-if="selectedNode && scope.can('create')"
-        type="primary"
+        type="success"
         plain
         @click="createSibling"
         >{{ t('添加同级') }}</el-button

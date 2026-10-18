@@ -11,6 +11,9 @@ namespace API.Infrastructure;
 /// <param name="connection">Redis 或数据库连接</param>
 public sealed class RedisCacheAdapter(IConnectionMultiplexer connection) : IDistributedCache
 {
+    /// <summary>
+    /// 当前已配置 Redis 连接对应的数据库
+    /// </summary>
     private IDatabase Database => connection.GetDatabase();
     /// <summary>
     /// 同步读取 Redis 缓存原始字节
@@ -109,8 +112,14 @@ public sealed class RedisDistributedLock(IConnectionMultiplexer connection, Orga
         var database = connection.GetDatabase();
         return await database.StringSetAsync(name, owner, lease, When.NotExists) ? new Handle(database, name, owner) : null;
     }
+    /// <summary>
+    /// 持有分布式锁的释放句柄 只释放当前所有者的锁
+    /// </summary>
     private sealed class Handle(IDatabase database, string key, string owner) : IAsyncDisposable
     {
+        /// <summary>
+        /// 当前锁句柄是否已释放 防止重复释放
+        /// </summary>
         private int disposed;
         /// <summary>
         /// 只释放当前句柄持有的锁 避免删除已被其他实例获取的锁

@@ -3,6 +3,6 @@
 import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 const router=useRouter()
-onMounted(()=>void router.replace({path:'/system/scheduled-jobs',query:{tab:'logs'}}))
+onMounted(()=>void router.replace({path:'/configuration/scheduled-jobs',query:{tab:'logs'}}))
 </script>
 <template><section class="resource-page" /></template>

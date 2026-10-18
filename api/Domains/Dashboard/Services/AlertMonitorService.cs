@@ -37,14 +37,12 @@ public sealed class AlertMonitorService(DatabaseConnections connections, Organiz
                 .Where(x => !x.IsDeleted && (x.OrganizationId == org || includeGlobal && x.OrganizationId == null)));
             var trend = await query.Clone().Where(x => x.CreatedAt >= start).GroupBy(x => x.CreatedAt.Date)
                 .Select(x => new MonitoringDay { Date = x.CreatedAt.Date, Count = SqlFunc.AggregateCount(x.Id) }).ToListAsync();
-            var recent = await query.Clone().OrderBy(x => SqlFunc.IIF(x.AcknowledgedAt == null, 0, 1)).OrderByDescending(x => x.CreatedAt).Take(10)
-                .Select(x => new { x.Id, x.Path, x.HttpMethod, x.ExceptionType, x.Summary, x.TraceId, x.CreatedAt, x.AcknowledgedAt }).ToListAsync();
             var counts = await query.Clone().Select(x => new {
                 Today = SqlFunc.IsNull(SqlFunc.AggregateSum(SqlFunc.IIF(x.CreatedAt >= today, 1, 0)), 0),
                 Pending = SqlFunc.IsNull(SqlFunc.AggregateSum(SqlFunc.IIF(x.AcknowledgedAt == null, 1, 0)), 0) }).SingleAsync();
             errors = new { today = counts.Today, pending = counts.Pending,
                 canAcknowledge = await current.CanAsync("exception-logs:acknowledge"),
-                trend = Enumerable.Range(0, days).Select(i => new { date = start.AddDays(i).ToString("yyyy-MM-dd"), count = trend.FirstOrDefault(x => x.Date.Date == start.AddDays(i))?.Count ?? 0 }), recent };
+                trend = Enumerable.Range(0, days).Select(i => new { date = start.AddDays(i).ToString("yyyy-MM-dd"), count = trend.FirstOrDefault(x => x.Date.Date == start.AddDays(i))?.Count ?? 0 }) };
         }
         if (await current.CanAsync("operation-logs:read"))
         {

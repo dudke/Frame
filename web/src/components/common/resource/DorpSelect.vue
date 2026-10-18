@@ -2,7 +2,7 @@
 <script setup lang="ts">
 // 统一远程下拉 名称展示 编码绑定 分页搜索并精确回显已选值
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { optionsApi } from '@/api/options'
+import { optionsApi } from '@/api/common/options'
 import { t } from '@/i18n'
 import { runtimeSettings } from '@/stores/appearance'
 interface Option {
@@ -31,6 +31,7 @@ const options = computed(() => {
     )
   return values
 })
+// 应用查询条件并加载匹配数据
 async function search(value = '', append = false) {
   abort?.abort()
   const current = new AbortController()

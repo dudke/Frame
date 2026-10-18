@@ -11,7 +11,9 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 namespace API.Infrastructure;
-/// <summary>仅供无副作用的批量查询跳过重复写入保护</summary>
+/// <summary>
+/// 仅供无副作用的批量查询跳过重复写入保护
+/// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class ReadOnlyQueryAttribute : Attribute;
 /// <summary>

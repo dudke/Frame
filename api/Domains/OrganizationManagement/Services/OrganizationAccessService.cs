@@ -20,7 +20,9 @@ namespace API.Domains.OrganizationManagement.Services;
 public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityRepository identity,
     OrganizationContext context, IHttpContextAccessor http)
 {
-    /// <summary>允许选择管理组织的功能资源</summary>
+    /// <summary>
+    /// 允许选择管理组织的功能资源
+    /// </summary>
     public static readonly string[] Resources = ["organization-members", "sessions", "login-logs", "operation-logs", "roles", "menus", "departments", "positions", "users", "mail", "redis", "rabbitmq", "scheduled-jobs", "job-logs", "audit-logs", "exception-logs", "files", "code-generator", "system-config", "dictionary", "language-resources"];
     /// <summary>
     /// 返回允许选择的组织及该组织动作权限

@@ -9,6 +9,7 @@ import { isMultiline } from '@/components/common/resource/resource'
 import DorpSelect from '@/components/common/resource/DorpSelect.vue'
 const props = defineProps<{ fields: Field[]; disabled?: boolean; maxRows: number; consumer?: string; action?: 'create' | 'update' }>()
 const rows = defineModel<Record<string, unknown>[]>({ required: true })
+// 追加一行并填充字段默认值
 function add() {
   rows.value.push(
     Object.fromEntries([
@@ -20,6 +21,7 @@ function add() {
     ]),
   )
 }
+// 判断当前字段是否允许编辑
 function editable(row: Record<string, unknown>, field: Field) {
   const editing = !!row.id && row.id !== '0'
   return !props.disabled && (editing ? !field.createOnly : !field.editOnly)
@@ -29,7 +31,7 @@ function editable(row: Record<string, unknown>, field: Field) {
   <div class="detail-editor">
     <div class="generator-actions">
       <strong>{{ t('明细') }}</strong
-      ><el-button type="primary" :disabled="disabled || rows.length >= maxRows" @click="add"
+      ><el-button class="action-create" type="primary" :disabled="disabled || rows.length >= maxRows" @click="add"
         ><AppIcon name="plus" :size="16" />{{ t('添加明细') }}</el-button
       ><span>{{ t(rows.length) }} / {{ t(maxRows) }}</span>
     </div>

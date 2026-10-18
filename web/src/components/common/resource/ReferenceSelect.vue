@@ -3,10 +3,10 @@
 import { t } from '@/i18n'
 
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { adminApi, type Id, type Row } from '@/api/admin'
+import { adminApi, type Id, type Row } from '@/api/common/admin'
 import { useAuthStore } from '@/stores/auth'
-import { managementPermission } from '@/api/management-context'
-import { organizationOptions } from '@/api/management-context'
+import { managementPermission } from '@/api/common/management-context'
+import { organizationOptions } from '@/api/common/management-context'
 import { buildTree } from '@/components/common/tree'
 
 const props = defineProps<{
@@ -43,6 +43,7 @@ const options = computed(() => {
   return values
 })
 const menuTree = computed(() => buildTree(options.value))
+// 应用查询条件并加载匹配数据
 async function search(keyword = '') {
   if (!canRead.value) return
   if (props.resource === 'organizations' && organizationOptions.value.length) {

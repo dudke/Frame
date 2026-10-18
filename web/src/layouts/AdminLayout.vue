@@ -2,12 +2,12 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
 import LanguageSwitch from '@/components/common/ui/LanguageSwitch.vue'
-import NotificationCenter from '@/components/common/NotificationCenter.vue'
+import NotificationCenter from '@/components/common/notifications/NotificationCenter.vue'
 import { appearance, refreshAppearance } from '@/stores/appearance'
 import MenuBreadcrumb from '@/components/common/navigation/MenuBreadcrumb.vue'
 
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
-import { organizationOptions, selectedOrganizationIds, establishGlobalScope, rowOrganizations } from '@/api/management-context'
+import { organizationOptions, selectedOrganizationIds, establishGlobalScope, rowOrganizations } from '@/api/common/management-context'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -22,6 +22,7 @@ const router = useRouter()
 const sidebarOpen = ref(false)
 const organizationLoading = ref(true)
 const scopeVersion = ref(0)
+// 更新组织运行资源并同步界面
 function refreshRuntimeResources(event: Event) {
   const organizationId = (event as CustomEvent<{organizationId:string}>).detail.organizationId
   if (organizationId && selectedOrganizationIds.value.length === 1 && selectedOrganizationIds.value[0] !== organizationId) return
@@ -29,6 +30,7 @@ function refreshRuntimeResources(event: Event) {
 }
 window.addEventListener('frame:runtime-resources-changed', refreshRuntimeResources)
 onUnmounted(() => window.removeEventListener('frame:runtime-resources-changed', refreshRuntimeResources))
+// 切换当前组织并重新加载授权数据
 function changeOrganization() {
   if (!selectedOrganizationIds.value.length && auth.profile) selectedOrganizationIds.value=[auth.profile.organizationId]
   rowOrganizations.clear()

@@ -1,4 +1,5 @@
 using API.Common.Repositories;
+using API.Domains.Platform.Dtos;
 using API.Domains.OrganizationManagement.Entities;
 using API.Domains.Platform.Entities;
 using API.Domains.SystemManagement.Entities;
@@ -44,6 +45,17 @@ public sealed class OrganizationRepository(DatabaseConnections connections, Data
             catch (NpgsqlException) { /* 单个组织库无法连接时保留空统计 不影响目录查询 */ }
         }
         return result;
+    }
+
+    /// <summary>
+    /// 读取主库实际大小和表数量 不创建组织记录
+    /// </summary>
+    /// <returns>主库只读统计</returns>
+    public async Task<CatalogDatabaseDto> CatalogAsync()
+    {
+        var name = factory.CatalogName;
+        var statistics = await StatisticsAsync([name]);
+        return statistics.TryGetValue(name, out var value) ? new(name, value.Size, value.Tables) : new(name, null, null);
     }
 
     /// <summary>

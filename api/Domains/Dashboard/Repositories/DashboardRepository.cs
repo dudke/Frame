@@ -16,6 +16,9 @@ namespace API.Domains.Dashboard.Repositories;
 /// <param name="context">组织上下文</param>
 public sealed class DashboardRepository(DatabaseConnections connections, OrganizationContext context)
 {
+    /// <summary>
+    /// 按当前实体或组织上下文取得数据库连接
+    /// </summary>
     private SqlSugarClient db => connections.Tenant;
     /// <summary>
     /// 合并主库组织与成员计数 组织实体按主键定位
@@ -29,7 +32,9 @@ public sealed class DashboardRepository(DatabaseConnections connections, Organiz
                 && SqlFunc.Subqueryable<OrganizationMember>().Where(m => !m.IsDeleted && m.OrganizationId == org && m.UserId == u.Id).Any()).Count() }).FirstAsync();
         return (row?.Users ?? 0, row is null ? 0 : 1);
     }
-    /// <summary>组织角色总数</summary>
+    /// <summary>
+    /// 组织角色总数
+    /// </summary>
     /// <returns>未删除角色数</returns>
     public Task<int> RolesAsync() => db.Queryable<Role>().Where(x => !x.IsDeleted && x.OrganizationId == context.RequiredId).CountAsync();
     /// <summary>

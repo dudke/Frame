@@ -75,33 +75,45 @@ public sealed class InfrastructureRepository(DatabaseConnections connections, Or
     public Task<SystemConfig?> ConfigAsync(string code) => connections.Tenant.Queryable<SystemConfig>()
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && x.Code == code).FirstAsync()!;
 
-    /// <summary>在当前组织软删除配置并记录修改人。</summary>
+    /// <summary>
+    /// 在当前组织软删除配置并记录修改人。
+    /// </summary>
     /// <param name="code">连接配置编码</param>
     /// <param name="actor">当前操作账号</param>
     public Task DeleteConfigAsync(string code, long actor) => connections.Tenant.Updateable<SystemConfig>()
         .SetColumns(x => new SystemConfig { IsDeleted = true, UpdatedAt = DateTime.UtcNow, UpdateByUserId = actor })
         .Where(x => x.Code == code && x.OrganizationId == organization.RequiredId && !x.IsDeleted).ExecuteCommandAsync();
 
-    /// <summary>列出当前组织仍有有效条目的字典类型，包含停用条目。</summary>
+    /// <summary>
+    /// 列出当前组织仍有有效条目的字典类型，包含停用条目。
+    /// </summary>
     public Task<List<string>> DictionaryTypesAsync() => connections.Tenant.Queryable<DictionaryItem>()
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId)
         .GroupBy(x => x.Type).OrderBy(x => x.Type).Select(x => x.Type).ToListAsync();
 
-    /// <summary>读取组织字典类型，包括尚无条目的类型。</summary>
+    /// <summary>
+    /// 读取组织字典类型，包括尚无条目的类型。
+    /// </summary>
     public Task<List<DictionaryType>> DictionaryDefinitionsAsync() => connections.Tenant.Queryable<DictionaryType>()
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId).OrderBy(x => x.Code).ToListAsync();
 
-    /// <summary>读取组织内单个类型。</summary>
+    /// <summary>
+    /// 读取组织内单个类型。
+    /// </summary>
     /// <param name="code">连接配置编码</param>
     public Task<DictionaryType?> DictionaryDefinitionAsync(string code) => connections.Tenant.Queryable<DictionaryType>()
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && x.Code == code).FirstAsync()!;
 
-    /// <summary>保存类型元数据。</summary>
+    /// <summary>
+    /// 保存类型元数据。
+    /// </summary>
     public Task SaveDictionaryDefinitionAsync(DictionaryType row) => unit.SaveAsync(row, row.Code,
         x => x.OrganizationId == organization.RequiredId && x.Code == row.Code,
         x => new { x.Name, x.Remark, x.Enabled, x.IsDeleted, x.UpdatedAt, x.UpdateByUserId });
 
-    /// <summary>类型有有效条目时拒绝删除。</summary>
+    /// <summary>
+    /// 类型有有效条目时拒绝删除。
+    /// </summary>
     /// <param name="code">连接配置编码</param>
     /// <param name="actor">当前操作账号</param>
     public Task<int> DeleteDictionaryDefinitionAsync(string code, long actor) => connections.Tenant.Updateable<DictionaryType>()
@@ -203,12 +215,16 @@ public sealed class InfrastructureRepository(DatabaseConnections connections, Or
     public Task<int> UnreadNotificationsAsync(long user) => connections.Tenant.Queryable<UserNotification>()
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && x.UserId == user && x.ReadAt == null).CountAsync();
 
-    /// <summary>仅标记当前组织当前接收用户的通知为已读，重复调用不改变阅读时间。</summary>
+    /// <summary>
+    /// 仅标记当前组织当前接收用户的通知为已读，重复调用不改变阅读时间。
+    /// </summary>
     public Task MarkReadAsync(long id, long user) => connections.Tenant.Updateable<UserNotification>()
         .SetColumns(x => new UserNotification { ReadAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, UpdateByUserId = user })
         .Where(x => x.Id == id && x.UserId == user && x.OrganizationId == organization.RequiredId && !x.IsDeleted && x.ReadAt == null).ExecuteCommandAsync();
 
-    /// <summary>将当前用户当前组织的全部未读通知标记已读，包括尚未加载的分页。</summary>
+    /// <summary>
+    /// 将当前用户当前组织的全部未读通知标记已读，包括尚未加载的分页。
+    /// </summary>
     public Task MarkAllReadAsync(long user) => connections.Tenant.Updateable<UserNotification>()
         .SetColumns(x => new UserNotification { ReadAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, UpdateByUserId = user })
         .Where(x => x.UserId == user && x.OrganizationId == organization.RequiredId && !x.IsDeleted && x.ReadAt == null).ExecuteCommandAsync();

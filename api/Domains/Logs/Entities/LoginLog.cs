@@ -12,11 +12,17 @@ namespace API.Domains.Logs.Entities;
 [SugarIndex("ix_login_org_presence", nameof(OrganizationId), OrderByType.Asc, nameof(DisconnectedAt), OrderByType.Desc)]
 public sealed class LoginLog : BaseEntity
 {
-    /// <summary>一次登录尝试的结果</summary>
+    /// <summary>
+    /// 一次登录尝试的结果
+    /// </summary>
     public const string Login = "登录";
-    /// <summary>仍处于有效连接期的在线区间</summary>
+    /// <summary>
+    /// 仍处于有效连接期的在线区间
+    /// </summary>
     public const string Online = "当前在线";
-    /// <summary>连接结束且时长已固化的区间</summary>
+    /// <summary>
+    /// 连接结束且时长已固化的区间
+    /// </summary>
     public const string Disconnected = "断开连接";
     /// <summary>
     /// 上线记录类型 历史登录记录默认为登录

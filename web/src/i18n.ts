@@ -9,11 +9,7 @@ export const supportedLanguages = {
   'en-US': { label: 'English', locale: elementEn, messages: { ...en } as Record<string, string> },
 }
 export type Language = keyof typeof supportedLanguages
-/**
- * 校验语言编码是否已在可选列表登记
- * @param value 待校验语言编码
- * @returns 是否支持该语言
- */
+// 校验语言编码是否已在可选列表登记
 export function isSupportedLanguage(value: unknown): value is Language {
   return typeof value === 'string' && Object.hasOwn(supportedLanguages, value)
 }
@@ -21,12 +17,12 @@ let stored: string | null = null
 try { stored = localStorage.getItem('frame.language') } catch { /* 禁止存储时使用默认语言 */ }
 export const language = ref<Language>(isSupportedLanguage(stored) ? stored : 'zh-CN')
 const onlineTranslations = ref<Record<string, Record<string, string>>>({})
-/** 组织切换和资源刷新时整体替换在线覆盖 避免旧组织文案残留 */
+// 组织切换和资源刷新时整体替换在线覆盖 避免旧组织文案残留
 export function setOnlineTranslations(values: Record<string, Record<string, string>>) {
   onlineTranslations.value = values
 }
 const dictionaries = import.meta.glob<{ default: Record<string, string> }>(
-  ['./views/Generated/**/*.locale.json', './locales/*/en.json', './locales/*/*.locale.json'],
+  ['./views/**/*.locale.json', './locales/*/en.json', './locales/*/*.locale.json'],
   { eager: true },
 )
 const dictionary = supportedLanguages['en-US'].messages
@@ -36,7 +32,7 @@ for (const [path, item] of Object.entries(dictionaries)) {
   const module = path.match(/locales\/([^/]+)\//)?.[1] ?? path.match(/Generated\/([^/]+)\//)?.[1] ?? 'Common'
   for (const source of Object.keys(item.default)) sourceModules[source] = 'Web.' + module
 }
-/** 将既有前端词典提供给维护页面 新代码可直接使用语义化资源键 */
+// 将既有前端词典提供给维护页面 新代码可直接使用语义化资源键
 export function translationDefinitions() {
   return Object.entries(dictionary).map(([source, english]) => {
     let hash = 0xcbf29ce484222325n
@@ -44,11 +40,7 @@ export function translationDefinitions() {
     return { code: 'web.' + hash.toString(16).padStart(16, '0'), module:sourceModules[source] || 'Web.Common', source, english }
   })
 }
-/** 运行时注册业务字段中文名与英文名 不改变数据库描述或业务数据 */
-export function registerTranslations(values: Record<string, string>) {
-  Object.assign(dictionary, values)
-}
-/** 词典支持占位符 参数按原值显示 避免把业务数据当作系统文案翻译 */
+// 词典支持占位符 参数按原值显示 避免把业务数据当作系统文案翻译
 export function t(value: unknown, parameters: unknown[] = []): string {
   const source = value == null ? '' : String(value)
   let result = onlineTranslations.value[language.value]?.[source] ?? supportedLanguages[language.value].messages[source] ?? source

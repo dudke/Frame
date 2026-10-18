@@ -1,6 +1,7 @@
 using API.Common.Dtos;
 using API.Domains.SystemManagement.Entities;
 // 公共基础复用 业务规则
+using API.Domains.OrganizationManagement.Entities;
 using MiniExcelLibs;
 using MiniExcelLibs.OpenXml;
 using System.Data;
@@ -161,18 +162,22 @@ public partial class BaseService<TEntity, TDto>
         catch { throw new BusinessException("Excel 内容无法读取 请使用本接口模板"); }
         return await Unit.ExecuteAsync(async () =>
         {
-            var codeProperty = typeof(TEntity).GetProperty(typeof(TEntity) == typeof(User) ? "UserName" : "Code");
+            var accountKey = typeof(TEntity) == typeof(User) || typeof(TEntity) == typeof(OrganizationMember);
+            var codeProperty = typeof(TEntity).GetProperty(accountKey ? "UserName" : "Code");
             var inputCode = codeProperty is null ? null : typeof(TDto).GetProperty(codeProperty.Name);
-            var seen = new HashSet<string>(typeof(TEntity) == typeof(User) ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+            var seen = new HashSet<string>(accountKey ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
             foreach (var input in inputs)
             {
-                var code = inputCode?.GetValue(input) as string;
+                var code = (inputCode?.GetValue(input) as string)?.Trim();
                 TEntity? existing = null;
                 if (!string.IsNullOrWhiteSpace(code))
                 {
                     if (!seen.Add(code)) throw new BusinessException("导入编码重复 {0}", HttpStatusCode.BadRequest, code);
                     var parameter = Expression.Parameter(typeof(TEntity), "row");
-                    var predicate = Expression.Lambda<Func<TEntity, bool>>(Expression.Equal(Expression.Property(parameter, typeof(TEntity) == typeof(User) ? "NormalizedUserName" : codeProperty!.Name), Expression.Constant(typeof(TEntity) == typeof(User) ? code.ToUpperInvariant() : code)), parameter);
+                    var member = Expression.Property(parameter, typeof(TEntity) == typeof(User) ? "NormalizedUserName" : codeProperty!.Name);
+                    // 组织成员与共享账号按同一账号规则匹配 大小写差异不能重复新增成员
+                    Expression key = typeof(TEntity) == typeof(OrganizationMember) ? Expression.Call(member, nameof(string.ToUpper), Type.EmptyTypes) : member;
+                    var predicate = Expression.Lambda<Func<TEntity, bool>>(Expression.Equal(key, Expression.Constant(accountKey ? code.ToUpperInvariant() : code)), parameter);
                     existing = (await Repository.ListAsync(predicate, 2)).SingleOrDefault();
                 }
                 if (existing is null) { await Current.RequireAsync(resource + ":create"); await CreateCoreAsync(input); }
@@ -241,7 +246,7 @@ public partial class BaseService<TEntity, TDto>
     /// <param name="template">是否生成导入模板</param>
     /// <returns>可用列</returns>
     private static PropertyInfo[] ExcelProperties(bool template) => typeof(TDto).GetProperties()
-        .Where(x => x.Name != "Id" && !x.Name.EndsWith("Id", StringComparison.Ordinal) && (typeof(TEntity).GetProperty(x.Name) is not null || x.Name == "Password") && x.Name != "Details" && x.Name != "DatabaseName" && (!template || x.Name != nameof(BaseDto.OrganizationId)) && x.Name != nameof(BaseDto.CreatedAt) && x.Name != nameof(BaseDto.UpdateByUserId) && x.Name != nameof(BaseDto.UpdatedAt) && (template || x.Name != "Password"))
+        .Where(x => x.Name != "Id" && !x.Name.EndsWith("Id", StringComparison.Ordinal) && (typeof(TEntity).GetProperty(x.Name) is not null || x.Name == "Password" || template && typeof(TEntity) == typeof(OrganizationMember) && (x.Name is "DepartmentCode" or "PositionCode")) && x.Name != "Details" && x.Name != "DatabaseName" && (!template || x.Name != nameof(BaseDto.OrganizationId)) && x.Name != nameof(BaseDto.CreatedAt) && x.Name != nameof(BaseDto.UpdateByUserId) && x.Name != nameof(BaseDto.UpdatedAt) && (template || x.Name != "Password"))
         .Where(x => !template || !Attribute.IsDefined(typeof(TDto), typeof(GeneratedEntityAttribute)) || x.Name == "Id"
             || x.GetCustomAttributes(typeof(GeneratedWriteAttribute), false).Cast<GeneratedWriteAttribute>().Any(flags => flags.Create || flags.Edit))
         .OrderBy(x => x.Name == nameof(BaseDto.Id) ? 0 : 1).ToArray();

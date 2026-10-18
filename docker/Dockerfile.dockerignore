@@ -12,9 +12,9 @@
 **/logs
 **/.env
 **/.env.*
-docker/runtime
 api/appsettings*.json
 web
 *.log
 *.zip
 *.7z
+

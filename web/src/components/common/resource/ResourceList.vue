@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { reactive, toRefs } from 'vue'
 import { t } from '@/i18n'
-import { type Row } from '@/api/admin'
+import { type Row } from '@/api/common/admin'
 import type { useManagementScope } from '@/components/common/resource/useManagementScope'
 import { useResourceList } from '@/components/common/resource/useResourceList'
 import FieldQuery from '@/components/common/resource/FieldQuery.vue'
@@ -54,12 +54,13 @@ const {
 <template>
   <section v-if="module" class="resource-page page-list-layout">
     <FieldQuery
+      :default-count="module.group === '日志审计' ? 6 : 3"
       :fields="queryFields"
       :available-fields="availableQueryFields"
       :preference-key="queryPreferenceKey"
       @search="search"
       ><template #after-query>
-        <el-button v-if="!module.readonly && can('create')" type="primary" @click="create"
+        <el-button class="action-create" v-if="!module.readonly && can('create')" type="success" @click="create"
           ><AppIcon name="plus" :size="17" />{{ t(createLabel) }}</el-button
         >
         <slot name="after-query" />
@@ -67,13 +68,13 @@ const {
       <template #actions>
         <el-button
           type="info"
-          class="icon-button"
+          class="icon-button action-refresh"
           :aria-label="t('刷新列表')"
           :loading="loading"
           @click="saved"
           ><AppIcon name="refresh" :size="17"
         /></el-button>
-        <el-button
+        <el-button class="action-import"
           v-if="!module.readonly && module.importable !== false && can('import')"
           type="warning"
           :loading="busy === 'import'"
@@ -81,7 +82,7 @@ const {
           @click="importVisible = true"
           ><AppIcon name="upload" :size="16" />{{ t('导入') }}</el-button
         >
-        <el-button
+        <el-button class="action-export"
           v-if="!module.readonly && can('export')"
           type="success"
           :loading="busy === 'export'"
@@ -104,7 +105,7 @@ const {
           :closable="false"
           class="table-alert"
           ><template #default
-            ><el-button type="warning" link @click="load"
+            ><el-button class="action-refresh" type="warning" link @click="load"
               ><AppIcon name="refresh" :size="16" />{{ t('重新加载') }}</el-button
             ></template
           ></el-alert

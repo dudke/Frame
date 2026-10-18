@@ -1,0 +1,30 @@
+{
+  "notes.backup.limit": {
+    "zh-CN": "便签备份超过文件大小限制",
+    "en-US": "Note backup exceeds the file size limit"
+  },
+  "notes.backup.rows": {
+    "zh-CN": "便签数量超过备份处理上限",
+    "en-US": "Note count exceeds the backup processing limit"
+  },
+  "notes.backup.format": {
+    "zh-CN": "便签备份格式无效",
+    "en-US": "Invalid note backup format"
+  },
+  "notes.backup.count": {
+    "zh-CN": "便签备份格式或数量无效",
+    "en-US": "Invalid note backup format or note count"
+  },
+  "notes.backup.content": {
+    "zh-CN": "便签备份内容无效",
+    "en-US": "Invalid note backup contents"
+  },
+  "notes.tags.invalid": {
+    "zh-CN": "请选择有效的便签标签",
+    "en-US": "Select valid note tags"
+  },
+  "notes.tags.limit": {
+    "zh-CN": "便签标签最多二十个，每个不超过一百字，总长度不超过一千字且不能包含竖线",
+    "en-US": "Use up to 20 tags, each at most 100 characters, with a total of 1000 characters and no vertical bars"
+  }
+}

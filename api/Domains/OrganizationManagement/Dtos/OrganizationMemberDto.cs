@@ -23,6 +23,16 @@ public sealed class OrganizationMemberDto : BaseDto
     /// </summary>
     public long? PositionId { get; set; }
     /// <summary>
+    /// 导入时按当前组织的部门编码匹配 未提供则保持已有归属
+    /// </summary>
+    [System.ComponentModel.DisplayName("部门编码")]
+    public string? DepartmentCode { get; set; }
+    /// <summary>
+    /// 导入时按当前组织的岗位编码匹配 未提供则保持已有归属
+    /// </summary>
+    [System.ComponentModel.DisplayName("岗位编码")]
+    public string? PositionCode { get; set; }
+    /// <summary>
     /// 组织管理资格
     /// </summary>
     public bool IsOrganizationAdministrator { get; set; }

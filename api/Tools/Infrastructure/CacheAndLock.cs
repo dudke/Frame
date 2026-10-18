@@ -132,6 +132,9 @@ public sealed class PostgresDistributedLock(DatabaseFactory factory, Organizatio
         }
         catch { await connection.DisposeAsync(); throw; }
     }
+    /// <summary>
+    /// 持有分布式锁的释放句柄 只释放当前所有者的锁
+    /// </summary>
     private sealed class Handle(NpgsqlConnection connection) : IAsyncDisposable
     {
         // 非池化会话断开后 PostgreSQL 自动释放该会话的锁

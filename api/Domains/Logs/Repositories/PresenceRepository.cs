@@ -15,9 +15,13 @@ namespace API.Domains.Logs.Repositories;
 /// <param name="factory">主库连接工厂</param>
 public sealed class PresenceRepository(DatabaseFactory factory)
 {
-    /// <summary>心跳续约后允许的最长无响应秒数</summary>
+    /// <summary>
+    /// 心跳续约后允许的最长无响应秒数
+    /// </summary>
     public const int LeaseSeconds = 45;
-    /// <summary>正常断开后的重连宽限秒数</summary>
+    /// <summary>
+    /// 正常断开后的重连宽限秒数
+    /// </summary>
     public const int ReconnectSeconds = 10;
 
     /// <summary>

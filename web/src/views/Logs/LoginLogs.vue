@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted } from 'vue'
 import { t } from '@/i18n'
-import { formatOnlineDuration } from '@/components/common/format-online-duration'
+import { formatOnlineDuration } from '@/components/common/format/online-duration'
 import { useManagementScope } from '@/components/common/resource/useManagementScope'
 import type { Module } from '@/components/common/resource/resource'
 

@@ -7,7 +7,7 @@ using API.Tools.Common;
 namespace API.Domains.Logs.Services;
 
 /// <summary>
-/// 按授权范围汇总去重在线账号和最近半小时在线趋势
+/// 按授权范围汇总去重在线账号和最近二十四小时在线趋势
 /// </summary>
 /// <param name="repository">上线记录仓储</param>
 /// <param name="permissions">角色数据范围</param>
@@ -21,7 +21,7 @@ public sealed class PresenceService(PresenceRepository repository, DataPermissio
     public async Task<object> SnapshotAsync()
     {
         var now = DateTime.UtcNow;
-        var start = new DateTime(now.Year, now.Month, now.Day, now.Hour, now.Minute, 0, DateTimeKind.Utc).AddMinutes(-30);
+        var start = new DateTime(now.Year, now.Month, now.Day, now.Hour, 0, 0, DateTimeKind.Utc).AddHours(-24);
         var spans = await repository.SpansAsync(organization.RequiredId, start, permissions);
         var activeIds = (await repository.ActiveLogIdsAsync(organization.RequiredId)).ToHashSet();
         var active = spans.Where(x => x.RecordType == LoginLog.Online && activeIds.Contains(x.Id)).ToArray();
@@ -32,25 +32,24 @@ public sealed class PresenceService(PresenceRepository repository, DataPermissio
         var cursor = 0;
         var coveringUsers = new Dictionary<long, int>();
         var earliest = spans.Count == 0 ? DateTime.MaxValue : spans.Min(x => Utc(x.ConnectedAt!.Value));
-        var trend = Enumerable.Range(0, 31).Select(index =>
+        var trend = Enumerable.Range(0, 25).Select(index =>
         {
-            var at = index == 30 ? now : start.AddMinutes(index);
+            var at = start.AddHours(index);
             while (cursor < boundaries.Length && boundaries[cursor].At <= at)
             {
                 var edge = boundaries[cursor++];
                 var count = coveringUsers.GetValueOrDefault(edge.User) + edge.Delta;
                 if (count == 0) coveringUsers.Remove(edge.User); else coveringUsers[edge.User] = count;
             }
-            var users = index == 30 ? active.Where(x => x.UserId.HasValue).Select(x => x.UserId!.Value.ToString()).Distinct().ToArray()
+            var users = index == 24 ? active.Where(x => x.UserId.HasValue).Select(x => x.UserId!.Value.ToString()).Distinct().ToArray()
                 : coveringUsers.Where(x => x.Value > 0).Select(x => x.Key.ToString()).ToArray();
-            var observed = earliest <= at || index == 30;
+            var observed = earliest <= at || index == 24;
             return new { at, count = observed ? (int?)users.Length : null, userIds = users };
         }).ToArray();
         return new { sampledAt = now, leaseSeconds = PresenceRepository.LeaseSeconds, reconnectSeconds = PresenceRepository.ReconnectSeconds,
             count = active.Where(x => x.UserId.HasValue).Select(x => x.UserId).Distinct().Count(), sessions = active.Length,
-            trend, online = active.OrderByDescending(x => x.ConnectedAt).Select(x => new { userId = x.UserId?.ToString(), x.UserName,
-                connectedAt = Utc(x.ConnectedAt!.Value), lastSeenAt = x.LastSeenAt is { } seen ? (DateTime?)Utc(seen) : null,
-                onlineSeconds = Math.Max(0L, (long)(now - Utc(x.ConnectedAt!.Value)).TotalSeconds) }).ToArray() };
+            trend, userIds = active.Where(x => x.UserId.HasValue).Select(x => x.UserId!.Value.ToString()).Distinct().ToArray(),
+            longestOnlineSeconds = active.Length == 0 ? 0L : active.Max(x => Math.Max(0L, (long)(now - Utc(x.ConnectedAt!.Value)).TotalSeconds)) };
     }
 
     /// <summary>

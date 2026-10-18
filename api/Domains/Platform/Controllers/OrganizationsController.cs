@@ -16,10 +16,18 @@ namespace API.Domains.Platform.Controllers;
 public sealed class OrganizationsController(OrganizationService service) : BaseController<OrganizationDto>(service)
 {
     /// <summary>
+    /// 读取主库只读记录
+    /// </summary>
+    /// <returns>主库统计</returns>
+    [HttpGet("catalog"), ResourceAction("read")]
+    public async Task<ApiResponse<CatalogDatabaseDto>> CatalogAsync()
+        => ApiResponse<CatalogDatabaseDto>.Create(HttpContext, await service.CatalogAsync());
+
+    /// <summary>
     /// 删除组织接口，组织不能删除，请停用组织
     /// </summary>
-    /// <param name="id"></param>
-    /// <returns></returns>
+    /// <param name="id">组织标识</param>
+    /// <returns>拒绝删除并要求停用组织</returns>
     /// <exception cref="BusinessException"></exception>
     [NonAction]
     public new Task<ApiResponse<object>> DeleteAsync(long id) => throw new BusinessException("组织不能删除，请停用组织", HttpStatusCode.MethodNotAllowed);

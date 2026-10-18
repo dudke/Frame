@@ -150,7 +150,13 @@ public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAc
 /// <param name="organization">已验证组织</param>
 public sealed class DatabaseConnections(DatabaseFactory factory, OrganizationContext organization) : IDisposable
 {
+    /// <summary>
+    /// 当前请求延迟创建的主库连接
+    /// </summary>
     private SqlSugarClient? catalog;
+    /// <summary>
+    /// 当前请求使用的组织数据库连接
+    /// </summary>
     private SqlSugarClient? tenant;
     /// <summary>
     /// 身份目录主库

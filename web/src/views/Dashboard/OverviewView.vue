@@ -2,20 +2,20 @@
 <script setup lang="ts">
 import { language, t } from '@/i18n'
 
-// 图表按需加载 ECharts 模块，展示当前组织的接口访问和登录统计。
+// 图表按需加载 ECharts 模块 展示当前组织的接口访问和登录统计
 import { computed, onMounted, onBeforeUnmount, ref, nextTick, watch } from 'vue'
 import { use } from 'echarts/core'
 import { init, type ECharts } from 'echarts/core'
 import { BarChart, LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import { adminApi, type DashboardData } from '@/api/admin'
+import { adminApi, type DashboardData } from '@/api/common/admin'
 import { useAuthStore } from '@/stores/auth'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
-import SystemMonitor from '@/components/Dashboard/SystemMonitor.vue'
-import InfrastructureOverview from '@/components/Dashboard/InfrastructureOverview.vue'
-import AlertMonitor from '@/components/Dashboard/AlertMonitor.vue'
-import PresenceOverview from '@/components/Dashboard/PresenceOverview.vue'
+import SystemMonitor from '@/components/Dashboard/Overview/SystemMonitor.vue'
+import InfrastructureOverview from '@/components/Dashboard/Overview/InfrastructureOverview.vue'
+import AlertMonitor from '@/components/Dashboard/Overview/AlertMonitor.vue'
+import PresenceOverview from '@/components/Dashboard/Overview/PresenceOverview.vue'
 import { appearance } from '@/stores/appearance'
 const presence = ref<InstanceType<typeof PresenceOverview>>()
 const sampledAt = ref('')
@@ -40,6 +40,7 @@ const metrics = computed(() => [
   { label: t('角色'), value: data.value ? Number(data.value.roles).toLocaleString() : '—', detail: t('权限配置'), icon: 'roles' },
   { label: t('组织'), value: data.value ? Number(data.value.organizations).toLocaleString() : '—', detail: t('所选组织'), icon: 'organizations' },
 ])
+// 读取当前功能数据并更新加载状态
 async function load() {
   if (loading.value) return
   const version = ++refreshVersion
@@ -126,6 +127,7 @@ async function load() {
     if (version === refreshVersion) loading.value = false
   }
 }
+// 刷新工作台各区域的统计数据
 function refreshAll() { void presence.value?.refresh(); void infrastructure.value?.refresh(); void alerts.value?.refresh(); void system.value?.refresh(); void load() }
 watch(language, () => {
   if (chart) chart.setOption({ series: [{ name: t('接口访问') }, { name: t('失败请求') }] })
@@ -145,7 +147,7 @@ onBeforeUnmount(() => {
   <section class="overview-dashboard workbench">
     <header class="dashboard-welcome">
       <div><h2>{{ t('你好，') }}{{ auth.profile?.user.displayName }}</h2><p>{{ appearance.welcomeMessage || t('查看系统运行、实时在线与接口访问情况') }}</p></div>
-      <div class="workbench-tools"><span v-if="sampledAt">{{ t('统计更新') }} {{ sampledAt }}</span><el-button type="info" :loading="loading" @click="refreshAll"><AppIcon name="refresh" :size="15" />{{ t('刷新统计') }}</el-button></div>
+      <div class="workbench-tools"><span v-if="sampledAt">{{ t('统计更新') }} {{ sampledAt }}</span><el-button class="action-refresh" type="info" :loading="loading" @click="refreshAll"><AppIcon name="refresh" :size="15" />{{ t('刷新统计') }}</el-button></div>
     </header>
     <el-alert v-if="error" :title="t(error)" type="error" :closable="false" />
     <div class="dashboard-summary">

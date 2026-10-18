@@ -11,8 +11,8 @@ public static class RuntimeSettingCatalog
         new("MaxPageSize", "分页数量上限", 1, 100000, "条", "限制单次列表返回数量"),
         new("MaxImportRows", "导入行数上限", 1, 100000, "行", "不含表头 超过后拒绝整批导入"),
         new("MaxExportRows", "导出行数上限", 1, 100000, "行", "限制单次导出数据量"),
-        new("MaxUploadBytes", "上传大小上限", 1, int.MaxValue, "字节", "组织上限不能超过配置文件中的服务上传上限"),
-        new("MaxExpandedBytes", "工作簿解压大小上限", 1, int.MaxValue, "字节", "限制工作簿解压后的数据大小"),
+        new("MaxUploadBytes", "上传大小上限", 1, 2047, "MB", "组织上限不能超过配置文件中的服务上传上限"),
+        new("MaxExpandedBytes", "工作簿解压大小上限", 1, 2047, "MB", "限制工作簿解压后的数据大小"),
         new("MaxWorkbookEntries", "工作簿压缩项上限", 1, 100000, "项", "限制工作簿内部压缩项数量"),
         new("MaxImportColumns", "导入列数上限", 1, 16384, "列", "限制导入来源列数量"),
         new("MaxFilterCount", "查询条件上限", 1, 100, "个", "限制一次请求中的查询条件数量"),
@@ -33,7 +33,7 @@ public static class RuntimeSettingCatalog
         if (options.MaxUploadBytes > uploadCeiling) throw new InvalidOperationException("上传大小不能超过服务配置上限");
         foreach (var item in Definitions)
         {
-            var value = (int)typeof(FrameworkOptions).GetProperty(item.Property)!.GetValue(options)!;
+            var value = (int)typeof(FrameworkOptions).GetProperty(item.Property)!.GetValue(options)! / item.Scale;
             if (value < item.Minimum || value > item.Maximum) throw new InvalidOperationException(item.Name + "超出允许范围");
         }
     }
@@ -52,5 +52,9 @@ public sealed record RuntimeSettingDefinition(string Property, string Name, int 
     /// <summary>
     /// 系统配置存储编码
     /// </summary>
-    public string Code => "runtime:framework:" + Property;
+    public string Code => "runtime:framework:" + (Unit == "MB" ? Property.Replace("Bytes", "Megabytes", StringComparison.Ordinal) : Property);
+    /// <summary>
+    /// 容量配置以 MB 保存 仅应用到运行限制时统一转换为字节
+    /// </summary>
+    public int Scale => Unit == "MB" ? 1024 * 1024 : 1;
 }

@@ -1,9 +1,10 @@
-// 树形选择和菜单管理共用，不修改接口返回的对象。
-import type { Row } from '@/api/admin'
+// 树形选择和菜单管理共用 不修改接口返回的对象
+import type { Row } from '@/api/common/admin'
 export interface TreeRow extends Row {
   label: string
   children?: TreeRow[]
 }
+// 将平面记录转换为树形结构
 export function buildTree(rows: Row[]): TreeRow[] {
   const nodes = new Map(
     rows.map((row) => [

@@ -21,11 +21,29 @@ namespace API.Authentication.Services;
 /// <param name="connections">主库与组织库</param>
 public sealed class DataPermissionService(CurrentUser current, AuthorizationRepository authorization, DatabaseConnections connections)
 {
+    /// <summary>
+    /// 按业务资源复用当前请求的数据范围
+    /// </summary>
     private readonly Dictionary<string, DataScope> scopes = new(StringComparer.Ordinal);
+    /// <summary>
+    /// 当前请求中已计算的主表可见记录标识
+    /// </summary>
     private readonly Dictionary<Type, long[]> masterRows = new();
+    /// <summary>
+    /// 当前请求中本部门可访问用户标识
+    /// </summary>
     private long[]? departmentUsers;
+    /// <summary>
+    /// 当前请求中部门及下级部门的可访问用户标识
+    /// </summary>
     private long[]? descendantUsers;
+    /// <summary>
+    /// 主从实体关系注册表 仅保存结构元数据
+    /// </summary>
     private static readonly Dictionary<Type, Type> Masters = new();
+    /// <summary>
+    /// 实体类型到业务权限资源的注册映射
+    /// </summary>
     private static readonly Dictionary<Type, string> Resources = BuildResources();
 
     /// <summary>

@@ -1,9 +1,10 @@
 // 只批量读取当前页引用的标识 名称回显仍遵守来源权限与目标组织
-import { optionsApi } from '@/api/options'
-import { rowOrganizations, selectedOrganizationIds } from '@/api/management-context'
+import { optionsApi } from '@/api/common/options'
+import { rowOrganizations, selectedOrganizationIds } from '@/api/common/management-context'
 import { runtimeSettings } from '@/stores/appearance'
-import type { Row } from '@/api/admin'
+import type { Row } from '@/api/common/admin'
 
+// 读取引用记录名称用于列表回显
 export async function referenceNames(rows: Row[], sources: { resource: string; key: string }[], can: (permission: string) => boolean) {
   const names: Record<string, string> = {}
   const groups = new Map<string, { keys: Set<string>; ids: Set<string> }>()

@@ -6,6 +6,7 @@ export type NavigationModule = Pick<
   'resource' | 'title' | 'group' | 'readonly' | 'generated' | 'adminOnly'
 >
 const builtin: NavigationModule[] = [
+  { resource: 'notes', title: '每日便签', group: '个人空间' },
   { resource: 'system-config', title: '系统配置', group: '配置与功能' },
   { resource: 'language-resources', title: '语言资源维护', group: '配置与功能' },
   { resource: 'dictionary', title: '业务字典', group: '配置与功能' },
@@ -65,24 +66,33 @@ const builtin: NavigationModule[] = [
   },
 ]
 export const generatedRoutes = Object.values(
-  import.meta.glob<{ default: { resource: string; title: string; group: string; page: string } }>(
-    '../views/Generated/**/*.route.json',
+  import.meta.glob<{ default: { resource: string; title: string; group: string; page: string; path: string } }>(
+    '../views/**/*.route.json',
     { eager: true },
   ),
 ).map((item) => item.default)
 export const modules: NavigationModule[] = [
   ...builtin,
-  ...generatedRoutes.map((item) => ({
-    ...item,
-    generated: true,
-  })),
+  ...generatedRoutes.map((item) => ({ ...item, generated: true })),
 ]
+// 内置和生成页面按所属功能模块组织路径
+const groupPaths: Record<string,string> = {
+  '个人空间':'personal', '平台管理':'platform', '组织管理':'organization',
+  '日志审计':'logs', '配置与功能':'configuration', '系统管理':'system',
+}
+// 按菜单所属模块取得页面路径
+export function modulePath(resource: string) {
+  const generated = generatedRoutes.find(item => item.resource === resource)
+  if (generated) return generated.path
+  const module = builtin.find(item => item.resource === resource)
+  return '/' + (groupPaths[module?.group || ''] || 'system') + '/' + resource
+}
 export const moduleByResource = (resource: string) =>
   modules.find((item) => item.resource === resource)
 
-import type { Profile } from '@/api/admin'
+import type { Profile } from '@/api/common/admin'
 
-/** 业务页必须同时具备接口查询权限和菜单授权 日志使用独立查询权限 */
+// 业务页必须同时具备接口查询权限和菜单授权 日志使用独立查询权限
 export function canOpen(module: NavigationModule, profile: Profile | null) {
   if (module.adminOnly || module.resource === 'code-generator') return !!profile?.isAdministrator
   if (profile?.isAdministrator) return true
@@ -95,11 +105,12 @@ export function canOpen(module: NavigationModule, profile: Profile | null) {
     profile.menus.some(
       (menu) =>
         menu.kind !== 'button' &&
-        (menu.code === module.resource || menu.path === `/system/${module.resource}`),
+        (menu.code === module.resource || menu.path === modulePath(module.resource)),
     )
   )
 }
 
+// 按已授权菜单构造导航层级
 export function navigation(profile: Profile | null) {
   return (
     modules
@@ -111,12 +122,12 @@ export function navigation(profile: Profile | null) {
           profile?.menus.some(
             (menu) =>
               menu.kind !== 'button' &&
-              (menu.code === module.resource || menu.path === `/system/${module.resource}`),
+              (menu.code === module.resource || menu.path === modulePath(module.resource)),
           ),
       )
       .map((module) => {
         const menu = profile?.menus.find(
-          (item) => item.code === module.resource || item.path === `/system/${module.resource}`,
+          (item) => item.code === module.resource || item.path === modulePath(module.resource),
         )
         const label = menu?.name || module.title
         let parent = menu
@@ -147,7 +158,7 @@ export function navigation(profile: Profile | null) {
           group,
           label,
           order: menu?.sort || 0,
-          path: `/system/${module.resource}`,
+          path: menu?.path || modulePath(module.resource),
         }
       })
       .sort((a, b) => (a.resource === 'positions' ? Number.MAX_SAFE_INTEGER : a.order)

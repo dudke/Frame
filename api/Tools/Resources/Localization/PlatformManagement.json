@@ -38,5 +38,9 @@
   "api.message.0184": {
     "zh-CN": "该组织正在创建 请稍后重试",
     "en-US": "Organization is being created; try again later"
+  },
+  "organizations.catalog.admin": {
+    "zh-CN": "只有管理员可以查看主库",
+    "en-US": "Only administrators can view the main database"
   }
 }

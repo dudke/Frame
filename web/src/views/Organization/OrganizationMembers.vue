@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { referenceNames as resolveReferenceNames } from '@/components/common/resource/reference-names'
 import { useManagementScope } from '@/components/common/resource/useManagementScope'
-import { adminApi } from '@/api/admin'
+import { adminApi } from '@/api/common/admin'
 import type { Module } from '@/components/common/resource/resource'
 import { identity, enabled, commonColumns } from '@/components/common/resource/resource'
 
@@ -14,7 +14,7 @@ const module = {
   title: '组织成员维护',
   group: '组织管理',
   description: '共享账号加入组织，部门、岗位和角色按组织独立管理',
-  importable: false,
+  importable: true,
   queryFields: [{ key: 'userName' }, { key: 'enabled' }, { key: 'isOrganizationAdministrator' }],
   fields: [
     {
@@ -76,7 +76,7 @@ import { h, ref } from 'vue'
 import { ElButton } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
 import { t } from '@/i18n'
-import type { Row } from '@/api/admin'
+import type { Row } from '@/api/common/admin'
 import AssignmentDialog from '@/components/common/authorization/AssignmentDialog.vue'
 const auth = useAuthStore()
 const assignmentVisible = ref(false)

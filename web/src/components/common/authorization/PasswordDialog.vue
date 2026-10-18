@@ -5,7 +5,7 @@ import { t } from '@/i18n'
 
 import { reactive, ref, watch, computed } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
-import { authApi, type Id } from '@/api/admin'
+import { authApi, type Id } from '@/api/common/admin'
 import { useAuthStore } from '@/stores/auth'
 const auth = useAuthStore()
 const props = defineProps<{
@@ -48,6 +48,7 @@ watch(visible, (value) => {
     formRef.value?.clearValidate()
   }
 })
+// 提交当前编辑内容并处理保存结果
 async function save() {
   if (!(await formRef.value?.validate().catch(() => false))) return
   saving.value = true

@@ -15,6 +15,7 @@ const current = computed(() => entries.value.find((entry) => entry.path === rout
 const trail = computed(
   () => current.value?.trail || [{ id: 'overview', label: String(route.meta.title || '工作台') }],
 )
+// 取得当前位置可以切换的菜单项
 function choices(index: number) {
   if (!current.value) return entries.value
   const key = trail.value[index < trail.value.length - 1 ? index : index - 1]?.id
@@ -22,6 +23,7 @@ function choices(index: number) {
     ? entries.value.filter((entry) => entry.trail.some((part) => part.id === key))
     : entries.value
 }
+// 跳转到选择的已授权页面
 function switchPage(path: string) {
   if (path === '/' || entries.value.some((entry) => entry.path === path)) void router.push(path)
 }

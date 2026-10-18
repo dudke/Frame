@@ -3,10 +3,10 @@
 import AppIcon from '@/components/common/ui/AppIcon.vue'
 import { t } from '@/i18n'
 
-// 分配菜单按层级选择，父节点与子节点独立授权，回显不会意外勾选未授权按钮。
+// 分配菜单按层级选择 父节点与子节点独立授权 回显不会意外勾选未授权按钮
 import { nextTick, ref, watch } from 'vue'
 import { ElMessage, ElTreeV2 } from 'element-plus'
-import { type Row } from '@/api/admin'
+import { type Row } from '@/api/common/admin'
 import type { Assignment, Module } from '@/components/common/resource/resource'
 import { useAuthStore } from '@/stores/auth'
 import { buildTree } from '@/components/common/tree'
@@ -52,17 +52,20 @@ watch(visible, async (value) => {
   }
 })
 watch(keyword, (value) => tree.value?.filter(value))
+// 按当前关键字筛选记录
 function filter(value: string, node: Record<string, unknown>) {
   return (
     String(node.label).toLowerCase().includes(value.toLowerCase()) ||
     String(node.code).toLowerCase().includes(value.toLowerCase())
   )
 }
+// 切换当前页记录的全选状态
 function selectAll(selected: boolean) {
   const collect = (rows: ReturnType<typeof buildTree>): string[] =>
     rows.flatMap((row) => [row.id, ...collect(row.children || [])])
   tree.value?.setCheckedKeys(selected ? collect(options.value) : [])
 }
+// 提交当前编辑内容并处理保存结果
 async function save() {
   if (!props.record || !props.assignment) return
   const ids = (tree.value?.getCheckedKeys() || []).map(String)
@@ -121,7 +124,7 @@ async function save() {
     <template #footer
       ><el-button :disabled="saving" @click="visible = false"
         ><AppIcon name="close" :size="16" />{{ t('取消') }}</el-button
-      ><el-button type="primary" :disabled="!ready" :loading="saving" @click="save"
+      ><el-button class="action-save" type="primary" :disabled="!ready" :loading="saving" @click="save"
         ><AppIcon name="check" :size="16" />{{ t('保存') }}</el-button
       ></template
     >

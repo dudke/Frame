@@ -1,4 +1,4 @@
-// 前端应用初始化、组件及表格指令注册。
+// 前端应用初始化 组件及表格指令注册
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import {
@@ -47,7 +47,7 @@ const pinia = createPinia()
 app.use(pinia)
 app.use(router)
 app.directive('resizable-columns', resizableTable)
-// 只注册实际使用的组件，避免把整套组件库打进产物。
+// 只注册实际使用的组件 避免把整套组件库打进产物
 for (const component of [
   ElAlert,
   ElAutoResizer,

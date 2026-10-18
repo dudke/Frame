@@ -86,7 +86,13 @@ public interface IRepository<T> where T : BaseEntity, new()
 /// <param name="dataPermissions">统一行级数据范围</param>
 public sealed class BaseRepository<T>(DatabaseConnections connections, IHttpContextAccessor http, OrganizationContext organization, FrameworkOptions options, DataPermissionService dataPermissions) : IRepository<T> where T : BaseEntity, new()
 {
+    /// <summary>
+    /// 按当前实体或组织上下文取得数据库连接
+    /// </summary>
     private SqlSugarClient db => connections.For(typeof(T));
+    /// <summary>
+    /// 需要规范为 UTC 的实体时间属性 元数据按实体类型复用
+    /// </summary>
     private static readonly System.Reflection.PropertyInfo[] UtcProperties = typeof(T).GetProperties()
         .Where(x => x.CanRead && x.CanWrite && (x.PropertyType == typeof(DateTime) || x.PropertyType == typeof(DateTime?))).ToArray();
     #region 查询与保存
@@ -249,9 +255,21 @@ public sealed class BaseRepository<T>(DatabaseConnections connections, IHttpCont
 /// <param name="configuration">跨库管理锁超时配置</param>
 public sealed class DatabaseUnitOfWork(DatabaseConnections connections, ILogger<DatabaseUnitOfWork> logger, DatabaseFactory factory, IConfiguration configuration)
 {
+    /// <summary>
+    /// 按当前实体或组织上下文取得数据库连接
+    /// </summary>
     private SqlSugarClient db = null!;
+    /// <summary>
+    /// 当前工作单元是否处于事务中
+    /// </summary>
     private bool active;
+    /// <summary>
+    /// 嵌套业务失败后标记整个事务必须回滚
+    /// </summary>
     private bool rollbackOnly;
+    /// <summary>
+    /// 当前事务复用的外层管理锁标识
+    /// </summary>
     private string? externalManagementLockKey;
     /// <summary>
     /// 获取当前事务的跨实例锁 调用者必须位于事务中

@@ -241,5 +241,22 @@
   "填写已存在的共享账号": "Enter an existing shared account",
   "共享账号加入组织，部门、岗位和角色按组织独立管理": "Add shared accounts to organizations and manage their departments, positions and roles independently",
   "查看当前登录的账号，可让指定账号退出登录": "View signed-in accounts and sign out a selected account",
-  "平台管理员维护共享账号，组织归属、部门和角色在组织成员中管理": "Platform administrators manage shared accounts; organization membership, departments and roles are managed under Organization members"
+  "平台管理员维护共享账号，组织归属、部门和角色在组织成员中管理": "Platform administrators manage shared accounts; organization membership, departments and roles are managed under Organization members",
+  "添加查询条件": "Add filter",
+  "移除查询条件": "Remove filter",
+  "只读": "Read only",
+  "近24小时采样峰值": "Peak over the last 24 hours",
+  "最近24小时 · 每小时采样": "Last 24 hours · Hourly samples",
+  "删除此历史记录？已生成的代码和菜单会保留。": "Delete this history record? Generated code and menus will be kept.",
+  "正在加载": "Loading",
+  "页面加载失败": "Failed to load page",
+  "列表与查询": "Lists and filters",
+  "控制列表容量和筛选规模": "Set list capacity and filter limits",
+  "文件与导入导出": "Files and data transfer",
+  "设置文件容量和批量处理上限": "Set file sizes and batch processing limits",
+  "设置统计趋势的展示范围": "Set the reporting period for trends",
+  "按使用场景调整运行限制": "Adjust limits by usage",
+  "有未保存修改": "Unsaved changes",
+  "保存后对新请求生效，恢复默认值将撤销自定义设置": "Changes apply to new requests. Restoring defaults removes custom settings.",
+  "岗位编码": "Position code"
 }

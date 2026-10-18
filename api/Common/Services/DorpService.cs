@@ -67,7 +67,17 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
     {
         Validate(input);
         resource = resource switch { "user" => "users", "menu" => "menus", "role" => "roles", "department" => "departments", "position" => "positions", "organization" => "organizations", _ => resource };
-        if (resource.StartsWith("dictionary:", StringComparison.Ordinal)) return await dictionaries.DictionaryOptionsAsync(resource[11..], input);
+        if (resource.StartsWith("dictionary:", StringComparison.Ordinal))
+        {
+            if (resource == "dictionary:note_label")
+            {
+                if (input.Consumer is not (null or "" or "notes") || input.Action is not (null or "create" or "update"))
+                    throw new BusinessException("不支持此业务选项动作");
+                if (input.Consumer == "notes" || !await current.CanAsync("dictionary:read"))
+                    await current.RequireAsync("notes:" + (input.Action ?? "read"));
+            }
+            return await dictionaries.DictionaryOptionsAsync(resource[11..], input);
+        }
         if (resource == "enum-http-status-code") return EnumList<HttpStatusCode>(input);
         if (resource == "enum-data-scope") return EnumList<DataScope>(input);
         input.Keyword ??= "";

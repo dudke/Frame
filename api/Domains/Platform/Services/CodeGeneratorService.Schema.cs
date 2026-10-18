@@ -5,6 +5,9 @@ using System.Text.RegularExpressions;
 
 namespace API.Domains.Platform.Services;
 
+/// <summary>
+/// 代码生成的字段和结构校验 与主服务共用业务状态
+/// </summary>
 public sealed partial class CodeGeneratorService
 {
     /// <summary>

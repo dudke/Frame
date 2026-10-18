@@ -19,6 +19,9 @@ namespace API.Infrastructure;
 /// <param name="logger">结构化日志记录器</param>
 public sealed class PersistentScheduleSync(DatabaseFactory factory, ISchedulerFactory schedulers, ILogger<PersistentScheduleSync> logger) : BackgroundService
 {
+    /// <summary>
+    /// 串行同步任务计划 避免重复注册
+    /// </summary>
     private static readonly SemaphoreSlim ScheduleGate = new(1, 1);
     /// <summary>
     /// 以组织与任务主键生成稳定调度键 避免跨组织冲突

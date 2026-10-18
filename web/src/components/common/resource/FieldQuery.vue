@@ -3,12 +3,13 @@
 // 常用查询位置可切换业务字段 匹配方式按字段类型提供 服务端继续校验白名单
 import { computed, ref, watch } from 'vue'
 import { t } from '@/i18n'
-import type { FieldDefinition, FieldFilter } from '@/api/admin'
+import type { FieldDefinition, FieldFilter } from '@/api/common/admin'
 import { useAuthStore } from '@/stores/auth'
 import { selectableQueryFields } from '@/components/common/resource/resource'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
 import DorpSelect from '@/components/common/resource/DorpSelect.vue'
 const props = defineProps<{
+  defaultCount?: number
   fields: FieldDefinition[]
   availableFields?: FieldDefinition[]
   preferenceKey?: string
@@ -35,15 +36,19 @@ const defaults = computed(() => {
     (field, index, list) =>
       keys.has(field.key) && list.findIndex((item) => item.key === field.key) === index,
   )
-  return configured.length ? configured : available.value.slice(0, 3)
+  const ordered = [...configured, ...available.value.filter(field => !configured.some(item => item.key === field.key))]
+  return ordered.slice(0, props.defaultCount || 3)
 })
+// 查找当前查询字段的配置
 function fieldFor(key: string) {
   return available.value.find((field) => field.key === key)
 }
+// 根据字段类型选择默认匹配方式
 function defaultOperator(field?: FieldDefinition) {
   if (field?.dorp || field?.choices) return 'eq'
   return field?.type === 'text' ? 'contains' : field?.type === 'date' ? 'range' : 'eq'
 }
+// 恢复查询字段偏好并保留有效条件
 function restore(useSaved = true) {
   let saved: unknown = null
   if (useSaved && props.preferenceKey) {
@@ -54,7 +59,10 @@ function restore(useSaved = true) {
     }
   }
   const used = new Set<string>()
-  conditions.value = defaults.value.map((fallback, index) => {
+  const slots = Array.isArray(saved) && saved.length > defaults.value.length
+    ? [...defaults.value, ...saved.slice(defaults.value.length).map(key => fieldFor(String(key))).filter((field): field is FieldDefinition => !!field)]
+    : defaults.value
+  conditions.value = slots.slice(0, available.value.length).map((fallback, index) => {
     const preferred =
       Array.isArray(saved) && typeof saved[index] === 'string' ? fieldFor(saved[index]) : undefined
     const field =
@@ -89,6 +97,7 @@ watch(
   () => restore(),
   { immediate: true },
 )
+// 保存当前查询字段的排列偏好
 function remember() {
   if (!props.preferenceKey) return
   try {
@@ -100,11 +109,21 @@ function remember() {
     /* 浏览器禁止存储时仍可正常查询 */
   }
 }
+// 追加尚未使用的查询字段并遵守数量限制
+function addCondition() {
+  if (conditions.value.length >= (auth.settings?.maxFilterCount || 100)) return
+  const field = available.value.find(field => !conditions.value.some(item => item.key === field.key))
+  if (field) { conditions.value.push({key:field.key,operator:defaultOperator(field),value:null}); remember() }
+}
+// 移除追加的查询条件并保存偏好
+function removeCondition(index: number) { conditions.value.splice(index,1); remember() }
+// 读取当前条件可用的选项
 function options(index: number) {
   return available.value.filter(
     (field) => !conditions.value.some((item, other) => other !== index && item.key === field.key),
   )
 }
+// 切换查询字段并重置对应的值
 function changeField(index: number, key: string) {
   const field = fieldFor(key)
   if (!field || conditions.value.some((item, other) => other !== index && item.key === key)) return
@@ -117,6 +136,7 @@ const textOperators = [
   { value: 'notContains', label: '不包含', icon: 'excludes' },
   { value: 'in', label: '多选', icon: 'multiple' },
 ]
+// 按字段类型返回允许的匹配方式
 function operatorChoices(item: Condition) {
   if (fieldFor(item.key)?.dorp || fieldFor(item.key)?.choices)
     return [{ value: 'eq', label: '精确查询', icon: 'equals' }]
@@ -126,17 +146,20 @@ function operatorChoices(item: Condition) {
       ? [{ value: 'range', label: '日期范围', icon: 'calendar' }]
       : [{ value: 'eq', label: '精确查询', icon: 'equals' }]
 }
+// 取得当前生效的匹配方式
 function activeOperator(item: Condition) {
   return (
     operatorChoices(item).find((option) => option.value === item.operator) ||
     operatorChoices(item)[0]!
   )
 }
+// 切换匹配方式并清理不兼容的输入
 function changeOperator(item: Condition, operator: string) {
   if (!operatorChoices(item).some((option) => option.value === operator)) return
   if ((item.operator === 'in') !== (operator === 'in')) item.value = null
   item.operator = operator
 }
+// 计算常用日期范围的起止边界
 function range(period: string): [Date, Date] {
   const now = new Date(),
     start = new Date(now.getFullYear(), now.getMonth(), now.getDate())
@@ -166,6 +189,7 @@ const shortcuts = computed(() =>
     },
   })),
 )
+// 应用查询条件并加载匹配数据
 function search() {
   const filters: FieldFilter[] = []
   for (const item of conditions.value) {
@@ -195,6 +219,7 @@ function search() {
   }
   emit('search', filters)
 }
+// 清空筛选状态并重新加载数据
 function reset() {
   for (const item of conditions.value) {
     item.value = null
@@ -317,14 +342,17 @@ function reset() {
             :placeholder="t(fieldFor(item.key)?.label)"
           />
         </div>
+        <el-button class="action-create" v-if="index === conditions.length - 1 && conditions.length < Math.min(available.length,auth.settings?.maxFilterCount || 100)" circle :title="t('添加查询条件')" :aria-label="t('添加查询条件')" @click="addCondition"><AppIcon name="plus" :size="16" /></el-button>
+        <el-button v-if="index >= (defaultCount || 3)" text circle :aria-label="t('移除查询条件')" @click="removeCondition(index)">×</el-button>
       </div>
     </div>
     <div class="query-actions">
-      <el-button type="primary" native-type="submit"
+      
+      <el-button class="action-query" type="primary" native-type="submit"
         ><AppIcon name="search" :size="16" />{{ t('查询') }}</el-button
       >
       <slot name="after-query" />
-      <el-button @click="reset"><AppIcon name="refresh" :size="16" />{{ t('重置') }}</el-button>
+      <el-button class="action-reset" @click="reset"><AppIcon name="refresh" :size="16" />{{ t('重置') }}</el-button>
       <slot name="actions" />
     </div>
   </form>

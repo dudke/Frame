@@ -8,13 +8,13 @@ import {
   type Column as TableColumn,
 } from 'element-plus'
 import { t } from '@/i18n'
-import type { Row, FieldDefinition, FieldFilter } from '@/api/admin'
+import type { Row, FieldDefinition, FieldFilter } from '@/api/common/admin'
 import type { Module, Column } from '@/components/common/resource/resource'
 import type { ResourceOptions } from '@/components/common/resource/useResourceList'
 import { useColumnWidths } from '@/components/common/table'
 import FieldQuery from '@/components/common/resource/FieldQuery.vue'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
-import { selectedOrganizationIds } from '@/api/management-context'
+import { selectedOrganizationIds } from '@/api/common/management-context'
 interface ColumnsContext {
   module: ComputedRef<Module>
   rows: Ref<Row[]>
@@ -38,6 +38,7 @@ interface ColumnsContext {
   resizeColumn: ReturnType<typeof useColumnWidths>['resize']
   options: ResourceOptions
 }
+// 构造公共列表的列展示与操作入口
 export function useResourceColumns(context: ColumnsContext) {
   const {
     module,
@@ -243,6 +244,7 @@ export function useResourceColumns(context: ColumnsContext) {
       })
     return columns
   })
+  // 根据容器宽度分配表格列宽
   function fittedColumns(width: number): TableColumn[] {
     const columns = tableColumns.value
     const extra = Math.max(0, width - columns.reduce((sum, column) => sum + (columnWidths.value[String(column.key)] ?? column.width), 0))

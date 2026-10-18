@@ -1,14 +1,14 @@
-// 页面路由、登录状态与访问权限守卫。
+// 页面路由 登录状态与访问权限守卫
 import { language, t } from '@/i18n'
 import { appearance } from '@/stores/appearance'
 import { watch, type Component } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
-import { hasSession, ApiError } from '@/api/client'
+import { hasSession, ApiError } from '@/api/common/client'
 import { useAuthStore } from '@/stores/auth'
 import { moduleByResource, generatedRoutes } from '@/modules/navigation'
 import { canOpen } from '@/modules/navigation'
 
-const generatedPages = import.meta.glob<{ default: Component }>('../views/Generated/**/*.vue')
+const generatedPages = import.meta.glob<{ default: Component }>('../views/**/*.vue')
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -22,17 +22,17 @@ const router = createRouter({
       path: '/',
       component: () => import('@/layouts/AdminLayout.vue'),
       children: [
-        { path: 'system/system-config', name: 'system-config', component: () => import('@/views/SystemManagement/SystemConfig.vue'), meta: { resource: 'system-config' } },
-        { path: 'system/language-resources', name: 'language-resources', component: () => import('@/views/SystemManagement/LanguageResources.vue'), meta: { resource: 'language-resources' } },
-        { path: 'system/dictionary', name: 'dictionary', component: () => import('@/views/SystemManagement/Dictionary.vue'), meta: { resource: 'dictionary' } },
-        { path: 'system/audit-logs', name: 'audit-logs', component: () => import('@/views/Logs/AuditLogs.vue'), meta: { resource: 'audit-logs' } },
-        { path: 'system/exception-logs', name: 'exception-logs', component: () => import('@/views/Logs/ExceptionLogs.vue'), meta: { resource: 'exception-logs' } },
-        { path: 'system/mail', name: 'mail', component: () => import('@/views/SystemManagement/Mail.vue'), meta: { resource: 'mail' } },
-        { path: 'system/rabbitmq', name: 'rabbitmq', component: () => import('@/views/SystemManagement/RabbitMq.vue'), meta: { resource: 'rabbitmq' } },
-        { path: 'system/redis', name: 'redis', component: () => import('@/views/SystemManagement/Redis.vue'), meta: { resource: 'redis' } },
-        { path: 'system/redis-test', name: 'redis-test', redirect: { path: '/system/redis', query: { tab: 'test' } } },
-        { path: 'system/scheduled-jobs', name: 'scheduled-jobs', component: () => import('@/views/SystemManagement/ScheduledJobs.vue'), meta: { resource: 'scheduled-jobs' } },
-        { path: 'system/job-logs', name: 'job-logs', component: () => import('@/views/Logs/JobLogs.vue'), meta: { resource: 'job-logs' } },
+        { path: 'personal/notes', name: 'notes', component: () => import('@/views/Personal/NotesView.vue'), meta: { resource: 'notes' } },
+        { path: 'configuration/system-config', name: 'system-config', component: () => import('@/views/Configuration/SystemConfig.vue'), meta: { resource: 'system-config' } },
+        { path: 'configuration/language-resources', name: 'language-resources', component: () => import('@/views/Configuration/LanguageResources.vue'), meta: { resource: 'language-resources' } },
+        { path: 'configuration/dictionary', name: 'dictionary', component: () => import('@/views/Configuration/Dictionary.vue'), meta: { resource: 'dictionary' } },
+        { path: 'logs/audit-logs', name: 'audit-logs', component: () => import('@/views/Logs/AuditLogs.vue'), meta: { resource: 'audit-logs' } },
+        { path: 'logs/exception-logs', name: 'exception-logs', component: () => import('@/views/Logs/ExceptionLogs.vue'), meta: { resource: 'exception-logs' } },
+        { path: 'configuration/mail', name: 'mail', component: () => import('@/views/Configuration/Mail.vue'), meta: { resource: 'mail' } },
+        { path: 'configuration/rabbitmq', name: 'rabbitmq', component: () => import('@/views/Configuration/RabbitMq.vue'), meta: { resource: 'rabbitmq' } },
+        { path: 'configuration/redis', name: 'redis', component: () => import('@/views/Configuration/Redis.vue'), meta: { resource: 'redis' } },
+        { path: 'configuration/scheduled-jobs', name: 'scheduled-jobs', component: () => import('@/views/Configuration/ScheduledJobs.vue'), meta: { resource: 'scheduled-jobs' } },
+        { path: 'logs/job-logs', name: 'job-logs', component: () => import('@/views/Logs/JobLogs.vue'), meta: { resource: 'job-logs' } },
         {
           path: '',
           name: 'overview',
@@ -42,59 +42,59 @@ const router = createRouter({
         {
           path: 'system/users',
           name: 'users',
-          component: () => import('@/views/SystemManagement/Users.vue'),
+          component: () => import('@/views/System/Users.vue'),
           meta: { resource: 'users' },
         },
         {
           path: 'system/roles',
           name: 'roles',
-          component: () => import('@/views/SystemManagement/Roles.vue'),
+          component: () => import('@/views/System/Roles.vue'),
           meta: { resource: 'roles' },
         },
         {
           path: 'system/menus',
           name: 'menus',
-          component: () => import('@/views/SystemManagement/Menus.vue'),
+          component: () => import('@/views/System/Menus.vue'),
           meta: { resource: 'menus' },
         },
         {
-          path: 'system/organizations',
+          path: 'platform/organizations',
           name: 'organizations',
-          component: () => import('@/views/PlatformManagement/Organizations.vue'),
+          component: () => import('@/views/Platform/Organizations.vue'),
           meta: { resource: 'organizations' },
         },
         {
-          path: 'system/positions',
+          path: 'organization/positions',
           name: 'positions',
           component: () => import('@/views/Organization/Positions.vue'),
           meta: { resource: 'positions' },
         },
         {
-          path: 'system/login-logs',
+          path: 'logs/login-logs',
           name: 'login-logs',
           component: () => import('@/views/Logs/LoginLogs.vue'),
           meta: { resource: 'login-logs' },
         },
         {
-          path: 'system/operation-logs',
+          path: 'logs/operation-logs',
           name: 'operation-logs',
           component: () => import('@/views/Logs/OperationLogs.vue'),
           meta: { resource: 'operation-logs' },
         },
         {
-          path: 'system/code-generator',
+          path: 'platform/code-generator',
           name: 'code-generator',
-          component: () => import('@/views/PlatformManagement/CodeGenerator.vue'),
+          component: () => import('@/views/Platform/CodeGenerator.vue'),
           meta: { resource: 'code-generator' },
         },
         {
-          path: 'system/departments',
+          path: 'organization/departments',
           name: 'departments',
           component: () => import('@/views/Organization/Departments.vue'),
           meta: { resource: 'departments' },
         },
         {
-          path: 'system/organization-members',
+          path: 'organization/organization-members',
           name: 'organization-members',
           component: () => import('@/views/Organization/OrganizationMembers.vue'),
           meta: { resource: 'organization-members' },
@@ -102,11 +102,10 @@ const router = createRouter({
         {
           path: 'system/sessions',
           name: 'sessions',
-          component: () => import('@/views/Authentication/Sessions.vue'),
+          component: () => import('@/views/System/Sessions.vue'),
           meta: { resource: 'sessions' },
-        },
-        ...generatedRoutes.map((item) => ({
-          path: `system/${item.resource}`,
+        },        ...generatedRoutes.map((item) => ({
+          path: item.path.replace(/^\//, ''),
           name: item.resource,
           component: generatedPages[`../views/${item.page}`]!,
           meta: { resource: item.resource },

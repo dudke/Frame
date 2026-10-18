@@ -25,9 +25,20 @@ namespace API.Domains.Platform.Services;
 public sealed partial class CodeGeneratorService(CodeGeneratorRepository repository, IRepository<Menu> menus, CurrentUser current,
     DatabaseUnitOfWork unit, IConfiguration configuration, ILogger<CodeGeneratorService> logger)
 {
+    /// <summary>
+    /// 统一生成页面名称的维护后缀
+    /// </summary>
+    /// <param name="title">功能名称</param>
+    /// <returns>维护页面标题</returns>
     private static string MaintenanceTitle(string title) => title.EndsWith("维护") ? title : (title.EndsWith("管理") ? title[..^2] : title) + "维护";
+    /// <summary>
+    /// 框架维护的字段名 禁止业务字段重复声明
+    /// </summary>
     private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
         { "id", "organization_id", "created_at", "updated_at", "created_by_user_id", "update_by_user_id", "is_deleted", "master_id", "details" };
+    /// <summary>
+    /// 可生成的字段类型及数据库、界面、查询类型映射
+    /// </summary>
     private static readonly Dictionary<string, (string Cs, string Db, string Ui, string Query)> Types = new()
     {
         ["NAME"] = ("string", "text", "text", "text"), ["DATE"] = ("DateTime", "timestamp with time zone", "date", "date"),
@@ -76,6 +87,21 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
         }
         return repository.HistoryAsync(current.OrganizationId, input);
     }
+    /// <summary>
+    /// 删除当前组织已完成的历史 保留生成结果
+    /// </summary>
+    /// <param name="id">历史记录标识</param>
+    /// <returns>删除任务</returns>
+    public async Task DeleteHistoryAsync(long id)
+    {
+        RequireEnabled();
+        var record = await repository.GetHistoryAsync(id) ?? throw new BusinessException("历史记录不存在", HttpStatusCode.NotFound);
+        if (record.OrganizationId != current.OrganizationId) throw new BusinessException("历史记录不存在", HttpStatusCode.NotFound);
+        if (record.Status == "running") throw new BusinessException("正在生成的记录不能删除");
+        record.UpdateByUserId = current.Id;
+        await repository.DeleteHistoryAsync(record);
+    }
+
     /// <summary>
     /// 读取历史结构和前后端源码 不受后来源码变动影响
     /// </summary>
@@ -210,6 +236,30 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
         return (domainName, groupName);
     }
     /// <summary>
+    /// 将业务域名称映射到菜单模块路径
+    /// </summary>
+    /// <param name="domainName">业务域名称</param>
+    /// <returns>菜单及前端目录模块名</returns>
+    private static string DomainPath(string domainName) => domainName switch
+    {
+        "SystemManagement" => "system",
+        "OrganizationManagement" => "organization",
+        _ => domainName.ToLowerInvariant()
+    };
+
+    /// <summary>
+    /// 菜单模块映射到前端目录名称
+    /// </summary>
+    /// <param name="domainName">后端业务域</param>
+    /// <returns>前端页面目录</returns>
+    private static string FrontendDomain(string domainName) => domainName switch
+    {
+        "SystemManagement" => "System",
+        "OrganizationManagement" => "Organization",
+        _ => domainName
+    };
+
+    /// <summary>
     /// 写入预览对应的源码并创建页面及动作菜单 代码重启后生效
     /// </summary>
     /// <param name="input">手工表定义</param>
@@ -226,7 +276,8 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
                 if (parent is null || !parent.Enabled || parent.Kind == "button") throw new BusinessException("上级菜单已失效", HttpStatusCode.Conflict);
                 var resource = Resource(input.TableName);
                 if (await menus.AnyAsync(x => x.Code == resource)) throw new BusinessException("菜单编码已被使用", HttpStatusCode.Conflict);
-                var page = new Menu { Name = MaintenanceTitle(input.Description), Code = resource, Path = "/system/" + resource, Kind = "menu",
+                var (domainName, _) = await ResolveDomainAsync(input);
+                var page = new Menu { Name = MaintenanceTitle(input.Description), Code = resource, Path = "/" + DomainPath(domainName) + "/" + resource, Kind = "menu",
                     ParentId = parent.Id, PermissionCode = resource + ":read", OrganizationId = current.OrganizationId, CreatedByUserId = current.Id };
                 await menus.InsertAsync(page);
                 foreach (var (action, label) in new[] { ("create", "新增"), ("update", "编辑"), ("delete", "删除"), ("export", "导出"), ("import", "导入") })
@@ -531,7 +582,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
                 fields = input.DetailFields.Where(f => f.Create || f.Edit).Select(Field), columns = input.DetailFields.Select(Column),
                 queryFields = input.DetailFields.Where(f => f.Query).Select(f => new { key = Camel(f.Name), type = Types[f.Type].Query, dorp = f.ReferenceResource.Length > 0 ? f.ReferenceResource : null }) } };
         var json = JsonSerializer.Serialize(module, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
-        files.Add(new($"web/src/views/Generated/{name}/{name}.vue", $$"""
+        files.Add(new($"web/src/views/{FrontendDomain(domainName)}/{name}.vue", $$"""
         <!-- {{input.Description}}业务页面，集中维护字段、查询及接口请求。 -->
         <script setup lang="ts">
         import type { Module } from '@/components/common/resource/resource'
@@ -543,8 +594,8 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
         <template><ResourceList :state="state" /></template>
         """));
         // 仅保存路由注册所需元数据，业务字段与查询配置保留在 Vue 页面中。
-        files.Add(new($"web/src/views/Generated/{name}/{name}.route.json", JsonSerializer.Serialize(new { resource, title = MaintenanceTitle(input.Description),
-            group = groupName, page = $"Generated/{name}/{name}.vue" }, new JsonSerializerOptions { WriteIndented = true,
+        files.Add(new($"web/src/views/{domainName}/{name}.route.json", JsonSerializer.Serialize(new { resource, title = MaintenanceTitle(input.Description),
+            group = groupName, path = "/" + DomainPath(domainName) + "/" + resource, page = $"{FrontendDomain(domainName)}/{name}.vue" }, new JsonSerializerOptions { WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })));
         var translations = input.Fields.Concat(input.DetailFields).Where(f => f.EnglishName.Length > 0).GroupBy(f => f.Description).ToDictionary(g => g.Key, g => g.First().EnglishName);
         if (input.EnglishName.Length > 0)
@@ -552,7 +603,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
             translations[input.Description] = input.EnglishName;
             translations[MaintenanceTitle(input.Description)] = input.EnglishName + " maintenance";
         }
-        files.Add(new($"web/src/views/Generated/{name}/{name}.locale.json", JsonSerializer.Serialize(translations, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })));
+        files.Add(new($"web/src/views/{domainName}/{name}.locale.json", JsonSerializer.Serialize(translations, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })));
         files.Add(new($"api/Tools/GeneratedDefinitions/{resource}.json", JsonSerializer.Serialize(input, new JsonSerializerOptions { WriteIndented = true })));
         return files;
     }

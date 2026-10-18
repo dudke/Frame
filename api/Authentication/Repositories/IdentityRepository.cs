@@ -25,6 +25,9 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     /// <returns>是否已占用</returns>
     public Task<bool> OrganizationCodeReservedAsync(string code) => db.Queryable<Organization>().Where(x => x.Code == code).AnyAsync();
 
+    /// <summary>
+    /// 当前请求的主库身份目录连接
+    /// </summary>
     private SqlSugarClient db => connections.Catalog;
     /// <summary>
     /// 单次查询验证账号 会话 组织和成员资格 不缓存跨请求认证状态
@@ -50,7 +53,9 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
             ? await query.Select((s, u, o, p) => new ValidatedSession { DatabaseName = o.DatabaseName, IsAdministrator = u.IsAdministrator, Policy = p, Account = u }).FirstAsync()
             : await query.Select((s, u, o, p) => new ValidatedSession { DatabaseName = o.DatabaseName, IsAdministrator = u.IsAdministrator, Policy = p }).FirstAsync();
     }
-    /// <summary>搜索组织内启用成员的有效账号，最多返回五十条。</summary>
+    /// <summary>
+    /// 搜索组织内启用成员的有效账号，最多返回五十条。
+    /// </summary>
     public Task<List<User>> NotificationRecipientsAsync(long organizationId, string keyword) => db.Queryable<User>()
         .Where(x => !x.IsDeleted && x.Enabled && SqlFunc.Subqueryable<OrganizationMember>()
             .Where(m => !m.IsDeleted && m.Enabled && m.OrganizationId == organizationId && m.UserId == x.Id).Any())
@@ -220,7 +225,9 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
 /// </summary>
 public sealed class ValidatedSession
 {
-    /// <summary>本次认证已验证账号 仅在当前请求复用</summary>
+    /// <summary>
+    /// 本次认证已验证账号 仅在当前请求复用
+    /// </summary>
     public User? Account { get; set; }
     /// <summary>
     /// 与认证同一快照读取的平台安全规则

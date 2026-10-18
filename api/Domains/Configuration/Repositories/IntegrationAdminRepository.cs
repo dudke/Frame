@@ -19,6 +19,9 @@ namespace API.Domains.Configuration.Repositories;
 /// <param name="unit">当前组织数据库事务边界</param>
 public sealed class IntegrationAdminRepository(DatabaseConnections connections, OrganizationContext organization, FrameworkOptions options, DatabaseUnitOfWork unit)
 {
+    /// <summary>
+    /// 按当前实体或组织上下文取得数据库连接
+    /// </summary>
     private SqlSugarClient Db => connections.Tenant;
     /// <summary>
     /// 读取组织消息队列连接列表
@@ -201,12 +204,6 @@ public sealed class IntegrationAdminRepository(DatabaseConnections connections, 
             await SaveAsync(delivery, actor);
             return true;
         });
-    /// <summary>
-    /// 读取当前组织有效任务定义
-    /// </summary>
-    /// <returns>符合当前组织与筛选范围的记录集合</returns>
-    public Task<List<ManagedScheduledJob>> JobsAsync() => ReadUtcAsync(Db.Queryable<ManagedScheduledJob>()
-        .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId).ToListAsync());
     /// <summary>
     /// 通过状态条件原子更新可编辑草稿 避免与发送操作竞争
     /// </summary>

@@ -1,9 +1,11 @@
 import { ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { language, t } from '@/i18n'
+// 复用业务页面的加载状态和操作提示
 export function useIntegrationPage() {
   const busy = ref(false)
   const error = ref('')
+  // 统一控制操作状态和错误提示
   async function run(action: () => Promise<unknown>, success?: string) {
     if (busy.value) return
     busy.value = true; error.value = ''
