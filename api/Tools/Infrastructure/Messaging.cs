@@ -1,4 +1,7 @@
-using API.Services;
+using API.Common.Services;
+using API.Domains.Logs.Repositories;
+using API.Domains.Platform.Entities;
+using API.Domains.SystemManagement.Entities;
 using API.Tools.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
@@ -9,23 +12,6 @@ using System.Text;
 using System.Text.Json;
 
 namespace API.Infrastructure;
-
-/// <summary>
-/// 邮件发送契约 业务调用方不依赖具体 SMTP 实现
-/// </summary>
-public interface IEmailSender
-{
-    /// <summary>
-    /// 向收件人发送邮件正文 支持 HTML 格式和调用方取消
-    /// </summary>
-    /// <param name="to">收件人地址</param>
-    /// <param name="subject">邮件主题</param>
-    /// <param name="body">邮件正文</param>
-    /// <param name="html">是否发送 HTML 正文</param>
-    /// <param name="cancellationToken">取消令牌</param>
-    /// <returns>异步操作完成任务</returns>
-    Task SendAsync(string to, string subject, string body, bool html = false, CancellationToken cancellationToken = default);
-}
 
 /// <summary>
 /// 命名 Webhook 目标与签名密钥 目标地址由服务端配置
@@ -91,8 +77,9 @@ public sealed class HttpWebhookSender(IHttpClientFactory clients, IConfiguration
 /// <summary>
 /// 只允许服务器把连接加入本人所在组织分组 不开放客户端任意订阅方法
 /// </summary>
+/// <param name="presence">上线连接租约仓储</param>
 [Authorize]
-public sealed class NotificationHub : Hub
+public sealed class NotificationHub(PresenceRepository presence) : Hub
 {
     /// <summary>
     /// 构造组织与接收用户隔离的 SignalR 分组名
@@ -118,6 +105,28 @@ public sealed class NotificationHub : Hub
         await Groups.AddToGroupAsync(Context.ConnectionId, Group(organization.RequiredId, user));
         if (!long.TryParse(Context.User?.FindFirstValue("sid"), out var sessionId)) throw new HubException("无效会话");
         await Groups.AddToGroupAsync(Context.ConnectionId, SessionGroup(sessionId));
+        var http = Context.GetHttpContext();
+        await presence.ConnectAsync(Context.ConnectionId, sessionId, user, organization.RequiredId,
+            RequestClient.Ip(http), RequestClient.UserAgent(http));
         await base.OnConnectedAsync();
+    }
+    /// <summary>
+    /// 只续期当前已认证的服务器连接 不接受客户端用户或组织参数
+    /// </summary>
+    /// <returns>心跳处理任务</returns>
+    public async Task Heartbeat()
+    {
+        if (!long.TryParse(Context.User?.FindFirstValue("sid"), out var sessionId)
+            || !await presence.HeartbeatAsync(Context.ConnectionId, sessionId)) Context.Abort();
+    }
+    /// <summary>
+    /// 连接结束后缩短租约 留出页面刷新及自动重连宽限
+    /// </summary>
+    /// <param name="exception">连接中断原因</param>
+    /// <returns>断开处理任务</returns>
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        try { await presence.DisconnectAsync(Context.ConnectionId); }
+        finally { await base.OnDisconnectedAsync(exception); }
     }
 }

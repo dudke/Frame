@@ -2,7 +2,7 @@
 <script setup lang="ts">
 import { reactive, ref, onMounted } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-import { integrations as api, type MailConfig, type MailDraft, type MailHistory, type MailAttachment } from '@/api/integrations'
+import { integrations as api, type MailConfig, type MailAccount, type MailDraft, type MailHistory, type MailAttachment } from '@/api/integrations'
 import { useIntegrationPage } from '@/components/common/resource/useIntegrationPage'
 import { download } from '@/api/client'
 import { selectedOrganizationIds } from '@/api/management-context'
@@ -16,27 +16,48 @@ function searchFields(value:FieldFilter[]){filters[tab.value]=value;reset()}
 const auth=useAuthStore(), {busy,error,run,confirm,date}=useIntegrationPage()
 const tab=ref('drafts'), page=ref(1), size=ref(20), total=ref(0)
 const drafts=ref<MailDraft[]>([]), history=ref<MailHistory[]>([])
+const accounts=ref<MailAccount[]>([]), selectedAccount=ref('')
 const config=reactive<MailConfig>({host:'',port:587,security:'StartTls',from:'',userName:'',password:'',enabled:false})
 const visible=ref(false), editing=ref<string>(), viewing=ref(false)
-const draft=reactive({to:'',subject:'',body:'',html:false,attachments:[] as MailAttachment[]})
+const draft=reactive({to:'',subject:'',body:'',html:false,updatedAt:null as string|null,accountCode:'',attachments:[] as MailAttachment[]})
+/**
+ * 读取已测试配置并恢复组织上次选择
+ * @returns 配置加载任务
+ */
+async function loadAccounts(){accounts.value=await api.mailAccounts();selectedAccount.value=accounts.value.find(x=>x.isDefault && x.enabled)?.code || accounts.value.find(x=>x.enabled)?.code || ''}
+/**
+ * 切换发送配置并持久保存默认选择
+ * @param code 配置编码
+ * @returns 选择保存任务
+ */
+async function selectAccount(code:string){try{await api.selectMailAccount(code)}finally{await loadAccounts()}}
+/**
+ * 打开独立的新邮件配置
+ * @returns 无返回值
+ */
+function newConfig(){Object.assign(config,{updatedAt:null,code:'',name:'',host:'',port:465,security:'SslOnConnect',from:'',userName:'',password:'',enabled:true,hasPassword:false,configured:false,verifiedAt:null});tab.value='config'}
 // 按当前标签读取配置或分页记录 翻页继续携带已提交字段条件
 async function load() {
-  if (tab.value==='config') { Object.assign(config,await api.mailConfig(),{password:''}); return }
+  if (tab.value==='config') { Object.assign(config,await api.mailConfig(config.code || undefined),{password:''}); await loadAccounts(); return }
   if (tab.value==='drafts') { const result=await api.drafts(page.value,size.value,'',JSON.stringify(filters.drafts)); drafts.value=result.items; total.value=result.total }
   else { const result=await api.history(page.value,size.value,'',undefined,JSON.stringify(filters.history)); history.value=result.items; total.value=result.total }
 }
 // 保存后重新读取数据库配置 密码不会回显
 async function saveConfig() {
   if (selectedOrganizationIds.value.length !== 1) throw new Error(t('邮件配置请选择一个组织'))
-  await api.saveMailConfig(config)
-  Object.assign(config, await api.mailConfig(), {password:''})
+  const code=await api.saveMailConfig(config)
+  Object.assign(config, await api.mailConfig(code), {password:''})
+  await loadAccounts()
 }
 async function testConfig() {
   await saveConfig()
-  await api.testMail()
+  await api.testMail(config.code)
+  Object.assign(config, await api.mailConfig(config.code), {password:''})
+  await loadAccounts()
 }
 async function initialize() {
   if (selectedOrganizationIds.value.length === 1) {
+    await loadAccounts()
     Object.assign(config, await api.mailConfig(), {password:''})
     if (!config.configured || !config.enabled) tab.value = 'config'
   }
@@ -45,19 +66,20 @@ async function initialize() {
 // 查询或切换标签时回到第一页
 function reset() { page.value=1; void run(load) }
 // 从草稿恢复正文与附件引用 新邮件使用空白内容
-function compose(row?: MailDraft) {editing.value=row?.id; viewing.value=false; Object.assign(draft,row || {to:'',subject:'',body:'',html:false},{attachments:JSON.parse(row?.attachmentsJson || '[]') as MailAttachment[]}); visible.value=true}
+function compose(row?: MailDraft) {editing.value=row?.id; viewing.value=false; Object.assign(draft,row || {to:'',subject:'',body:'',html:false,updatedAt:null},{accountCode:row?.accountCode || selectedAccount.value,attachments:JSON.parse(row?.attachmentsJson || '[]') as MailAttachment[]}); visible.value=true}
 // 先保存草稿 发送操作复用保存结果的主键 避免发送未持久化内容
 async function save(send=false) {
   if (send && (!draft.to.trim() || !draft.subject.trim() || !draft.body.trim())) throw new Error(t('请填写收件人、主题和正文'))
-  const row=await api.saveDraft(draft,editing.value); editing.value=row.id
-  if(send) { try { await api.sendDraft(row.id) } finally { await load() } }
-  visible.value=false; await load()
+  if(send) {
+    try { editing.value=await api.sendMail(draft,editing.value); visible.value=false }
+    finally { await load();await loadAccounts() }
+  } else { const row=await api.saveDraft(draft,editing.value); editing.value=row.id; visible.value=false; await load() }
 }
 // 逐个上传附件 使用后端返回的实际长度和组织文件键
 async function chooseFiles(event:Event){
   const input=event.target as HTMLInputElement
   const files=Array.from(input.files || [])
-  await run(async()=>{if(files.length+draft.attachments.length>10)throw new Error(t('最多选择10个附件'));for(const file of files)draft.attachments.push(await api.uploadAttachment(file))})
+  await run(async()=>{if(files.length+draft.attachments.length>10)throw new Error(t('最多选择10个附件'));for(const file of files)draft.attachments.push(await api.uploadAttachment(file,!auth.can('mail:write')))})
   input.value=''
 }
 onMounted(()=>run(initialize))
@@ -65,6 +87,11 @@ onMounted(()=>run(initialize))
 <template>
   <section class="resource-page integration-page" :class="{'page-list-layout':tab!=='config'}">
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
+    <div v-if="selectedOrganizationIds.length===1" class="integration-toolbar">
+      <span>{{t('发送配置')}}</span><el-select v-model="selectedAccount" :disabled="busy || !auth.can('mail:send')" :placeholder="t('请选择测试通过的配置')" @change="(code:string)=>run(()=>selectAccount(String(code)))">
+        <el-option v-for="item in accounts" :key="item.code" :label="item.name+' · '+item.from" :value="item.code" :disabled="!item.enabled" />
+      </el-select>
+    </div>
     <el-tabs v-model="tab" @tab-change="reset">
       <el-tab-pane :label="t('草稿箱')" name="drafts" />
       <el-tab-pane :label="t('发送历史')" name="history" />
@@ -72,8 +99,20 @@ onMounted(()=>run(initialize))
     </el-tabs>
     <div v-if="tab==='config'" class="content-card integration-config">
       <el-alert v-if="selectedOrganizationIds.length!==1" :title="t('邮件配置请选择一个组织')" type="warning" :closable="false" />
-      <el-alert :title="t('当前组织的SMTP配置保存到数据库，保存后发送即使用新配置，密码加密保存且不回显。')" type="info" :closable="false" />
+      <el-alert :title="t('测试通过后保存到当前组织的配置列表，凭据加密存储；发送时可选择配置。')" type="info" :closable="false" />
+      <div class="integration-toolbar"><el-button v-if="auth.can('mail:configure')" type="primary" :disabled="busy || selectedOrganizationIds.length!==1" @click="newConfig">{{t('新增配置')}}</el-button></div>
+      <el-table :data="accounts" border style="width:100%">
+        <el-table-column prop="name" :label="t('配置名称')" min-width="150" align="center" />
+        <el-table-column prop="from" :label="t('发件人')" min-width="200" align="center" />
+        <el-table-column prop="host" :label="t('SMTP主机')" min-width="160" align="center" />
+        <el-table-column :label="t('默认配置')" width="110" align="center"><template #default="{row}">{{t(row.isDefault?'是':'否')}}</template></el-table-column>
+        <el-table-column :label="t('操作')" width="180" align="center"><template #default="{row}">
+          <el-button link type="primary" :disabled="busy" @click="run(async()=>{Object.assign(config,await api.mailConfig(row.code),{password:''})})">{{t('编辑')}}</el-button>
+          <el-button v-if="auth.can('mail:send')" link type="success" :disabled="busy || !row.enabled || row.isDefault" @click="run(()=>selectAccount(row.code))">{{t('设为默认')}}</el-button>
+        </template></el-table-column>
+      </el-table>
       <el-form :model="config" label-width="120px" class="entity-form two-columns" :disabled="busy || !auth.can('mail:configure') || selectedOrganizationIds.length!==1">
+        <el-form-item :label="t('配置名称')"><el-input v-model="config.name" maxlength="100" /></el-form-item>
         <el-form-item :label="t('SMTP主机')" required><el-input v-model="config.host" maxlength="200" /></el-form-item>
         <el-form-item :label="t('端口')" required><el-input-number v-model="config.port" :min="1" :max="65535" /></el-form-item>
         <el-form-item :label="t('加密方式')" required><el-select v-model="config.security"><el-option label="STARTTLS" value="StartTls"/><el-option label="SSL/TLS" value="SslOnConnect"/><el-option :label="t('无加密（开发）')" value="None"/></el-select></el-form-item>
@@ -90,7 +129,7 @@ onMounted(()=>run(initialize))
     </div>
     <template v-else>
       <FieldQuery :key="tab" :fields="(tab==='drafts'?mailDraftFields:mailHistoryFields).slice(0,3)" :available-fields="tab==='drafts'?mailDraftFields:mailHistoryFields" :initial-filters="filters[tab]" :preference-key="'query:mail:'+tab" @search="searchFields">
-        <template #after-query><el-button v-if="auth.can('mail:write')" type="primary" :disabled="busy" @click="compose()">{{t('写邮件')}}</el-button></template>
+        <template #after-query><el-button v-if="auth.can('mail:write') || auth.can('mail:send')" type="primary" :disabled="busy" @click="compose()">{{t('写邮件')}}</el-button></template>
         <template #actions><el-button type="info" :loading="busy" @click="run(load)">{{t('刷新')}}</el-button></template>
       </FieldQuery>
       <div class="paged-table">
@@ -102,7 +141,7 @@ onMounted(()=>run(initialize))
         <el-table-column :label="t('创建时间')" width="190"><template #default="{row}">{{date(row.createdAt)}}</template></el-table-column>
         <el-table-column :label="t('操作')" width="230"><template #default="{row}">
           <el-button v-if="auth.can('mail:write')" link type="primary" :disabled="busy" @click="compose(row)">{{t('编辑')}}</el-button>
-          <el-button v-if="auth.can('mail:send')" link type="success" :disabled="busy" @click="run(async()=>{await confirm('确定发送这封邮件吗？');await api.sendDraft(row.id);await load()},'邮件已发送')">{{t('发送')}}</el-button>
+          <el-button v-if="auth.can('mail:send')" link type="success" :disabled="busy" @click="run(async()=>{await confirm('确定发送这封邮件吗？');await api.sendDraft(row.id,selectedAccount || undefined);await load();await loadAccounts()},'邮件已发送')">{{t('发送')}}</el-button>
           <el-button v-if="auth.can('mail:write')" link type="danger" :disabled="busy" @click="run(async()=>{await confirm('确定删除此草稿吗？');await api.deleteDraft(row.id);await load()})">{{t('删除')}}</el-button>
         </template></el-table-column>
       </el-table>
@@ -120,6 +159,9 @@ onMounted(()=>run(initialize))
     <el-dialog v-model="visible" draggable :title="t(viewing?'邮件详情':'邮件编辑')" width="min(900px,95vw)" :close-on-click-modal="false">
       <el-alert v-if="error" :title="error" type="error" :closable="false" />
       <el-form :model="draft" label-width="100px" class="entity-form two-columns" :disabled="busy">
+        <el-form-item :label="t('发送配置')" required><el-select v-model="draft.accountCode" :disabled="viewing" :placeholder="t('请选择测试通过的配置')" @change="(code:string)=>auth.can('mail:send') && run(()=>selectAccount(String(code)))">
+          <el-option v-for="item in accounts" :key="item.code" :label="item.name+' · '+item.from" :value="item.code" :disabled="!item.enabled" />
+        </el-select></el-form-item>
         <el-form-item :label="t('收件人')" required><el-input v-model="draft.to" :readonly="viewing" maxlength="320" /></el-form-item>
         <el-form-item :label="t('主题')" required><el-input v-model="draft.subject" :readonly="viewing" maxlength="200" /></el-form-item>
         <el-form-item :label="t('HTML正文')"><el-switch v-model="draft.html" :disabled="viewing" /></el-form-item>
@@ -135,7 +177,7 @@ onMounted(()=>run(initialize))
         </el-form-item>
       </el-form>
       <template #footer><el-button :disabled="busy" @click="visible=false">{{t('关闭')}}</el-button><template v-if="!viewing">
-        <el-button type="primary" :loading="busy" @click="run(()=>save(),'草稿已保存')">{{t('保存草稿')}}</el-button>
+        <el-button v-if="auth.can('mail:write')" type="primary" :loading="busy" @click="run(()=>save(),'草稿已保存')">{{t('保存草稿')}}</el-button>
         <el-button v-if="auth.can('mail:send')" type="success" :disabled="busy" @click="run(async()=>{await confirm('确定发送这封邮件吗？');await save(true)},'邮件已发送')">{{t('发送')}}</el-button>
       </template></template>
     </el-dialog>

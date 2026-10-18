@@ -1,6 +1,11 @@
+using API.Authentication.Entities;
+using API.Common.Entities;
+using API.Common.Services;
+using API.Domains.Logs.Entities;
+using API.Domains.OrganizationManagement.Entities;
+using API.Domains.Platform.Entities;
+using API.Domains.SystemManagement.Entities;
 // 基础设施 服务注册 数据库连接与请求管道
-using API.Entities;
-using API.Services;
 using API.Tools.Common;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
@@ -13,7 +18,8 @@ namespace API.Infrastructure;
 /// 主库和组织库的统一连接工厂 业务层不接受客户端传入连接字符串
 /// </summary>
 /// <param name="configuration">数据库配置</param>
-public sealed class DatabaseFactory(IConfiguration configuration)
+/// <param name="http">请求级诊断上下文</param>
+public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAccessor http)
 {
     /// <summary>
     /// 主库名称
@@ -25,9 +31,9 @@ public sealed class DatabaseFactory(IConfiguration configuration)
     /// </summary>
     /// <param name="type">实体类型</param>
     /// <returns>是否属于主库</returns>
-    public static bool IsCatalog(Type type) => IsShared(type) || type == typeof(User) || type == typeof(Organization)
+    public static bool IsCatalog(Type type) => IsShared(type) || type == typeof(RequestSubmission) || type == typeof(User) || type == typeof(Organization)
         || type == typeof(OrganizationMember) || type == typeof(AuthSession) || type == typeof(RefreshToken) || type == typeof(LoginLog)
-        || type == typeof(ExceptionLog);
+        || type == typeof(ExceptionLog) || type == typeof(PresenceConnection);
     /// <summary>
     /// 是否跨组织共享的账号或配置实体
     /// </summary>
@@ -39,18 +45,27 @@ public sealed class DatabaseFactory(IConfiguration configuration)
     /// </summary>
     /// <param name="database">经过组织目录校验的数据库名</param>
     /// <param name="pooling">是否使用连接池</param>
+    /// <param name="timeoutSeconds">探针独立连接及命令超时</param>
     /// <returns>连接字符串</returns>
-    public string ConnectionString(string database, bool pooling = true) => new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("Default"))
-    { Database = database, Timezone = "UTC", Pooling = pooling, MaxPoolSize = configuration.GetValue<int>("Database:MaxPoolSize") }.ConnectionString;
+    public string ConnectionString(string database, bool pooling = true, int? timeoutSeconds = null)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("Default"))
+            { Database = database, Timezone = "UTC", Pooling = pooling, MaxPoolSize = configuration.GetValue<int>("Database:MaxPoolSize") };
+        if (timeoutSeconds is int timeout) { builder.Timeout = timeout; builder.CommandTimeout = timeout; }
+        return builder.ConnectionString;
+    }
     /// <summary>
     /// 创建带统一蛇形字段映射的 SqlSugar 客户端
     /// </summary>
     /// <param name="database">数据库名</param>
     /// <param name="pooling">是否使用连接池</param>
+    /// <param name="timeoutSeconds">探针独立连接及命令超时</param>
     /// <returns>需由调用者释放的客户端</returns>
-    public SqlSugarClient Create(string database, bool pooling = true) => new(new ConnectionConfig
+    public SqlSugarClient Create(string database, bool pooling = true, int? timeoutSeconds = null)
     {
-        ConnectionString = ConnectionString(database, pooling), DbType = DbType.PostgreSQL, IsAutoCloseConnection = true,
+        var client = new SqlSugarClient(new ConnectionConfig
+        {
+        ConnectionString = ConnectionString(database, pooling, timeoutSeconds), DbType = DbType.PostgreSQL, IsAutoCloseConnection = true,
         InitKeyType = InitKeyType.Attribute,
         ConfigureExternalServices = new ConfigureExternalServices
         {
@@ -61,7 +76,31 @@ public sealed class DatabaseFactory(IConfiguration configuration)
                     column.DbColumnName = JsonNamingPolicy.SnakeCaseLower.ConvertName(property.Name);
             }
         }
-    });
+        });
+        if (configuration.GetValue<bool>("Diagnostics:RequestMetrics"))
+            client.Aop.OnLogExecuting = (_, _) =>
+            {
+                if (http.HttpContext?.Items[RequestMetrics.ItemKey] is RequestMetrics metrics) metrics.RecordQuery();
+            };
+        return client;
+    }
+    /// <summary>
+    /// 获取 PostgreSQL 事务咨询锁 ORM 无同等的跨实例业务键锁接口
+    /// </summary>
+    /// <param name="db">调用方已开启事务的连接</param>
+    /// <param name="key">服务端业务键</param>
+    /// <returns>锁获取任务</returns>
+    public static Task LockTransactionAsync(SqlSugarClient db, string key)
+    {
+        if (db.Ado.Transaction is null) throw new InvalidOperationException("业务键锁必须位于事务内");
+        return db.Ado.GetScalarAsync("SELECT pg_advisory_xact_lock(hashtext(@key))", new { key });
+    }
+    /// <summary>
+    /// 结构与种子初始化共用固定事务锁 防止多实例同时修改结构和菜单
+    /// </summary>
+    /// <param name="db">调用方已开启事务的连接</param>
+    /// <returns>锁获取任务</returns>
+    public static Task LockSchemaAsync(SqlSugarClient db) => db.Ado.GetScalarAsync("SELECT pg_advisory_xact_lock(724091832)");
     /// <summary>
     /// 打开非池化维护连接 用于创建数据库和会话级排他锁
     /// </summary>
@@ -97,7 +136,7 @@ public sealed class DatabaseFactory(IConfiguration configuration)
         await db.Ado.BeginTranAsync();
         try
         {
-            await db.Ado.GetScalarAsync("SELECT pg_advisory_xact_lock(724091832)");
+            await LockSchemaAsync(db);
             db.CodeFirst.InitTables(entities);
             await db.Ado.CommitTranAsync();
         }
@@ -173,19 +212,7 @@ public sealed class DatabaseSchemaSynchronizer(DatabaseFactory factory, ILogger<
     /// <returns>同步任务</returns>
     public async Task SynchronizeAsync()
     {
-        await using (var connection = await factory.OpenMaintenanceAsync())
-        {
-            await using var lockCommand = new NpgsqlCommand("SELECT pg_advisory_lock(hashtext(@name))", connection);
-            lockCommand.Parameters.AddWithValue("name", "catalog:" + factory.CatalogName);
-            await lockCommand.ExecuteNonQueryAsync();
-            await using var exists = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname=@name)", connection);
-            exists.Parameters.AddWithValue("name", factory.CatalogName);
-            if (!(bool)(await exists.ExecuteScalarAsync())!)
-            {
-                await using var create = new NpgsqlCommand("CREATE DATABASE " + new NpgsqlCommandBuilder().QuoteIdentifier(factory.CatalogName) + " TEMPLATE template0", connection);
-                await create.ExecuteNonQueryAsync();
-            }
-        }
+        await EnsureDatabaseAsync(factory.CatalogName);
         await factory.SynchronizeAsync(factory.CatalogName, true);
         using var catalog = factory.Create(factory.CatalogName);
         if (await catalog.Queryable<Organization>().Where(x => x.DatabaseName == "").AnyAsync())
@@ -193,18 +220,39 @@ public sealed class DatabaseSchemaSynchronizer(DatabaseFactory factory, ILogger<
         var organizations = await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.IsReady).ToListAsync();
         foreach (var org in organizations)
         {
+            var created = await EnsureDatabaseAsync(org.DatabaseName);
             await factory.SynchronizeAsync(org.DatabaseName, false);
             using var tenant = factory.Create(org.DatabaseName);
+            if (created) await tenant.Insertable(DatabaseSeeder.CreateMenus(org.Id)).ExecuteCommandAsync();
             await DatabaseSeeder.SynchronizeMenuGroupsAsync(tenant, org.Id);
         }
         logger.LogInformation("数据库结构同步完成 主库一个 组织库 {Count}", organizations.Count);
+    }
+    /// <summary>
+    /// 在维护连接持有排他锁时创建缺失数据库
+    /// </summary>
+    /// <param name="database">主库或可信组织目录中的数据库名</param>
+    /// <returns>是否本次创建数据库</returns>
+    private async Task<bool> EnsureDatabaseAsync(string database)
+    {
+        await using var connection = await factory.OpenMaintenanceAsync();
+        await using var lockCommand = new NpgsqlCommand("SELECT pg_advisory_lock(hashtext(@name))", connection);
+        lockCommand.Parameters.AddWithValue("name", "database:" + database);
+        await lockCommand.ExecuteNonQueryAsync();
+        await using var exists = new NpgsqlCommand("SELECT EXISTS(SELECT 1 FROM pg_database WHERE datname=@name)", connection);
+        exists.Parameters.AddWithValue("name", database);
+        if ((bool)(await exists.ExecuteScalarAsync())!) return false;
+        await using var create = new NpgsqlCommand("CREATE DATABASE " + new NpgsqlCommandBuilder().QuoteIdentifier(database) + " TEMPLATE template0", connection);
+        await create.ExecuteNonQueryAsync();
+        return true;
     }
 }
 /// <summary>
 /// 就绪检查 使用独立连接验证数据库可访问 不返回连接信息
 /// </summary>
 /// <param name="configuration">数据库配置</param>
-public sealed class DatabaseHealthCheck(IConfiguration configuration) : IHealthCheck
+/// <param name="factory">注入的数据库连接工厂</param>
+public sealed class DatabaseHealthCheck(IConfiguration configuration, DatabaseFactory factory) : IHealthCheck
 {
     /// <summary>
     /// 检查数据库连接和简单查询 设置超时避免探针长时间等待
@@ -216,15 +264,8 @@ public sealed class DatabaseHealthCheck(IConfiguration configuration) : IHealthC
     {
         try
         {
-            var connectionString = new NpgsqlConnectionStringBuilder(configuration.GetConnectionString("Default"))
-            {
-                Timeout = configuration.GetValue<int>("Database:HealthTimeoutSeconds"),
-                CommandTimeout = configuration.GetValue<int>("Database:HealthTimeoutSeconds")
-            };
-            await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
-            await connection.OpenAsync(cancellationToken);
-            await using var command = new NpgsqlCommand("SELECT 1", connection);
-            await command.ExecuteScalarAsync(cancellationToken);
+            using var db = factory.Create(factory.CatalogName, timeoutSeconds: configuration.GetValue<int>("Database:HealthTimeoutSeconds"));
+            await db.Queryable<Organization>().Take(1).AnyAsync(cancellationToken);
             return HealthCheckResult.Healthy();
         }
         catch (Exception exception)

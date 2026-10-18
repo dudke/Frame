@@ -10,6 +10,7 @@ namespace API.Infrastructure;
 /// 将未处理异常转换为统一响应 详细异常仅写入日志
 /// </summary>
 /// <param name="logger">异常日志记录器</param>
+/// <param name="exceptionLogs">异常索引写入服务</param>
 public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger, ExceptionLogWriter exceptionLogs) : IExceptionHandler
 {
     #region 异常处理

@@ -410,5 +410,53 @@
   "mail.disconnected": {
     "zh-CN": "邮件连接中断 请检查网络并确认发送历史后再重试",
     "en-US": "Email connection was interrupted; check the network and delivery history before retrying"
+  },
+  "mail.configuration.test-required": {
+    "zh-CN": "请先保存并测试邮件配置",
+    "en-US": "Save and test the mail configuration first"
+  },
+  "api.integration.104": {
+    "zh-CN": "数据已被其他人修改，请刷新后重试",
+    "en-US": "This record was changed by another user. Refresh and try again."
+  },
+  "api.integration.105": {
+    "zh-CN": "请勿重复提交，请稍后重试",
+    "en-US": "Duplicate submission. Please wait before trying again."
+  },
+  "api.integration.106": {
+    "zh-CN": "RabbitMQ主机地址无效",
+    "en-US": "Invalid RabbitMQ host."
+  },
+  "api.integration.107": {
+    "zh-CN": "RabbitMQ配置不存在",
+    "en-US": "RabbitMQ profile does not exist."
+  },
+  "api.integration.108": {
+    "zh-CN": "RabbitMQ消息端口连接失败",
+    "en-US": "Unable to connect to the RabbitMQ AMQP port."
+  },
+  "api.integration.109": {
+    "zh-CN": "请先测试RabbitMQ连接",
+    "en-US": "Test the RabbitMQ connection first."
+  },
+  "api.integration.110": {
+    "zh-CN": "RabbitMQ消息未路由到队列",
+    "en-US": "The RabbitMQ message was not routed to the queue."
+  },
+  "api.integration.111": {
+    "zh-CN": "RabbitMQ配置不存在或未启用",
+    "en-US": "RabbitMQ profile does not exist or is disabled."
+  },
+  "api.integration.112": {
+    "zh-CN": "RabbitMQ密码无法解密，请重新保存密码",
+    "en-US": "Unable to decrypt the RabbitMQ password. Save the password again."
+  },
+  "api.integration.113": {
+    "zh-CN": "RabbitMQ管理接口请求失败，请检查连接、权限及队列",
+    "en-US": "RabbitMQ management request failed. Check the connection, permissions and queue."
+  },
+  "api.integration.114": {
+    "zh-CN": "RabbitMQ连接失败，请检查管理端口和认证信息",
+    "en-US": "RabbitMQ connection failed. Check the management port and credentials."
   }
 }

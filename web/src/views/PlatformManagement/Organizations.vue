@@ -65,23 +65,9 @@ async function referenceNames() {
   return names
 }
 
-const requests = {
-  page: (query: Parameters<typeof adminApi.page>[1], signal?: AbortSignal) =>
-    adminApi.page(module.resource, query, signal),
-  fields: () => adminApi.fields(module.resource),
-  get: (id: string) => adminApi.get(module.resource, id),
-  remove: (id: string) => adminApi.remove(module.resource, id),
-  save: (record: import('@/api/admin').Row | null, body: Record<string, unknown>) =>
-    record
-      ? adminApi.update(module.resource, record.id, body)
-      : adminApi.create(module.resource, body),
-  export: (filters: import('@/api/admin').FieldFilter[]) =>
-    adminApi.export(module.resource, module.title, filters),
-}
-
 const state: ReturnType<typeof useResourceList> = useResourceList(module, {
   can: (action) => action !== 'delete' && auth.can(module.resource + ':' + action),
-  requests,
+
   referenceNames,
 })
 </script>

@@ -1,5 +1,13 @@
 {
   "服务器监控": "Server monitoring",
+  "可用逻辑处理器": "Available logical processors",
+  "托管堆内存": "Managed heap memory",
+  "托管对象占用，不主动触发回收": "Managed object memory; no forced collection",
+  "进程线程": "Process threads",
+  "线程池线程": "Thread pool threads",
+  "线程池排队": "Thread pool queue",
+  "等待线程池执行的工作项": "Work items waiting for the thread pool",
+  "启动时间": "Started at",
   "API 所在主机的实时采样": "Live snapshot of the API host",
   "刷新监控": "Refresh monitoring",
   "CPU 使用率": "CPU usage",

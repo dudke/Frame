@@ -3,11 +3,9 @@
 import { useAuthStore } from '@/stores/auth'
 const auth = useAuthStore()
 import { useManagementScope } from '@/components/common/resource/useManagementScope'
-import { adminApi } from '@/api/admin'
 import type { Module } from '@/components/common/resource/resource'
-import { t } from '@/i18n'
 
-import { moduleLabels, operationLabels, statusLabels, logChoices } from './log-labels'
+import { moduleLabels, operationLabels, statusLabels, logChoices, formatLogValue } from './log-labels'
 import ResourceList from '@/components/common/resource/ResourceList.vue'
 import { useResourceList } from '@/components/common/resource/useResourceList'
 const module = {
@@ -45,26 +43,12 @@ const scope = useManagementScope(module.resource, true, async () => {
   await state.reset()
 })
 
-const requests = {
-  page: (query: Parameters<typeof adminApi.page>[1], signal?: AbortSignal) =>
-    adminApi.page(module.resource, query, signal),
-  fields: () => adminApi.fields(module.resource),
-  get: (id: string) => adminApi.get(module.resource, id),
-  remove: (id: string) => adminApi.remove(module.resource, id),
-  save: (record: import('@/api/admin').Row | null, body: Record<string, unknown>) =>
-    record
-      ? adminApi.update(module.resource, record.id, body)
-      : adminApi.create(module.resource, body),
-  export: (filters: import('@/api/admin').FieldFilter[]) =>
-    adminApi.export(module.resource, module.title, filters),
-}
-
 const state: ReturnType<typeof useResourceList> = useResourceList(module, {
-  format: (value, column) => column.key === 'module' ? t(moduleLabels[String(value)] || String(value)) : column.key === 'action' ? t(operationLabels[String(value)] || String(value)) : column.key === 'statusCode' ? String(value) + '（' + t(statusLabels[String(value)] || '其他状态') + '）' : undefined,
+  format: formatLogValue,
   initialize: scope.initialize,
   canPermission: scope.canPermission,
   can: scope.can,
-  requests,
+
 })
 </script>
 <template><ResourceList :scope="scope" :state="state"></ResourceList></template>

@@ -92,4 +92,7 @@ public static class ApiMessages
 /// <summary>
 /// 默认语言资源定义
 /// </summary>
+/// <param name="Code">配置编码</param>
+/// <param name="Module">模块编码</param>
+/// <param name="Values">各语言显示值</param>
 public sealed record ApiMessageDefinition(string Code, string Module, IReadOnlyDictionary<string, string> Values);

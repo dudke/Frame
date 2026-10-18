@@ -11,15 +11,17 @@ internal static class FileLogConfiguration
     /// 创建日志专用配置 不修改应用原始配置每 MB 按 1024 乘 1024 字节换算
     /// </summary>
     /// <param name="configuration">应用配置</param>
+    /// <param name="contentRoot">应用内容目录 避免日志随启动终端目录漂移</param>
     /// <returns>转换为组件参数后的日志配置</returns>
-    public static IConfigurationRoot Create(IConfiguration configuration)
+    public static IConfigurationRoot Create(IConfiguration configuration, string contentRoot)
     {
         const string suffix = ":fileSizeLimitMB";
         var entries = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in configuration.GetSection("Serilog").AsEnumerable())
         {
             if (!item.Key.EndsWith(suffix, StringComparison.OrdinalIgnoreCase))
-                entries[item.Key] = item.Value;
+                entries[item.Key] = item.Key.EndsWith(":Args:path", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(item.Value)
+                    ? Path.GetFullPath(item.Value, contentRoot) : item.Value;
         }
         foreach (var item in configuration.GetSection("Serilog").AsEnumerable()
                      .Where(item => item.Key.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)))

@@ -1,6 +1,8 @@
+using API.Common.Services;
+using API.Domains.Configuration.Services;
+using API.Domains.OrganizationManagement.Services;
 
 using API.Infrastructure;
-using API.Services;
 using Autofac;
 using Autofac.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Mvc;
@@ -12,6 +14,8 @@ using System.Diagnostics;
 using System.Text;
 using API.Tools.Common;
 using Microsoft.AspNetCore.Localization;
+using Microsoft.AspNetCore.ResponseCompression;
+using System.IO.Compression;
 
 namespace API;
 /// <summary>
@@ -53,10 +57,10 @@ internal static class Program
             builder.Host.ConfigureContainer<ContainerBuilder>(container => container.RegisterModule(new ApiAutofacModule()));
             // 使用配置创建正式日志 引导日志负责记录服务注册前的启动错误
             builder.Services.AddSerilog((services, logger) => logger
-                .ReadFrom.Configuration(FileLogConfiguration.Create(builder.Configuration))
+                .ReadFrom.Configuration(FileLogConfiguration.Create(builder.Configuration, builder.Environment.ContentRootPath))
                 .ReadFrom.Services(services).Enrich.FromLogContext());
             // 控制器参数校验失败时返回统一响应 并保持 HTTP 400 状态
-            builder.Services.AddControllers(options => options.Filters.Add<PermissionFilter>()).ConfigureApiBehaviorOptions(options =>
+            builder.Services.AddControllers(options => { options.Filters.Add<PermissionFilter>(); options.Filters.Add<SubmissionGuardFilter>(); }).ConfigureApiBehaviorOptions(options =>
             {
                 options.InvalidModelStateResponseFactory = context =>
                 {
@@ -86,6 +90,14 @@ internal static class Program
             // 注册统一异常处理 数据库连接和结构同步由独立服务负责
             builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
             builder.Services.AddProblemDetails();
+            builder.Services.AddResponseCompression(options =>
+            {
+                options.EnableForHttps = true;
+                options.Providers.Add<BrotliCompressionProvider>();
+                options.Providers.Add<GzipCompressionProvider>();
+            });
+            builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
+            builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
             builder.Services.AddDatabase(builder.Configuration);
             // 三层业务服务 Identity JWT 接口权限和登录限流统一注册
             builder.Services.AddApplicationServices(builder.Configuration, builder.Environment);
@@ -133,6 +145,10 @@ internal static class Program
             });
             // 先匹配控制器路由 操作日志才能识别业务模块和方法
             app.UseRouting();
+            // 压缩数据查询响应 认证令牌和文件下载保持原传输方式
+            app.UseWhen(context => context.Request.Path.StartsWithSegments("/api")
+                && !context.Request.Path.StartsWithSegments("/api/auth") && !context.Request.Path.StartsWithSegments("/api/files"),
+                branch => branch.UseResponseCompression());
             // 仅放行明确配置的前端来源 允许登录接口及带 Authorization 的预检
             app.UseCors("admin");
             // 操作日志包裹异常处理 使失败请求也记录最终状态码
@@ -150,13 +166,15 @@ internal static class Program
                     }));
             });
             // 验证令牌签名 用户状态和数据库会话 身份会供后续授权及审计使用
+            if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Diagnostics:RequestMetrics"))
+                app.Use(RequestMetrics.InvokeAsync);
+            app.UseAuthentication();
             app.Use(async (context, next) =>
             {
                 if (context.Request.Path.StartsWithSegments("/api"))
                     await context.RequestServices.GetRequiredService<SecurityPolicyService>().ApplyAsync(context);
                 await next(context);
             });
-            app.UseAuthentication();
             app.Use(async (context, next) =>
             {
                 await context.RequestServices.GetRequiredService<OrganizationAccessService>().SelectAsync(context);

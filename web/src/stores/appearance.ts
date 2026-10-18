@@ -8,10 +8,31 @@ export const appearance = reactive({ systemName: 'Frame', welcomeMessage: '欢�
 export const runtimeSettings = ref<FrameworkSettings | null>(null)
 let version = 0
 let resourceScope = ''
+let loginOrganizationId = ''
+interface RuntimeResources {
+  appearance: { systemName: string; welcomeMessage: string; notificationPopupEnabled: boolean; settings: FrameworkSettings }
+  translations: Record<string, Record<string, string>>
+}
+const pending = new Map<string, Promise<RuntimeResources>>()
+export function setLoginOrganization(id: string) { loginOrganizationId = id }
+/** 同组织的界面与通知配置消费者只共享在途请求 不保存授权结果 */
+export function getRuntimeResources(organizationId = loginOrganizationId): Promise<RuntimeResources> {
+  const key = organizationId || 'login'
+  const existing = pending.get(key)
+  if (existing) return existing
+  const task = request<RuntimeResources>('/system/runtime-resources', {
+    loginOrganization: !organizationId,
+    headers: organizationId ? { 'X-Organization-Id': organizationId } : undefined,
+  }).finally(() => { if (pending.get(key) === task) pending.delete(key) })
+  pending.set(key, task)
+  return task
+}
 export function resetAppearance() {
   version++
   resourceScope = ''
   runtimeSettings.value = null
+  loginOrganizationId = ''
+  pending.clear()
   setOnlineTranslations({})
   Object.assign(appearance, { systemName: 'Frame', welcomeMessage: '欢迎使用管理工作台' })
 }
@@ -21,11 +42,7 @@ export async function refreshAppearance() {
   const single = selectedOrganizationIds.value.length === 1
   const scope = single ? selectedOrganizationIds.value[0]! : 'login'
   if (scope !== resourceScope) { resourceScope = scope; setOnlineTranslations({}) }
-  const options = { loginOrganization: !single, headers: single ? { 'X-Organization-Id': selectedOrganizationIds.value[0]! } : undefined }
-  const [result, translations] = await Promise.all([
-    request<{ systemName: string; welcomeMessage: string; settings: FrameworkSettings }>('/system/appearance', options),
-    request<Record<string, Record<string, string>>>('/language-resources/runtime', options),
-  ])
+  const { appearance: result, translations } = await getRuntimeResources(single ? selectedOrganizationIds.value[0]! : loginOrganizationId)
   if (current === version) {
     Object.assign(appearance, {systemName:result.systemName,welcomeMessage:result.welcomeMessage})
     runtimeSettings.value = result.settings

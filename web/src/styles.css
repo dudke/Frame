@@ -1403,9 +1403,9 @@ button:disabled {
 }
 
 .language-switch {
-  width: 110px;
   flex-shrink: 0;
 }
+.topbar-utilities { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .login-language {
   display: flex;
   justify-content: flex-end;

@@ -18,11 +18,14 @@
     <PackageReference Include="MiniExcel" Version="1.46.0" />
     <PackageReference Include="StackExchange.Redis" Version="3.4.0" />
     <PackageReference Include="MailKit" Version="4.18.1" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
+    <PackageReference Include="MessagePack" Version="2.5.303" />
     <PackageReference Include="Quartz.Extensions.Hosting" Version="3.20.1" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.StackExchangeRedis" Version="10.0.12" />
   </ItemGroup>
 
   <ItemGroup>
+    <Folder Include="storage\" />
     <Folder Include="Tools\GeneratedDefinitions\" />
     <EmbeddedResource Include="Tools\Resources\Localization\*.json" LogicalName="API.Localization.%(Filename).json" />
   </ItemGroup>

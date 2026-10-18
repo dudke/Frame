@@ -83,6 +83,7 @@ async function save() {
   error.value = ''
   try {
     const body = {
+      updatedAt: props.record?.updatedAt ?? null,
       ...Object.fromEntries(
         Object.entries(props.defaults || {}).filter(([key]) => key !== 'organizationId'),
       ),
@@ -148,7 +149,14 @@ async function save() {
             form[field.key] = field.numeric && $event !== null ? Number($event) : $event
           "
           :resource="field.dorp!"
+          :consumer="module.generated ? module.resource : undefined"
+          :action="editing ? 'update' : 'create'"
           :disabled="saving"
+        />
+        <DorpSelect
+          v-else-if="module.resource === 'organization-members' && field.type === 'reference' && ['departments', 'positions'].includes(field.reference || '')"
+          v-model="form[field.key] as string | null"
+          :resource="field.reference!" :consumer="module.resource" :action="editing ? 'update' : 'create'" value-mode="id" :disabled="saving"
         />
         <ReferenceSelect
           v-else-if="field.type === 'reference'"
@@ -209,6 +217,8 @@ async function save() {
       v-if="module.detail"
       v-model="details"
       :fields="module.detail.fields"
+      :consumer="module.generated ? module.resource : undefined"
+      :action="editing ? 'update' : 'create'"
       :disabled="saving"
       :max-rows="auth.settings?.maxTreeNodes || 10000"
     />

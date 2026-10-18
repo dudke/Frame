@@ -7,7 +7,7 @@ import { selectedOrganizationIds } from '@/api/management-context'
 import { useAuthStore } from '@/stores/auth'
 import { refreshAppearance } from '@/stores/appearance'
 import { useIntegrationPage } from '@/components/common/resource/useIntegrationPage'
-import { t, translationDefinitions } from '@/i18n'
+import { t, translationDefinitions, supportedLanguages } from '@/i18n'
 interface Resource { code: string; module: string; culture: string; source: string; value: string; defaultValue: string; overridden: boolean; enabled: boolean }
 const auth = useAuthStore(), {busy,error,run,confirm} = useIntegrationPage()
 const rows=ref<Resource[]>([]), filters=ref<FieldFilter[]>([]), page=ref(1), editing=ref(false), existing=ref(false)
@@ -18,7 +18,7 @@ const availableQueryFields = computed<FieldDefinition[]>(() => [
   { key:'module', label:'功能模块', type:'text', searchable:true, importable:false,
     choices:[...new Set(rows.value.map(row=>row.module))].sort().map(value=>({label:value,value})) },
   { key:'culture', label:'语言', type:'text', searchable:true, importable:false,
-    choices:[{label:'中文',value:'zh-CN'},{label:'English',value:'en-US'}] },
+    choices:Object.entries(supportedLanguages).map(([value,item])=>({label:item.label,value})) },
   { key:'source', label:'源文案', type:'text', searchable:true, importable:false },
   { key:'code', label:'文案键', type:'text', searchable:true, importable:false },
   { key:'value', label:'翻译内容', type:'text', searchable:true, importable:false },
@@ -101,7 +101,7 @@ onMounted(()=>run(load))
       <el-form label-width="100px" :disabled="busy || !can('update')" class="language-form">
         <el-form-item :label="t('文案键')" required><el-input v-model="draft.code" :disabled="existing" maxlength="150" placeholder="web.orders.title" /></el-form-item>
         <el-form-item :label="t('功能模块')" required><el-input v-model="draft.module" :disabled="existing" maxlength="100" /></el-form-item>
-        <el-form-item :label="t('语言')" required><el-select v-model="draft.culture" :disabled="existing"><el-option label="中文" value="zh-CN" /><el-option label="English" value="en-US" /></el-select></el-form-item>
+        <el-form-item :label="t('语言')" required><el-select v-model="draft.culture" :disabled="existing"><el-option v-for="(item,code) in supportedLanguages" :key="code" :label="item.label" :value="code" /></el-select></el-form-item>
         <el-form-item :label="t('启用')"><el-switch v-model="draft.enabled" /></el-form-item>
         <el-form-item :label="t('源文案')" class="full"><el-input v-model="draft.source" :readonly="existing" type="textarea" :rows="2" maxlength="4000" /></el-form-item>
         <el-form-item :label="t('翻译内容')" required class="full"><el-input v-model="draft.value" type="textarea" :rows="4" maxlength="4000" show-word-limit /></el-form-item>

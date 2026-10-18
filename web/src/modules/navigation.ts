@@ -12,6 +12,7 @@ const builtin: NavigationModule[] = [
   { resource: 'audit-logs', title: '审计日志', group: '日志审计', readonly: true },
   { resource: 'exception-logs', title: '异常日志', group: '日志审计', readonly: true },
   { resource: 'mail', title: '邮件维护', group: '配置与功能' },
+  { resource: 'rabbitmq', title: 'RabbitMQ维护', group: '配置与功能' },
   { resource: 'redis', title: 'Redis维护', group: '配置与功能' },
   { resource: 'scheduled-jobs', title: '定时任务维护', group: '配置与功能' },
   { resource: 'job-logs', title: '任务运行日志', group: '日志审计', readonly: true },
@@ -46,7 +47,7 @@ const builtin: NavigationModule[] = [
   { resource: 'sessions', title: '登录会话管理', group: '系统管理', readonly: true },
   {
     resource: 'login-logs',
-    title: '登录日志',
+    title: '上线记录',
     group: '日志审计',
     readonly: true,
   },
@@ -87,6 +88,7 @@ export function canOpen(module: NavigationModule, profile: Profile | null) {
   if (profile?.isAdministrator) return true
   if (profile?.managementResources?.includes(module.resource)) return true
   if (module.resource === 'redis' && profile?.permissions.includes('redis:test')) return true
+  if (module.resource === 'scheduled-jobs' && (profile?.permissions.includes('job-logs:read') || profile?.managementResources?.includes('job-logs'))) return true
   if (!profile?.permissions.includes(`${module.resource}:read`)) return false
   return (
     module.readonly ||
@@ -101,7 +103,7 @@ export function canOpen(module: NavigationModule, profile: Profile | null) {
 export function navigation(profile: Profile | null) {
   return (
     modules
-      .filter((module) => canOpen(module, profile))
+      .filter((module) => module.resource !== 'job-logs' && canOpen(module, profile))
       // 生成模块的入口取决于当前组织菜单 关闭生成菜单时不自动添加侧栏入口
       .filter(
         (module) =>
@@ -148,7 +150,7 @@ export function navigation(profile: Profile | null) {
           path: `/system/${module.resource}`,
         }
       })
-      .sort((a, b) => (a.resource === 'job-logs' ? Number.MAX_SAFE_INTEGER : a.order)
-        - (b.resource === 'job-logs' ? Number.MAX_SAFE_INTEGER : b.order))
+      .sort((a, b) => (a.resource === 'positions' ? Number.MAX_SAFE_INTEGER : a.order)
+        - (b.resource === 'positions' ? Number.MAX_SAFE_INTEGER : b.order))
   )
 }

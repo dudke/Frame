@@ -41,6 +41,12 @@ public static class RuntimeSettingCatalog
 /// <summary>
 /// 热更新参数描述
 /// </summary>
+/// <param name="Property">对应配置属性</param>
+/// <param name="Name">显示名称</param>
+/// <param name="Minimum">允许的最小值</param>
+/// <param name="Maximum">允许的最大值</param>
+/// <param name="Unit">计量单位</param>
+/// <param name="Description">配置说明</param>
 public sealed record RuntimeSettingDefinition(string Property, string Name, int Minimum, int Maximum, string Unit, string Description)
 {
     /// <summary>

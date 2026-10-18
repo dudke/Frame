@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "run-p type-check \"build-only {@}\" --",
+    "deploy": "powershell.exe -NoProfile -File ../docker/publish.ps1 frontend",
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",

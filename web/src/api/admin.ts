@@ -23,6 +23,7 @@ export interface MenuInfo extends Row {
   sort: number
 }
 export interface Profile {
+  organizations: import('./management-context').OrganizationOption[]
   managementResources?: string[]
   user: UserInfo
   roles: string[]
@@ -128,6 +129,11 @@ export interface SystemSnapshot {
   diskTotalBytes: string | null
   diskFreeBytes: string | null
   processMemoryBytes: string
+  managedHeapBytes?: string
+  processThreadCount?: number
+  threadPoolThreadCount?: number
+  pendingWorkItems?: string
+  processorCount?: number
   uptimeSeconds: string
   startedAt: string
   sampledAt: string

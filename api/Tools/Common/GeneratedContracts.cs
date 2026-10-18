@@ -1,6 +1,6 @@
+using API.Common.Dtos;
+using API.Domains.Platform.Entities;
 // 代码生成公共契约 实体元数据与生成参数
-using API.Dtos;
-using API.Entities;
 namespace API.Tools.Common;
 
 /// <summary>

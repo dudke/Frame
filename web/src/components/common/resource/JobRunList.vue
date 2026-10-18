@@ -15,12 +15,26 @@ const {busy,error,run,date}=useIntegrationPage()
 const rows=ref<JobLog[]>([]),page=ref(1),size=ref(20),total=ref(0)
 const visible=ref(false),record=ref<JobLog>()
 // 统一加载单任务或当前组织全部任务的运行记录
+/**
+ * 读取当前页面授权范围内的数据
+ * @returns 操作完成任务
+ */
 async function load() {const result=await api.jobLogs(page.value,size.value,'','',props.jobId,JSON.stringify(filters.value));rows.value=result.items;total.value=result.total}
 // 重置页码并刷新 固定任务范围由组件参数提供
+/**
+ * 清空编辑状态或重置列表页码
+ * @returns 无返回值
+ */
 function reset(){page.value=1;void run(load)}
 // 应用公共查询组件提交的条件 翻页时继续使用
+/**
+ * 保存查询条件并刷新第一页
+ * @param value 输入的查询条件或待转换值
+ * @returns 无返回值
+ */
 function searchFields(value:FieldFilter[]){filters.value=value;reset()}
 watch(()=>props.jobId,reset,{immediate:true})
+watch(()=>selectedOrganizationIds.value.join(','),reset)
 const statusText=(value:string)=>t(({Running:'运行中',Success:'成功',Failed:'失败'} as Record<string,string>)[value]||value)
 </script>
 <template>

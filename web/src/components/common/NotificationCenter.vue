@@ -7,6 +7,8 @@ import { request, notificationAccessToken, notificationHubUrl } from '@/api/clie
 import { useAuthStore } from '@/stores/auth'
 import { t } from '@/i18n'
 import DictionarySelect from './DictionarySelect.vue'
+import { getRuntimeResources } from '@/stores/appearance'
+import { optionsApi } from '@/api/options'
 
 interface Notice { id: string; title: string; content: string; createdAt: string; readAt: string | null; category: string; categoryName?: string }
 interface Recipient { id: string; name: string; userName: string }
@@ -26,6 +28,16 @@ let syncing: Promise<void> | undefined
 let syncAgain = false
 const hub = new HubConnectionBuilder().withUrl(notificationHubUrl, { accessTokenFactory: notificationAccessToken })
   .withAutomaticReconnect([0, 2000, 5000, 10000, 30000]).configureLogging(LogLevel.Error).build()
+hub.keepAliveIntervalInMilliseconds = 15000
+hub.serverTimeoutInMilliseconds = 30000
+let presenceTimer: ReturnType<typeof setInterval> | undefined
+let sendingHeartbeat = false
+async function heartbeat() {
+  if (disposed || !connected.value || sendingHeartbeat) return
+  sendingHeartbeat = true
+  try { await hub.invoke('Heartbeat') } catch { /* 连接恢复交给 SignalR 不伪造离线记录 */ }
+  finally { sendingHeartbeat = false }
+}
 const api = <T,>(path: string, method = 'GET', body?: unknown) => request<T>('/notifications' + path, { method, body, loginOrganization: true })
 const message = (cause: unknown) => cause instanceof Error ? cause.message : t('请求失败')
 function merge(items: Notice[]) {
@@ -90,7 +102,7 @@ async function readAll() {
 }
 async function loadCategories() {
   try {
-    const options = await request<{ code: string; name: string }[]>('/system/dictionary-options/' + dictionaryTypes.notificationCategory, { loginOrganization: true })
+    const options = await optionsApi.get('dictionary:' + dictionaryTypes.notificationCategory, {}, true)
     categoryNames.value = { ...categoryNames.value, ...Object.fromEntries(options.map(item => [item.code, item.name])) }
   } catch (cause) { error.value = message(cause) }
 }
@@ -120,6 +132,7 @@ async function start() {
     await hub.start()
     if (disposed) { await hub.stop(); return }
     connected.value = true
+    void heartbeat()
     await synchronize()
   } catch { if (!disposed) retry = setTimeout(() => void start(), 10000) }
 }
@@ -135,28 +148,28 @@ hub.on('notification', (notice: Notice) => {
   void synchronize()
 })
 hub.onreconnecting(() => { connected.value = false })
-hub.onreconnected(() => { connected.value = true; void synchronize(); void loadPreferences() })
+hub.onreconnected(() => { connected.value = true; void heartbeat(); void synchronize(); void loadPreferences() })
 hub.onclose(() => { connected.value = false; if (!disposed) retry = setTimeout(() => void start(), 10000) })
 async function loadPreferences() {
   try {
-    const settings = await request<{ notificationPopupEnabled: boolean }>('/system/appearance', { loginOrganization: true })
+    const { appearance: settings } = await getRuntimeResources()
     if (!disposed) popupEnabled.value = settings.notificationPopupEnabled
   } catch (cause) { if (!disposed) error.value = message(cause) }
 }
 function settingsSaved(event: Event) {
   if ((event as CustomEvent<{organizationId: string}>).detail?.organizationId === auth.profile?.organizationId) void loadPreferences()
 }
-function focus() { void synchronize(); void loadPreferences() }
+function focus() { void heartbeat(); void synchronize(); void loadPreferences() }
 let sessionProbe: ReturnType<typeof setInterval> | undefined
 let probingSession = false
 async function checkSession() {
-  if (disposed || probingSession || document.hidden) return
+  if (disposed || probingSession || document.hidden || connected.value) return
   probingSession = true
   try { await request('/auth/settings', {loginOrganization:true}) } catch { /* 统一客户端处理会话失效 网络故障不误退出 */ }
   finally { probingSession = false }
 }
-onMounted(() => { sessionProbe = setInterval(() => void checkSession(), 15000); void synchronize(); void loadPreferences().then(() => start()); void loadCategories(); window.addEventListener('focus', focus); window.addEventListener('frame:settings-saved', settingsSaved) })
-onBeforeUnmount(() => { disposed = true; clearTimeout(retry); clearInterval(sessionProbe); window.removeEventListener('focus', focus); window.removeEventListener('frame:settings-saved', settingsSaved); void hub.stop() })
+onMounted(() => { presenceTimer = setInterval(() => void heartbeat(), 15000); sessionProbe = setInterval(() => void checkSession(), 15000); void loadPreferences().then(() => start()); void loadCategories(); window.addEventListener('focus', focus); window.addEventListener('frame:settings-saved', settingsSaved) })
+onBeforeUnmount(() => { disposed = true; clearTimeout(retry); clearInterval(sessionProbe); clearInterval(presenceTimer); window.removeEventListener('focus', focus); window.removeEventListener('frame:settings-saved', settingsSaved); void hub.stop() })
 </script>
 
 <template>

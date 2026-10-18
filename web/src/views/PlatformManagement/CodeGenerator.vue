@@ -20,13 +20,14 @@ import type { GeneratedFile } from '@/components/PlatformManagement/CodeGenerato
 import type { SchemaField } from '@/components/PlatformManagement/CodeGenerator/SchemaFields.vue'
 import CodeGenerationHistory from '@/components/PlatformManagement/CodeGenerator/CodeGenerationHistory.vue'
 import CodeGeneratorForm from '@/components/PlatformManagement/CodeGenerator/CodeGeneratorForm.vue'
-const adding = ref(false)
+import CodePreview from '@/components/PlatformManagement/CodeGenerator/CodePreview.vue'
+const activeTab=ref('history')
+const adding = computed({get:()=>activeTab.value!=='history',set:(value:boolean)=>{activeTab.value=value?'add':'history'}})
 const historyState = createHistory()
 const formState = shallowRef<ReturnType<typeof createGeneratorForm> | null>(null)
 let formScope: EffectScope | undefined
 watch(adding, (value) => {
-  formScope?.stop()
-  if (value) {
+  if (value && !formState.value) {
     formScope = effectScope()
     formState.value = formScope.run(() =>
       createGeneratorForm(() => {
@@ -36,6 +37,10 @@ watch(adding, (value) => {
   }
 })
 onBeforeUnmount(() => formScope?.stop())
+/**
+ * 创建保留查询条件与历史快照的页面状态
+ * @returns 页面功能状态
+ */
 function createHistory() {
   // 历史保存在当前组织库 详情展示当时的源码而非当前文件
   interface HistoryRecord {
@@ -91,11 +96,22 @@ function createHistory() {
     { key: 'createMenu', label: '生成菜单', type: 'boolean', searchable: true, importable: false },
     { key: 'createdAt', label: '操作时间', type: 'date', searchable: true, importable: false },
   ]
+  /**
+   * 提交查询条件并返回第一页
+   * @param value 输入的查询条件或待转换值
+   * @returns 无返回值
+   */
   function search(value: FieldFilter[]) {
     filters.value = value
     page.value = 1
     void load()
   }
+  /**
+   * 维护当前历史记录选择状态
+   * @param id 记录标识
+   * @param checked 是否选中
+   * @returns 无返回值
+   */
   function select(id: string, checked: boolean) {
     const next = new Set(selected.value)
     if (checked) next.add(id)
@@ -113,6 +129,11 @@ function createHistory() {
     loadVersion++
     detailVersion++
   })
+  /**
+   * 翻译历史记录状态名称
+   * @param value 输入的查询条件或待转换值
+   * @returns 用于显示的文本
+   */
   function label(value: string) {
     return t(
       (
@@ -126,6 +147,10 @@ function createHistory() {
       )[value] || value,
     )
   }
+  /**
+   * 读取当前页面授权范围内的数据
+   * @returns 操作完成任务
+   */
   async function load() {
     const version = ++loadVersion
     loading.value = true
@@ -145,10 +170,19 @@ function createHistory() {
       if (version === loadVersion) loading.value = false
     }
   }
+  /**
+   * 刷新历史列表并保留查询条件
+   * @returns 操作完成任务
+   */
   async function reload() {
     page.value = 1
     await load()
   }
+  /**
+   * 读取指定历史记录及当时的源码快照
+   * @param record 当前历史记录
+   * @returns 操作完成任务
+   */
   async function open(record: HistoryRecord) {
     const version = ++detailVersion
     visible.value = true
@@ -189,6 +223,11 @@ function createHistory() {
     open,
   }
 }
+/**
+ * 创建表结构编辑及预览生成状态
+ * @param onChanged 生成完成后的刷新回调
+ * @returns 页面功能状态
+ */
 function createGeneratorForm(onChanged: () => void) {
   // 系统管理代码生成器 手工结构 预览与一键写入
   const auth = useAuthStore()
@@ -282,6 +321,10 @@ function createGeneratorForm(onChanged: () => void) {
     },
     { deep: true },
   )
+  /**
+   * 校验表结构并读取生成源码预览
+   * @returns 操作完成任务
+   */
   async function preview() {
     if (busy.value || parsing.value) return
     busy.value = true
@@ -310,6 +353,10 @@ function createGeneratorForm(onChanged: () => void) {
       onChanged()
     }
   }
+  /**
+   * 按已预览结构生成源码并刷新历史
+   * @returns 操作完成任务
+   */
   async function generate() {
     if (busy.value || parsing.value || !previewReady.value || !files.value.length) return
     if (JSON.stringify(payload.value) !== previewSnapshot.value) {
@@ -354,19 +401,30 @@ function createGeneratorForm(onChanged: () => void) {
 }
 </script>
 <template>
-  <section class="resource-page">
-    <CodeGenerationHistory :state="historyState" @add="adding = true" />
-    <el-dialog draggable
-      v-model="adding"
-      :title="t('添加代码生成')"
-      width="95%"
-      top="3vh"
-      destroy-on-close
-      :close-on-click-modal="false"
-      :close-on-press-escape="!(formState?.busy.value || formState?.parsing.value)"
-      :show-close="!(formState?.busy.value || formState?.parsing.value)"
-    >
-      <CodeGeneratorForm v-if="formState" :state="formState" />
-    </el-dialog>
+  <section class="resource-page code-generator-page">
+    <header class="generator-page-heading">
+      <div><h2>{{t('代码生成器')}}</h2><p>{{t('历史记录、结构维护与源码预览集中管理')}}</p></div>
+      <span class="generator-safety-note">{{t('生成前请先预览，已有文件不会覆盖')}}</span>
+    </header>
+    <el-tabs v-model="activeTab" :before-leave="()=>!(formState?.busy.value || formState?.parsing.value)">
+      <el-tab-pane :label="t('生成历史')" name="history" />
+      <el-tab-pane :label="t('添加代码生成')" name="add" />
+      <el-tab-pane :label="t('代码预览')" name="preview" />
+    </el-tabs>
+    <CodeGenerationHistory v-show="activeTab==='history'" class="generator-history-panel" :state="historyState" @add="adding = true" />
+    <CodeGeneratorForm v-if="formState" v-show="activeTab==='add'" class="generator-editor-panel" :state="formState" hide-preview @previewed="activeTab='preview'" />
+    <div v-if="activeTab==='preview'" class="generator-preview-panel">
+      <template v-if="formState?.files.value.length">
+        <div class="generator-actions"><el-button type="info" @click="activeTab='add'">{{t('返回编辑')}}</el-button><el-button type="primary" :loading="formState.busy.value" :disabled="!formState.previewReady.value" @click="formState.generate">{{t('一键生成前后端')}}</el-button></div>
+        <el-alert v-if="formState.error.value" :title="formState.error.value" type="error" :closable="false" />
+        <el-alert v-if="formState.generated.value.length" :title="t('生成成功，请重新构建并重启后端，前端构建工具会发现新页面。新建表由后端结构同步创建。')" type="success" :closable="false" />
+        <details v-if="formState.generated.value.length" class="generator-generated-files"><summary>{{t('已生成文件')}}</summary><ul><li v-for="file in formState.generated.value" :key="file">{{file}}</li></ul></details>
+        <CodePreview :files="formState.files.value" />
+      </template>
+      <el-empty v-else :description="t('请先填写结构并预览代码')" />
+    </div>
   </section>
 </template>
+<style scoped>
+.workspace-main > .code-generator-page{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden;gap:0}.generator-page-heading{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-shrink:0;padding:2px 0 18px}.generator-page-heading h2{font-size:23px;line-height:1.4;margin:0 0 7px}.generator-page-heading p{margin:0;font-size:13px;color:var(--text-muted)}.generator-safety-note{font-size:12px;padding:10px 14px;border-radius:9px;background:var(--el-color-primary-light-9);color:var(--el-color-primary);line-height:1.6}.code-generator-page > :deep(.el-tabs){flex-shrink:0}.generator-history-panel{flex:1;min-height:0}.generator-editor-panel,.generator-preview-panel{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable;padding:2px 8px 24px 0}.generator-preview-panel{padding:20px;border:1px solid var(--el-border-color-light);border-radius:12px;background:var(--el-bg-color)}.generator-preview-panel > .generator-actions{margin:0 0 18px;justify-content:flex-end}.generator-generated-files{font-size:13px;margin:14px 0;color:var(--text-muted)}.generator-generated-files li{line-height:1.8;overflow-wrap:anywhere}@media(max-width:700px){.generator-page-heading{align-items:flex-start;flex-direction:column;gap:10px;padding-bottom:12px}.generator-safety-note{width:100%;box-sizing:border-box}.generator-preview-panel{padding:14px}}
+</style>

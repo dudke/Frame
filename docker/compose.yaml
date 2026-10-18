@@ -1,0 +1,37 @@
+name: frame
+
+services:
+  backend:
+    image: frame-backend:local
+    container_name: backend
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${FRAME_BACKEND_BIND_IP:-127.0.0.1}:${FRAME_BACKEND_PORT:-5000}:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      Urls: "http://+:8080"
+      Security__UseLocalSecrets: "false"
+      Jwt__SigningKey: "${FRAME_JWT_SIGNING_KEY:?Run docker/prepare.ps1 to prepare a signing key}"
+      ConnectionStrings__Default: "${FRAME_DATABASE_CONNECTION:?Set FRAME_DATABASE_CONNECTION in .env}"
+      Infrastructure__Redis__Enabled: "true"
+      Infrastructure__Redis__ConnectionString: "${FRAME_REDIS_CONNECTION:-redis:6379,abortConnect=false}"
+      CodeGeneration__SourceRoot: /workspace
+      Security__KnownProxies__0: "${FRAME_NGINX_PROXY:?Run docker/configure-nginx.ps1 to record the Nginx IP}"
+      Swagger__OpenOnStartup: "false"
+    volumes:
+      - ../api/appsettings.json:/data/appsettings.json:ro
+      - ../api/.secrets:/data/.secrets
+      - ../api/storage:/data/storage
+      - ../api/logs:/data/logs
+      - ../api:/workspace/api
+      - ../web:/workspace/web
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    external: true
+    name: app-network

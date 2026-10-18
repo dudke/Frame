@@ -34,5 +34,18 @@ export default defineConfig((context) => {
     resolve: {
       alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          codeSplitting: {
+            groups: [
+              { name: 'chart-engine', test: /node_modules[\\/]echarts[\\/]/, includeDependenciesRecursively: false },
+              // tslib 与渲染器放在一起 避免其继承辅助函数落入页面块形成循环依赖
+              { name: 'chart-renderer', test: /node_modules[\\/](zrender|tslib)[\\/]/, includeDependenciesRecursively: false },
+            ],
+          },
+        },
+      },
+    },
   }
 })

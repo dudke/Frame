@@ -1,6 +1,9 @@
-using API.Entities;
-using API.Repositories;
-using API.Services;
+using API.Common.Services;
+using API.Domains.Configuration.Entities;
+using API.Domains.Configuration.Repositories;
+using API.Domains.Configuration.Services;
+using API.Domains.Logs.Entities;
+using API.Domains.Platform.Entities;
 using API.Tools.Common;
 using Quartz;
 using Quartz.Impl.Matchers;

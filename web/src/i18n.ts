@@ -1,9 +1,25 @@
 // 轻量双语文案 不引入额外依赖 生成模块可附带独立英文词典
 import { ref, watch } from 'vue'
 import en from './locales/en.json'
-export type Language = 'zh-CN' | 'en-US'
-const stored = localStorage.getItem('frame.language')
-export const language = ref<Language>(stored === 'en-US' ? 'en-US' : 'zh-CN')
+import elementEn from 'element-plus/es/locale/lang/en'
+import elementZhCn from 'element-plus/es/locale/lang/zh-cn'
+// 新增语言时在此登记名称 组件语言包及本地词典 在线翻译按语言编码读取
+export const supportedLanguages = {
+  'zh-CN': { label: '中文', locale: elementZhCn, messages: {} as Record<string, string> },
+  'en-US': { label: 'English', locale: elementEn, messages: { ...en } as Record<string, string> },
+}
+export type Language = keyof typeof supportedLanguages
+/**
+ * 校验语言编码是否已在可选列表登记
+ * @param value 待校验语言编码
+ * @returns 是否支持该语言
+ */
+export function isSupportedLanguage(value: unknown): value is Language {
+  return typeof value === 'string' && Object.hasOwn(supportedLanguages, value)
+}
+let stored: string | null = null
+try { stored = localStorage.getItem('frame.language') } catch { /* 禁止存储时使用默认语言 */ }
+export const language = ref<Language>(isSupportedLanguage(stored) ? stored : 'zh-CN')
 const onlineTranslations = ref<Record<string, Record<string, string>>>({})
 /** 组织切换和资源刷新时整体替换在线覆盖 避免旧组织文案残留 */
 export function setOnlineTranslations(values: Record<string, Record<string, string>>) {
@@ -13,10 +29,8 @@ const dictionaries = import.meta.glob<{ default: Record<string, string> }>(
   ['./views/Generated/**/*.locale.json', './locales/*/en.json', './locales/*/*.locale.json'],
   { eager: true },
 )
-const dictionary: Record<string, string> = {
-  ...en,
-  ...Object.assign({}, ...Object.values(dictionaries).map((item) => item.default)),
-}
+const dictionary = supportedLanguages['en-US'].messages
+Object.assign(dictionary, ...Object.values(dictionaries).map((item) => item.default))
 const sourceModules: Record<string, string> = {}
 for (const [path, item] of Object.entries(dictionaries)) {
   const module = path.match(/locales\/([^/]+)\//)?.[1] ?? path.match(/Generated\/([^/]+)\//)?.[1] ?? 'Common'
@@ -37,7 +51,7 @@ export function registerTranslations(values: Record<string, string>) {
 /** 词典支持占位符 参数按原值显示 避免把业务数据当作系统文案翻译 */
 export function t(value: unknown, parameters: unknown[] = []): string {
   const source = value == null ? '' : String(value)
-  let result = onlineTranslations.value[language.value]?.[source] ?? (language.value === 'en-US' ? dictionary[source] || source : source)
+  let result = onlineTranslations.value[language.value]?.[source] ?? supportedLanguages[language.value].messages[source] ?? source
   return result.replace(/\{(\d+)\}/g, (match, index) =>
     Number(index) < parameters.length ? String(parameters[Number(index)] ?? '') : match,
   )
@@ -45,7 +59,7 @@ export function t(value: unknown, parameters: unknown[] = []): string {
 watch(
   language,
   (value) => {
-    localStorage.setItem('frame.language', value)
+    try { localStorage.setItem('frame.language', value) } catch { /* 禁止存储时仍可切换语言 */ }
     document.documentElement.lang = value
   },
   { immediate: true },

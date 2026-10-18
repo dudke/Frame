@@ -35,7 +35,7 @@ export interface ResourceOptions {
   can?: (action: string) => boolean
   canPermission?: (permission: string) => boolean
   format?: (value: unknown, column: Column, names: Record<string, string>) => string | undefined
-  requests: ResourceRequests
+  requests?: Partial<ResourceRequests>
   filters?: () => FieldFilter[]
   defaults?: () => Record<string, unknown>
   beforeReload?: () => Promise<void>
@@ -44,9 +44,26 @@ export interface ResourceOptions {
   actions?: (row: Row) => import('vue').VNode[]
   actionWidth?: number
 }
-export function useResourceList(config: Module, options: ResourceOptions) {
+/**
+ * 管理资源列表及默认增删改查请求 页面仅覆盖具有业务差异的行为
+ * @param config 页面字段与权限配置
+ * @param options 业务行为覆盖项
+ * @returns 列表状态与操作方法
+ */
+export function useResourceList(config: Module, options: ResourceOptions = {}) {
   const auth = useAuthStore()
   const module = computed(() => config)
+  const requests: ResourceRequests = {
+    page: (query, signal) => adminApi.page(config.resource, query, signal),
+    fields: () => adminApi.fields(config.resource),
+    get: id => adminApi.get(config.resource, id),
+    remove: id => adminApi.remove(config.resource, id),
+    save: (record, body) => record
+      ? adminApi.update(config.resource, record.id, body)
+      : adminApi.create(config.resource, body),
+    export: filters => adminApi.export(config.resource, config.title, filters),
+    ...options.requests,
+  }
 
   const { widths: columnWidths, resize: resizeColumn } = useColumnWidths(
     () => `frame.columns:${auth.profile?.user.id}:${module.value?.resource}`,
@@ -168,7 +185,7 @@ export function useResourceList(config: Module, options: ResourceOptions) {
     loading.value = true
     loadError.value = ''
     try {
-      const response = await options.requests.page(
+      const response = await requests.page(
         { page: page.value, pageSize: pageSize.value, filters: effectiveFilters.value },
         current.signal,
       )
@@ -219,14 +236,14 @@ export function useResourceList(config: Module, options: ResourceOptions) {
     if (row.queryOrganizationId) rowOrganizations.set(row.id, String(row.queryOrganizationId))
     defaults.value = {}
     await run(`edit:${row.id}`, async () => {
-      editRecord.value = await options.requests.get(row.id)
+      editRecord.value = await requests.get(row.id)
       editVisible.value = true
     })
   }
   async function detail(row: Row) {
     if (row.queryOrganizationId) rowOrganizations.set(row.id, String(row.queryOrganizationId))
     await run(`detail:${row.id}`, async () => {
-      detailRecord.value = module.value!.readonly ? row : await options.requests.get(row.id)
+      detailRecord.value = module.value!.readonly ? row : await requests.get(row.id)
       detailVisible.value = true
     })
   }
@@ -243,7 +260,7 @@ export function useResourceList(config: Module, options: ResourceOptions) {
           confirmButtonClass: 'el-button--danger',
         },
       )
-      await options.requests.remove(row.id)
+      await requests.remove(row.id)
       ElMessage.success(t('已删除'))
       await saved()
     })
@@ -263,7 +280,7 @@ export function useResourceList(config: Module, options: ResourceOptions) {
     editVisible.value = detailVisible.value = importVisible.value = false
     rows.value = []
     total.value = 0
-    fields.value = await options.requests.fields()
+    fields.value = await requests.fields()
     await saved()
   }
   async function saved() {
@@ -353,7 +370,7 @@ export function useResourceList(config: Module, options: ResourceOptions) {
   async function initialize() {
     await options.initialize?.()
     if (!active) return
-    fields.value = await options.requests.fields()
+    fields.value = await requests.fields()
     await saved()
   }
   void initialize().catch((cause) => {
@@ -362,7 +379,7 @@ export function useResourceList(config: Module, options: ResourceOptions) {
 
   return {
     reset,
-    requests: options.requests,
+    requests,
     module,
     rows,
     page,

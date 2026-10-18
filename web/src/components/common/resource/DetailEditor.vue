@@ -7,7 +7,7 @@ import { t } from '@/i18n'
 import type { Field } from '@/components/common/resource/resource'
 import { isMultiline } from '@/components/common/resource/resource'
 import DorpSelect from '@/components/common/resource/DorpSelect.vue'
-const props = defineProps<{ fields: Field[]; disabled?: boolean; maxRows: number }>()
+const props = defineProps<{ fields: Field[]; disabled?: boolean; maxRows: number; consumer?: string; action?: 'create' | 'update' }>()
 const rows = defineModel<Record<string, unknown>[]>({ required: true })
 function add() {
   rows.value.push(
@@ -55,6 +55,7 @@ function editable(row: Record<string, unknown>, field: Field) {
                 v-if="field.type === 'dorp'"
                 v-model="row[field.key] as string | null"
                 :resource="field.dorp!"
+                :consumer="consumer" :action="action"
                 :disabled="!editable(row, field)"
               />
               <el-date-picker

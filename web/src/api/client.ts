@@ -239,9 +239,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const selected=[...selectedOrganizationIds.value]
   const url=new URL(path,'http://frame.local')
   if(selected.length>1 && ['/mail/config','/redis/config'].includes(url.pathname))throw new ApiError(t('配置维护请选择单个组织'),400)
-  if(selected.length>1 && ['/dashboard','/dashboard/infrastructure'].includes(url.pathname)){
+  if(selected.length>1 && !new Headers(options.headers).has('X-Organization-Id') && ['/dashboard','/dashboard/infrastructure'].includes(url.pathname)){
     const results:Record<string,unknown>[]=[]
-    for(const id of selected){const headers=new Headers(options.headers);headers.set('X-Organization-Id',id);results.push(await readData<Record<string,unknown>>(path,{...options,headers}))}
+    for(let offset=0;offset<selected.length;offset+=4) results.push(...await Promise.all(selected.slice(offset,offset+4).map(id=>{
+      const headers=new Headers(options.headers);headers.set('X-Organization-Id',id);return readData<Record<string,unknown>>(path,{...options,headers})
+    })))
     const combine=(values:unknown[], key=''):unknown=>{
       const valid=values.filter(value=>value!==null && value!==undefined)
       if(!valid.length)return null
@@ -250,7 +252,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       if(valid.every(value=>typeof value==='boolean'))return valid.every(Boolean)
       if(Array.isArray(valid[0])){
         const rows=valid.flat() as Record<string,unknown>[]
-        return [...new Set(rows.map(row=>String(row.date)))].map(date=>combine(rows.filter(row=>String(row.date)===date)))
+        const dates=new Map<string,Record<string,unknown>[]>()
+        for(const row of rows){const date=String(row.date);const bucket=dates.get(date)||[];bucket.push(row);dates.set(date,bucket)}
+        return [...dates.values()].map(bucket=>combine(bucket))
       }
       if(typeof valid[0]==='object')return Object.fromEntries([...new Set(valid.flatMap(value=>Object.keys(value as object)))].map(key=>[key,combine(valid.map(value=>(value as Record<string,unknown>)[key]),key)]))
       return valid.every(value=>value===valid[0])?valid[0]:'—'
@@ -268,7 +272,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     if(!Number.isSafeInteger(page) || !Number.isSafeInteger(size) || !Number.isSafeInteger(needed) || page<1 || size<1)throw new ApiError(t('分页参数无效'),400)
     const merged:Record<string,unknown>[]=[]
     let total=0
-    for(const organizationId of selected){
+    for(let offset=0;offset<selected.length;offset+=4) await Promise.all(selected.slice(offset,offset+4).map(async organizationId=>{
       let loaded=0, localPage=1, localTotal=0
       do {
         const query=new URLSearchParams(url.searchParams)
@@ -286,7 +290,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
         loaded+=result.items.length
         if(!result.items.length)break
       } while(loaded<Math.min(needed,localTotal))
-    }
+    }))
     const descendingId=['mail','job-maintenance','redis'].includes(url.pathname.split('/')[1] || '')
     merged.sort((a,b)=>String(b.createdAt || '').localeCompare(String(a.createdAt || '')) || (descendingId?-1:1)*String(a.id).localeCompare(String(b.id)))
     return {items:merged.slice((page-1)*size,needed),total,page,pageSize:size} as T

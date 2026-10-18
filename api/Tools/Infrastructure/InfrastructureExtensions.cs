@@ -23,7 +23,14 @@ public static class InfrastructureExtensions
             .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(environment?.ContentRootPath ?? AppContext.BaseDirectory, ".secrets", "data-protection")));
         var section = configuration.GetSection("Infrastructure");
         var redisEnabled = section.GetValue<bool>("Redis:Enabled");
-        var signalr = services.AddSignalR();
+        var signalr = services.AddSignalR(options =>
+        {
+            options.KeepAliveInterval = TimeSpan.FromSeconds(15);
+            options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
+        });
+        services.AddHostedService<PresenceMonitor>();
+        services.AddSingleton<OperationLogWriter>();
+        services.AddHostedService(provider => provider.GetRequiredService<OperationLogWriter>());
         if (redisEnabled)
         {
             var connectionString = section["Redis:ConnectionString"];
@@ -46,8 +53,9 @@ public static class InfrastructureExtensions
         services.AddScoped<StorageKeys>();
         services.AddScoped<IFileStorage, LocalFileStorage>();
 
+        services.AddHttpClient("rabbitmq-management", client => { client.Timeout = TimeSpan.FromSeconds(10); client.MaxResponseContentBufferSize = 1024 * 1024; })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         ValidateMessaging(section);
-        services.AddScoped<IEmailSender, OrganizationEmailSender>();
         services.AddTransient<IWebhookSender, HttpWebhookSender>();
         services.AddHttpClient("webhook", client => client.Timeout = TimeSpan.FromSeconds(30))
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });

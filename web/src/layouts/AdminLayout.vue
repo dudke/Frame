@@ -7,7 +7,6 @@ import { appearance, refreshAppearance } from '@/stores/appearance'
 import MenuBreadcrumb from '@/components/common/navigation/MenuBreadcrumb.vue'
 
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
-import { request } from '@/api/client'
 import { organizationOptions, selectedOrganizationIds, establishGlobalScope, rowOrganizations } from '@/api/management-context'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -39,7 +38,7 @@ function changeOrganization() {
 }
 onMounted(async()=>{
   try {
-    organizationOptions.value=await request('/auth/managed-organizations?resource=global')
+    organizationOptions.value=auth.profile?.organizations || []
     selectedOrganizationIds.value=[organizationOptions.value.find(item=>item.id===auth.profile?.organizationId)?.id || organizationOptions.value[0]?.id || ''].filter(Boolean)
     changeOrganization()
   } catch(cause) {ElMessage.error(cause instanceof Error?cause.message:t('组织读取失败'))}
@@ -91,7 +90,7 @@ async function command(action: string) {
     refreshing.value = true
     try {
       await auth.loadProfile()
-      organizationOptions.value=await request('/auth/managed-organizations?resource=global')
+      organizationOptions.value=auth.profile?.organizations || []
       selectedOrganizationIds.value=selectedOrganizationIds.value.filter(id=>organizationOptions.value.some(item=>item.id===id))
       changeOrganization()
       await router.replace(route.fullPath)
@@ -216,8 +215,7 @@ async function passwordSaved() {
             :aria-label="t('组织')" class="global-organization-select" @change="changeOrganization">
             <el-option v-for="organization in organizationOptions" :key="organization.id" :label="organization.name" :value="organization.id"/>
           </el-select>
-          <LanguageSwitch />
-          <NotificationCenter />
+          <div class="topbar-utilities"><LanguageSwitch /><NotificationCenter /></div>
           <el-dropdown @command="command" trigger="click"
             ><button class="profile-trigger">
               <span class="profile-avatar">{{ t(userName.slice(0, 1) || 'F') }}</span

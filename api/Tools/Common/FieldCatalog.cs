@@ -1,6 +1,10 @@
+using API.Domains.OrganizationManagement.Dtos;
+using API.Domains.OrganizationManagement.Entities;
+using API.Domains.Platform.Dtos;
+using API.Domains.Platform.Entities;
+using API.Domains.SystemManagement.Dtos;
+using API.Domains.SystemManagement.Entities;
 // 公共契约 响应 分页 查询及序列化
-using API.Dtos;
-using API.Entities;
 using SqlSugar;
 using System.Collections.Concurrent;
 using System.Linq.Expressions;

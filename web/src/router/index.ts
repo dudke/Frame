@@ -28,6 +28,7 @@ const router = createRouter({
         { path: 'system/audit-logs', name: 'audit-logs', component: () => import('@/views/Logs/AuditLogs.vue'), meta: { resource: 'audit-logs' } },
         { path: 'system/exception-logs', name: 'exception-logs', component: () => import('@/views/Logs/ExceptionLogs.vue'), meta: { resource: 'exception-logs' } },
         { path: 'system/mail', name: 'mail', component: () => import('@/views/SystemManagement/Mail.vue'), meta: { resource: 'mail' } },
+        { path: 'system/rabbitmq', name: 'rabbitmq', component: () => import('@/views/SystemManagement/RabbitMq.vue'), meta: { resource: 'rabbitmq' } },
         { path: 'system/redis', name: 'redis', component: () => import('@/views/SystemManagement/Redis.vue'), meta: { resource: 'redis' } },
         { path: 'system/redis-test', name: 'redis-test', redirect: { path: '/system/redis', query: { tab: 'test' } } },
         { path: 'system/scheduled-jobs', name: 'scheduled-jobs', component: () => import('@/views/SystemManagement/ScheduledJobs.vue'), meta: { resource: 'scheduled-jobs' } },

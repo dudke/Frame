@@ -3,6 +3,19 @@ global using System.Net;
 using System.ComponentModel.DataAnnotations;
 
 namespace API.Tools.Common;
+/// <summary>
+/// 统一数据库驱动返回的本地时间与未指定时区时间
+/// </summary>
+public static class UtcTime
+{
+    /// <summary>
+    /// 带时区时间戳统一转换为 UTC 保留原始时间点
+    /// </summary>
+    /// <param name="value">数据库返回时间</param>
+    /// <returns>UTC 时间</returns>
+    public static DateTime FromDatabase(DateTime value)
+        => value.Kind == DateTimeKind.Local ? value.ToUniversalTime() : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+}
 #region 公共契约
 /// <summary>
 /// 分页入参 页码从一开始

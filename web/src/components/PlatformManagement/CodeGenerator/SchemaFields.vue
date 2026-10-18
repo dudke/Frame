@@ -163,8 +163,8 @@ async function parse() {
             </td>
             <td><el-input v-model="field.englishName" /></td>
             <td>
+              <span v-if="!field.nullable" class="required-mark" :aria-label="t('必填')">*</span>
               <el-checkbox v-model="field.nullable" :aria-label="t('允许为空')" />
-              <span v-if="!field.nullable" class="required-mark">{{ t('必填') }}</span>
             </td>
             <td><el-checkbox :model-value="false" disabled :aria-label="t('主键固定为 id')" /></td>
 

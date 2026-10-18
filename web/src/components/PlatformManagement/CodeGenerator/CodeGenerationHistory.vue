@@ -152,7 +152,6 @@ const {
         @current-change="load"
       />
     </div>
-  </section>
   <el-dialog draggable
     v-model="visible"
     :title="t('历史代码详情')"
@@ -180,4 +179,5 @@ const {
       </template>
     </div>
   </el-dialog>
+  </section>
 </template>

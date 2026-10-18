@@ -1,7 +1,9 @@
+using API.Common.Services;
+using API.Domains.Configuration.Entities;
+using API.Domains.Configuration.Repositories;
+using API.Domains.Platform.Entities;
+using API.Domains.SystemManagement.Entities;
 
-using API.Entities;
-using API.Repositories;
-using API.Services;
 using API.Tools.Common;
 using Microsoft.AspNetCore.DataProtection;
 using StackExchange.Redis;
@@ -65,7 +67,7 @@ public sealed class DatabaseOrganizationCache(IntegrationAdminRepository reposit
     /// <returns>异步操作的业务结果 未命中时按契约返回空或默认值</returns>
     private async Task<IDatabase?> DatabaseAsync(CancellationToken token)
     {
-        var row = await repository.FirstAsync<RedisConnectionSetting>();
+        var row = await repository.DefaultRedisAsync();
         if (row is null || !row.Enabled) return null;
         token.ThrowIfCancellationRequested();
         var options = new ConfigurationOptions { AbortOnConnectFail = true, ConnectTimeout = 5000, ConnectRetry = 0,

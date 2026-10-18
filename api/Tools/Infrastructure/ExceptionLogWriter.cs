@@ -1,5 +1,6 @@
-using API.Entities;
-using API.Services;
+using API.Authentication.Services;
+using API.Common.Services;
+using API.Domains.Logs.Entities;
 
 namespace API.Infrastructure;
 

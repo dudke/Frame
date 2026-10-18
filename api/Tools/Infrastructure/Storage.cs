@@ -1,6 +1,9 @@
-using API.Services;
+using API.Common.Services;
+using API.Domains.Platform.Entities;
 using API.Tools.Common;
 using System.Text.RegularExpressions;
+using System.Buffers;
+using System.Globalization;
 
 namespace API.Infrastructure;
 
@@ -45,6 +48,8 @@ public interface IFileStorage
 /// <param name="organization">已验证的当前组织上下文</param>
 public sealed class StorageKeys(OrganizationContext organization)
 {
+    private static readonly Regex KeyPattern = new(@"^(?<organization>[1-9][0-9]*)/(?:(?<date>[0-9]{4}/[0-9]{2}/[0-9]{2})/(图片|视频|excel|pdf|word|其他文件)/)?[a-f0-9]{32}(\.[a-z0-9]{1,10})?$",
+        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
     /// <summary>
     /// 创建带组织前缀的随机文件键 保留文件扩展名
     /// </summary>
@@ -54,7 +59,17 @@ public sealed class StorageKeys(OrganizationContext organization)
     {
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         if (!Regex.IsMatch(extension, "^\\.[a-z0-9]{1,10}$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100))) extension = "";
-        return $"{organization.RequiredId}/{Guid.NewGuid():N}{extension}";
+        var type = extension switch
+        {
+            ".jpg" or ".jpeg" or ".png" or ".gif" or ".webp" or ".bmp" or ".svg" or ".avif" or ".heic" or ".ico" => "图片",
+            ".mp4" or ".webm" or ".mov" or ".mkv" or ".avi" or ".m4v" or ".wmv" or ".flv" or ".3gp" => "视频",
+            ".xls" or ".xlsx" or ".csv" or ".tsv" or ".xlsm" => "excel",
+            ".pdf" => "pdf",
+            ".doc" or ".docx" or ".rtf" or ".odt" => "word",
+            _ => "其他文件"
+        };
+        var date = DateTime.UtcNow.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+        return $"{organization.RequiredId}/{date}/{type}/{Guid.NewGuid():N}{extension}";
     }
     /// <summary>
     /// 验证文件键格式及所属组织 拒绝目录穿越与跨组织访问
@@ -63,9 +78,12 @@ public sealed class StorageKeys(OrganizationContext organization)
     /// <returns>处理后的字符串</returns>
     public string Validate(string key)
     {
-        if (string.IsNullOrWhiteSpace(key) || !Regex.IsMatch(key, $"^{organization.RequiredId}/[a-f0-9]{{32}}(\\.[a-z0-9]{{1,10}})?$",
-            RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100))) throw new BusinessException("文件标识无效或不属于当前组织", HttpStatusCode.NotFound);
-        return key;
+        var match = KeyPattern.Match(key ?? "");
+        if (!match.Success || match.Groups["organization"].Value != organization.RequiredId.ToString(CultureInfo.InvariantCulture)
+            || match.Groups["date"].Success && !DateOnly.TryParseExact(match.Groups["date"].Value, "yyyy/MM/dd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            throw new BusinessException("文件标识无效或不属于当前组织", HttpStatusCode.NotFound);
+        return key!;
     }
 }
 
@@ -84,16 +102,20 @@ public static class StorageCopy
     /// <returns>异步操作的业务结果 未命中时按契约返回空或默认值</returns>
     public static async Task<long> CopyAsync(Stream input, Stream output, long maxBytes, CancellationToken token)
     {
-        var buffer = new byte[81920];
+        var buffer = ArrayPool<byte>.Shared.Rent(81920);
         long total = 0;
-        int read;
-        while ((read = await input.ReadAsync(buffer, token)) > 0)
+        try
         {
-            total += read;
-            if (total > maxBytes) throw new BusinessException("文件超过上传大小限制", HttpStatusCode.RequestEntityTooLarge);
-            await output.WriteAsync(buffer.AsMemory(0, read), token);
+            int read;
+            while ((read = await input.ReadAsync(buffer.AsMemory(0, 81920), token)) > 0)
+            {
+                total += read;
+                if (total > maxBytes) throw new BusinessException("文件超过上传大小限制", HttpStatusCode.RequestEntityTooLarge);
+                await output.WriteAsync(buffer.AsMemory(0, read), token);
+            }
+            return total;
         }
-        return total;
+        finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
     }
 }
 
@@ -125,13 +147,15 @@ public sealed class LocalFileStorage(StorageKeys keys, IWebHostEnvironment envir
         var key = keys.Create(fileName);
         var path = Resolve(key);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var created = false;
         try
         {
             await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);
+            created = true;
             var length = await StorageCopy.CopyAsync(content, output, limits.MaxUploadBytes, cancellationToken);
             return new StoredFile(key, length);
         }
-        catch { File.Delete(path); throw; }
+        catch { if (created) File.Delete(path); throw; }
     }
     /// <summary>
     /// 校验组织文件键后打开只读流 由调用方释放

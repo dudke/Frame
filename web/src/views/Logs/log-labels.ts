@@ -1,9 +1,19 @@
+import { t } from '@/i18n'
+import type { Column } from '@/components/common/resource/resource'
 import { modules } from '@/modules/navigation'
+export const auditModuleLabels: Record<string, string> = {
+  config:'系统配置', dictionary:'字典', mail:'邮件维护', redis:'Redis维护', 'scheduled-jobs':'定时任务维护',
+}
+export const auditActionLabels: Record<string, string> = {
+  'config:save':'维护系统配置','dictionary:save':'维护字典','dictionary:delete':'删除字典',
+  'mail:configure':'配置邮件','redis:configure':'配置Redis','scheduled-jobs:create':'新增定时任务',
+  'scheduled-jobs:update':'修改定时任务','scheduled-jobs:trigger':'立即执行','scheduled-jobs:delete':'删除定时任务',
+}
 export const moduleLabels: Record<string, string> = {
   Auth: '登录认证', Sessions: '登录会话管理', Users: '用户维护', Roles: '角色维护', Menus: '菜单维护',
   Organizations: '组织维护', Positions: '岗位维护', Departments: '部门维护', OrganizationMembers: '组织成员维护',
   CodeGenerator: '代码生成', Files: '文件存储', Notifications: '站内通知', InfrastructureMessaging: '邮件与Webhook',
-  SystemInfrastructure: '系统配置与字典', ScheduledJobs: '定时任务维护', OperationLogs: '操作审计', LoginLogs: '登录日志',
+  SystemInfrastructure: '系统配置与字典', ScheduledJobs: '定时任务维护', OperationLogs: '操作审计', LoginLogs: '上线记录',
   MailAdmin: '邮件维护', RedisAdmin: 'Redis维护', JobAdmin: '定时任务维护', Dashboard: '工作台',
 }
 for (const module of modules) {
@@ -42,3 +52,16 @@ export const statusLabels: Record<string, string> = {
   500: '服务器异常', 502: '网关异常', 503: '服务不可用', 504: '网关超时',
 }
 export const logChoices = (values: Record<string, string>) => Object.entries(values).map(([value, label]) => ({ value, label }))
+
+/**
+ * 统一翻译日志模块 操作与状态 保留未知业务值
+ * @param value 日志字段值
+ * @param column 当前列定义
+ * @returns 统一显示文本或交由公共列表处理
+ */
+export function formatLogValue(value:unknown,column:Column):string|undefined {
+  const text=String(value)
+  if(column.key==='module')return t(auditModuleLabels[text]||moduleLabels[text]||text)
+  if(column.key==='action')return t(auditActionLabels[text]||operationLabels[text]||text)
+  if(column.key==='statusCode')return text+'（'+t(statusLabels[text]||'其他状态')+'）'
+}

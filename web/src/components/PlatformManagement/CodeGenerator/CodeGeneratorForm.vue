@@ -40,7 +40,13 @@ interface GeneratorFormState {
   preview: () => Promise<void>
   generate: () => Promise<void>
 }
-const props = defineProps<{ state: GeneratorFormState }>()
+const props = defineProps<{ state: GeneratorFormState; hidePreview?: boolean }>()
+const emit=defineEmits<{previewed:[]}>()
+/**
+ * 完成有效预览后通知页面切换页签
+ * @returns 预览完成任务
+ */
+async function previewAndOpen(){await props.state.preview();if(props.state.previewReady.value)emit('previewed')}
 const {
   auth,
   mode,
@@ -60,8 +66,7 @@ const {
 </script>
 <template>
   <section class="generator-page">
-    <h2>{{ t('代码生成器') }}</h2>
-    <p>
+    <p class="generator-introduction">
       {{
         t(
           '手工定义表结构，生成实体、契约、验证器、仓储、业务服务、接口及前端页面配置。已有文件和表不会覆盖。',
@@ -69,6 +74,8 @@ const {
       }}
     </p>
     <fieldset :disabled="busy || parsing" class="generator-fieldset">
+      <div class="generator-section">
+      <h3>{{t('基本信息')}}</h3>
       <el-form label-position="right" label-width="110px" class="generator-form">
         <el-form-item :label="t('生成类型')" required
           ><el-select v-model="mode"
@@ -99,11 +106,9 @@ const {
           ><el-input v-model="form.remark" type="textarea" :autosize="{ minRows: 3, maxRows: 6 }"
         /></el-form-item>
       </el-form>
-      <p class="required-hint">
-        <span class="required-mark">*</span>
-        {{ t('标记为必填，主表和子表至少各填写一个业务字段；英文名称和备注可选。') }}
-      </p>
-      <h3>{{ t('主表字段') }} <span class="required-mark">*</span></h3>
+      </div>
+      <div class="generator-section">
+      <h3><span class="required-mark">*</span> {{ t('主表字段') }}</h3>
       <SchemaFields v-model="form.fields" @parsing="parsing = $event" />
       <el-form label-position="right" label-width="110px" class="generator-form">
         <el-form-item :label="t('主表索引')" class="form-wide">
@@ -124,7 +129,9 @@ const {
           <span v-if="form.indexFields.length">{{ form.indexFields.join(', ') }}</span>
         </el-form-item>
       </el-form>
+      </div>
       <template v-if="mode === 'master'">
+        <div class="generator-section">
         <h3>{{ t('子表') }}</h3>
         <el-form label-position="right" label-width="110px" class="generator-form"
           ><el-form-item :label="t('子表名称')" required
@@ -161,18 +168,19 @@ const {
             t('主子表通过主表弹窗保存明细，保存失败不会保留本次修改。主子表暂不支持 Excel 导入。')
           }}
         </p>
+        </div>
       </template>
       <p>{{ t('所选字段按顺序组成一个普通联合索引，最多三十二个；调整后需重新预览代码。') }}</p>
     </fieldset>
     <el-alert v-if="error" :title="t(error)" type="error" :closable="false" show-icon />
     <div class="generator-actions">
-      <el-button type="info" :loading="busy || parsing" @click="preview"
+      <el-button type="info" :loading="busy || parsing" @click="previewAndOpen"
         ><AppIcon name="search" :size="16" />{{ t('预览代码') }}</el-button
       ><el-button type="primary" :disabled="busy || parsing || !previewReady" @click="generate"
         ><AppIcon name="code" :size="16" />{{ t('一键生成前后端') }}</el-button
       >
     </div>
-    <CodePreview v-if="files.length" :files="files" />
+    <CodePreview v-if="files.length && !hidePreview" :files="files" />
     <template v-if="generated.length"
       ><el-alert
         :title="
@@ -187,3 +195,6 @@ const {
     >
   </section>
 </template>
+<style scoped>
+.generator-page{padding:0}.generator-introduction{margin:0 0 16px;font-size:13px;line-height:1.8;color:var(--text-muted)}.generator-fieldset{display:flex;flex-direction:column;gap:18px;margin:0}.generator-section{padding:22px 24px 10px;border:1px solid var(--el-border-color-light);border-radius:12px;background:var(--el-bg-color);min-width:0}.generator-section h3{font-size:15px;margin:0 0 20px;padding-bottom:12px;border-bottom:1px solid var(--el-border-color-lighter);font-weight:600}.generator-section p,.generator-fieldset > p{font-size:12px;line-height:1.8;color:var(--text-muted);margin:8px 0 14px}.generator-section :deep(.generator-form){gap:0 28px}.generator-section :deep(.el-form-item){margin-bottom:20px}.generator-section :deep(.el-form-item__content){min-width:0}.generator-section :deep(.schema-editor){margin-bottom:20px}.generator-section :deep(.schema-scroll){border:1px solid var(--el-border-color-light);border-radius:8px}.generator-section :deep(.schema-table){margin:0}.generator-page > .generator-actions{position:sticky;bottom:0;z-index:2;justify-content:flex-end;margin:20px 0 0;padding:16px 20px;border:1px solid var(--el-border-color-light);border-radius:10px;background:var(--el-bg-color);box-shadow:0 -4px 16px rgba(30,50,80,.04)}@media(max-width:760px){.generator-section{padding:18px 14px 6px}.generator-section :deep(.generator-form){grid-template-columns:1fr}.generator-page > .generator-actions{padding:12px}}
+</style>

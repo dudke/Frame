@@ -49,6 +49,7 @@ async function load() {
   }
 }
 onMounted(load)
+defineExpose({ refresh: load })
 onBeforeUnmount(() => {
   disposed = true
 })
@@ -76,7 +77,7 @@ onBeforeUnmount(() => {
           snapshot?.cpuPercent == null ? '—' : `${snapshot.cpuPercent.toFixed(1)}%`
         }}</strong>
         <div class="monitor-meter"><i :style="{ width: `${snapshot?.cpuPercent || 0}%` }" /></div>
-        <small>{{ t('主机全部 CPU') }}</small>
+        <small>{{ t('主机全部 CPU') }} · {{ t('可用逻辑处理器') }} {{ snapshot?.processorCount ?? '—' }}</small>
       </div>
       <div class="monitor-item">
         <span><AppIcon name="disk" :size="17" />{{ t('磁盘剩余') }}</span>
@@ -122,7 +123,26 @@ onBeforeUnmount(() => {
         <span><AppIcon name="logs" :size="17" />{{ t('服务进程') }}</span>
         <strong>{{ bytes(snapshot?.processMemoryBytes) }}</strong>
         <small>{{ t('进程内存') }}</small>
-        <small>{{ t('运行时长') }}：{{ uptime }}</small>
+      </div>
+      <div class="monitor-item">
+        <span><AppIcon name="logs" :size="17" />{{ t('托管堆内存') }}</span>
+        <strong>{{ bytes(snapshot?.managedHeapBytes) }}</strong>
+        <small>{{ t('托管对象占用，不主动触发回收') }}</small>
+      </div>
+      <div class="monitor-item">
+        <span><AppIcon name="activity" :size="17" />{{ t('进程线程') }}</span>
+        <strong>{{ snapshot?.processThreadCount ?? '—' }}</strong>
+        <small>{{ t('线程池线程') }}：{{ snapshot?.threadPoolThreadCount ?? '—' }}</small>
+      </div>
+      <div class="monitor-item">
+        <span><AppIcon name="activity" :size="17" />{{ t('线程池排队') }}</span>
+        <strong>{{ snapshot?.pendingWorkItems ?? '—' }}</strong>
+        <small>{{ t('等待线程池执行的工作项') }}</small>
+      </div>
+      <div class="monitor-item">
+        <span><AppIcon name="activity" :size="17" />{{ t('运行时长') }}</span>
+        <strong class="monitor-status">{{ uptime }}</strong>
+        <small>{{ t('启动时间') }}：{{ snapshot ? new Date(snapshot.startedAt).toLocaleString(language, { hour12: false }) : '—' }}</small>
       </div>
     </div>
     <p class="field-hint">

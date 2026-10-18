@@ -1,94 +1,74 @@
-# Frame 前端
+# Frame 前端通用架构
 
-Vue 3 + TypeScript + Vite + Pinia + Vue Router + Element Plus + ECharts。后端配置与接口见 [api/README](../api/README.md)，开发规范见 [根 README](../README.md)。
+Vue、TypeScript、Vite 管理框架，暂不新增具体业务。开发要求见 [开发规范](../开发规范README.md)，发布和验证结果见 [根目录说明](../文件与发布说明.md)，数据边界见 [后端说明](../api/README.md)。
 
-## 启动
+## web 根目录
 
-先启动后端，再在 `web` 目录执行：
+| 文件或目录 | 用途 |
+| --- | --- |
+| package.json | npm 命令、依赖与 Node 版本要求 |
+| package-lock.json | 锁定依赖，供 npm ci 重现安装 |
+| vite.config.ts | 开发端口、接口和 WebSocket 代理、插件、别名、图表资源拆分 |
+| tsconfig.json | TypeScript 项目引用入口 |
+| tsconfig.app.json | 页面源码类型配置 |
+| tsconfig.node.json | Vite 等工具脚本的类型配置 |
+| env.d.ts | Vite 环境类型声明 |
+| .env.example、可选 .env | 前端环境示例与本机覆盖，不得写后端密码或密钥 |
+| .oxfmtrc.json | 代码格式规则 |
+| index.html | HTML 入口 |
+| src/ | 页面、组件、路由、请求、状态和翻译 |
+| public/ | 原样发布的静态资源及生成器 Markdown 模板 |
+| scripts/verify-infrastructure.mjs | 通知、字典、配置、权限及组织隔离回归 |
+| scripts/verify-framework.mjs | 并发提交、安全策略、Excel、文件存储、在线生命周期回归 |
+| node_modules/ | 安装生成的依赖，不提交 |
+| dist/ | 可重建发布产物，不提交 |
+| README.md、前端配置说明.png | 使用说明与目录概览图 |
+
+| src 内位置 | 用途 |
+| --- | --- |
+| main.ts、App.vue | 应用挂载与根组件 |
+| router/、modules/navigation.ts | 路由、导航分组和页面入口 |
+| modules/ | 模块字段、查询和动作权限 |
+| views/ | 登录、工作台及各管理域页面 |
+| components/common/ | 通用列表、表单、条件、Excel、下拉、授权及 UI |
+| components/Dashboard/ | 在线、服务器、基础服务及告警组件 |
+| api/ | HTTP、令牌刷新、错误、组织上下文和领域接口 |
+| stores/ | 身份、权限和界面状态 |
+| layouts/ | 导航与后台布局 |
+| i18n.ts、locales/ | 中英文界面；业务数据不翻译 |
+| styles.css | 通用布局与样式 |
+
+页面优先复用 ResourceList、useResourceList、useResourceColumns、FieldQuery。公共组件只放通用能力；不为假设业务建立空页面、额外备份或兼容代码。
+
+## 开发
 
 ```powershell
 npm ci
 npm run dev
 ```
 
-访问 `http://localhost:6660`，默认代理后端 `http://localhost:6661`。本地首次初始化账号为 `admin / admin`。
+在 web 目录执行，默认 http://localhost:6660，开发代理 http://localhost:6661。端口被占用时直接报错。临时改端口可执行 `npm run dev -- --port 7000`；后端端口变化时同步修改 API_PROXY_TARGET，可放在 web/.env。VITE_API_BASE_URL 是浏览器可见参数，不能填写秘密。
 
-复制 `.env.example` 为 `.env`，按需设置 `VITE_API_BASE_URL`（默认 `/api`）和 `API_PROXY_TARGET`（开发代理目标）。`npm run build` 执行类型检查并构建，`npm run format` 格式化源码。
+## 构建与发布
 
-## 文件与扩展
-
-| 位置 | 作用 |
+| 命令 | 作用 |
 | --- | --- |
-| `package.json`、`package-lock.json` | 命令、依赖及锁定版本 |
-| `vite.config.ts` | 开发端口、代理、构建配置 |
-| `tsconfig*.json`、`env.d.ts` | 应用与工具脚本类型配置、环境声明 |
-| `.oxfmtrc.json` | 格式化规则 |
-| `src/main.ts`、`src/App.vue` | 应用入口 |
-| `src/router`、`src/modules/navigation.ts` | 路由、模块及菜单入口 |
-| `src/stores/auth.ts` | 身份、令牌、组织与权限 |
-| `src/views`、`src/modules` | 模块页面、字段、查询及权限配置 |
-| `src/components`、`src/components/common/resource` | 公共表格、查询、下拉及列表逻辑 |
-| `src/i18n.ts`、`src/locales` | 中英文翻译；业务数据保留原文 |
-| `src/styles.css` | 通用布局与样式 |
+| npm run dev | 启动开发服务，进程结束即停止 |
+| npm run build | 类型检查并构建 dist，不启动网站服务 |
+| npm run preview | 临时预览已有 dist，以终端显示地址为准 |
+| npm run deploy | 构建并发布到当前 Docker 上下文的现有 nginx 容器 |
+| npm run format | 格式化 src |
 
-新增页面优先复用 ResourceList、useResourceList、useResourceColumns 和 FieldQuery。字段及权限留在模块内，公共文件只放通用能力；中文通过 t 转换，公共与模块英文词典分别维护。
+npm run deploy 内部调用 docker/publish.ps1，需要现有 PowerShell 7 和 Docker。部署文件全部集中在根目录 docker/；前端命令不重建后端，也不创建原有基础服务容器。
 
-## 页面与操作
+发布默认同源 /api，/api 和 /hubs 经 Nginx 转发到 backend:8080。网页默认宿主机入口 http://127.0.0.1:8080；实际查看 `docker port nginx 80`。开发 Vite 端口与 Nginx 端口互不影响。
 
-登录页进入时一次加载组织，默认选中默认组织。填写账号密码并选择组织后直接登录，修改账号密码不会重新查询组织，密码仅在登录提交时校验。登录组织固定，右上角语言左侧的组织多选统一控制查询，默认当前组织；多选合并可管理组织数据，新增、配置及导出等需要单组织的操作先选择一个组织。后端始终重新校验目标组织权限。
+手动发布时，将 dist **内部内容**复制到 `/usr/share/nginx/html/`，先资源、后 index.html。静态文件更新通常无需重启，Nginx 配置修改后需校验和重载。当前直接复制容器文件，删除重建容器后需要重新发布。
 
-| 页面 | 用法 |
-| --- | --- |
-| 工作台 | 查看运行、服务器、邮件、Redis、任务状态及趋势 |
-| 用户、角色、菜单维护 | 创建账号，分配角色、菜单和按钮权限；组织成员维护部门及岗位 |
-| 组织维护 | 查看组织及数据库容量，组织只可停用 |
-| 邮件维护 | 保存 SMTP 配置并测试；选择附件写草稿、发送，查询发送历史 |
-| Redis 维护 | 配置与连接测试页签切换；保存配置后测试 PING 及带过期时间的键读写 |
-| 定时任务维护 | 新建 Cron 任务，时区默认 +8，任务组可重复；立即执行及查看日志 |
-| 日志审计 | 查询登录、操作、业务审计、异常及任务运行日志 |
-| 代码生成 | 启用配置后平台管理员使用，新增表定义、预览源码、生成并查看历史 |
+## 工作台与性能
 
-邮件、Redis、任务在「配置与功能」菜单，凭据留空保留原值；密码不回显。普通角色需先分配页面及动作权限。接口和实现限制见后端 README。
+工作台保留运行概况、服务器监控、实时在线人数及趋势、请求和登录趋势、基础服务、异常与慢接口。大项始终展开，仅账号名单、慢接口和最近异常明细可折叠；在线趋势图与趋势表可切换。
 
-## 统一交互
+卡片使用统一圆角、配色、间距和窄屏布局。图表模块按需加载，ECharts、渲染器和 tslib 辅助代码拆为可缓存资源，避免页面与渲染器形成循环依赖。后台连接正常时复用15秒心跳校验会话；断线时恢复 HTTP 会话检查，避免重复轮询。
 
-- 查询默认常用字段，可切换且不重复；文本支持包含、等于、不包含、集合，日期支持区间和快捷选择，布尔及数值使用等于。只保存字段偏好，不保存查询值；列表、列筛选与导出共用条件。
-- 列表居中、列间边框、宽度填满；弹窗可拖动，表单标签与输入同行，双列对齐，备注独占一行。单页面名称使用「维护」。
-- DorpSelect 显示名称、绑定编码，支持搜索及精确回显；reference 关联绑定 ID。来源资源需 read 或 dorp 权限。
-- 导入先下载模板、预览并匹配列；按编码更新或新增，无编码表仅新增，整批失败回滚，不导入 ID。
-
-## 代码生成
-
-支持单表和主子表。填写表名、中文名称和字段，或导入 [Markdown 模板](public/templates/code-generator.md)；字段类型为 NAME、DATE、INT、DECIMAL、BOOL。非空且无默认值的字段必须填写，支持默认值和索引。
-
-生成菜单时通过级联选择上级菜单；关闭后只生成代码。结果包括后端模块及前端页面、路由和词典，保留历史快照，不覆盖已有文件或修改已有表。重新加载后端源码后，给角色分配新权限。
-
-配置概览见 [前端配置说明](../前端配置说明.png)，上线核对见 [第一版发布检查](../第一版发布检查.md)。多组织查询由浏览器合并，深分页成本较高。
-
-Redis 维护包含配置 连接测试和连接历史三个页签 手动连接测试记录保存在组织库 log_redis_connection 包含测试时间 操作人 目标 结果及耗时 历史支持统一字段查询和分页 接口 GET /api/redis/history 使用 redis:test 权限 新表需通过现有结构同步流程创建
-
-## 前后端对应
-
-前端 views 按页面模块组织 后端 Models/Entities 按数据职责分模块 二者通过接口连接 不要求页面与实体一一对应 后端模型目录见 api README
-
-Redis 维护统一为配置 连接测试 连接历史三个页签 连接历史使用统一字段查询和分页 邮件采用草稿箱 发送历史 邮件配置页签 后端统一配置位于 api/appsettings.json 基础设施位于 api/Tools
-
-后端 Models/Entities 和 Models/Dtos 均按业务模块分目录 前端新增模块沿用 views 模块目录及共享查询组件 目录与配置概览见根目录两张配置说明图
-
-主页面列表统一保留底部分页区域 距视口底部约百分之五 空列表与长列表位置一致 数据仅在表格内滚动 任务运行日志排在日志审计菜单最后
-# 通知、系统配置与业务字典
-
-右上角铃铛打开通知中心，展示登录组织内的通知、未读数和已读状态。有 `notifications:send` 权限或平台管理员身份的账号可以搜索同组织成员并发送通知。在线通知自动更新角标、弹出提示并加入列表；首次连接、断线重连和窗口重新获得焦点时查询数据库补齐记录。通知收件箱不随顶部管理组织筛选切换。
-
-“配置与功能”下新增“系统配置”和“业务字典”。维护时在顶部选择一个组织。系统配置支持新增、编辑、删除、文本或 JSON 值及 JSON 格式化；字典支持创建类型、维护选项编码和名称、排序、启停、删除及搜索。编码创建后不可在编辑表单内修改。普通角色需同时授予对应菜单与 `system-config:read/update/delete`、`dictionary:read/update/delete` 动作权限；新增使用 update 权限，与后端按编码保存的接口一致。菜单和权限在后端正常启动同步时幂等补齐，不自动扩大普通角色授权。
-
-系统配置现分为“常用设置”和“自定义参数”。系统名称和工作台欢迎语已接入实际界面；自定义参数有用途说明，需对应业务功能读取后生效。业务字典采用独立类型元数据与条目维护，内置“通知类别”实际用于通知发送表单，并提供复用组件 `DictionarySelect`。类型停用后选项接口为空；停用条目不能用于新通知；通知保存发送时的类别名称，历史消息保持可读。通知中心支持超过一页的全部已读。详细示例见仓库根目录 `基础功能使用说明.md`。
-
-开发代理已支持 `/hubs` WebSocket 转发；部署时反向代理也应转发 `/hubs`。单实例无需 Redis，多实例需开启全局 Redis 和 SignalR Redis 背板。
-
-可在使用独立测试数据库的后端运行集成验证（脚本会创建测试组织与账号）：
-
-```powershell
-$env:FRAME_TEST_API='http://localhost:6663'
-node scripts/verify-infrastructure.mjs
-```
+回归脚本只可连接独立数据库的测试服务，会创建组织和账号。具体命令和本次实测结果见根目录说明。

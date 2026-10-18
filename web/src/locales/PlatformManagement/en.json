@@ -15,7 +15,6 @@
   "本次操作没有可用源码": "No source code is available for this operation",
   "生成菜单": "Generate menu",
   "必填": "Required",
-  "标记为必填，主表和子表至少各填写一个业务字段；英文名称和备注可选。": "Marked fields are required. Enter at least one business field for each applicable table. English names and remarks are optional.",
   "主子表通过主表弹窗保存明细，保存失败不会保留本次修改。主子表暂不支持 Excel 导入。": "Save details through the master form. Failed saves do not retain any changes. Excel import is unavailable for master-detail modules.",
   "预览与生成历史": "Preview and generation history",
   "预览": "Preview",

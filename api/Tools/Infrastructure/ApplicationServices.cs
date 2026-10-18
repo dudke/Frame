@@ -1,7 +1,10 @@
+using API.Authentication.Repositories;
+using API.Common.Services;
+using API.Domains.Configuration.Entities;
+using API.Domains.Configuration.Services;
+using API.Domains.Platform.Entities;
+using API.Domains.SystemManagement.Entities;
 // 基础设施 服务注册 数据库连接与请求管道
-using API.Entities;
-using API.Repositories;
-using API.Services;
 using API.Tools.Common;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -99,18 +102,15 @@ public static class ApplicationServices
                 {
                     var provider = context.HttpContext.RequestServices;
                     if (!long.TryParse(context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)
-                        || !long.TryParse(context.Principal?.FindFirstValue("sid"), out var sessionId)) { context.Fail("无效会话"); return; }
+                        || !long.TryParse(context.Principal?.FindFirstValue("sid"), out var sessionId)
+                        || !long.TryParse(context.Principal?.FindFirstValue("org"), out var orgId)) { context.Fail("无效会话"); return; }
                     var identity = provider.GetRequiredService<IdentityRepository>();
-                    var user = await identity.AccountAsync(userId);
-                    var session = await identity.SessionAsync(sessionId);
-                    if (user is null || !user.Enabled || user.SecurityStamp != context.Principal!.FindFirstValue("stamp")
-                        || session is null || session.UserId != userId || session.ExpiresAt <= DateTime.UtcNow)
-                        { context.Fail("会话失效"); return; }
-                    if (!long.TryParse(context.Principal.FindFirstValue("org"), out var orgId) || session.OrganizationId != orgId || !await identity.CanLoginAsync(user, orgId))
-                    { context.Fail("组织不可用"); return; }
-                    var selected = await identity.OrganizationAsync(orgId);
-                    if (selected is null) { context.Fail("组织未初始化"); return; }
-                    provider.GetRequiredService<OrganizationContext>().Establish(orgId, user.IsAdministrator, selected.DatabaseName);
+                    var session = await identity.ValidateSessionAsync(userId, sessionId, orgId, context.Principal!.FindFirstValue("stamp") ?? "",
+                        includeAccount: context.Request.Path == "/api/auth/me");
+                    if (session is null) { context.Fail("会话失效"); return; }
+                    if (session.Account is { } account) context.HttpContext.Items["ValidatedAccount"] = account;
+                    SecurityPolicyService.UseValidatedSnapshot(context.HttpContext, session.Policy);
+                    provider.GetRequiredService<OrganizationContext>().Establish(orgId, session.IsAdministrator, session.DatabaseName);
                 }
             };
         });

@@ -5,6 +5,8 @@ withDefaults(
   { size: 20, strokeWidth: 1.7 },
 )
 const paths: Record<string, string> = {
+  rabbitmq: 'M3 3h5v5H3zM16 3h5v5h-5zM9 16h6v5H9zM5.5 8v4H18.5V8M12 12v4',
+  language: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2c-5 5-5 15 0 20M12 2c5 5 5 15 0 20',
   'system-config': 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h4',
   dictionary: 'M3 4h7a3 3 0 0 1 3 3v14a4 4 0 0 0-4-2H3zM13 7a3 3 0 0 1 3-3h5v15h-5a4 4 0 0 0-3 2',
   platform: 'M3 5h18v13H3zM8 22h8M12 18v4M3 9h18M6 7h.01M9 7h.01',

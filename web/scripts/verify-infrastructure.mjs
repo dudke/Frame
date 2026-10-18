@@ -28,7 +28,9 @@ const user = (await api('/auth/me', registered)).user
 org = second.id
 admin = await login(adminName, adminPassword)
 const member = registered
-const otherAdmin = await login(adminName, adminPassword, isolatedOrg)
+const observerName = 'isolated_' + stamp
+const observerOrg = await api('/auth/register', null, 'POST', { userName: observerName, displayName: '其他组织观察账号', password, organizationName: '推送隔离验证 ' + stamp, organizationCode: 'verify_iso_' + stamp })
+const otherAdmin = await login(observerName, password, observerOrg.id)
 const hubs = []
 try {
   const received = [], isolated = []
@@ -49,6 +51,8 @@ try {
   await api('/notifications/' + notice.id + '/read', admin, 'PUT')
   assert.equal(await api('/notifications/unread-count', member), 1, 'other users cannot mark a notification read')
   await api('/notifications/' + notice.id + '/read', member, 'PUT')
+  await api('/notifications/' + notice.id + '/read', member, 'PUT', null, null, 409)
+  await new Promise(resolve => setTimeout(resolve, 1600))
   await api('/notifications/' + notice.id + '/read', member, 'PUT')
   assert.equal(await api('/notifications/unread-count', member), 0)
   await hubs[0].stop()
@@ -56,7 +60,9 @@ try {
   await hubs[0].start()
   assert.ok((await api('/notifications', member)).some(row => row.id === offline.id))
   assert.equal(await api('/notifications/unread-count', member), 1)
-  await api('/notifications', otherAdmin, 'POST', { userId: user.id, title: '跨组织拒绝', content: '验证' }, null, 400)
+  await api('/notifications', otherAdmin, 'POST', { userId: user.id, title: '跨组织拒绝', content: '验证' }, null, 403)
+  const outsideUser = (await api('/auth/me', otherAdmin)).user
+  await api('/notifications', admin, 'POST', { userId: outsideUser.id, title: '拒绝其他组织接收人', content: '验证' }, null, 400)
   console.log('PASS: recipient search, permissions, live delivery, organization isolation, unread/read ownership, offline persistence')
 
   const code = 'verify_' + stamp

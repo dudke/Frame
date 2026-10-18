@@ -1,5 +1,5 @@
+using API.Authentication.Services;
 // 基础设施 服务注册 数据库连接与请求管道
-using API.Services;
 using API.Tools.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;

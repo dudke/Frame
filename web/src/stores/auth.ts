@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { authApi, type Profile } from '@/api/admin'
 import { hasSession, setSession, revokeCurrentSession } from '@/api/client'
-import { resetAppearance, runtimeSettings } from './appearance'
+import { resetAppearance, runtimeSettings, setLoginOrganization } from './appearance'
 import { managementContext, selectedOrganizationIds, organizationOptions, rowOrganizations } from '@/api/management-context'
 
 export const useAuthStore = defineStore('auth', () => {
@@ -19,11 +19,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function loadProfile() {
     const current = version
-    const [result, limits] = await Promise.all([authApi.profile(), authApi.settings()])
+    const result = await authApi.profile()
     if (current === version && hasSession()) {
       profile.value = result
-      if (selectedOrganizationIds.value.length !== 1 || selectedOrganizationIds.value[0] === result.organizationId || settings.value === null)
-        settings.value = limits
+      setLoginOrganization(result.organizationId)
     }
   }
   async function initialize() {
