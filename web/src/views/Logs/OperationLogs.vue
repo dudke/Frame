@@ -16,7 +16,7 @@ const module = {
     { key: 'userName', dorp: 'users' },
     { key: 'module' },
     { key: 'action' },
-    { key: 'httpMethod' },
+    { key: 'elapsedMilliseconds', type: 'number' },
     { key: 'statusCode', dorp: 'enum-http-status-code' },
     { key: 'createdAt' },
   ],

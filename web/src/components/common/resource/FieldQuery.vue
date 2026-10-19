@@ -140,6 +140,11 @@ const textOperators = [
 function operatorChoices(item: Condition) {
   if (fieldFor(item.key)?.dorp || fieldFor(item.key)?.choices)
     return [{ value: 'eq', label: '精确查询', icon: 'equals' }]
+  if(fieldFor(item.key)?.type==='number')return [
+    {value:'eq',label:'精确查询',icon:'equals'},
+    {value:'gte',label:'大于等于',icon:'greater-equal'},
+    {value:'lte',label:'小于等于',icon:'less-equal'},
+  ]
   return fieldFor(item.key)?.type === 'text'
     ? textOperators
     : fieldFor(item.key)?.type === 'date'

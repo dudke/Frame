@@ -594,7 +594,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
         <template><ResourceList :state="state" /></template>
         """));
         // 仅保存路由注册所需元数据，业务字段与查询配置保留在 Vue 页面中。
-        files.Add(new($"web/src/views/{domainName}/{name}.route.json", JsonSerializer.Serialize(new { resource, title = MaintenanceTitle(input.Description),
+        files.Add(new($"web/src/views/{FrontendDomain(domainName)}/{name}.route.json", JsonSerializer.Serialize(new { resource, title = MaintenanceTitle(input.Description),
             group = groupName, path = "/" + DomainPath(domainName) + "/" + resource, page = $"{FrontendDomain(domainName)}/{name}.vue" }, new JsonSerializerOptions { WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })));
         var translations = input.Fields.Concat(input.DetailFields).Where(f => f.EnglishName.Length > 0).GroupBy(f => f.Description).ToDictionary(g => g.Key, g => g.First().EnglishName);
@@ -603,7 +603,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
             translations[input.Description] = input.EnglishName;
             translations[MaintenanceTitle(input.Description)] = input.EnglishName + " maintenance";
         }
-        files.Add(new($"web/src/views/{domainName}/{name}.locale.json", JsonSerializer.Serialize(translations, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })));
+        files.Add(new($"web/src/views/{FrontendDomain(domainName)}/{name}.locale.json", JsonSerializer.Serialize(translations, new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })));
         files.Add(new($"api/Tools/GeneratedDefinitions/{resource}.json", JsonSerializer.Serialize(input, new JsonSerializerOptions { WriteIndented = true })));
         return files;
     }

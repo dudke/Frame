@@ -189,8 +189,8 @@ onBeforeUnmount(() => { disposed = true; clearTimeout(retry); clearInterval(sess
 
 <template>
   <el-badge :value="unread" :max="99" :hidden="unread === 0">
-    <el-button :aria-label="t('通知中心')" @click="visible = true; synchronize()">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+    <el-button class="icon-button" :aria-label="t('通知中心')" @click="visible = true; synchronize()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
     </el-button>
   </el-badge>
   <el-drawer v-model="visible" :title="t('通知中心')" size="min(480px, 100vw)">
@@ -227,7 +227,7 @@ onBeforeUnmount(() => { disposed = true; clearTimeout(retry); clearInterval(sess
 <style scoped>
 .notice-toolbar,.notice-heading{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .notice-hint,time{font-size:12px;color:var(--el-text-color-secondary)}
-.notice-item{padding:18px 12px;border-bottom:1px solid var(--el-border-color-lighter)}
+.notice-item{padding:0px 0px;border-bottom:1px solid var(--el-border-color-lighter)}
 .notice-item.unread{background:var(--el-color-primary-light-9)}
 .notice-heading strong{overflow-wrap:anywhere}.notice-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
 </style>

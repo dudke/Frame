@@ -81,25 +81,18 @@ public sealed class NoteQuery
 }
 
 /// <summary>
-/// 可往返的私人便签备份 不接受来源归属及审计字段
-/// </summary>
-/// <param name="Format">固定格式版本</param>
-/// <param name="Notes">完整记录</param>
-public sealed record NoteBackup(string Format, List<NoteBackupItem> Notes);
-
-/// <summary>
-/// 备份业务内容 附件内容以 Base64 编码
+/// 便签工作簿的业务内容 附件与正文按所属便签归集
 /// </summary>
 /// <param name="Title">标题</param>
 /// <param name="Content">完整 Markdown</param>
 /// <param name="Tags">标签</param>
 /// <param name="IsPinned">置顶</param>
 /// <param name="Attachments">附件</param>
-public sealed record NoteBackupItem(string Title, string Content, string[] Tags, bool IsPinned, List<NoteBackupFile> Attachments);
+public sealed record NoteTransferItem(string Title, string Content, string[] Tags, bool IsPinned, List<NoteTransferFile> Attachments);
 
 /// <summary>
 /// 私有附件的可移植副本 不包含存储路径
 /// </summary>
 /// <param name="FileName">原始名称</param>
 /// <param name="Data">原始字节</param>
-public sealed record NoteBackupFile(string FileName, byte[] Data);
+public sealed record NoteTransferFile(string FileName, byte[] Data);

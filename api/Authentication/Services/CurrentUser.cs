@@ -5,12 +5,10 @@ using API.Common.Repositories;
 using API.Domains.OrganizationManagement.Entities;
 using API.Domains.OrganizationManagement.Services;
 using API.Domains.Platform.Entities;
-using API.Domains.SystemManagement.Dtos;
 using API.Domains.SystemManagement.Entities;
 using API.Domains.SystemManagement.Repositories;
 // 登录认证与身份 业务规则
 using API.Tools.Common;
-using Mapster;
 using System.Security.Claims;
 namespace API.Authentication.Services;
 /// <summary>
@@ -130,9 +128,10 @@ public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository id
         var roles = await RolesAsync();
         var menus = await MenusAsync();
         var organizations = await access.OptionsAsync("global", menus.Select(x => x.PermissionCode).Where(x => x.Length > 0).Distinct().ToArray());
-        return new((await UserAsync()).Adapt<UserDto>(), roles.Select(x => x.Code).ToArray(),
+        var account = await UserAsync();
+        return new(new ProfileUserDto(account.Id, account.UserName, account.DisplayName), roles.Select(x => x.Code).ToArray(),
             menus.Where(x => x.PermissionCode.Length > 0 && (IsAdministrator || !x.PermissionCode.StartsWith("organizations:", StringComparison.Ordinal))).Select(x => x.PermissionCode).Distinct().ToArray(),
-            menus.Adapt<MenuDto[]>(), OrganizationId, IsAdministrator) { Organizations = organizations,
+            menus.Where(x => x.Kind is "menu" or "directory").Select(x => new NavigationMenuDto(x.Id, x.ParentId, x.Name, x.Code, x.Path, x.Sort)).ToArray(), OrganizationId, IsAdministrator) { Organizations = organizations,
                 ManagementResources = IsAdministrator ? OrganizationAccessService.Resources : OrganizationAccessService.Resources
                     .Where(resource => organizations.Any(org => org.Permissions.Contains(resource + ":read"))).ToArray() };
     }

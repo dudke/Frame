@@ -26,5 +26,9 @@
   "notes.tags.limit": {
     "zh-CN": "便签标签最多二十个，每个不超过一百字，总长度不超过一千字且不能包含竖线",
     "en-US": "Use up to 20 tags, each at most 100 characters, with a total of 1000 characters and no vertical bars"
+  },
+  "notes.workbook.invalid": {
+    "zh-CN": "便签工作簿格式无效",
+    "en-US": "Invalid note workbook format"
   }
 }

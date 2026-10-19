@@ -25,10 +25,10 @@ export interface MenuInfo extends Row {
 export interface Profile {
   organizations: import('@/api/common/management-context').OrganizationOption[]
   managementResources?: string[]
-  user: UserInfo
+  user: Pick<UserInfo, 'id' | 'userName' | 'displayName'>
   roles: string[]
   permissions: string[]
-  menus: MenuInfo[]
+  menus: Omit<MenuInfo, 'kind' | 'permissionCode'>[]
   organizationId: Id
   isAdministrator: boolean
 }
@@ -105,6 +105,7 @@ export interface FrameworkSettings {
   passwordMinLength: number
   passwordMaxLength: number
   dashboardDays: number
+  maxFilterCount: number
 }
 export interface ImportPreview {
   columns: { column: string; label: string }[]

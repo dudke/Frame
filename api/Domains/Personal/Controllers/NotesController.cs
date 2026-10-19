@@ -19,10 +19,19 @@ public sealed class NotesController(NoteService service) : ControllerBase
     /// </summary>
     /// <param name="query">当前筛选及排序</param>
     /// <param name="token">取消令牌</param>
-    /// <returns>完整 JSON 备份</returns>
+    /// <returns>便签工作簿</returns>
     [HttpGet("export"), ResourceAction("export")]
     public async Task<IActionResult> Export([FromQuery] NoteQuery query, CancellationToken token)
-        => File(await service.ExportAsync(query, token), "application/json", "notes-backup.json");
+        => File(await service.ExportAsync(query, token), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "每日便签.xlsx");
+
+    /// <summary>
+    /// 下载便签正文与附件附表的空导入模板
+    /// </summary>
+    /// <param name="token">取消令牌</param>
+    /// <returns>便签导入模板</returns>
+    [HttpGet("import-template"), ResourceAction("import")]
+    public async Task<IActionResult> Template(CancellationToken token)
+        => File(await service.ExportAsync(new NoteQuery(), token, true), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "每日便签导入模板.xlsx");
 
     /// <summary>
     /// 导入备份内容 重复记录跳过且不覆盖原数据

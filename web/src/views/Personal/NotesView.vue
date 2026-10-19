@@ -15,9 +15,10 @@ import NoteBody from '@/components/Personal/Notes/NoteBody.vue'
 import NoteAttachmentPreview from '@/components/Personal/Notes/NoteAttachmentPreview.vue'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
 const auth=useAuthStore()
-const pageSize=ref(Math.min(20,auth.settings?.maxPageSize||20))
+// 便签默认每页十二条 同时遵守服务端分页上限
+const pageSize=ref(Math.min(12,auth.settings?.maxPageSize||12))
 const pageSizes=computed(()=>[...new Set([12,20,50,60,Math.min(60,auth.settings?.maxPageSize||20)].filter(size=>size<=Math.min(60,auth.settings?.maxPageSize||20)))].sort((a,b)=>a-b))
-const backupBusy=ref(false), backupInput=ref<HTMLInputElement>()
+const transferBusy=ref(false), importInput=ref<HTMLInputElement>()
 const items=ref<Note[]>([]),total=ref(0),page=ref(1),keyword=ref(''),tag=ref(''),date=ref<[Date,Date]|null>(null),sort=ref('new')
 const queryKeyword=ref(''),queryTag=ref<string|null>(null),queryDate=ref<[Date,Date]|null>(null),querySort=ref('new')
 const tagNames=ref<Record<string,string>>({})
@@ -75,26 +76,34 @@ async function remove(note:Note){
   try{await ElMessageBox.confirm(t('确定删除这条便签吗？'),t('删除便签'),{confirmButtonText:t('删除'),cancelButtonText:t('取消'),type:'warning'})}catch{return}
   try{await notesApi.remove(note);reading.value=null;if(items.value.length===1&&page.value>1)page.value--;await Promise.all([load(),options()]);ElMessage.success(t('已删除'))}catch(cause){ElMessage.error(cause instanceof Error?cause.message:t('删除失败'))}
 }
+// 下载便签导入模板
+async function downloadTemplate(){
+  if(transferBusy.value)return
+  transferBusy.value=true
+  try{saveBlob(await notesApi.template(),'每日便签导入模板.xlsx')}
+  catch(cause){ElMessage.error(cause instanceof Error?cause.message:t('下载失败'))}
+  finally{transferBusy.value=false}
+}
 // 按当前查询条件导出便签与附件
 async function exportQuery(){
-  if(backupBusy.value)return
-  backupBusy.value=true
-  try{saveBlob(await notesApi.exportQuery(queryParameters()),'notes-backup.json')}
+  if(transferBusy.value)return
+  transferBusy.value=true
+  try{saveBlob(await notesApi.exportQuery(queryParameters()),'每日便签.xlsx')}
   catch(cause){ElMessage.error(cause instanceof Error?cause.message:t('导出失败'))}
-  finally{backupBusy.value=false}
+  finally{transferBusy.value=false}
 }
 // 导入便签文件并刷新记录和标签
-async function importBackup(event:Event){
+async function importWorkbook(event:Event){
   const input=event.target as HTMLInputElement, selected=input.files?.[0];input.value=''
-  if(!selected||backupBusy.value)return
+  if(!selected||transferBusy.value)return
   const organization=selectedOrganizationIds.value.join(',')
-  backupBusy.value=true
+  transferBusy.value=true
   try{
-    const result=await notesApi.importBackup(selected)
+    const result=await notesApi.importWorkbook(selected)
     ElMessage.success(t('已导入 {0} 条，跳过重复 {1} 条',[result.inserted,result.skipped]))
     if(organization===selectedOrganizationIds.value.join(',')){page.value=1;await Promise.all([load(),options()])}
   }catch(cause){ElMessage.error(cause instanceof Error?cause.message:t('导入失败'))}
-  finally{backupBusy.value=false}
+  finally{transferBusy.value=false}
 }
 // 将完整便签正文导出为文件
 function exportNote(note:Note){saveBlob(new Blob([note.content],{type:'text/markdown;charset=utf-8'}),(note.title||t('未命名便签'))+'.md')}
@@ -112,13 +121,13 @@ onBeforeUnmount(()=>{revision++;abort?.abort();})
       <div class="notes-main">
         <form class="field-query" @submit.prevent="search">
           <div class="query-grid">
-            <div class="query-field"><span class="query-field-label">{{t('搜索便签')}}</span><div class="query-value-row"><span class="query-operator-trigger fixed"><AppIcon name="search" :size="17" /></span><el-input v-model="queryKeyword" clearable :placeholder="t('搜索标题、正文、标签、文件名')" :maxlength="200" /></div></div>
+            <div class="query-field"><span class="query-field-label">{{t('搜索便签')}}</span><div class="query-value-row"><el-input v-model="queryKeyword" clearable :placeholder="t('搜索标题、正文、标签、文件名')" :maxlength="200" /></div></div>
             <div class="query-field"><span class="query-field-label">{{t('记录日期')}}</span><div class="query-value-row"><span class="query-operator-trigger fixed"><AppIcon name="calendar" :size="17" /></span><el-date-picker v-model="queryDate" type="daterange" :start-placeholder="t('开始日期')" :end-placeholder="t('结束日期')" /></div></div>
             <div class="query-field"><span class="query-field-label">{{t('便签标签')}}</span><div class="query-value-row"><DorpSelect v-if="singleOrganization" :key="selectedOrganizationIds.join(',')" v-model="queryTag" resource="dictionary:note_label" consumer="notes" /></div></div>
             
           </div>
-          <div class="query-actions"><el-button class="action-query" type="primary" native-type="submit" :disabled="!singleOrganization"><AppIcon name="search" :size="16" />{{t('查询')}}</el-button><el-button class="action-reset" @click="reset"><AppIcon name="refresh" :size="16" />{{t('重置')}}</el-button><el-button class="action-refresh" type="info" :loading="loading" :disabled="!singleOrganization" :aria-label="t('刷新列表')" @click="load"><AppIcon name="refresh" :size="17" /></el-button><el-button class="action-import" v-if="auth.can('notes:import')" type="warning" :disabled="!singleOrganization||backupBusy" @click="backupInput?.click()"><AppIcon name="upload" :size="16" />{{t('导入')}}</el-button><el-button class="action-export" v-if="auth.can('notes:export')" type="success" :disabled="!singleOrganization||backupBusy" @click="exportQuery"><AppIcon name="download" :size="16" />{{t('导出')}}</el-button></div>
-          <input ref="backupInput" type="file" accept=".json,application/json" hidden @change="importBackup" />
+          <div class="query-actions"><el-button class="action-query" type="primary" native-type="submit" :disabled="!singleOrganization"><AppIcon name="search" :size="16" />{{t('查询')}}</el-button><el-button class="action-reset" @click="reset"><AppIcon name="refresh" :size="16" />{{t('重置')}}</el-button><el-button class="action-refresh" type="info" :loading="loading" :disabled="!singleOrganization" :aria-label="t('刷新列表')" @click="load"><AppIcon name="refresh" :size="17" /></el-button><el-button class="action-import" v-if="auth.can('notes:import')" type="warning" :disabled="!singleOrganization||transferBusy" @click="importInput?.click()"><AppIcon name="upload" :size="16" />{{t('导入')}}</el-button><el-button class="action-view" v-if="auth.can('notes:import')" :disabled="!singleOrganization||transferBusy" @click="downloadTemplate">{{t('下载模板')}}</el-button><el-button class="action-export" v-if="auth.can('notes:export')" type="success" :disabled="!singleOrganization||transferBusy" @click="exportQuery"><AppIcon name="download" :size="16" />{{t('导出')}}</el-button></div>
+          <input ref="importInput" type="file" accept=".xlsx" hidden @change="importWorkbook" />
         </form>
         <div class="notes-list-toolbar"><h2>{{listTitle}} <small>{{t('共 {0} 条',[total])}}</small></h2><el-select v-model="querySort" class="notes-sort" :aria-label="t('排序方式')" @change="search"><el-option value="new" :label="t('最新记录')" /><el-option value="old" :label="t('最早记录')" /></el-select></div>
       <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />

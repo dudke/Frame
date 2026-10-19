@@ -84,6 +84,23 @@ public abstract class BaseController<TDto>(ICrudService<TDto> service) : Control
         return ApiResponse<object>.Create(HttpContext, null, message: "删除成功");
     }
     #endregion
+    /// <summary>
+    /// 文件名使用业务中文名称 生成模块读取实体说明
+    /// </summary>
+    /// <returns>业务导出名称</returns>
+    private string ExportTitle()
+    {
+        var resource = GetType().GetCustomAttributes(typeof(ResourcePermissionAttribute), true).Cast<ResourcePermissionAttribute>().Single().Resource;
+        return resource switch
+        {
+            "users" => "用户", "roles" => "角色", "menus" => "菜单", "organizations" => "组织",
+            "organization-members" => "组织成员", "departments" => "部门", "positions" => "岗位",
+            "sessions" => "登录会话", "login-logs" => "上线记录", "operation-logs" => "操作审计",
+            "exception-logs" => "异常日志", "audit-logs" => "审计日志",
+            _ => (typeof(TDto).GetCustomAttributes(typeof(GeneratedEntityAttribute), false).Cast<GeneratedEntityAttribute>().FirstOrDefault()?.EntityType
+                .GetCustomAttributes(typeof(SqlSugar.SugarTable), false).Cast<SqlSugar.SugarTable>().FirstOrDefault()?.TableDescription ?? typeof(TDto).Name.Replace("Dto", "", StringComparison.Ordinal))
+        };
+    }
     #region Excel 文件接口
     /// <summary>
     /// 导出当前数据范围 行数上限由配置控制
@@ -93,7 +110,7 @@ public abstract class BaseController<TDto>(ICrudService<TDto> service) : Control
     [HttpGet("export")]
     [ResourceAction("export")]
     public async Task<FileContentResult> ExportAsync([FromQuery] PageQuery query) => File(await service.ExportAsync(query: query),
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", typeof(TDto).Name + ".xlsx");
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ExportTitle() + ".xlsx");
     /// <summary>
     /// 下载导入模板
     /// </summary>
@@ -101,7 +118,7 @@ public abstract class BaseController<TDto>(ICrudService<TDto> service) : Control
     [HttpGet("import-template")]
     [ResourceAction("import")]
     public async Task<FileContentResult> TemplateAsync() => File(await service.ExportAsync(true),
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", typeof(TDto).Name + "模板.xlsx");
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ExportTitle() + "导入模板.xlsx");
     /// <summary>
     /// 导入 Excel 整批事务保存
     /// </summary>

@@ -258,5 +258,10 @@
   "按使用场景调整运行限制": "Adjust limits by usage",
   "有未保存修改": "Unsaved changes",
   "保存后对新请求生效，恢复默认值将撤销自定义设置": "Changes apply to new requests. Restoring defaults removes custom settings.",
-  "岗位编码": "Position code"
+  "岗位编码": "Position code",
+  "大于等于": "Greater than or equal to",
+  "小于等于": "Less than or equal to",
+  "请选择不超过 {0} MB 的 xlsx 文件": "Choose an xlsx file no larger than {0} MB",
+  "选择 xlsx 文件，自动解析列头": "Choose an xlsx file to read its headers",
+  "下载失败": "Download failed"
 }

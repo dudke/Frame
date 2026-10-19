@@ -5,6 +5,8 @@ withDefaults(
   { size: 20, strokeWidth: 1.7 },
 )
 const paths: Record<string, string> = {
+  'greater-equal':'M6 4l12 6-12 6M6 21h12',
+  'less-equal':'M18 4L6 10l12 6M6 21h12',
   rabbitmq: 'M3 3h5v5H3zM16 3h5v5h-5zM9 16h6v5H9zM5.5 8v4H18.5V8M12 12v4',
   language: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20M2 12h20M12 2c-5 5-5 15 0 20M12 2c5 5 5 15 0 20',
   'system-config': 'M4 4h16v16H4zM8 8h8M8 12h8M8 16h4',

@@ -5,12 +5,9 @@ using API.Domains.OrganizationManagement.Entities;
 using MiniExcelLibs;
 using MiniExcelLibs.OpenXml;
 using System.Data;
-using System.Xml;
-using System.Xml.Linq;
 using FluentValidation;
 using Mapster;
 using System.Globalization;
-using System.IO.Compression;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text.Json;
@@ -33,14 +30,7 @@ public partial class BaseService<TEntity, TDto>
     /// </summary>
     /// <param name="file">上传文件</param>
     /// <returns>可定位工作簿流</returns>
-    private async Task<MemoryStream> ReadFileAsync(IFormFile file)
-    {
-        if (file.Length <= 0 || file.Length > Current.Options.MaxUploadBytes || !file.FileName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase))
-            throw new BusinessException("请选择不超过 {0} MiB 的 xlsx 文件", HttpStatusCode.BadRequest, Current.Options.MaxUploadBytes / 1048576);
-        var stream = new MemoryStream();
-        try { await file.CopyToAsync(stream); stream.Position = 0; return stream; }
-        catch { await stream.DisposeAsync(); throw; }
-    }
+    private Task<MemoryStream> ReadFileAsync(IFormFile file) => WorkbookFiles.ReadAsync(file, Current.Options);
     /// <summary>
     /// 上传后自动解析首行 使用列坐标区分重复表头
     /// </summary>
@@ -86,8 +76,13 @@ public partial class BaseService<TEntity, TDto>
         var values = rows.Select(entity =>
         {
             var dto = entity.Adapt<TDto>();
-            return properties.ToDictionary(property => FieldCatalog.Label(typeof(TEntity), property.Name),
-                property => (object)(names.TryGetValue(property.Name, out var lookup) ? lookup.GetValueOrDefault(Convert.ToString(property.GetValue(dto), CultureInfo.InvariantCulture) ?? "", "") : Convert.ToString(property.GetValue(dto), CultureInfo.InvariantCulture) ?? ""));
+            return properties.ToDictionary(property => FieldCatalog.Label(typeof(TEntity), property.Name), property =>
+            {
+                var value = property.GetValue(dto);
+                return (object)(names.TryGetValue(property.Name, out var lookup)
+                    ? lookup.GetValueOrDefault(Convert.ToString(value, CultureInfo.InvariantCulture) ?? "", "")
+                    : WorkbookFiles.DisplayValue(value, FieldCatalog.Label(typeof(TEntity), property.Name)));
+            });
         });
         var configuration = new OpenXmlConfiguration { EnableWriteFilePath = false, FreezeRowCount = 1 };
         if (rows.Count == 0)
@@ -149,7 +144,7 @@ public partial class BaseService<TEntity, TDto>
                     if (value.Length == 0) continue;
                     if (!headers.TryGetValue(cell.Key, out var property)) continue;
                     var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-                    try { property.SetValue(input, type.IsEnum ? Enum.Parse(type, Convert.ToString(value, CultureInfo.InvariantCulture)!, true) : Convert.ChangeType(value, type, CultureInfo.InvariantCulture)); }
+                    try { property.SetValue(input, type == typeof(bool) ? WorkbookFiles.Boolean(value) : type.IsEnum ? WorkbookFiles.EnumValue(type, value) : Convert.ChangeType(value, type, CultureInfo.InvariantCulture)); }
                     catch (Exception error) when (error is FormatException or InvalidCastException or OverflowException or ArgumentException)
                     { throw new BusinessException("第 {0} 行 {1} 格式错误", HttpStatusCode.BadRequest, row, property.Name); }
                 }
@@ -191,55 +186,7 @@ public partial class BaseService<TEntity, TDto>
     /// </summary>
     /// <param name="stream">上传文件流</param>
     /// <returns>首张工作表名称</returns>
-    private string ValidateWorkbook(Stream stream)
-    {
-        using var zip = new ZipArchive(stream, ZipArchiveMode.Read, true);
-        if (zip.Entries.Count > Current.Options.MaxWorkbookEntries || zip.Entries.Sum(entry => entry.Length) > Current.Options.MaxExpandedBytes)
-            throw new BusinessException("工作簿内容过大");
-        var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null, MaxCharactersInDocument = Current.Options.MaxExpandedBytes };
-        XNamespace main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-        XNamespace relationship = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-        XNamespace package = "http://schemas.openxmlformats.org/package/2006/relationships";
-        using var workbookStream = (zip.GetEntry("xl/workbook.xml") ?? throw new BusinessException("缺少工作簿信息")).Open();
-        using var workbookReader = XmlReader.Create(workbookStream, settings);
-        var sheet = XDocument.Load(workbookReader).Descendants(main + "sheet").FirstOrDefault()
-            ?? throw new BusinessException("工作簿没有工作表");
-        using var relationshipsStream = (zip.GetEntry("xl/_rels/workbook.xml.rels") ?? throw new BusinessException("缺少工作表关系")).Open();
-        using var relationshipsReader = XmlReader.Create(relationshipsStream, settings);
-        var link = XDocument.Load(relationshipsReader).Descendants(package + "Relationship")
-            .SingleOrDefault(element => (string?)element.Attribute("Id") == (string?)sheet.Attribute(relationship + "id"));
-        var target = (string?)link?.Attribute("Target");
-        if (string.IsNullOrEmpty(target) || (string?)link?.Attribute("TargetMode") == "External")
-            throw new BusinessException("工作表关系无效");
-        var location = new Uri(new Uri("https://workbook.invalid/xl/workbook.xml"), target);
-        if (location.Host != "workbook.invalid") throw new BusinessException("工作表关系无效");
-        using var worksheet = (zip.GetEntry(Uri.UnescapeDataString(location.AbsolutePath.TrimStart('/')))
-            ?? throw new BusinessException("工作表不存在")).Open();
-        using var reader = XmlReader.Create(worksheet, settings);
-        var maxColumns = Current.Options.MaxImportColumns;
-        while (reader.Read())
-        {
-            if (reader.NodeType != XmlNodeType.Element || reader.NamespaceURI != main.NamespaceName) continue;
-            if (reader.LocalName == "f") throw new BusinessException("工作表不能包含公式");
-            if (reader.LocalName == "row" && int.TryParse(reader.GetAttribute("r"), out var row) && row > Current.Options.MaxImportRows + 1)
-                throw new BusinessException("单次最多导入 {0} 行", HttpStatusCode.BadRequest, Current.Options.MaxImportRows);
-            if (reader.LocalName is "c" or "dimension")
-            {
-                var reference = reader.GetAttribute(reader.LocalName == "c" ? "r" : "ref");
-                foreach (var address in (reference ?? "").Split(':'))
-                {
-                    var column = 0;
-                    var index = 0;
-                    while (index < address.Length && address[index] is >= 'A' and <= 'Z')
-                        column = checked(column * 26 + address[index++] - 'A' + 1);
-                    if (column > maxColumns) throw new BusinessException("工作表列数超出模板范围");
-                    if (int.TryParse(address.AsSpan(index), out var number) && number > Current.Options.MaxImportRows + 1)
-                        throw new BusinessException("单次最多导入 {0} 行", HttpStatusCode.BadRequest, Current.Options.MaxImportRows);
-                }
-            }
-        }
-        return (string?)sheet.Attribute("name") ?? throw new BusinessException("工作表名称无效");
-    }
+    private string ValidateWorkbook(Stream stream) => WorkbookFiles.Validate(stream, Current.Options);
     /// <summary>
     /// Excel 白名单 不允许导入创建时间 允许模板填写初始密码
     /// </summary>

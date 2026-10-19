@@ -15,7 +15,8 @@ export function noteHeaders() {
 }
 export const notesApi = {
   exportQuery: (query: URLSearchParams) => authenticatedBlob('/notes/export?' + query, { headers: noteHeaders(), timeout: 120000 }),
-  importBackup: (file: File) => {
+  template: () => authenticatedBlob('/notes/import-template', {headers:noteHeaders()}),
+  importWorkbook: (file: File) => {
     const body = new FormData(); body.set('file', file)
     return request<{ inserted: number; skipped: number }>('/notes/import', { method: 'POST', body, headers: noteHeaders(), timeout: 120000 })
   },

@@ -127,6 +127,8 @@ public static class FieldCatalog
                     condition = filter.Operator switch
                     {
                         "eq" when values.Length == 1 => Expression.Equal(member, Value(values[0], property.PropertyType)),
+                        "gte" when field.Type == "number" && values.Length == 1 => Expression.GreaterThanOrEqual(member, Value(values[0], property.PropertyType)),
+                        "lte" when field.Type == "number" && values.Length == 1 => Expression.LessThanOrEqual(member, Value(values[0], property.PropertyType)),
                         "range" when field.Type == "date" && values.Length == 2 => Expression.AndAlso(Expression.GreaterThanOrEqual(member, Value(values[0], property.PropertyType)), Expression.LessThan(member, Value(values[1], property.PropertyType))),
                         _ => throw new BusinessException("字段查询运算符或值不正确")
                     };

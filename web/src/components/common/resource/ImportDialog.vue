@@ -45,10 +45,10 @@ async function choose(event: Event) {
   error.value = ''
   file.value = null
   if (
-    !selected.name.toLowerCase().endsWith('.xlsx') ||
+    !/\.xlsx$/i.test(selected.name) ||
     selected.size > auth.settings.maxUploadBytes
   ) {
-    error.value = t('请选择不超过 {0} MiB 的 xlsx 文件', [auth.settings.maxUploadBytes / 1048576])
+    error.value = t('请选择不超过 {0} MB 的 xlsx 文件', [auth.settings.maxUploadBytes / 1048576])
     return
   }
   busy.value = true
@@ -136,7 +136,7 @@ async function save() {
       >
     </div>
     <label class="import-file"
-      ><span>{{ t(file?.name || t('选择 .xlsx 文件，自动解析列头')) }}</span
+      ><span>{{ t(file?.name || t('选择 xlsx 文件，自动解析列头')) }}</span
       ><input type="file" accept=".xlsx" :disabled="busy" @change="choose"
     /></label>
     <el-alert v-if="error" :title="t(error)" type="error" :closable="false" class="dialog-alert" />

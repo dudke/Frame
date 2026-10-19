@@ -104,7 +104,6 @@ export function canOpen(module: NavigationModule, profile: Profile | null) {
     module.readonly ||
     profile.menus.some(
       (menu) =>
-        menu.kind !== 'button' &&
         (menu.code === module.resource || menu.path === modulePath(module.resource)),
     )
   )
@@ -121,7 +120,6 @@ export function navigation(profile: Profile | null) {
           !module.generated ||
           profile?.menus.some(
             (menu) =>
-              menu.kind !== 'button' &&
               (menu.code === module.resource || menu.path === modulePath(module.resource)),
           ),
       )

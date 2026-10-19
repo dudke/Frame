@@ -6,6 +6,10 @@ using API.Domains.Personal.Repositories;
 using API.Infrastructure;
 using API.Tools.Common;
 using System.Text.Json;
+using System.Data;
+using System.Globalization;
+using MiniExcelLibs;
+using MiniExcelLibs.OpenXml;
 using System.Security.Cryptography;
 
 namespace API.Domains.Personal.Services;
@@ -219,54 +223,68 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
 
 
     /// <summary>
-    /// 导入与导出共用的 JSON 命名规则
+    /// 去重指纹使用的稳定序列化规则
     /// </summary>
-    private static readonly JsonSerializerOptions BackupJson = new(JsonSerializerDefaults.Web);
-    /// <summary>
-    /// 可接受的便签导入导出格式版本
-    /// </summary>
-    private const string BackupFormat = "frame-notes-v1";
-
+    private static readonly JsonSerializerOptions FingerprintJson = new(JsonSerializerDefaults.Web);
     /// <summary>
     /// 按当前查询导出本人全部匹配便签 包含完整附件 超限整体失败
     /// </summary>
     /// <param name="query">与列表相同的筛选和排序 不限制分页</param>
     /// <param name="token">取消令牌</param>
-    /// <returns>UTF-8 JSON 备份</returns>
-    public Task<byte[]> ExportAsync(NoteQuery query, CancellationToken token) => unit.ExecuteAsync(async () =>
+    /// <param name="template">是否只生成空模板</param>
+    /// <returns>包含正文及附件附表的工作簿</returns>
+    public Task<byte[]> ExportAsync(NoteQuery query, CancellationToken token, bool template = false) => unit.ExecuteAsync(async () =>
     {
         ValidateQuery(query);
-        var result = new List<NoteBackupItem>();
-        long size = 0;
-        foreach (var note in await repository.AllAsync(limits.MaxExportRows, query))
+        // 主表保持可编辑的业务列 超长正文与附件内容放在附表
+        DataTable Table(params string[] columns)
         {
-            var item = await BackupItemAsync(note, token);
-            size += JsonSerializer.SerializeToUtf8Bytes(item, BackupJson).LongLength + 1;
-            if (size > limits.MaxUploadBytes - 128) throw new BusinessException("便签备份超过文件大小限制");
-            result.Add(item);
+            var table = new DataTable();
+            foreach (var column in columns) table.Columns.Add(column, typeof(string));
+            return table;
         }
-        return JsonSerializer.SerializeToUtf8Bytes(new NoteBackup(BackupFormat, result), BackupJson);
+        using var notes = Table("序号", "标题", "正文", "标签", "置顶", "附件说明");
+        using var bodies = Table("便签序号", "分段序号", "正文");
+        using var files = Table("便签序号", "附件序号", "文件名", "分段序号", "总段数", "内容");
+        var index = 0;
+        long total = 0;
+        if (!template)
+            foreach (var note in await repository.AllAsync(limits.MaxExportRows, query))
+            {
+                token.ThrowIfCancellationRequested();
+                var item = await ReadTransferItemAsync(note, token);
+                var chunks = WorkbookFiles.TextChunks(item.Content).ToArray();
+                notes.Rows.Add(++index, item.Title, chunks.FirstOrDefault() ?? "", string.Join(", ", item.Tags), item.IsPinned ? "是" : "否", WorkbookFiles.TextChunks(string.Join("、", item.Attachments.Select(x => x.FileName))).FirstOrDefault() ?? "");
+                for (var part = 1; part < chunks.Length; part++) bodies.Rows.Add(index, part + 1, chunks[part]);
+                var fileIndex = 0;
+                foreach (var file in item.Attachments)
+                {
+                    fileIndex++;
+                    var parts = WorkbookFiles.TextChunks(Convert.ToBase64String(file.Data)).ToArray();
+                    for (var part = 0; part < parts.Length; part++) files.Rows.Add(index, fileIndex, file.FileName, part + 1, parts.Length, parts[part]);
+                    total += file.Data.LongLength;
+                }
+                total += item.Content.Length * 2L;
+                if (total > limits.MaxExpandedBytes) throw new BusinessException("工作簿内容过大");
+            }
+        using var output = new MemoryStream();
+        await MiniExcel.SaveAsAsync(output, new Dictionary<string, object> { ["便签"] = notes, ["正文续页"] = bodies, ["附件"] = files },
+            configuration: new OpenXmlConfiguration { EnableWriteFilePath = false, FreezeRowCount = 1 });
+        if (output.Length > limits.MaxUploadBytes) throw new BusinessException("便签备份超过文件大小限制");
+        return output.ToArray();
     }, $"personal-note:{current.OrganizationId}:{current.Id}:0");
 
     /// <summary>
-    /// 导入备份 在本人范围按完整业务内容去重 整批事务失败清理附件
+    /// 导入便签工作簿 在本人范围去重 整批失败清理附件
     /// </summary>
-    /// <param name="file">本系统导出的备份</param>
+    /// <param name="file">按便签模板填写或此前导出的工作簿</param>
     /// <param name="token">取消令牌</param>
     /// <returns>新增与跳过数量</returns>
     public async Task<object> ImportAsync(IFormFile file, CancellationToken token)
     {
-        if (file.Length <= 0 || file.Length > limits.MaxUploadBytes) throw new BusinessException("便签备份超过文件大小限制");
-        using var buffer = new MemoryStream();
-        await using (var stream = file.OpenReadStream())
-            await StorageCopy.CopyAsync(stream, buffer, limits.MaxUploadBytes, token);
-        NoteBackup backup;
-        try { backup = JsonSerializer.Deserialize<NoteBackup>(buffer.ToArray(), BackupJson) ?? throw new JsonException(); }
-        catch (JsonException) { throw new BusinessException("便签备份格式无效"); }
-        if (backup.Format != BackupFormat || backup.Notes is null || backup.Notes.Count > limits.MaxImportRows)
-            throw new BusinessException("便签备份格式或数量无效");
+        var imported = await ReadWorkbookAsync(file);
         // 所有记录在写入前完成校验 避免边校验边写入
-        foreach (var item in backup.Notes)
+        foreach (var item in imported)
         {
             if (item is null || item.Title is null || item.Title.Length > 200 || item.Content is null || item.Tags is null
                 || item.Tags.Length > 20 || string.Join("|", item.Tags).Length + 2 > 1000 || item.Tags.Any(x => string.IsNullOrWhiteSpace(x) || x.Length > 100 || x.IndexOfAny(['|', ',', '，']) >= 0)
@@ -282,9 +300,9 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
             {
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var note in await repository.AllAsync(limits.MaxExportRows))
-                    seen.Add(Fingerprint(await BackupItemAsync(note, token)));
+                    seen.Add(Fingerprint(await ReadTransferItemAsync(note, token)));
                 var inserted = 0;
-                foreach (var item in backup.Notes)
+                foreach (var item in imported)
                 {
                     token.ThrowIfCancellationRequested();
                     if (!seen.Add(Fingerprint(item))) continue;
@@ -303,7 +321,7 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
                     }
                     inserted++;
                 }
-                return new { inserted, skipped = backup.Notes.Count - inserted };
+                return new { inserted, skipped = imported.Count - inserted };
             }, $"personal-note:{current.OrganizationId}:{current.Id}:0");
         }
         catch
@@ -318,14 +336,73 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
     }
 
     /// <summary>
+    /// 读取便签工作簿及附表 所有内容仍按当前本人边界导入
+    /// </summary>
+    /// <param name="file">便签模板填写的工作簿</param>
+    /// <returns>待校验和去重的业务内容</returns>
+    private async Task<List<NoteTransferItem>> ReadWorkbookAsync(IFormFile file)
+    {
+        using var stream = await WorkbookFiles.ReadAsync(file, limits);
+        try
+        {
+            var first = WorkbookFiles.Validate(stream, limits);
+            stream.Position = 0;
+            var sheets = MiniExcel.GetSheetNames(stream);
+            List<IDictionary<string, object>> Read(string name)
+            {
+                if (!sheets.Contains(name)) return [];
+                stream.Position = 0;
+                WorkbookFiles.Validate(stream, limits, name);
+                stream.Position = 0;
+                return MiniExcel.Query(stream, useHeaderRow: true, sheetName: name, excelType: ExcelType.XLSX)
+                    .Cast<IDictionary<string, object>>().Where(row => row.Values.Any(value => !string.IsNullOrWhiteSpace(Convert.ToString(value, CultureInfo.InvariantCulture)))).ToList();
+            }
+            string Text(IDictionary<string, object> row, string key) => Convert.ToString((row.TryGetValue(key, out var cell) ? cell : null), CultureInfo.InvariantCulture) ?? "";
+            int Number(IDictionary<string, object> row, string key) => int.TryParse(Text(row, key), out var value) && value > 0 ? value : throw new BusinessException("便签工作簿格式无效");
+            var rows = Read(first);
+            if (rows.Count > limits.MaxImportRows) throw new BusinessException("单次最多导入 {0} 行", HttpStatusCode.BadRequest, limits.MaxImportRows);
+            var items = new Dictionary<int, NoteTransferItem>();
+            foreach (var row in rows)
+            {
+                if (!row.ContainsKey("标题") || !row.ContainsKey("正文")) throw new BusinessException("便签工作簿格式无效");
+                var id = string.IsNullOrWhiteSpace(Text(row, "序号")) ? items.Count + 1 : Number(row, "序号");
+                var pinned = Text(row, "置顶");
+                if (!items.TryAdd(id, new(Text(row, "标题"), Text(row, "正文"), Text(row, "标签").Split([',', '，'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), pinned.Length > 0 && WorkbookFiles.Boolean(pinned), [])))
+                    throw new BusinessException("便签工作簿格式无效");
+            }
+            foreach (var group in Read("正文续页").GroupBy(row => Number(row, "便签序号")))
+            {
+                if (!items.TryGetValue(group.Key, out var item)) throw new BusinessException("便签工作簿格式无效");
+                var ordered = group.OrderBy(row => Number(row, "分段序号")).ToArray();
+                if (!ordered.Select(row => Number(row, "分段序号")).SequenceEqual(Enumerable.Range(2, ordered.Length))) throw new BusinessException("便签工作簿格式无效");
+                items[group.Key] = item with { Content = item.Content + string.Concat(ordered.Select(row => Text(row, "正文"))) };
+            }
+            foreach (var group in Read("附件").GroupBy(row => (Note: Number(row, "便签序号"), File: Number(row, "附件序号"))))
+            {
+                if (!items.TryGetValue(group.Key.Note, out var item)) throw new BusinessException("便签工作簿格式无效");
+                var ordered = group.OrderBy(row => Number(row, "分段序号")).ToArray();
+                var name = Text(ordered[0], "文件名");
+                if (!ordered.Select(row => Number(row, "分段序号")).SequenceEqual(Enumerable.Range(1, ordered.Length))
+                    || ordered.Any(row => Text(row, "文件名") != name || Number(row, "总段数") != ordered.Length)) throw new BusinessException("便签工作簿格式无效");
+                var encoded = string.Concat(ordered.Select(row => Text(row, "内容")));
+                if (encoded.Length > (limits.MaxUploadBytes + 2L) / 3 * 4) throw new BusinessException("文件为空或超过上传限制");
+                item.Attachments.Add(new(name, Convert.FromBase64String(encoded)));
+            }
+            return items.Values.ToList();
+        }
+        catch (BusinessException) { throw; }
+        catch { throw new BusinessException("便签工作簿格式无效"); }
+    }
+
+    /// <summary>
     /// 读取完整备份项 附件使用实际字节并执行大小限制
     /// </summary>
     /// <param name="note">已核实本人归属的便签</param>
     /// <param name="token">取消令牌</param>
     /// <returns>业务内容及附件</returns>
-    private async Task<NoteBackupItem> BackupItemAsync(PersonalNote note, CancellationToken token)
+    private async Task<NoteTransferItem> ReadTransferItemAsync(PersonalNote note, CancellationToken token)
     {
-        var files = new List<NoteBackupFile>();
+        var files = new List<NoteTransferFile>();
         long total = 0;
         foreach (var file in await repository.FilesAsync([note.Id]))
         {
@@ -344,10 +421,10 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
     /// </summary>
     /// <param name="item">完整业务内容</param>
     /// <returns>SHA-256 指纹</returns>
-    private static string Fingerprint(NoteBackupItem item) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
+    private static string Fingerprint(NoteTransferItem item) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
     {
         title = item.Title.Trim(), item.Content, tags = item.Tags.Distinct().Order(StringComparer.Ordinal).ToArray(), item.IsPinned,
         files = item.Attachments.Select(x => new { x.FileName, hash = Convert.ToHexString(SHA256.HashData(x.Data)) })
             .OrderBy(x => x.FileName, StringComparer.Ordinal).ThenBy(x => x.hash, StringComparer.Ordinal).ToArray()
-    }, BackupJson)));
+    }, FingerprintJson)));
 }

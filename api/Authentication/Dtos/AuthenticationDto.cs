@@ -86,7 +86,7 @@ public sealed record TokenDto(string AccessToken, string RefreshToken, DateTime 
 /// <param name="OrganizationId">登录时选定组织</param>
 /// <param name="IsAdministrator">管理员标记</param>
 /// <param name="Menus">有权访问的菜单平面集合 根据上级标识构建树</param>
-public sealed record ProfileDto(UserDto User, string[] Roles, string[] Permissions, MenuDto[] Menus, long OrganizationId, bool IsAdministrator)
+public sealed record ProfileDto(ProfileUserDto User, string[] Roles, string[] Permissions, NavigationMenuDto[] Menus, long OrganizationId, bool IsAdministrator)
 {
     /// <summary>
     /// 可在其他受管组织打开的管理页面 不作为当前组织动作权限
@@ -112,3 +112,22 @@ public sealed class PasswordDto
     /// </summary>
     public string? CurrentPassword { get; set; }
 }
+
+/// <summary>
+/// 登录导航只返回页面和目录需要的信息 按钮授权使用独立权限集合
+/// </summary>
+/// <param name="Id">菜单标识</param>
+/// <param name="ParentId">上级标识</param>
+/// <param name="Name">菜单名称</param>
+/// <param name="Code">功能编码</param>
+/// <param name="Path">页面路径</param>
+/// <param name="Sort">排序</param>
+public sealed record NavigationMenuDto(long Id, long? ParentId, string Name, string Code, string Path, int Sort);
+
+/// <summary>
+/// 登录资料仅包含界面展示和偏好标识需要的用户字段
+/// </summary>
+/// <param name="Id">账号标识</param>
+/// <param name="UserName">登录账号</param>
+/// <param name="DisplayName">显示名称</param>
+public sealed record ProfileUserDto(long Id, string UserName, string DisplayName);
