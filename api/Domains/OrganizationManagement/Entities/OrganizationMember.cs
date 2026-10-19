@@ -31,11 +31,6 @@ public sealed class OrganizationMember : BaseEntity
     [SugarColumn(ColumnDescription = "所属岗位", IsNullable = true)]
     public long? PositionId { get; set; }
     /// <summary>
-    /// 是否具有该组织管理资格 动作仍校验目标组织角色权限
-    /// </summary>
-    [SugarColumn(ColumnDescription = "组织管理员")]
-    public bool IsOrganizationAdministrator { get; set; }
-    /// <summary>
     /// 成员状态
     /// </summary>
     [SugarColumn(ColumnDescription = "启用状态")]

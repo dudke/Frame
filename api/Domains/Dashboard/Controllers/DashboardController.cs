@@ -30,13 +30,6 @@ public sealed class DashboardController(DashboardService service, SystemMonitorS
     [HttpGet("alerts")]
     public async Task<ApiResponse<object>> Alerts() => ApiResponse<object>.Create(HttpContext, await alerts.SnapshotAsync());
     /// <summary>
-    /// 确认异常告警
-    /// </summary>
-    /// <param name="id">异常记录主键</param>
-    /// <returns>确认结果</returns>
-    [HttpPost("alerts/{id:long}/acknowledge"), Permission("exception-logs:acknowledge")]
-    public async Task<ApiResponse<object>> Acknowledge(long id) { await alerts.AcknowledgeAsync(id); return ApiResponse<object>.Create(HttpContext, null); }
-    /// <summary>
     /// 读取当前组织的基础设施运行概况
     /// </summary>
     /// <returns>基础设施统计响应</returns>

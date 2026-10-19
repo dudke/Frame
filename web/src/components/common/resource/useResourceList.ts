@@ -326,7 +326,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
         // 详情只展示业务信息 隐藏主键 组织编码和内部关联标识 保留审计链路
         .filter(
           ([key]) =>
-            !['password', 'isDeleted', 'details', 'id', 'organizationCode', '__rowKey'].includes(key) &&
+            !['password', 'isDeleted', 'details', 'id', 'organizationCode', '__rowKey', 'avatarData', 'organizationIds'].includes(key) &&
             (!key.endsWith('Id') || key === 'traceId'),
         )
         .map(([key, value]) => ({

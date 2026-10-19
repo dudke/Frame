@@ -398,5 +398,161 @@
   "excel.file.formats": {
     "zh-CN": "请选择不超过 {0} MB 的 xlsx 文件",
     "en-US": "Choose an xlsx file no larger than {0} MB"
+  },
+  "profile.11": {
+    "zh-CN": "请填写完整账号",
+    "en-US": "Enter the full account name"
+  },
+  "profile.12": {
+    "zh-CN": "个人资料格式不正确",
+    "en-US": "Invalid personal profile"
+  },
+  "profile.13": {
+    "zh-CN": "头像不能超过 64 KB",
+    "en-US": "Avatar must not exceed 64 KB"
+  },
+  "profile.14": {
+    "zh-CN": "头像仅支持 PNG 或 JPEG 图片",
+    "en-US": "Avatar supports PNG or JPEG images only"
+  },
+  "profile.15": {
+    "zh-CN": "头像格式不正确",
+    "en-US": "Invalid avatar format"
+  },
+  "profile.avatar.dimensions": {
+    "zh-CN": "头像尺寸不能超过 512 像素",
+    "en-US": "Avatar dimensions must not exceed 512 pixels"
+  },
+  "users.membership.0": {
+    "zh-CN": "账号全局唯一 不区分大小写",
+    "en-US": "Accounts are globally unique and case insensitive"
+  },
+  "users.membership.1": {
+    "zh-CN": "统一维护用户与组织归属 移出最后一个组织时同时删除账号 删除账号会影响全部组织",
+    "en-US": "Manage users and memberships Removing the last membership also deletes the account Deleting an account affects all organizations"
+  },
+  "users.membership.2": {
+    "zh-CN": "默认加入当前组织 可选择有管理权限的组织",
+    "en-US": "Defaults to the current organization Choose an organization you can manage"
+  },
+  "users.membership.3": {
+    "zh-CN": "选择所属组织",
+    "en-US": "Choose an organization"
+  },
+  "users.membership.4": {
+    "zh-CN": "跨组织新增请先留空部门岗位 加入后按组织设置",
+    "en-US": "Leave department and position empty when adding across organizations Configure each organization afterwards"
+  },
+  "users.membership.5": {
+    "zh-CN": "成员启用状态",
+    "en-US": "Membership enabled"
+  },
+  "users.membership.6": {
+    "zh-CN": "账号启用状态",
+    "en-US": "Account enabled"
+  },
+  "users.membership.7": {
+    "zh-CN": "添加已有用户",
+    "en-US": "Add existing user"
+  },
+  "users.membership.8": {
+    "zh-CN": "移出组织",
+    "en-US": "Remove from organization"
+  },
+  "users.membership.9": {
+    "zh-CN": "确定移出当前组织吗 如果该用户没有其他组织归属 将同时删除账号",
+    "en-US": "Remove this user from the current organization The account will also be deleted if no other memberships remain"
+  },
+  "users.membership.10": {
+    "zh-CN": "已移出组织",
+    "en-US": "Removed from organization"
+  },
+  "users.membership.11": {
+    "zh-CN": "请填写完整账号并选择组织",
+    "en-US": "Enter the full account name and choose an organization"
+  },
+  "users.membership.12": {
+    "zh-CN": "用户已加入组织",
+    "en-US": "User added to organization"
+  },
+  "users.membership.13": {
+    "zh-CN": "图片像素过大 请选择较小的图片",
+    "en-US": "Image dimensions are too large Choose a smaller image"
+  },
+  "users.membership.14": {
+    "zh-CN": "头像无法显示 请重新选择图片",
+    "en-US": "Unable to display avatar Choose another image"
+  },
+  "users.membership.15": {
+    "zh-CN": "查询字段无效或无权使用",
+    "en-US": "Invalid or unauthorized query field"
+  },
+  "users.membership.16": {
+    "zh-CN": "没有维护平台账号设置的权限",
+    "en-US": "You cannot manage platform account settings"
+  },
+  "users.membership.17": {
+    "zh-CN": "登录账号已存在 请添加已有用户",
+    "en-US": "Account already exists Add the existing user instead"
+  },
+  "users.membership.18": {
+    "zh-CN": "编辑只能维护当前组织关系",
+    "en-US": "Editing can only change the current organization membership"
+  },
+  "users.membership.19": {
+    "zh-CN": "请选择有效组织",
+    "en-US": "Choose a valid organization"
+  },
+  "users.membership.20": {
+    "zh-CN": "请在选定组织中操作",
+    "en-US": "Perform this action in the selected organization"
+  },
+  "users.membership.21": {
+    "zh-CN": "没有所选组织的用户新增权限",
+    "en-US": "You cannot add users in the selected organization"
+  },
+  "users.membership.22": {
+    "zh-CN": "用户不属于当前组织",
+    "en-US": "User does not belong to the current organization"
+  },
+  "users.membership.23": {
+    "zh-CN": "该用户已加入此组织",
+    "en-US": "User already belongs to this organization"
+  },
+  "users.membership.24": {
+    "zh-CN": "账号不可用或不存在",
+    "en-US": "Account is unavailable or does not exist"
+  },
+  "users.membership.25": {
+    "zh-CN": "不能移出当前登录用户",
+    "en-US": "Cannot remove the currently signed in user"
+  },
+  "users.membership.26": {
+    "zh-CN": "全局账号只能由平台管理员删除",
+    "en-US": "Only a platform administrator can delete a global account"
+  },
+  "users.management.1": {
+    "zh-CN": "不能禁用自己或修改自己的管理员标记",
+    "en-US": "You cannot disable yourself or change your own administrator flag"
+  },
+  "contacts.validation.0": {
+    "zh-CN": "手机号格式不正确",
+    "en-US": "Invalid mobile number"
+  },
+  "contacts.validation.1": {
+    "zh-CN": "邮箱格式不正确",
+    "en-US": "Invalid email address"
+  },
+  "contacts.validation.2": {
+    "zh-CN": "不能禁用当前登录用户",
+    "en-US": "Cannot disable the currently signed in user"
+  },
+  "menu.visits.0": {
+    "zh-CN": "菜单编码无效",
+    "en-US": "Invalid menu code"
+  },
+  "menu.visits.1": {
+    "zh-CN": "菜单不存在或无权访问",
+    "en-US": "Menu does not exist or access is denied"
   }
 }

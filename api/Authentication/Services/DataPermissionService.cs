@@ -54,7 +54,7 @@ public sealed class DataPermissionService(CurrentUser current, AuthorizationRepo
     {
         var result = new Dictionary<Type, string>
         {
-            [typeof(User)] = "users", [typeof(OrganizationMember)] = "organization-members", [typeof(AuthSession)] = "sessions",
+            [typeof(User)] = "users", [typeof(OrganizationMember)] = "users", [typeof(AuthSession)] = "sessions",
             [typeof(LoginLog)] = "login-logs", [typeof(OperationLog)] = "operation-logs",
             [typeof(BusinessAuditLog)] = "audit-logs", [typeof(ExceptionLog)] = "exception-logs"
         };
@@ -114,7 +114,7 @@ public sealed class DataPermissionService(CurrentUser current, AuthorizationRepo
         if (typeof(T) == typeof(User))
         {
             var org = current.OrganizationId;
-            query = query.Where(x => SqlFunc.Subqueryable<OrganizationMember>().Where(m => !m.IsDeleted && m.Enabled && m.OrganizationId == org && m.UserId == x.Id).Any());
+            query = query.Where(x => SqlFunc.Subqueryable<OrganizationMember>().Where(m => !m.IsDeleted && m.OrganizationId == org && m.UserId == x.Id).Any());
         }
         if (scope == DataScope.Organization) return query;
         var ids = scope == DataScope.Self ? new[] { current.Id } : await UserIdsAsync(scope == DataScope.DepartmentTree);
@@ -225,7 +225,7 @@ public sealed class DataPermissionService(CurrentUser current, AuthorizationRepo
     /// <returns>校验任务</returns>
     public async Task EnsureUserTargetAsync(OrganizationMember target, OrganizationMember? previous)
     {
-        var scope = await ScopeAsync("organization-members");
+        var scope = await ScopeAsync("users");
         if (scope == DataScope.Organization) return;
         if (scope == DataScope.Self)
         {

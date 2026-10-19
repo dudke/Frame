@@ -27,9 +27,9 @@ public sealed class DepartmentMenuService(DatabaseFactory factory)
             try
             {
                 await DatabaseFactory.LockSchemaAsync(db);
-                foreach (var resource in new[] { "departments", "organization-members", "sessions" })
+                foreach (var resource in new[] { "departments", "users", "sessions" })
                 {
-                    var groupCode = resource == "sessions" ? "system" : "organization";
+                    var groupCode = resource is "users" or "sessions" ? "system" : "organization";
                     var group = await db.Queryable<Menu>().Where(x => !x.IsDeleted && x.OrganizationId == organization.Id && x.Code == groupCode).FirstAsync();
                     if (group is null) continue;
                     var existing = await db.Queryable<Menu>().Where(x => x.OrganizationId == organization.Id

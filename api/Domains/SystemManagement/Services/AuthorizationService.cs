@@ -29,11 +29,9 @@ public sealed class AuthorizationService(IRepository<Role> roles, IRepository<Me
     /// <returns>对象组织</returns>
     private async Task<long> OwnerAsync(string kind, long id)
     {
-        await current.RequireAsync(kind == "roles" ? "organization-members:assign-roles" : "roles:assign-menus");
+        await current.RequireAsync(kind == "roles" ? "users:assign-roles" : "roles:assign-menus");
         if (kind == "roles")
         {
-            if (!current.IsAdministrator && await current.MemberAsync() is not { IsOrganizationAdministrator: true })
-                throw new BusinessException("没有目标组织管理资格", HttpStatusCode.Forbidden);
             if (!await members.AnyAsync(x => x.UserId == id && x.Enabled)) throw new BusinessException("目标成员不存在 已停用或超出数据范围", HttpStatusCode.Forbidden);
             return current.OrganizationId;
         }

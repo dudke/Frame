@@ -19,7 +19,6 @@ const paths: Record<string, string> = {
   mail: 'M3 5h18v14H3zM3 6l9 7 9-7',
   redis: 'M3 6c0-4 18-4 18 0s-18 4-18 0zM3 6v6c0 4 18 4 18 0V6M3 12v6c0 4 18 4 18 0v-6',
   sessions: 'M3 3h18v13H3zM8 21h8M12 16v5M9 8a3 3 0 1 0 6 0 3 3 0 0 0-6 0M7 14c0-4 10-4 10 0',
-  'organization-members': 'M3 5h18v14H3zM7 10a2 2 0 1 0 4 0 2 2 0 0 0-4 0M5 17c0-4 8-4 8 0M15 9h3M15 13h3',
   'scheduled-jobs': 'M4 5h16v5M4 5v15h6M8 2v6M16 2v6M4 10h8M14 13l7 4-7 4v-8z',
   'job-logs': 'M4 3h12v5M4 3v18h7M8 7h4M8 11h3M16 11a5 5 0 1 0 0 10 5 5 0 0 0 0-10M16 13v3l2 1',
   'login-logs': 'M10 4H4v16h6M13 8l4 4-4 4M8 12h9M20 4v16',

@@ -110,6 +110,7 @@ public static class WorkbookFiles
     /// <returns>单元格文本</returns>
     public static string DisplayValue(object? value, string label) => value switch
     {
+        string gender when label == "性别" => gender switch { "male" => "男", "female" => "女", "" => "未设置", _ => gender },
         bool flag => label.Contains("启用", StringComparison.Ordinal) ? flag ? "启用" : "停用" : flag ? "是" : "否",
         Enum item => item.GetType().GetField(item.ToString())?.GetCustomAttribute<DescriptionAttribute>()?.Description ?? item.ToString(),
         _ => Convert.ToString(value, CultureInfo.InvariantCulture) ?? ""

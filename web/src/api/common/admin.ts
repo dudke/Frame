@@ -60,7 +60,16 @@ export interface RegistrationInput {
   displayName: string
   password: string
 }
+export interface PersonalProfile {
+  displayName: string
+  phone: string
+  email: string
+  gender: '' | 'male' | 'female'
+  avatarData: string
+}
 export const authApi = {
+  personalProfile: () => request<PersonalProfile>('/auth/profile'),
+  saveProfile: (body: PersonalProfile) => request('/auth/profile', { method: 'PUT', body }),
   registrationSettings: () =>
     request<RegistrationSettings>('/auth/registration-settings', { public: true }),
   register: (body: RegistrationInput, timeout: number) =>

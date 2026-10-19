@@ -19,6 +19,28 @@ namespace API.Domains.SystemManagement.Controllers;
 public sealed class UsersController(UserService service, AuthorizationService authorization) : BaseController<UserDto>(service)
 {
     /// <summary>
+    /// 已有账号加入所选组织 不重复创建共享账号
+    /// </summary>
+    /// <param name="input">账号与组织资料</param>
+    /// <returns>加入结果</returns>
+    [HttpPost("existing"), ResourceAction("create")]
+    public async Task<ApiResponse<object>> AddExistingAsync(UserDto input)
+    {
+        await service.AddExistingAsync(input);
+        return ApiResponse<object>.Create(HttpContext, null);
+    }
+    /// <summary>
+    /// 移出当前组织 保留账号与其他组织关系
+    /// </summary>
+    /// <param name="id">用户标识</param>
+    /// <returns>移出结果</returns>
+    [HttpDelete("{id:long}/membership"), ResourceAction("delete")]
+    public async Task<ApiResponse<object>> RemoveMembershipAsync(long id)
+    {
+        await service.RemoveMembershipAsync(id);
+        return ApiResponse<object>.Create(HttpContext, null);
+    }
+    /// <summary>
     /// 重置用户密码 并撤销用户所有会话
     /// </summary>
     /// <param name="id">用户标识</param>

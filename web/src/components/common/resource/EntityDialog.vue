@@ -1,5 +1,6 @@
 <!-- 通用字段编辑表单及主子表输入。 -->
 <script setup lang="ts">
+import { phonePattern, emailPattern } from '@/components/common/form/contact-validation'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
 import { t } from '@/i18n'
 
@@ -25,6 +26,9 @@ const emit = defineEmits<{ saved: [] }>()
 const formRef = ref<FormInstance>()
 const form = reactive<Record<string, unknown>>({})
 const saving = ref(false)
+const pendingFields = reactive(new Set<string>())
+// 字段异步处理期间阻止保存和关闭 防止头像尚未完成就提交
+function setFieldPending(key:string,pending:boolean){if(pending)pendingFields.add(key);else pendingFields.delete(key)}
 const details = ref<Record<string, unknown>[]>([])
 const error = ref('')
 const editing = computed(() => props.record !== null)
@@ -49,6 +53,8 @@ const rules = computed<FormRules>(() =>
           message: t('{0}最多 {1} 个字符', [t(field.label), field.maxLength]),
           trigger: 'blur',
         })
+      if (field.validation)
+        checks.push({pattern:field.validation==='phone'?phonePattern:emailPattern,message:t(field.validation==='phone'?'手机号格式不正确':'邮箱格式不正确'),trigger:'blur'})
       if (field.type === 'password')
         checks.push({
           min: auth.settings?.passwordMinLength,
@@ -62,6 +68,7 @@ const rules = computed<FormRules>(() =>
 watch(visible, (value) => {
   if (!value) return
   error.value = ''
+  pendingFields.clear()
   details.value = structuredClone(toRaw((props.record?.details as Record<string, unknown>[]) || []))
   Object.keys(form).forEach((key) => delete form[key])
   for (const field of fields.value)
@@ -70,7 +77,7 @@ watch(visible, (value) => {
       props.defaults?.[field.key] ??
       (field.key === 'organizationId' ? auth.profile?.organizationId : undefined) ??
       field.default ??
-      (['reference', 'date', 'number'].includes(field.type || '')
+      (['reference', 'dorp', 'date', 'number'].includes(field.type || '')
         ? null
         : field.type === 'switch'
           ? false
@@ -79,6 +86,7 @@ watch(visible, (value) => {
 })
 // 提交当前编辑内容并处理保存结果
 async function save() {
+  if (pendingFields.size || saving.value) return
   if (!(await formRef.value?.validate().catch(() => false))) return
   saving.value = true
   error.value = ''
@@ -114,8 +122,8 @@ async function save() {
           : 'min(560px, 95vw)'
     "
     :close-on-click-modal="false"
-    :close-on-press-escape="!saving"
-    :show-close="!saving"
+    :close-on-press-escape="!saving && !pendingFields.size"
+    :show-close="!saving && !pendingFields.size"
     destroy-on-close
   >
     <el-alert
@@ -141,8 +149,9 @@ async function save() {
         :key="field.key"
         :label="t(field.label)"
         :prop="field.key"
-        :class="{ 'form-wide': isMultiline(field), 'has-hint': !!field.hint }"
+        :class="{ 'form-wide': field.wide || isMultiline(field), 'has-hint': !!field.hint }"
       >
+        <slot :name="`field-${field.key}`" :form="form" :editing="editing" :saving="saving" :set-pending="(pending:boolean) => setFieldPending(field.key,pending)">
         <DorpSelect
           v-if="field.type === 'dorp'"
           :model-value="form[field.key] == null ? null : String(form[field.key])"
@@ -150,14 +159,10 @@ async function save() {
             form[field.key] = field.numeric && $event !== null ? Number($event) : $event
           "
           :resource="field.dorp!"
-          :consumer="module.generated ? module.resource : undefined"
+          :value-mode="field.valueMode"
+          :consumer="module.generated || module.resource === 'users' ? module.resource : undefined"
           :action="editing ? 'update' : 'create'"
           :disabled="saving"
-        />
-        <DorpSelect
-          v-else-if="module.resource === 'organization-members' && field.type === 'reference' && ['departments', 'positions'].includes(field.reference || '')"
-          v-model="form[field.key] as string | null"
-          :resource="field.reference!" :consumer="module.resource" :action="editing ? 'update' : 'create'" value-mode="id" :disabled="saving"
         />
         <ReferenceSelect
           v-else-if="field.type === 'reference'"
@@ -211,6 +216,7 @@ async function save() {
           :disabled="saving || (editing && field.immutable)"
           :autocomplete="field.type === 'password' ? 'new-password' : 'off'"
         />
+        </slot>
         <p v-if="field.hint" class="field-hint">{{ t(field.hint) }}</p>
       </el-form-item>
     </el-form>
@@ -224,9 +230,9 @@ async function save() {
       :max-rows="auth.settings?.maxTreeNodes || 10000"
     />
     <template #footer
-      ><el-button :disabled="saving" @click="visible = false"
+      ><el-button :disabled="saving || !!pendingFields.size" @click="visible = false"
         ><AppIcon name="close" :size="16" />{{ t('取消') }}</el-button
-      ><el-button class="action-save" type="primary" :loading="saving" @click="save"
+      ><el-button class="action-save" type="primary" :loading="saving" :disabled="!!pendingFields.size" @click="save"
         ><AppIcon name="check" :size="16" />{{ t('保存') }}</el-button
       ></template
     >

@@ -595,7 +595,7 @@ button:disabled {
 .mini-avatar {
   background: #eef3fc;
   color: #6b8cc0;
-  border-radius: 6px;
+  border-radius: 50%;
   display: inline-flex;
   width: 26px;
   height: 26px;
@@ -1563,7 +1563,7 @@ button:disabled {
 }
 
 .schema-editor .schema-table { min-width: 1920px; }
-.global-organization-select { width: 120px; max-width: 30vw; }
+.global-organization-select { width:100px; max-width: 30vw; }
 .mail-attachments { width:100%; display:grid; gap:10px; }
 .mail-attachment { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:8px 12px; border:1px solid var(--el-border-color-lighter); border-radius:6px; }
 .mail-attachment > span { color:var(--el-text-color-secondary); font-size:12px; }

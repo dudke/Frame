@@ -138,6 +138,14 @@ public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAc
         {
             await LockSchemaAsync(db);
             db.CodeFirst.InitTables(entities);
+            if (catalog)
+            {
+                // 移除已取消的组织管理员列 避免旧非空字段阻止新成员写入 不删除业务记录
+                var table = typeof(OrganizationMember).GetCustomAttribute<SugarTable>()!.TableName;
+                var column = db.DbMaintenance.GetColumnInfosByTableName(table, false)
+                    .FirstOrDefault(x => x.DbColumnName.Equals("is_organization_administrator", StringComparison.OrdinalIgnoreCase));
+                if (column is not null) db.DbMaintenance.DropColumn(table, column.DbColumnName);
+            }
             await db.Ado.CommitTranAsync();
         }
         catch { await db.Ado.RollbackTranAsync(); throw; }

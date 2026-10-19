@@ -42,7 +42,7 @@ public static class FieldCatalog
     /// </summary>
     private static readonly Dictionary<Type, Type> Dtos = new()
     {
-        [typeof(OrganizationMember)] = typeof(OrganizationMemberDto), [typeof(Department)] = typeof(DepartmentDto), [typeof(User)] = typeof(UserDto), [typeof(Role)] = typeof(RoleDto), [typeof(Menu)] = typeof(MenuDto),
+        [typeof(Department)] = typeof(DepartmentDto), [typeof(User)] = typeof(UserDto), [typeof(Role)] = typeof(RoleDto), [typeof(Menu)] = typeof(MenuDto),
         [typeof(Organization)] = typeof(OrganizationDto), [typeof(Position)] = typeof(PositionDto)
     };
     /// <summary>
@@ -68,7 +68,7 @@ public static class FieldCatalog
             var type = Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType;
             return new FieldDefinition(JsonNamingPolicy.CamelCase.ConvertName(p.Name), label,
                 type == typeof(string) ? "text" : type == typeof(DateTime) ? "date" : type == typeof(bool) ? "boolean" : "number",
-                property is not null && p.Name != "Password", (property is not null || entity == typeof(User) && p.Name == "Password" || entity == typeof(OrganizationMember) && (p.Name is "DepartmentCode" or "PositionCode")) && (Dtos.ContainsKey(entity) || generated is not null) && p.Name != "Id" && !p.Name.EndsWith("Id", StringComparison.Ordinal) && p.Name is not ("MasterId" or "DatabaseName" or "CreatedAt" or "UpdatedAt" or "UpdateByUserId" or "OrganizationId") && (generated is null || p.Name == "Id" || p.GetCustomAttribute<GeneratedWriteAttribute>() is { } flags && (flags.Create || flags.Edit)));
+                property is not null && p.Name != "Password", (property is not null || entity == typeof(User) && p.Name == "Password" || entity == typeof(User) && (p.Name is "DepartmentCode" or "PositionCode" or "MembershipEnabled")) && (Dtos.ContainsKey(entity) || generated is not null) && p.Name != "Id" && !p.Name.EndsWith("Id", StringComparison.Ordinal) && p.Name is not ("MasterId" or "DatabaseName" or "CreatedAt" or "UpdatedAt" or "UpdateByUserId" or "OrganizationId") && (generated is null || p.Name == "Id" || p.GetCustomAttribute<GeneratedWriteAttribute>() is { } flags && (flags.Create || flags.Edit)));
         }).ToArray();
     }
     /// <summary>
@@ -84,8 +84,9 @@ public static class FieldCatalog
     /// <typeparam name="T">实体类型</typeparam>
     /// <param name="json">条件 JSON</param>
     /// <param name="options">查询限制</param>
+    /// <param name="exposes">当前身份的字段可见性限制</param>
     /// <returns>组合查询表达式</returns>
-    public static Expression<Func<T, bool>>? Predicate<T>(string? json, FrameworkOptions options)
+    public static Expression<Func<T, bool>>? Predicate<T>(string? json, FrameworkOptions options, Func<string, bool>? exposes = null)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;
         FieldFilter[] filters;
@@ -97,7 +98,7 @@ public static class FieldCatalog
         foreach (var filter in filters)
         {
             if (filter is null || string.IsNullOrWhiteSpace(filter.Field)) throw new BusinessException("查询字段不能为空");
-            var field = For(typeof(T)).FirstOrDefault(x => x.Searchable && x.Key.Equals(filter.Field, StringComparison.OrdinalIgnoreCase))
+            var field = For(typeof(T)).FirstOrDefault(x => x.Searchable && (exposes is null || exposes(x.Key)) && x.Key.Equals(filter.Field, StringComparison.OrdinalIgnoreCase))
                 ?? throw new BusinessException("不支持的查询字段 {0}", HttpStatusCode.BadRequest, filter.Field);
             var property = typeof(T).GetProperty(field.Key, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)!;
             var member = Expression.Property(row, property);

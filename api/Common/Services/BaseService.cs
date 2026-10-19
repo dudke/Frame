@@ -118,15 +118,44 @@ public partial class BaseService<TEntity, TDto>(IRepository<TEntity> repository,
     /// <returns>模块分页数据</returns>
     public virtual async Task<PageResponse<TDto>> PageAsync(PageQuery input)
     {
+        ValidateQuery(input);
         var page = await Repository.PageAsync(input);
-        return new(page.Items.Adapt<List<TDto>>(), page.Total, page.Page, page.PageSize);
+        var items = page.Items.Adapt<List<TDto>>();
+        await EnrichAsync(items);
+        return new(items, page.Total, page.Page, page.PageSize);
     }
     /// <summary>
     /// 读取单条数据
     /// </summary>
     /// <param name="id">主键</param>
     /// <returns>公开 DTO</returns>
-    public virtual async Task<TDto> GetAsync(long id) => (await FindAsync(id)).Adapt<TDto>();
+    public virtual async Task<TDto> GetAsync(long id)
+    {
+        var item = (await FindAsync(id)).Adapt<TDto>();
+        await EnrichAsync([item]);
+        return item;
+    }
+    /// <summary>
+    /// 批量补齐列表详情和导出共用的只读展示字段
+    /// </summary>
+    /// <param name="items">已通过数据范围校验的公开数据</param>
+    /// <returns>补齐任务</returns>
+    protected virtual Task EnrichAsync(IReadOnlyList<TDto> items) => Task.CompletedTask;
+    /// <summary>
+    /// 校验查询字段确实向当前身份公开 阻止隐藏字段探测
+    /// </summary>
+    /// <param name="input">当前查询</param>
+    protected void ValidateQuery(PageQuery? input)
+    {
+        if (FieldCatalog.For(typeof(TEntity)).Any(x => x.Searchable && !ExposesField(x.Key)))
+            FieldCatalog.Predicate<TEntity>(input?.Filters, Current.Options, ExposesField);
+    }
+    /// <summary>
+    /// 控制当前身份可见的元数据和工作簿字段
+    /// </summary>
+    /// <param name="name">字段名</param>
+    /// <returns>是否公开</returns>
+    protected virtual bool ExposesField(string name) => true;
     /// <summary>
     /// 读取且校验数据权限 不暴露无权限对象是否存在
     /// </summary>
@@ -191,6 +220,7 @@ public partial class BaseService<TEntity, TDto>(IRepository<TEntity> repository,
         if (importedFields is not null)
         {
             var existing = entity.Adapt<TDto>();
+            await EnrichAsync([existing]);
             foreach (var property in typeof(TDto).GetProperties().Where(x => x.CanWrite && !importedFields.Contains(x.Name)))
                 property.SetValue(input, property.GetValue(existing));
         }

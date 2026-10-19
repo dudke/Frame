@@ -1,5 +1,3 @@
-using API.Domains.SystemManagement.Dtos;
-
 namespace API.Authentication.Dtos;
 
 /// <summary>
@@ -75,7 +73,7 @@ public sealed class RefreshDto
 /// <param name="RefreshToken">仅可使用一次的刷新令牌</param>
 /// <param name="ExpiresAt">访问令牌到期时间</param>
 /// <param name="User">用户公开信息</param>
-public sealed record TokenDto(string AccessToken, string RefreshToken, DateTime ExpiresAt, UserDto User);
+public sealed record TokenDto(string AccessToken, string RefreshToken, DateTime ExpiresAt, ProfileUserDto User);
 
 /// <summary>
 /// 当前用户权限与导航信息
@@ -131,3 +129,30 @@ public sealed record NavigationMenuDto(long Id, long? ParentId, string Name, str
 /// <param name="UserName">登录账号</param>
 /// <param name="DisplayName">显示名称</param>
 public sealed record ProfileUserDto(long Id, string UserName, string DisplayName);
+
+/// <summary>
+/// 本人可修改的基础资料 不接受账号权限和组织字段
+/// </summary>
+public sealed class PersonalProfileDto
+{
+    /// <summary>
+    /// 显示名称
+    /// </summary>
+    public string DisplayName { get; set; } = "";
+    /// <summary>
+    /// 手机号
+    /// </summary>
+    public string Phone { get; set; } = "";
+    /// <summary>
+    /// 邮箱
+    /// </summary>
+    public string Email { get; set; } = "";
+    /// <summary>
+    /// 性别
+    /// </summary>
+    public string Gender { get; set; } = "";
+    /// <summary>
+    /// 头像图片数据 空值表示未设置
+    /// </summary>
+    public string AvatarData { get; set; } = "";
+}

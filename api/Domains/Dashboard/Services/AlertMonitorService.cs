@@ -1,6 +1,5 @@
 using API.Authentication.Services;
 using API.Common.Services;
-using API.Common.Repositories;
 using API.Domains.Logs.Entities;
 using API.Infrastructure;
 using API.Tools.Common;
@@ -13,13 +12,12 @@ namespace API.Domains.Dashboard.Services;
 /// <param name="organization">请求组织上下文</param>
 /// <param name="current">账号与功能权限</param>
 /// <param name="permissions">日志数据范围</param>
-/// <param name="exceptions">异常仓储</param>
 /// <param name="configuration">慢接口阈值</param>
 public sealed class AlertMonitorService(DatabaseConnections connections, OrganizationContext organization, CurrentUser current,
-    DataPermissionService permissions, IRepository<ExceptionLog> exceptions, IConfiguration configuration)
+    DataPermissionService permissions, IConfiguration configuration)
 {
     /// <summary>
-    /// 查询今天摘要 连续趋势 最近异常及慢接口排行
+    /// 查询今天摘要 连续趋势及慢接口排行
     /// </summary>
     /// <returns>监控统计及可访问标记</returns>
     public async Task<object> SnapshotAsync()
@@ -54,7 +52,7 @@ public sealed class AlertMonitorService(DatabaseConnections connections, Organiz
             var routes = await slowQuery.Clone().Where(x => x.CreatedAt >= start).GroupBy(x => x.RequestPath)
                 .Select(x => new SlowRoute { Path = x.RequestPath, Count = SqlFunc.AggregateCount(x.Id),
                     AverageMilliseconds = SqlFunc.AggregateAvg(x.ElapsedMilliseconds), MaxMilliseconds = SqlFunc.AggregateMax(x.ElapsedMilliseconds) })
-                .OrderByDescending(x => x.Count).Take(10).ToListAsync();
+                .OrderByDescending(x => x.Count).Take(5).ToListAsync();
             var todayQuery = query.Clone().Where(x => x.CreatedAt >= today);
             var counts = await todayQuery.Select(x => new { Total = SqlFunc.AggregateCount(x.Id),
                 Slow = SqlFunc.IsNull(SqlFunc.AggregateSum(SqlFunc.IIF(x.ElapsedMilliseconds >= threshold, 1, 0)), 0) }).SingleAsync();
@@ -65,21 +63,7 @@ public sealed class AlertMonitorService(DatabaseConnections connections, Organiz
         }
         return new { errors, slow, threshold, days, sampledAt = DateTime.UtcNow };
     }
-    /// <summary>
-    /// 确认权限范围内的异常 原日志和链路信息继续保留
-    /// </summary>
-    /// <param name="id">异常记录主键</param>
-    /// <returns>确认任务</returns>
-    public async Task AcknowledgeAsync(long id)
-    {
-        await current.RequireAsync("exception-logs:read");
-        await current.RequireAsync("exception-logs:acknowledge");
-        var row = await exceptions.GetAsync(id) ?? throw new BusinessException("数据不存在或无权访问", HttpStatusCode.NotFound);
-        if (row.AcknowledgedAt.HasValue) return;
-        await connections.Catalog.Updateable<ExceptionLog>().SetColumns(x => new ExceptionLog
-        { AcknowledgedAt = DateTime.UtcNow, AcknowledgedByUserId = current.Id })
-            .Where(x => x.Id == row.Id && !x.IsDeleted && x.AcknowledgedAt == null).ExecuteCommandAsync();
-    }
+
 }
 /// <summary>
 /// 按 UTC 日期聚合的监控数量

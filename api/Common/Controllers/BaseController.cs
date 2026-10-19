@@ -94,7 +94,7 @@ public abstract class BaseController<TDto>(ICrudService<TDto> service) : Control
         return resource switch
         {
             "users" => "用户", "roles" => "角色", "menus" => "菜单", "organizations" => "组织",
-            "organization-members" => "组织成员", "departments" => "部门", "positions" => "岗位",
+            "departments" => "部门", "positions" => "岗位",
             "sessions" => "登录会话", "login-logs" => "上线记录", "operation-logs" => "操作审计",
             "exception-logs" => "异常日志", "audit-logs" => "审计日志",
             _ => (typeof(TDto).GetCustomAttributes(typeof(GeneratedEntityAttribute), false).Cast<GeneratedEntityAttribute>().FirstOrDefault()?.EntityType

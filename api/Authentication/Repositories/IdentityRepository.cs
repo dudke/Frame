@@ -91,6 +91,16 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     /// <returns>账号</returns>
     public async Task<User?> AccountAsync(long id) => BaseRepository<User>.NormalizeUtc(await db.Queryable<User>().Where(x => !x.IsDeleted && x.Id == id).FirstAsync());
     /// <summary>
+    /// 本人资料只更新可编辑列 保留账号安全状态
+    /// </summary>
+    /// <param name="id">当前认证账号</param>
+    /// <param name="input">已校验资料</param>
+    /// <returns>受影响行数</returns>
+    public Task<int> SaveProfileAsync(long id, PersonalProfileDto input) => db.Updateable<User>()
+        .SetColumns(x => new User { DisplayName = input.DisplayName, Phone = input.Phone, Email = input.Email, Gender = input.Gender,
+            AvatarData = input.AvatarData, UpdatedAt = DateTime.UtcNow, UpdateByUserId = id })
+        .Where(x => x.Id == id && !x.IsDeleted && x.Enabled).ExecuteCommandAsync();
+    /// <summary>
     /// 检查初始化账号是否曾创建
     /// </summary>
     /// <param name="name">规范登录名</param>

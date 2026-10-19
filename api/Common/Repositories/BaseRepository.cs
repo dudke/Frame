@@ -125,6 +125,9 @@ public sealed class BaseRepository<T>(DatabaseConnections connections, IHttpCont
             query = query.Where(x => x.Id == organizationId);
         else if (typeof(T) == typeof(Organization) && http.HttpContext?.Request.Headers.ContainsKey("X-Organization-Id") == true)
             query = query.Where(x => x.Id == organizationId);
+        if (typeof(T) == typeof(API.Domains.SystemManagement.Entities.User))
+            query = query.Where(x => SqlFunc.Subqueryable<API.Domains.OrganizationManagement.Entities.OrganizationMember>()
+                .Where(m => !m.IsDeleted && m.OrganizationId == organizationId && m.UserId == x.Id).Any());
         query = await dataPermissions.ApplyAsync(query);
         return scope is null ? query : query.Where(scope);
     }

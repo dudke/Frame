@@ -133,12 +133,8 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
         if (input.Consumer?.Length > 100 || input.Action is not ("create" or "update")) throw new BusinessException("不支持此业务选项动作");
         var consumer = input.Consumer!;
         await current.RequireAsync(consumer + ":" + input.Action);
-        if (consumer == "organization-members" && resource is "departments" or "positions")
-        {
-            if (!current.IsAdministrator && await current.MemberAsync() is not { IsOrganizationAdministrator: true })
-                throw new BusinessException("没有目标组织管理资格", HttpStatusCode.Forbidden);
+        if (consumer == "users" && (resource is "departments" or "positions"))
             return;
-        }
         var dto = typeof(User).Assembly.GetTypes().FirstOrDefault(type => type.GetCustomAttribute<GeneratedEntityAttribute>()?.EntityType
             .GetCustomAttribute<SugarTable>()?.TableName.Replace('_', '-') == consumer);
         var models = dto is null ? Array.Empty<Type>() : new[] { dto }.Concat(dto.GetInterfaces()

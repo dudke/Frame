@@ -19,12 +19,13 @@ namespace API.Authentication.Controllers;
 /// <param name="registration">注册组织业务</param>
 /// <param name="configuration">注册开关与限制</param>
 /// <param name="rules">字段校验配置</param>
+/// <param name="profile">本人资料维护</param>
 /// <param name="access">组织管理授权服务</param>
 [ApiController]
 [AuthenticatedOnly]
 [Authorize]
 [Route("api/auth")]
-public sealed class AuthController(AuthService service, CurrentUser current, OrganizationProvisioningService registration, IConfiguration configuration, ValidationOptions rules, OrganizationAccessService access) : ControllerBase
+public sealed class AuthController(AuthService service, CurrentUser current, OrganizationProvisioningService registration, IConfiguration configuration, ValidationOptions rules, OrganizationAccessService access, PersonalProfileService profile) : ControllerBase
 {
     /// <summary>
     /// 管理页面允许选择的组织及目标组织权限
@@ -72,6 +73,23 @@ public sealed class AuthController(AuthService service, CurrentUser current, Org
     [HttpPost("register"), AllowAnonymous, EnableRateLimiting("auth")]
     public async Task<ApiResponse<OrganizationDto>> RegisterAsync(RegisterDto input)
         => ApiResponse<OrganizationDto>.Create(HttpContext, await registration.RegisterAsync(input));
+    /// <summary>
+    /// 读取本人可编辑资料 不需要用户维护权限
+    /// </summary>
+    /// <returns>本人资料</returns>
+    [HttpGet("profile")]
+    public async Task<ApiResponse<PersonalProfileDto>> ProfileAsync() => ApiResponse<PersonalProfileDto>.Create(HttpContext, await profile.GetAsync());
+    /// <summary>
+    /// 保存本人基础资料 身份来自认证上下文
+    /// </summary>
+    /// <param name="input">可编辑资料</param>
+    /// <returns>保存结果</returns>
+    [HttpPut("profile")]
+    public async Task<ApiResponse<object>> SaveProfileAsync(PersonalProfileDto input)
+    {
+        await profile.SaveAsync(input);
+        return ApiResponse<object>.Create(HttpContext, null);
+    }
     #region 认证接口
     /// <summary>
     /// 账号密码登录 返回访问令牌和一次性刷新令牌

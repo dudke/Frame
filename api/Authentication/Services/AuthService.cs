@@ -240,7 +240,7 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
         var jwt = new JwtSecurityToken(configuration["Jwt:Issuer"], configuration["Jwt:Audience"], claims, now, expires, credentials);
         var refresh = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
         await tokens.InsertAsync(new RefreshToken { OrganizationId = session.OrganizationId, SessionId = session.Id, TokenHash = Hash(refresh), ExpiresAt = session.ExpiresAt });
-        return new(new JwtSecurityTokenHandler().WriteToken(jwt), refresh, expires, user.Adapt<UserDto>());
+        return new(new JwtSecurityTokenHandler().WriteToken(jwt), refresh, expires, new ProfileUserDto(user.Id, user.UserName, user.DisplayName));
     }
     /// <summary>
     /// 计算刷新令牌摘要

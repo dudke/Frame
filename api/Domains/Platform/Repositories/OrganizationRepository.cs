@@ -97,7 +97,7 @@ public sealed class OrganizationRepository(DatabaseConnections connections, Data
                     await catalog.Insertable(new OrganizationMember
                     {
                         UserId = owner.Id, UserName = owner.UserName, OrganizationId = org.Id,
-                        IsOrganizationAdministrator = true, CreatedByUserId = owner.Id
+                        CreatedByUserId = owner.Id
                     }).ExecuteCommandAsync();
                 }
                 // PostgreSQL 不允许在事务连接内创建数据库 使用独立维护连接执行

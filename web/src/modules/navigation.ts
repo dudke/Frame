@@ -44,7 +44,6 @@ const builtin: NavigationModule[] = [
     group: '组织管理',
   },
   { resource: 'departments', title: '部门维护', group: '组织管理' },
-  { resource: 'organization-members', title: '组织成员维护', group: '组织管理' },
   { resource: 'sessions', title: '登录会话管理', group: '系统管理', readonly: true },
   {
     resource: 'login-logs',

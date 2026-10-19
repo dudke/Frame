@@ -1,7 +1,6 @@
 using API.Common.Dtos;
 using API.Domains.SystemManagement.Entities;
 // 公共基础复用 业务规则
-using API.Domains.OrganizationManagement.Entities;
 using MiniExcelLibs;
 using MiniExcelLibs.OpenXml;
 using System.Data;
@@ -24,7 +23,7 @@ public partial class BaseService<TEntity, TDto>
     /// 公开字段同时用于前端查询和导入列选择
     /// </summary>
     /// <returns>字段定义</returns>
-    public FieldDefinition[] Fields() => FieldCatalog.For(typeof(TEntity));
+    public FieldDefinition[] Fields() => FieldCatalog.For(typeof(TEntity)).Where(x => ExposesField(x.Key)).ToArray();
     /// <summary>
     /// 检查文件大小并复制上传内容
     /// </summary>
@@ -62,6 +61,7 @@ public partial class BaseService<TEntity, TDto>
     public async Task<byte[]> ExportAsync(bool template = false, PageQuery? query = null)
     {
         if (template && !SupportsImport) throw new BusinessException("组织需要逐个创建独立数据库 不支持批量导入");
+        ValidateQuery(query);
         var properties = ExcelProperties(template);
         var rows = template ? [] : await Repository.ListAsync(FieldCatalog.Predicate<TEntity>(query?.Filters, Current.Options), Current.Options.MaxExportRows + 1);
         if (rows.Count > Current.Options.MaxExportRows) throw new BusinessException("单次最多导出 {0} 行", HttpStatusCode.BadRequest, Current.Options.MaxExportRows);
@@ -73,9 +73,10 @@ public partial class BaseService<TEntity, TDto>
                 if (property.GetCustomAttribute<CodeReferenceAttribute>() is { } reference)
                     names[property.Name] = await (references ?? throw new BusinessException("模块缺少关联名称查询服务"))
                         .NamesAsync(reference.Resource, rows.Select(entity => Convert.ToString(typeof(TEntity).GetProperty(property.Name)!.GetValue(entity), CultureInfo.InvariantCulture) ?? ""));
-        var values = rows.Select(entity =>
+        var dtos = rows.Adapt<List<TDto>>();
+        await EnrichAsync(dtos);
+        var values = dtos.Select(dto =>
         {
-            var dto = entity.Adapt<TDto>();
             return properties.ToDictionary(property => FieldCatalog.Label(typeof(TEntity), property.Name), property =>
             {
                 var value = property.GetValue(dto);
@@ -144,7 +145,7 @@ public partial class BaseService<TEntity, TDto>
                     if (value.Length == 0) continue;
                     if (!headers.TryGetValue(cell.Key, out var property)) continue;
                     var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-                    try { property.SetValue(input, type == typeof(bool) ? WorkbookFiles.Boolean(value) : type.IsEnum ? WorkbookFiles.EnumValue(type, value) : Convert.ChangeType(value, type, CultureInfo.InvariantCulture)); }
+                    try { property.SetValue(input, property.Name == "Gender" ? value.Trim() switch { "男" => "male", "女" => "female", "未设置" => "", _ => value } : type == typeof(bool) ? WorkbookFiles.Boolean(value) : type.IsEnum ? WorkbookFiles.EnumValue(type, value) : Convert.ChangeType(value, type, CultureInfo.InvariantCulture)); }
                     catch (Exception error) when (error is FormatException or InvalidCastException or OverflowException or ArgumentException)
                     { throw new BusinessException("第 {0} 行 {1} 格式错误", HttpStatusCode.BadRequest, row, property.Name); }
                 }
@@ -157,7 +158,7 @@ public partial class BaseService<TEntity, TDto>
         catch { throw new BusinessException("Excel 内容无法读取 请使用本接口模板"); }
         return await Unit.ExecuteAsync(async () =>
         {
-            var accountKey = typeof(TEntity) == typeof(User) || typeof(TEntity) == typeof(OrganizationMember);
+            var accountKey = typeof(TEntity) == typeof(User);
             var codeProperty = typeof(TEntity).GetProperty(accountKey ? "UserName" : "Code");
             var inputCode = codeProperty is null ? null : typeof(TDto).GetProperty(codeProperty.Name);
             var seen = new HashSet<string>(accountKey ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
@@ -171,7 +172,7 @@ public partial class BaseService<TEntity, TDto>
                     var parameter = Expression.Parameter(typeof(TEntity), "row");
                     var member = Expression.Property(parameter, typeof(TEntity) == typeof(User) ? "NormalizedUserName" : codeProperty!.Name);
                     // 组织成员与共享账号按同一账号规则匹配 大小写差异不能重复新增成员
-                    Expression key = typeof(TEntity) == typeof(OrganizationMember) ? Expression.Call(member, nameof(string.ToUpper), Type.EmptyTypes) : member;
+                    Expression key = member;
                     var predicate = Expression.Lambda<Func<TEntity, bool>>(Expression.Equal(key, Expression.Constant(accountKey ? code.ToUpperInvariant() : code)), parameter);
                     existing = (await Repository.ListAsync(predicate, 2)).SingleOrDefault();
                 }
@@ -192,8 +193,9 @@ public partial class BaseService<TEntity, TDto>
     /// </summary>
     /// <param name="template">是否生成导入模板</param>
     /// <returns>可用列</returns>
-    private static PropertyInfo[] ExcelProperties(bool template) => typeof(TDto).GetProperties()
-        .Where(x => x.Name != "Id" && !x.Name.EndsWith("Id", StringComparison.Ordinal) && (typeof(TEntity).GetProperty(x.Name) is not null || x.Name == "Password" || template && typeof(TEntity) == typeof(OrganizationMember) && (x.Name is "DepartmentCode" or "PositionCode")) && x.Name != "Details" && x.Name != "DatabaseName" && (!template || x.Name != nameof(BaseDto.OrganizationId)) && x.Name != nameof(BaseDto.CreatedAt) && x.Name != nameof(BaseDto.UpdateByUserId) && x.Name != nameof(BaseDto.UpdatedAt) && (template || x.Name != "Password"))
+    private PropertyInfo[] ExcelProperties(bool template) => typeof(TDto).GetProperties()
+        .Where(x => ExposesField(x.Name))
+        .Where(x => x.Name != "Id" && !x.Name.EndsWith("Id", StringComparison.Ordinal) && (typeof(TEntity).GetProperty(x.Name) is not null || typeof(TEntity) == typeof(User) && (x.Name is "DepartmentCode" or "PositionCode" or "MembershipEnabled") || !template && x.GetCustomAttribute<System.ComponentModel.ReadOnlyAttribute>()?.IsReadOnly == true || x.Name == "Password" || template && typeof(TEntity) == typeof(User) && (x.Name is "DepartmentCode" or "PositionCode")) && x.Name != "Details" && x.Name != "DatabaseName" && (!template || x.Name != nameof(BaseDto.OrganizationId)) && x.Name != nameof(BaseDto.CreatedAt) && x.Name != nameof(BaseDto.UpdateByUserId) && x.Name != nameof(BaseDto.UpdatedAt) && (template || x.Name != "Password"))
         .Where(x => !template || !Attribute.IsDefined(typeof(TDto), typeof(GeneratedEntityAttribute)) || x.Name == "Id"
             || x.GetCustomAttributes(typeof(GeneratedWriteAttribute), false).Cast<GeneratedWriteAttribute>().Any(flags => flags.Create || flags.Edit))
         .OrderBy(x => x.Name == nameof(BaseDto.Id) ? 0 : 1).ToArray();

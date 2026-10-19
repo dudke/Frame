@@ -167,13 +167,17 @@ const {
       :record="editRecord"
       :defaults="defaults"
       @saved="saved"
-    />
+    >
+      <template v-for="name in Object.keys($slots).filter(name => name.startsWith('field-'))" #[name]="context">
+        <slot :name="name" v-bind="context" />
+      </template>
+    </EntityDialog>
     <el-dialog draggable
       v-model="detailVisible"
       :title="t(t('{0}详情', [t(module.title.replace(/(?:管理|维护)$/, ''))]))"
       :width="module.detail ? 'min(1200px, 95vw)' : 'min(900px, 95vw)'"
       destroy-on-close
-      ><el-descriptions :column="detailEntries.length > 4 ? 2 : 1" border class="entity-details"
+      ><slot name="detail-header" :record="detailRecord" /><el-descriptions :column="detailEntries.length > 4 ? 2 : 1" border class="entity-details"
         ><el-descriptions-item
           v-for="entry in detailEntries"
           :key="entry.key"

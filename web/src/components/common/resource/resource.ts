@@ -17,6 +17,8 @@ export interface Field {
     | 'reference'
     | 'date'
     | 'dorp'
+  validation?: 'phone' | 'email'
+  wide?: boolean
   required?: boolean
   maxLength?: number
   choices?: Choice[]
@@ -25,6 +27,7 @@ export interface Field {
   activeText?: string
   inactiveText?: string
   numeric?: boolean
+  valueMode?: 'id' | 'code'
   dorp?: string
   createOnly?: boolean
   editOnly?: boolean

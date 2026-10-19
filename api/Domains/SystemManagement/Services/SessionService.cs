@@ -22,22 +22,13 @@ public sealed class SessionService(IRepository<AuthSession> sessions, CurrentUse
     IdentityRepository identity, IHubContext<NotificationHub> hub, ILogger<SessionService> logger)
 {
     /// <summary>
-    /// 校验目标组织管理资格
-    /// </summary>
-    /// <returns>检查任务</returns>
-    private async Task RequireManagementAsync()
-    {
-        if (!current.IsAdministrator && await current.MemberAsync() is not { IsOrganizationAdministrator: true })
-            throw new BusinessException("没有目标组织的会话管理资格", HttpStatusCode.Forbidden);
-    }
-    /// <summary>
     /// 查询目标组织会话
     /// </summary>
     /// <param name="query">查询</param>
     /// <returns>会话分页</returns>
     public async Task<PageResponse<AuthSession>> PageAsync(PageQuery query)
     {
-        await RequireManagementAsync();
+        await current.RequireAsync("sessions:read");
         return await sessions.PageAsync(query, x => !x.IsDeleted && x.ExpiresAt > DateTime.UtcNow);
     }
     /// <summary>
@@ -47,7 +38,7 @@ public sealed class SessionService(IRepository<AuthSession> sessions, CurrentUse
     /// <returns>撤销任务</returns>
     public async Task RevokeAsync(long id)
     {
-        await RequireManagementAsync();
+        await current.RequireAsync("sessions:delete");
         await unit.ExecuteAsync(async () =>
         {
             var session = await sessions.GetAsync(id) ?? throw new BusinessException("会话不存在或无权访问", HttpStatusCode.NotFound);

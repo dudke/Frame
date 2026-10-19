@@ -23,7 +23,7 @@ public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityR
     /// <summary>
     /// 允许选择管理组织的功能资源
     /// </summary>
-    public static readonly string[] Resources = ["organization-members", "sessions", "login-logs", "operation-logs", "roles", "menus", "departments", "positions", "users", "mail", "redis", "rabbitmq", "scheduled-jobs", "job-logs", "audit-logs", "exception-logs", "files", "code-generator", "system-config", "dictionary", "language-resources"];
+    public static readonly string[] Resources = ["sessions", "login-logs", "operation-logs", "roles", "menus", "departments", "positions", "users", "mail", "redis", "rabbitmq", "scheduled-jobs", "job-logs", "audit-logs", "exception-logs", "files", "code-generator", "system-config", "dictionary", "language-resources"];
     /// <summary>
     /// 返回允许选择的组织及该组织动作权限
     /// </summary>
@@ -39,7 +39,7 @@ public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityR
         var rows = await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady)
             .WhereIF(!context.IsAdministrator, x => x.Id == context.LoginOrganizationId
                 || SqlFunc.Subqueryable<OrganizationMember>().Where(m => !m.IsDeleted && m.Enabled
-                    && m.IsOrganizationAdministrator && m.UserId == actor && m.OrganizationId == x.Id).Any())
+                    && m.UserId == actor && m.OrganizationId == x.Id).Any())
             .OrderBy(x => x.Name).ToListAsync();
         var result = new List<ManagedOrganizationDto>();
         foreach (var org in rows)
@@ -82,7 +82,7 @@ public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityR
         var resource = segments.Length > 1 && segments[0] == "api" ? segments[1] : "";
         if (resource == "system" && segments.Length > 2)
             resource = segments[2] switch { "configs" or "appearance" or "runtime-settings" or "runtime-resources" => "system-config", "dictionaries" or "dictionary-types" or "dictionary-definitions" or "dictionary-options" => "dictionary", _ => resource };
-        if (!Resources.Contains(resource) && resource is not ("dorp" or "organizations" or "job-maintenance" or "dashboard") && request.GetEndpoint()?.Metadata.GetMetadata<API.Infrastructure.ResourcePermissionAttribute>() is null) throw new BusinessException("此接口不允许选择管理组织", HttpStatusCode.Forbidden);
+        if (!Resources.Contains(resource) && resource is not ("dorp" or "organizations" or "job-maintenance" or "dashboard" or "menu-visits") && request.GetEndpoint()?.Metadata.GetMetadata<API.Infrastructure.ResourcePermissionAttribute>() is null) throw new BusinessException("此接口不允许选择管理组织", HttpStatusCode.Forbidden);
         // 登录组织在本次 JWT 验证中已经校验 不为同一请求重复读取主库
         if (long.TryParse(value, out var loginTarget) && loginTarget == context.LoginOrganizationId) return;
         if (value == "all")
@@ -97,7 +97,7 @@ public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityR
             throw new BusinessException("目标组织不存在或已停用", HttpStatusCode.Forbidden);
         var actor = CurrentUser.ActorId(request) ?? throw new BusinessException("请先登录", HttpStatusCode.Unauthorized);
         if (!context.IsAdministrator && id != context.LoginOrganizationId
-            && await identity.MemberAsync(actor, id) is not { IsOrganizationAdministrator: true })
+            && await identity.MemberAsync(actor, id) is not { Enabled: true })
             throw new BusinessException("没有目标组织的管理资格", HttpStatusCode.Forbidden);
         context.SelectManagementTarget(id, org.DatabaseName);
     }

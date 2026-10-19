@@ -10,7 +10,7 @@ interface Option {
   code: string
   name: string
 }
-const props = defineProps<{ resource: string; disabled?: boolean; loginOrganization?: boolean; refreshKey?: number; consumer?: string; action?: 'create' | 'update'; valueMode?: 'id' | 'code' }>()
+const props = defineProps<{ resource: string; organizationId?: string; disabled?: boolean; loginOrganization?: boolean; refreshKey?: number; consumer?: string; action?: 'create' | 'update'; valueMode?: 'id' | 'code' }>()
 const model = defineModel<string | null>({ default: null })
 const rows = ref<Option[]>([])
 const chosen = ref<Option | null>(null)
@@ -41,7 +41,7 @@ async function search(value = '', append = false) {
   try {
     const nextPage = append ? page.value + 1 : 1
     const pageSize = Math.min(50, runtimeSettings.value?.maxPageSize || 50)
-    const result = await optionsApi.get(props.resource, { keyword: value, page: nextPage, pageSize, consumer: props.consumer, action: props.action }, props.loginOrganization)
+    const result = await optionsApi.get(props.resource, { keyword: value, page: nextPage, pageSize, consumer: props.consumer, action: props.action }, props.loginOrganization, props.organizationId)
     if (current.signal.aborted || current !== abort) return
     rows.value = append ? [...rows.value, ...result] : result
     page.value = nextPage; keyword.value = value; more.value = result.length === pageSize
@@ -55,7 +55,7 @@ async function search(value = '', append = false) {
   }
 }
 watch(
-  () => [props.resource, props.refreshKey, props.loginOrganization, props.consumer, props.action, props.valueMode],
+  () => [props.resource, props.organizationId, props.refreshKey, props.loginOrganization, props.consumer, props.action, props.valueMode],
   () => {
     rows.value = []
     chosen.value = null

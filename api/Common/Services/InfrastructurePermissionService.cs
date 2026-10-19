@@ -109,14 +109,12 @@ public sealed class InfrastructurePermissionService(DatabaseFactory factory)
             await db.Updateable<Menu>().SetColumns(x => new Menu { IsDeleted = true })
                 .Where(x => x.OrganizationId == organizationId && x.Code == "redis-test" && x.Kind == "menu").ExecuteCommandAsync();
             // 只重命名内置旧标题 保留自定义标题 主键和已有角色授权
-            var pageCodes = new[] { "users", "roles", "menus", "organizations", "positions", "departments", "sessions", "organization-members" };
+            var pageCodes = new[] { "users", "roles", "menus", "organizations", "positions", "departments", "sessions" };
             foreach (var page in existing.Where(x => x.Kind == "menu" && pageCodes.Contains(x.Code) && x.Name.EndsWith("管理")))
                 await db.Updateable<Menu>().SetColumns(x => new Menu { Name = page.Name.Substring(0, page.Name.Length - 2) + "维护" })
                     .Where(x => x.Id == page.Id).ExecuteCommandAsync();
             await db.Updateable<Menu>().SetColumns(x => new Menu { IsDeleted = true })
                 .Where(x => x.OrganizationId == organizationId && x.Code == "organizations:delete").ExecuteCommandAsync();
-            await db.Updateable<Menu>().SetColumns(x => new Menu { Name = "组织成员维护" })
-                .Where(x => x.OrganizationId == organizationId && x.Code == "organization-members" && x.Name == "组织成员" && !x.IsDeleted).ExecuteCommandAsync();
             foreach (var page in existing.Where(x => !x.IsDeleted && x.Kind == "menu" && new[] { "mail", "redis", "rabbitmq", "scheduled-jobs", "system-config", "language-resources", "dictionary", "job-logs", "audit-logs", "exception-logs" }.Contains(x.Code)))
             {
                 var route = DatabaseSeeder.PagePath(page.Code);

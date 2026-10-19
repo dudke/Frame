@@ -6,6 +6,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { hasSession, ApiError } from '@/api/common/client'
 import { useAuthStore } from '@/stores/auth'
 import { moduleByResource, generatedRoutes } from '@/modules/navigation'
+import { recordMenuVisit } from '@/modules/menu-visits'
 import { canOpen } from '@/modules/navigation'
 
 const generatedPages = import.meta.glob<{ default: Component }>('../views/**/*.vue')
@@ -94,12 +95,6 @@ const router = createRouter({
           meta: { resource: 'departments' },
         },
         {
-          path: 'organization/organization-members',
-          name: 'organization-members',
-          component: () => import('@/views/Organization/OrganizationMembers.vue'),
-          meta: { resource: 'organization-members' },
-        },
-        {
           path: 'system/sessions',
           name: 'sessions',
           component: () => import('@/views/System/Sessions.vue'),
@@ -154,7 +149,8 @@ router.beforeEach(async (to) => {
     if (!canOpen(module, auth.profile)) return '/403'
   }
 })
-router.afterEach((to) => {
+router.afterEach((to,from,failure) => {
+  if(!failure && to.path!==from.path && to.meta.resource)recordMenuVisit(String(to.meta.resource))
   const title = moduleByResource(String(to.meta.resource))?.title || to.meta.title || 'Frame'
   document.title = `${t(title)} · ${appearance.systemName}`
 })

@@ -37,6 +37,26 @@ public sealed class User : BaseEntity
     [SugarColumn(ColumnDescription = "显示名称", Length = 100)]
     public string DisplayName { get; set; } = "";
     /// <summary>
+    /// 手机号
+    /// </summary>
+    [SugarColumn(ColumnDescription = "手机号", Length = 32, DefaultValue = "''")]
+    public string Phone { get; set; } = "";
+    /// <summary>
+    /// 邮箱
+    /// </summary>
+    [SugarColumn(ColumnDescription = "邮箱", Length = 254, DefaultValue = "''")]
+    public string Email { get; set; } = "";
+    /// <summary>
+    /// 性别
+    /// </summary>
+    [SugarColumn(ColumnDescription = "性别", Length = 10, DefaultValue = "''")]
+    public string Gender { get; set; } = "";
+    /// <summary>
+    /// 头像图片数据 仅通过本人资料接口读取
+    /// </summary>
+    [SugarColumn(ColumnDescription = "头像", ColumnDataType = "text", IsNullable = true)]
+    public string? AvatarData { get; set; }
+    /// <summary>
     /// 密码摘要
     /// </summary>
     [SugarColumn(ColumnDescription = "密码摘要", ColumnDataType = "text")]

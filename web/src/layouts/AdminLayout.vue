@@ -1,5 +1,6 @@
 <!-- 后台导航、菜单折叠、账号操作与页面布局。 -->
 <script setup lang="ts">
+import { recordMenuVisit } from '@/modules/menu-visits'
 import { t } from '@/i18n'
 import LanguageSwitch from '@/components/common/ui/LanguageSwitch.vue'
 import NotificationCenter from '@/components/common/notifications/NotificationCenter.vue'
@@ -14,6 +15,8 @@ import { useAuthStore } from '@/stores/auth'
 import { canOpen, navigation } from '@/modules/navigation'
 import { moduleByResource } from '@/modules/navigation'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
+import ProfileDialog from '@/components/Personal/Profile/ProfileDialog.vue'
+import { authApi, type PersonalProfile } from '@/api/common/admin'
 import PasswordDialog from '@/components/common/authorization/PasswordDialog.vue'
 import WidthHandle from '@/components/common/ui/WidthHandle.vue'
 const auth = useAuthStore()
@@ -21,9 +24,11 @@ const route = useRoute()
 const router = useRouter()
 const sidebarOpen = ref(false)
 const organizationLoading = ref(true)
+const selectedOrganizationNames = computed(()=>organizationOptions.value.filter(item=>selectedOrganizationIds.value.includes(item.id)).map(item=>item.name))
 const scopeVersion = ref(0)
 // 更新组织运行资源并同步界面
 function refreshRuntimeResources(event: Event) {
+  if (!selectedOrganizationIds.value.length) return
   const organizationId = (event as CustomEvent<{organizationId:string}>).detail.organizationId
   if (organizationId && selectedOrganizationIds.value.length === 1 && selectedOrganizationIds.value[0] !== organizationId) return
   void refreshAppearance().catch(cause => ElMessage.error(cause instanceof Error ? cause.message : t('配置读取失败')))
@@ -32,11 +37,12 @@ window.addEventListener('frame:runtime-resources-changed', refreshRuntimeResourc
 onUnmounted(() => window.removeEventListener('frame:runtime-resources-changed', refreshRuntimeResources))
 // 切换当前组织并重新加载授权数据
 function changeOrganization() {
-  if (!selectedOrganizationIds.value.length && auth.profile) selectedOrganizationIds.value=[auth.profile.organizationId]
   rowOrganizations.clear()
   establishGlobalScope(String(route.meta.resource || 'dashboard'))
+  if (!selectedOrganizationIds.value.length) {scopeVersion.value++;return}
   void refreshAppearance().catch(cause => ElMessage.error(cause instanceof Error ? cause.message : t('配置读取失败')))
   scopeVersion.value++
+  if(route.meta.resource)recordMenuVisit(String(route.meta.resource))
 }
 onMounted(async()=>{
   try {
@@ -55,6 +61,19 @@ function toggleGroup(group: string) {
     ? expandedGroups.value.filter((value) => value !== group)
     : [...expandedGroups.value, group]
 }
+const profileVisible = ref(false)
+const avatarData = ref('')
+let avatarVersion = 0
+// 头像独立加载 旧请求不得覆盖刚保存的图片
+async function refreshProfileAvatar(){
+  const current=++avatarVersion
+  try{const profile=await authApi.personalProfile();if(current===avatarVersion)avatarData.value=profile.avatarData || ''}
+  catch(cause){if(current===avatarVersion)ElMessage.warning(cause instanceof Error?cause.message:t('资料读取失败'))}
+}
+// 保存后立即刷新头像并使旧读取失效
+function profileSaved(profile:PersonalProfile){avatarVersion++;avatarData.value=profile.avatarData || ''}
+onMounted(()=>{void refreshProfileAvatar();window.addEventListener('frame:profile-updated',refreshProfileAvatar)})
+onUnmounted(()=>{avatarVersion++;window.removeEventListener('frame:profile-updated',refreshProfileAvatar)})
 const passwordVisible = ref(false)
 const refreshing = ref(false)
 const entries = computed(() => navigation(auth.profile))
@@ -87,6 +106,7 @@ watch(
   },
 )
 async function command(action: string) {
+  if (action === 'profile') profileVisible.value = true
   if (action === 'password') passwordVisible.value = true
   if (action === 'refresh') {
     refreshing.value = true
@@ -212,20 +232,22 @@ async function passwordSaved() {
           ><MenuBreadcrumb />
         </div>
         <div class="topbar-right">
-          <el-select v-model="selectedOrganizationIds" multiple collapse-tags collapse-tags-tooltip
+          <el-select v-model="selectedOrganizationIds" multiple :clearable="false"
             :loading="organizationLoading" :disabled="organizationLoading" :placeholder="t('选择组织')"
             :aria-label="t('组织')" class="global-organization-select" @change="changeOrganization">
+            <template #tag><span v-if="selectedOrganizationNames.length" class="organization-selection" :title="selectedOrganizationNames.join('、')">{{selectedOrganizationNames.length===1?selectedOrganizationNames[0]:t('已选 {0} 个组织',[selectedOrganizationNames.length])}}</span></template>
             <el-option v-for="organization in organizationOptions" :key="organization.id" :label="organization.name" :value="organization.id"/>
           </el-select>
           <div class="topbar-utilities"><LanguageSwitch /><NotificationCenter /></div>
           <el-dropdown @command="command" trigger="click"
             ><button class="profile-trigger">
-              <span class="profile-avatar">{{ t(userName.slice(0, 1) || 'F') }}</span
+              <span class="profile-avatar"><img v-if="avatarData" :src="avatarData" :alt="t('头像')" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"/><template v-else>{{userName.slice(0, 1) || 'F'}}</template></span
               ><span class="profile-text"
                 >{{ userName }}<small>{{ auth.profile?.user.userName }}</small></span
               ><AppIcon name="chevron" :size="15" /></button
             ><template #dropdown
               ><el-dropdown-menu
+                ><el-dropdown-item command="profile">{{t('个人资料')}}</el-dropdown-item
                 ><el-dropdown-item command="refresh" :disabled="refreshing">{{
                   t('刷新权限')
                 }}</el-dropdown-item
@@ -239,13 +261,16 @@ async function passwordSaved() {
         </div>
       </header>
       <main class="workspace-main">
-        <RouterView v-if="!organizationLoading" :key="String(route.meta.resource || route.name)+':'+scopeVersion" />
+        <RouterView v-if="!organizationLoading && selectedOrganizationIds.length" :key="String(route.meta.resource || route.name)+':'+scopeVersion" />
+        <el-empty v-else-if="!organizationLoading" :description="t('请选择至少一个组织')" />
       </main>
       <footer class="workspace-footer">{{ t('Frame · 简洁、有序、可追溯') }}</footer>
     </div>
+    <ProfileDialog v-model="profileVisible" @saved="profileSaved" />
     <PasswordDialog v-model="passwordVisible" @saved="passwordSaved" />
   </div>
 </template>
 <style scoped>
+.organization-selection{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--el-text-color-regular)}
 .sidebar-brand-text{min-width:0}.sidebar-brand-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>

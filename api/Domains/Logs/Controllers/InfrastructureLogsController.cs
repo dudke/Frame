@@ -55,10 +55,19 @@ public sealed class ExceptionLogsController(InfrastructureLogService service) : 
     /// 分页读取日志 列表与公共字段条件使用相同查询链路
     /// </summary>
     /// <param name="input">经参数校验的业务输入</param>
+    /// <param name="acknowledged">确认状态 为空时读取全部</param>
     /// <returns>包含分页记录 总数及请求链路标识的统一响应</returns>
     [HttpGet, ResourceAction("read")]
-    public async Task<ApiResponse<PageResponse<ExceptionLog>>> Page([FromQuery] PageQuery input)
-        => ApiResponse<PageResponse<ExceptionLog>>.Create(HttpContext, await service.ExceptionsAsync(input));
+    public async Task<ApiResponse<PageResponse<ExceptionLog>>> Page([FromQuery] PageQuery input, [FromQuery] bool? acknowledged = null)
+        => ApiResponse<PageResponse<ExceptionLog>>.Create(HttpContext, await service.ExceptionsAsync(input, acknowledged));
+    /// <summary>
+    /// 确认异常告警 确认后不再计入工作台待确认数量
+    /// </summary>
+    /// <param name="id">异常标识</param>
+    /// <returns>确认结果</returns>
+    [HttpPost("{id:long}/acknowledge"), ResourceAction("acknowledge")]
+    public async Task<ApiResponse<ExceptionLog>> Acknowledge(long id)
+        => ApiResponse<ExceptionLog>.Create(HttpContext, await service.AcknowledgeAsync(id));
     /// <summary>
     /// 返回统一查询所需的中文字段元数据
     /// </summary>

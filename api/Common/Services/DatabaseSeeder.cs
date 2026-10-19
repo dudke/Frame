@@ -32,6 +32,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
         {
             await DatabaseFactory.LockTransactionAsync(db, "management:" + organizationId);
             var menus = await db.Queryable<Menu>().Where(x => x.OrganizationId == organizationId).ToListAsync();
+            await MergeUserMenusAsync(db, organizationId, menus);
             // 新增个人空间只补菜单定义 不给已有角色自动授予权限 也不恢复已删除节点
             var personalMenus = CreateMenus(organizationId).Where(x => x.Code == "personal" || x.Code == "notes" || x.Code.StartsWith("notes:") || x.Code == "code-generator:delete").ToList();
             foreach (var definition in personalMenus)
@@ -87,6 +88,55 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
     }
 
     /// <summary>
+    /// 合并组织成员入口 将已有角色授权逐动作迁移到用户维护
+    /// </summary>
+    /// <param name="db">当前组织事务连接</param>
+    /// <param name="organizationId">组织标识</param>
+    /// <param name="menus">已有菜单定义</param>
+    /// <returns>迁移任务</returns>
+    private static async Task MergeUserMenusAsync(SqlSugarClient db, long organizationId, List<Menu> menus)
+    {
+        var old = menus.Where(x => !x.IsDeleted && (x.Code == "organization-members" || x.Code.StartsWith("organization-members:"))).ToArray();
+        if (old.Length == 0) return;
+        var definitions = CreateMenus(organizationId);
+        var page = menus.FirstOrDefault(x => x.Code == "users");
+        if (page is { IsDeleted: true })
+        {
+            var removedIds = old.Select(x => x.Id).ToArray();
+            await db.Updateable<Menu>().SetColumns(x => new Menu { IsDeleted = true, UpdatedAt = DateTime.UtcNow })
+                .Where(x => x.OrganizationId == organizationId && removedIds.Contains(x.Id)).ExecuteCommandAsync();
+            return;
+        }
+        if (page is null)
+        {
+            page = definitions.First(x => x.Code == "users");
+            page.ParentId = menus.FirstOrDefault(x => x.Code == "system" && !x.IsDeleted)?.Id;
+            await db.Insertable(page).ExecuteCommandAsync();
+            menus.Add(page);
+        }
+        foreach (var node in old.Where(x => x.Enabled))
+        {
+            var code = node.Code.Replace("organization-members", "users", StringComparison.Ordinal);
+            var target = menus.FirstOrDefault(x => x.Code == code);
+            if (target is null)
+            {
+                var definition = definitions.FirstOrDefault(x => x.Code == code);
+                if (definition is null) continue;
+                definition.ParentId = page.Id;
+                await db.Insertable(definition).ExecuteCommandAsync();
+                menus.Add(definition); target = definition;
+            }
+            if (target.IsDeleted || !target.Enabled) continue;
+            var grants = await db.Queryable<RoleMenu>().Where(x => !x.IsDeleted && x.OrganizationId == organizationId && x.MenuId == node.Id).ToListAsync();
+            foreach (var grant in grants)
+                if (!await db.Queryable<RoleMenu>().Where(x => !x.IsDeleted && x.OrganizationId == organizationId && x.RoleId == grant.RoleId && x.MenuId == target.Id).AnyAsync())
+                    await db.Insertable(new RoleMenu { RoleId = grant.RoleId, MenuId = target.Id, OrganizationId = organizationId }).ExecuteCommandAsync();
+        }
+        var ids = old.Select(x => x.Id).ToArray();
+        await db.Updateable<Menu>().SetColumns(x => new Menu { IsDeleted = true, UpdatedAt = DateTime.UtcNow })
+            .Where(x => x.OrganizationId == organizationId && ids.Contains(x.Id)).ExecuteCommandAsync();
+    }
+    /// <summary>
     /// 内置菜单路径与所属功能模块一致
     /// </summary>
     /// <param name="code">页面功能编码</param>
@@ -95,7 +145,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
     {
         "notes" => "personal",
         "organizations" or "code-generator" => "platform",
-        "departments" or "positions" or "organization-members" => "organization",
+        "departments" or "positions" => "organization",
         "audit-logs" or "exception-logs" or "login-logs" or "operation-logs" or "job-logs" => "logs",
         "system-config" or "language-resources" or "dictionary" or "mail" or "rabbitmq" or "redis" or "scheduled-jobs" => "configuration",
         _ => "system"
@@ -132,7 +182,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             groups[code] = directory;
         }
         foreach (var (code, name, group) in new[] { ("users", "用户维护", "system"), ("roles", "角色维护", "system"), ("menus", "菜单维护", "system"), ("code-generator", "代码生成器", "platform"),
-            ("organizations", "组织维护", "platform"), ("positions", "岗位维护", "organization"), ("departments", "部门维护", "organization"), ("organization-members", "组织成员维护", "organization"), ("sessions", "登录会话管理", "system"), ("login-logs", "上线记录", "logs"), ("operation-logs", "操作审计", "logs"), ("notes", "每日便签", "personal") })
+            ("organizations", "组织维护", "platform"), ("positions", "岗位维护", "organization"), ("departments", "部门维护", "organization"), ("sessions", "登录会话管理", "system"), ("login-logs", "上线记录", "logs"), ("operation-logs", "操作审计", "logs"), ("notes", "每日便签", "personal") })
         {
             var page = new Menu { Name = name, Code = code, Kind = "menu", ParentId = groups[group].Id, Path = PagePath(code),
                 PermissionCode = code + ":read", OrganizationId = organizationId, Sort = code == "positions" ? 999 : 0 };
@@ -142,7 +192,6 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             var actions = new List<(string, string)> { ("create", "新增"), ("update", "修改"), ("delete", "删除"), ("import", "导入"), ("export", "导出") };
             if (code == "organizations") actions.RemoveAll(x => x.Item1 == "import" || x.Item1 == "delete");
             if (code == "sessions") actions = [("delete", "撤销会话")];
-            if (code == "organization-members") actions.Add(("assign-roles", "分配角色"));
             if (code == "users") actions.AddRange([("reset-password", "重置密码"), ("assign-roles", "分配角色")]);
             if (code == "roles") actions.Add(("assign-menus", "分配菜单"));
             foreach (var (action, label) in actions) result.Add(new Menu { Name = label, Code = code + ":" + action,
