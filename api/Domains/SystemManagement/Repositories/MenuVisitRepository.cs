@@ -32,7 +32,7 @@ public sealed class MenuVisitRepository(DatabaseConnections connections)
                 .Where(x => x.Id == row.Id && !x.IsDeleted && x.UserId == userId && x.OrganizationId == organizationId).ExecuteCommandAsync();
     }
     /// <summary>
-    /// 只读取当前仍有权限的最近八个菜单
+    /// 只读取当前仍有权限且访问次数最多的六个菜单
     /// </summary>
     /// <param name="userId">当前账号</param>
     /// <param name="organizationId">当前组织</param>
@@ -43,7 +43,7 @@ public sealed class MenuVisitRepository(DatabaseConnections connections)
         if (menuIds.Length == 0) return [];
         var rows = await connections.Tenant.Queryable<MenuVisit>().Where(x => !x.IsDeleted && x.UserId == userId
             && x.OrganizationId == organizationId && menuIds.Contains(x.MenuId))
-            .OrderByDescending(x => x.LastVisitedAt).OrderByDescending(x => x.Id).Take(8).ToListAsync();
+            .OrderByDescending(x => x.VisitCount).OrderByDescending(x => x.LastVisitedAt).OrderByDescending(x => x.Id).Take(6).ToListAsync();
         foreach (var row in rows) BaseRepository<MenuVisit>.NormalizeUtc(row);
         return rows;
     }

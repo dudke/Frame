@@ -13,8 +13,8 @@ const auth=useAuthStore(),router=useRouter()
 const rows=ref<(MenuVisit & {organizationId:string;organizationName:string})[]>([])
 const loading=ref(false),error=ref(''),opening=ref('')
 let abort:AbortController|undefined,disposed=false
-const visibleRows=computed(()=>rows.value.filter(row=>{const module=moduleByResource(row.code);return !!module && canOpen(module,auth.profile)}).slice(0,8))
-// 按当前选择的组织读取本人记录 合并后按最后访问时间排序
+const visibleRows=computed(()=>rows.value.filter(row=>{const module=moduleByResource(row.code);return !!module && canOpen(module,auth.profile)}).slice(0,6))
+// 按当前选择的组织读取本人记录 合并后按访问次数排序 次数相同按最后访问时间排序
 async function refresh(){
   abort?.abort()
   const current=new AbortController();abort=current
@@ -24,7 +24,7 @@ async function refresh(){
     if(disposed || current.signal.aborted)return
     const result=await Promise.all(selectedOrganizationIds.value.map(async id=>(await menuVisitsApi.recent(id,current.signal)).map(row=>({...row,organizationId:id,organizationName:organizationOptions.value.find(item=>item.id===id)?.name || ''}))))
     if(disposed || current!==abort)return
-    rows.value=result.flat().sort((a,b)=>b.lastVisitedAt.localeCompare(a.lastVisitedAt))
+    rows.value=result.flat().sort((a,b)=>Number(b.visitCount)-Number(a.visitCount) || b.lastVisitedAt.localeCompare(a.lastVisitedAt))
   }catch(cause){if(!current.signal.aborted)error.value=cause instanceof Error?cause.message:t('最近访问读取失败')}
   finally{if(current===abort)loading.value=false}
 }
@@ -69,14 +69,16 @@ defineExpose({refresh})
 .recent-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .recent-heading h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--el-text-color-primary); }
 .recent-heading .icon-button { width: 30px; height: 30px; padding: 0; border-radius: 9px; }
-.recent-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 10px; }
+.recent-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; padding: 4px; margin: -4px; }
 .recent-grid > button {
   --menu-accent: var(--el-color-primary);
-  display: flex;
+  display: grid;
+  grid-template-columns: 28px minmax(0,1fr) auto;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   min-width: 0;
-  padding: 11px 12px;
+  overflow-wrap: anywhere;
+  padding: 9px 8px;
   border: 1px solid transparent;
   border-radius: 12px;
   background: var(--el-fill-color-extra-light);
@@ -91,13 +93,12 @@ defineExpose({refresh})
 .recent-grid > button:nth-child(4n+4) { --menu-accent: #cc8b30; }
 .recent-grid > button:hover { background: color-mix(in srgb,var(--menu-accent) 5%,var(--el-bg-color)); border-color: color-mix(in srgb,var(--menu-accent) 24%,var(--el-border-color-lighter)); }
 .recent-grid > button:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 3px; }
-.recent-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; color: var(--menu-accent); background: color-mix(in srgb,var(--menu-accent) 10%,var(--el-bg-color)); border-radius: 12px; }
+.recent-icon { display: grid; place-items: center; width: 28px; height: 28px; flex: none; color: var(--menu-accent); background: color-mix(in srgb,var(--menu-accent) 10%,var(--el-bg-color)); border-radius: 12px; }
 .recent-text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 4px; }
 .recent-text strong,.recent-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .recent-text strong { font-size: 13px; font-weight: 500; }
 .recent-text small { font-size: 11px; color: var(--el-text-color-secondary); }
-.recent-count { flex: none; padding: 4px 7px; border-radius: 6px; background: var(--el-bg-color); color: var(--el-text-color-secondary); font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.recent-count { max-width: 100%; box-sizing: border-box; white-space: nowrap; padding: 4px 5px; border-radius: 6px; background: var(--el-bg-color); color: var(--el-text-color-secondary); font-size: 10px; font-variant-numeric: tabular-nums; }
 .recent-grid > button:disabled { cursor: wait; opacity: .65; }
-@media(max-width:1250px) { .recent-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@media(max-width:560px) { .recent-menus { padding: 16px; } .recent-grid { grid-template-columns: 1fr; gap: 10px; } }
+@media(max-width:560px) { .recent-menus { padding: 16px; } }
 </style>
