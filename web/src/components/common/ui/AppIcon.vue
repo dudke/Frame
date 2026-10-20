@@ -5,6 +5,9 @@ withDefaults(
   { size: 20, strokeWidth: 1.7 },
 )
 const paths: Record<string, string> = {
+  notebooks:'M4 3h15v18H4zM7 3v18M11 7h5M11 11h5',
+  'note-history':'M3 10a9 9 0 1 1 1 8M3 4v6h6M12 7v5l3 2',
+  'notes-group':'M4 3h15v18H4zM7 3v18M11 7h5M11 11h5',
   'accounting-overview':'M3 3h8v8H3zM15 3h6v5h-6zM3 15h8v6H3zM15 12h6v9h-6z',
   'accounting-accounts':'M3 6h18v14H3zM3 6l14-3v3M15 11h6v5h-6zM17 13h1',
   'accounting-categories':'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6',

@@ -8,6 +8,10 @@ namespace API.Domains.Personal.Dtos;
 public sealed class NoteInput
 {
     /// <summary>
+    /// 所属便签本 零表示默认便签本
+    /// </summary>
+    [Range(0, long.MaxValue)] public long NotebookId { get; set; }
+    /// <summary>
     /// 便签标题
     /// </summary>
     [StringLength(200)] public string? Title { get; set; } = "";
@@ -43,6 +47,10 @@ public sealed class NoteInput
 public sealed class NoteQuery
 {
     /// <summary>
+    /// 所属便签本 空值查询全部 零查询默认便签本
+    /// </summary>
+    [Range(0, long.MaxValue)] public long? NotebookId { get; set; }
+    /// <summary>
     /// 查询页码
     /// </summary>
     [Range(1, int.MaxValue)] public int Page { get; set; } = 1;
@@ -54,6 +62,18 @@ public sealed class NoteQuery
     /// 全文关键词
     /// </summary>
     [StringLength(200)] public string? Keyword { get; set; } = "";
+    /// <summary>
+    /// 全文关键词匹配方式 与公共查询组件保持一致
+    /// </summary>
+    [RegularExpression("^(contains|eq|notContains|in)$")] public string KeywordOperator { get; set; } = "contains";
+    /// <summary>
+    /// 全文多选查询的准确匹配值
+    /// </summary>
+    public string[] Keywords { get; set; } = [];
+    /// <summary>
+    /// 其他公开字段的公共查询条件
+    /// </summary>
+    public string? Filters { get; set; }
     /// <summary>
     /// 单个标签
     /// </summary>
@@ -78,6 +98,60 @@ public sealed class NoteQuery
     /// 是否按最早记录排序
     /// </summary>
     public bool OldestFirst { get; set; }
+}
+
+/// <summary>
+/// 新建及重命名便签本的输入
+/// </summary>
+public sealed class NotebookInput
+{
+    /// <summary>
+    /// 便签本名称
+    /// </summary>
+    [Required, StringLength(80)] public string Name { get; set; } = "";
+    /// <summary>
+    /// 修改前的版本
+    /// </summary>
+    public DateTime? Version { get; set; }
+}
+
+/// <summary>
+/// 移动便签的归属及并发版本
+/// </summary>
+public sealed class NoteMoveInput
+{
+    /// <summary>
+    /// 目标便签本 零表示默认便签本
+    /// </summary>
+    [Range(0, long.MaxValue)] public long NotebookId { get; set; }
+    /// <summary>
+    /// 修改前的版本
+    /// </summary>
+    public DateTime Version { get; set; }
+}
+
+/// <summary>
+/// 本人历史快照查询 便签本名称保留当时值以查询已删除便签本
+/// </summary>
+public sealed class NoteHistoryQuery
+{
+    /// <summary>
+    /// 页码
+    /// </summary>
+    [Range(1, int.MaxValue)] public int Page { get; set; } = 1;
+    /// <summary>
+    /// 每页数量
+    /// </summary>
+    [Range(1, 60)] public int PageSize { get; set; } = 20;
+    /// <summary>
+    /// 指定便签的历史
+    /// </summary>
+    [Range(1, long.MaxValue)] public long? NoteId { get; set; }
+    /// <summary>
+    /// 通用字段查询 JSON 只接受历史公开白名单
+    /// </summary>
+    public string? Filters { get; set; }
+
 }
 
 /// <summary>

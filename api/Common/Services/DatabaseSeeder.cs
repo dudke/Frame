@@ -35,7 +35,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             await MergeUserMenusAsync(db, organizationId, menus);
             await SynchronizeAccountingMenusAsync(db, organizationId, menus);
             // 新增个人空间只补菜单定义 不给已有角色自动授予权限 也不恢复已删除节点
-            var personalMenus = CreateMenus(organizationId).Where(x => x.Code == "personal" || x.Code == "notes" || x.Code.StartsWith("notes:") || x.Code == "accounting" || x.Code.StartsWith("accounting:") || x.Code == "code-generator:delete").ToList();
+            var personalMenus = CreateMenus(organizationId).Where(x => x.Code == "personal" || x.Code == "notes" || x.Code.StartsWith("notes:") && x.Code != "notes:move" || x.Code == "accounting" || x.Code.StartsWith("accounting:") || x.Code == "code-generator:delete").ToList();
             foreach (var definition in personalMenus)
             {
                 var existing = menus.FirstOrDefault(x => x.Code == definition.Code);
@@ -50,6 +50,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
                 await db.Insertable(definition).ExecuteCommandAsync();
                 menus.Add(definition);
             }
+            await SynchronizeNoteMenusAsync(db, organizationId, menus);
             // 只重命名框架默认菜单 保留路由 主键 权限及用户自定义名称
             await db.Updateable<Menu>().SetColumns(x => x.Name == "上线记录")
                 .Where(x => x.OrganizationId == organizationId && x.Code == "login-logs" && x.Name == "登录日志").ExecuteCommandAsync();
@@ -144,7 +145,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
     /// <returns>页面路径</returns>
     public static string PagePath(string code) => "/" + (code switch
     {
-        "notes" or "accounting" or "accounting-overview" or "accounting-accounts" or "accounting-categories" or "accounting-templates" or "accounting-currencies" => "personal",
+        "notes" or "notebooks" or "note-history" or "accounting" or "accounting-overview" or "accounting-accounts" or "accounting-categories" or "accounting-templates" or "accounting-currencies" => "personal",
         "organizations" or "code-generator" => "platform",
         "departments" or "positions" => "organization",
         "audit-logs" or "exception-logs" or "login-logs" or "operation-logs" or "job-logs" => "logs",
@@ -152,6 +153,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
         _ => "system"
     }) + "/" + (code switch
     {
+        "notes" => "notes/entries", "notebooks" => "notes/notebooks", "note-history" => "notes/history",
         "accounting" => "accounting/entries", "accounting-overview" => "accounting/overview",
         "accounting-accounts" => "accounting/accounts", "accounting-categories" => "accounting/categories",
         "accounting-templates" => "accounting/templates", "accounting-currencies" => "accounting/currencies", _ => code
@@ -203,6 +205,22 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             foreach (var (action, label) in actions) result.Add(new Menu { Name = label, Code = code + ":" + action,
                 PermissionCode = code + ":" + action, Kind = "button", ParentId = page.Id, OrganizationId = organizationId });
         }
+        var notes = result.First(x => x.Code == "notes");
+        notes.Name = "全部便签";
+        notes.Sort = 1;
+        var notesGroup = new Menu { Code = "notes-group", Name = "个人便签", Kind = "directory", ParentId = groups["personal"].Id, OrganizationId = organizationId };
+        result.Add(notesGroup);
+        notes.ParentId = notesGroup.Id;
+        var notebooks = new Menu { Code = "notebooks", Name = "我的便签本", Kind = "menu", ParentId = notesGroup.Id,
+            Path = PagePath("notebooks"), PermissionCode = "notebooks:read", OrganizationId = organizationId, Sort = 0 };
+        result.Add(notebooks);
+        foreach (var (action, label) in new[] { ("create", "新增"), ("update", "重命名"), ("delete", "删除") })
+            result.Add(new Menu { Code = "notebooks:" + action, Name = label, Kind = "button", ParentId = notebooks.Id,
+                PermissionCode = "notebooks:" + action, OrganizationId = organizationId });
+        result.Add(new Menu { Code = "notes:move", Name = "移动", Kind = "button", ParentId = notes.Id,
+            PermissionCode = "notes:move", OrganizationId = organizationId });
+        result.Add(new Menu { Code = "note-history", Name = "历史记录", Kind = "menu", ParentId = notesGroup.Id,
+            Path = PagePath("note-history"), PermissionCode = "note-history:read", OrganizationId = organizationId, Sort = 2 });
         var accounting = result.First(x => x.Code == "accounting");
         accounting.Name = "记账流水";
         var accountingGroup = new Menu { Code = "accounting-group", Name = "个人记账", Kind = "directory", ParentId = groups["personal"].Id, OrganizationId = organizationId };
@@ -218,6 +236,48 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
                     result.Add(new Menu { Code = code + ":" + action, Name = label, Kind = "button", ParentId = page.Id, PermissionCode = code + ":" + action, OrganizationId = organizationId });
         }
         return result;
+    }
+
+    /// <summary>
+    /// 按原有便签能力拆分目录与便签本授权 历史读取为新能力不自动授予
+    /// </summary>
+    /// <param name="db">当前组织事务连接</param>
+    /// <param name="organizationId">组织标识</param>
+    /// <param name="menus">已有菜单节点</param>
+    /// <returns>迁移任务</returns>
+    private static async Task SynchronizeNoteMenusAsync(SqlSugarClient db, long organizationId, List<Menu> menus)
+    {
+        var oldPage = menus.FirstOrDefault(x => x.Code == "notes");
+        if (oldPage?.IsDeleted == true) return;
+        var definitions = CreateMenus(organizationId).Where(x => x.Code == "notes-group" || x.Code == "notebooks"
+            || x.Code.StartsWith("notebooks:", StringComparison.Ordinal) || x.Code == "note-history" || x.Code == "notes:move");
+        foreach (var definition in definitions)
+        {
+            if (menus.Any(x => x.Code == definition.Code)) continue;
+            var parentCode = definition.Code == "notes-group" ? "personal"
+                : definition.Code.Contains(':') ? definition.Code.Split(':')[0] : "notes-group";
+            var parent = menus.FirstOrDefault(x => x.Code == parentCode && !x.IsDeleted);
+            if (parent == null) continue;
+            definition.ParentId = parent.Id;
+            await db.Insertable(definition).ExecuteCommandAsync();
+            menus.Add(definition);
+            // 仅在首次新增等价能力节点时迁移已有有效授权 不重复恢复撤销的授权
+            if (oldPage is not { Enabled: true } || definition.Code is "notes-group" or "note-history") continue;
+            var sourceCode = definition.Code == "notebooks" ? "notes" : definition.Code == "notes:move" ? "notes:update"
+                : "notes:" + definition.Code.Split(':')[1];
+            var source = menus.FirstOrDefault(x => x.Code == sourceCode && !x.IsDeleted && x.Enabled);
+            if (source == null || source.PermissionCode != (sourceCode == "notes" ? "notes:read" : sourceCode)) continue;
+            var grants = await db.Queryable<RoleMenu>().Where(x => !x.IsDeleted && x.OrganizationId == organizationId && x.MenuId == source.Id).ToListAsync();
+            foreach (var grant in grants)
+                await db.Insertable(new RoleMenu { OrganizationId = organizationId, RoleId = grant.RoleId, MenuId = definition.Id }).ExecuteCommandAsync();
+        }
+        var group = menus.FirstOrDefault(x => x.Code == "notes-group" && !x.IsDeleted);
+        if (oldPage != null && group != null && (oldPage.ParentId != group.Id || oldPage.Name == "每日便签" || oldPage.Path != PagePath("notes") || oldPage.Sort != 1))
+        {
+            var name = oldPage.Name == "每日便签" ? "全部便签" : oldPage.Name;
+            await db.Updateable<Menu>().SetColumns(x => new Menu { ParentId = group.Id, Name = name, Path = PagePath("notes"), Sort = 1, UpdatedAt = DateTime.UtcNow })
+                .Where(x => x.Id == oldPage.Id && x.OrganizationId == organizationId && !x.IsDeleted).ExecuteCommandAsync();
+        }
     }
 
     /// <summary>

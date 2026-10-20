@@ -24,7 +24,8 @@ const router = createRouter({
       component: () => import('@/layouts/AdminLayout.vue'),
       children: [
         ...([{path:'entries',resource:'accounting'}, {path:'overview',resource:'accounting-overview'}, {path:'accounts',resource:'accounting-accounts'}, {path:'categories',resource:'accounting-categories'}, {path:'templates',resource:'accounting-templates'}, {path:'currencies',resource:'accounting-currencies'}]).map(item=>({path:'personal/accounting/'+item.path,name:item.resource,component:()=>import('@/views/Personal/AccountingView.vue'),props:{section:item.path},meta:{resource:item.resource}})),
-        { path: 'personal/notes', name: 'notes', component: () => import('@/views/Personal/NotesView.vue'), meta: { resource: 'notes' } },
+        ...([{path:'notebooks',resource:'notebooks'}, {path:'entries',resource:'notes'}]).map(item=>({path:'personal/notes/'+item.path,name:item.resource,component:()=>import('@/views/Personal/NotesView.vue'),props:{section:item.path},meta:{resource:item.resource}})),
+        { path: 'personal/notes/history', name: 'note-history', component: () => import('@/views/Personal/NoteHistoryView.vue'), meta: { resource: 'note-history' } },
         { path: 'configuration/system-config', name: 'system-config', component: () => import('@/views/Configuration/SystemConfig.vue'), meta: { resource: 'system-config' } },
         { path: 'configuration/language-resources', name: 'language-resources', component: () => import('@/views/Configuration/LanguageResources.vue'), meta: { resource: 'language-resources' } },
         { path: 'configuration/dictionary', name: 'dictionary', component: () => import('@/views/Configuration/Dictionary.vue'), meta: { resource: 'dictionary' } },

@@ -10,14 +10,18 @@ import { ElMessage, ElMessageBox, ElRadioGroup, ElRadioButton } from 'element-pl
 import { notesApi, fileSize, type Note, type NoteFile, type NoteDraft } from '@/api/Personal/Notes/notes'
 import { t } from '@/i18n'
 import NoteTagSelect from './NoteTagSelect.vue'
+import DorpSelect from '@/components/common/resource/DorpSelect.vue'
+import { useAuthStore } from '@/stores/auth'
+import { selectedOrganizationIds } from '@/api/common/management-context'
 import NoteBody from '@/components/common/content/RichTextBody.vue'
 import NoteAttachmentPreview from './NoteAttachmentPreview.vue'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
+const auth=useAuthStore()
 const visible = defineModel<boolean>({ required: true })
-const props = defineProps<{ initial: Note | null; maxUploadBytes: string; tagNames: Record<string,string> }>()
+const props = defineProps<{ initial: Note | null; notebookId: string; maxUploadBytes: string; tagNames: Record<string,string> }>()
 const emit = defineEmits<{ saved: [note: Note] }>()
 const editor = shallowRef<Editor>(), mode = ref<'rich'|'markdown'>('rich'), markdown = ref('')
-const draft = ref<NoteDraft>({ title:'',content:'',tags:'',isPinned:false,attachments:[] })
+const draft = ref<NoteDraft>({ notebookId:'0',title:'',content:'',tags:'',isPinned:false,attachments:[] })
 const files = ref<File[]>([]), busy = ref(false), error = ref(''), fileInput = ref<HTMLInputElement>(), camera = ref<HTMLInputElement>(), mdInput = ref<HTMLInputElement>()
 const previewFile = ref<NoteFile | null>(null)
 const initialState = ref('')
@@ -27,7 +31,7 @@ const dirty = computed(() => files.value.length > 0 || JSON.stringify({ ...draft
 watch(visible, async value => {
   if (!value) { editor.value?.destroy(); editor.value = undefined; return }
   const note = props.initial
-  draft.value = { id:note?.id,title:note?.title || '',content:note?.content || '',tags:note?.tags.join(', ') || '',isPinned:note?.isPinned || false,version:note?.version,attachments:[...(note?.attachments || [])] }
+  draft.value = { id:note?.id,notebookId:note?.notebookId || props.notebookId,title:note?.title || '',content:note?.content || '',tags:note?.tags.join(', ') || '',isPinned:note?.isPinned || false,version:note?.version,attachments:[...(note?.attachments || [])] }
   mode.value = 'rich'; markdown.value = draft.value.content; files.value = []; error.value = ''
   editor.value?.destroy()
   editor.value = new Editor({ extensions:[StarterKit.configure({ link:{ openOnClick:false } }),TableKit,TaskList,TaskItem.configure({nested:true}),Markdown], content:draft.value.content,contentType:'markdown', editorProps:{attributes:{'aria-label':t('便签正文'),role:'textbox','aria-multiline':'true'}} })
@@ -77,9 +81,12 @@ async function importMarkdown(event: Event) {
 // 提交当前编辑内容并处理保存结果
 async function save() {
   if (busy.value) return
+  if(!draft.value.notebookId){error.value=t('请选择便签本');return}
+  const organization=selectedOrganizationIds.value.join(',')
   busy.value=true; error.value=''
   try {
     const note=await notesApi.save({...draft.value,content:body()},files.value)
+    if(organization!==selectedOrganizationIds.value.join(','))return
     visible.value=false; emit('saved',note); ElMessage.success(t('便签已保存'))
   } catch(cause) {error.value=cause instanceof Error?cause.message:t('保存失败')}
   finally {busy.value=false}
@@ -97,6 +104,7 @@ defineExpose({ dirty, close })
 <template>
   <el-dialog v-model="visible" :title="t(initial ? '编辑便签' : '记下此刻')" width="940px" :close-on-click-modal="false" :before-close="close" append-to-body class="personal-note-editor">
     <fieldset class="note-editor-fieldset" :disabled="busy" :inert="busy" @drop="drop" @dragover.prevent @paste.capture="paste">
+      <div class="note-book-field"><span>{{t('所属便签本')}}</span><DorpSelect v-model="draft.notebookId" resource="note-notebooks" consumer="notes" :action="initial?'update':'create'" :disabled="!!initial&&!auth.can('notes:move')" /></div>
       <input v-model="draft.title" class="note-title-input" :placeholder="t('给这份想法起个名字（可选）')" :aria-label="t('便签标题')" maxlength="200" />
       <div class="note-mode-bar"><el-radio-group :model-value="mode" size="small" @update:model-value="changeMode($event as 'rich'|'markdown')"><el-radio-button value="rich">{{t('富文本')}}</el-radio-button><el-radio-button value="markdown">Markdown</el-radio-button></el-radio-group><span>{{t('正文不设字数上限')}}</span><el-button class="action-import" text size="small" @click="mdInput?.click()">{{t('导入 Markdown')}}</el-button></div>
       <template v-if="mode === 'rich' && editor">
@@ -127,5 +135,7 @@ defineExpose({ dirty, close })
   <NoteAttachmentPreview v-model="previewFile" />
 </template>
 <style scoped>
+.note-book-field{display:flex;align-items:center;gap:12px;margin-bottom:16px;font-size:12px;color:var(--el-text-color-secondary)}.note-book-field .el-select{width:220px;max-width:70%}
+
 .note-editor-fieldset{border:0;padding:0;margin:0;min-width:0}.note-title-input{border:0;width:100%;outline:none;font-size:24px;padding:8px 0 22px;background:transparent;color:var(--el-text-color-primary)}.note-title-input::placeholder{color:var(--el-text-color-placeholder);font-size:18px}.note-mode-bar{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--el-border-color-lighter);padding-bottom:14px}.note-mode-bar>span{font-size:11px;color:var(--el-text-color-secondary);margin-left:auto}.note-format-bar{display:flex;gap:6px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--el-border-color-lighter)}.note-format-bar button{padding:7px 10px;min-width:32px;border:0;border-radius:5px;background:transparent;color:var(--el-text-color-regular);cursor:pointer}.note-format-bar button:hover,.note-format-bar button.active{background:#e8f0e5;color:#396447}.rich-note-content :deep(.tiptap){outline:none;min-height:300px;max-height:48vh;overflow:auto;padding:16px 3px;line-height:1.85;overflow-wrap:anywhere}.rich-note-content :deep(pre){background:var(--el-fill-color-light);padding:14px;border-radius:8px;white-space:pre-wrap}.rich-note-content :deep(blockquote){border-left:3px solid #a1bb96;margin-left:0;padding-left:15px}.rich-note-content :deep(table){border-collapse:collapse;width:100%}.rich-note-content :deep(td),.rich-note-content :deep(th){border:1px solid var(--el-border-color);padding:8px;min-width:70px}.rich-note-content :deep(ul[data-type=taskList]){list-style:none;padding:0}.rich-note-content :deep(ul[data-type=taskList] li){display:flex;gap:8px}.note-markdown-split{display:grid;grid-template-columns:1fr 1fr;min-height:340px}.note-markdown-split textarea{background:transparent;color:var(--el-text-color-primary);border:0;border-right:1px solid var(--el-border-color-lighter);outline:none;resize:vertical;min-height:340px;line-height:1.9;padding:18px 16px 18px 0;font-family:Consolas,monospace;font-size:13px;min-width:0}.note-markdown-preview{padding:18px;max-height:48vh;overflow:auto;min-width:0}.note-markdown-preview>span{font-size:10px;color:var(--el-text-color-placeholder);display:block;margin-bottom:16px}.note-upload-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--el-border-color-lighter);padding-top:14px}.note-upload-bar .el-button+.el-button{margin-left:0}.note-upload-bar>span{font-size:10px;color:var(--el-text-color-secondary);margin-left:auto}.note-pending-files{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.note-pending-files>div{display:flex;align-items:center;gap:7px;border:1px solid var(--el-border-color-lighter);border-radius:7px;padding:8px 10px;font-size:11px;overflow-wrap:anywhere;max-width:100%}.note-pending-files button{border:0;background:none;cursor:pointer;color:#b17c67}.note-pending-files .file-label{color:var(--el-text-color-regular);text-align:left;overflow-wrap:anywhere}.note-editor-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}.note-editor-footer>span{font-size:11px;color:var(--el-text-color-secondary)}@media(max-width:700px){.note-markdown-split{grid-template-columns:1fr}.note-markdown-split textarea{border-right:0;min-height:200px}.note-markdown-preview{max-height:200px;padding:14px 0;border-top:1px solid var(--el-border-color-lighter)}.note-mode-bar{flex-wrap:wrap}.note-mode-bar>span{margin-left:0}.note-upload-bar>span{width:100%;margin-left:0}}
 </style>

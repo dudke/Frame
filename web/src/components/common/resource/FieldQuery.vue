@@ -14,6 +14,8 @@ const props = defineProps<{
   availableFields?: FieldDefinition[]
   preferenceKey?: string
   initialFilters?: FieldFilter[]
+  consumer?: string
+  action?: 'read' | 'create' | 'update' | 'move'
 }>()
 const emit = defineEmits<{ search: [filters: FieldFilter[]] }>()
 const auth = useAuthStore()
@@ -70,20 +72,23 @@ function restore(useSaved = true) {
         ? preferred
         : [fieldFor(fallback.key)!, ...available.value].find((item) => !used.has(item.key))!
     used.add(field.key)
-    const filter = props.initialFilters?.find((item) => item.field === field.key)
-    let value: Value = null
-    if (filter?.operator === 'range' && filter.values.length === 2) {
-      const end = new Date(filter.values[1]!)
-      end.setDate(end.getDate() - 1)
-      value = [new Date(filter.values[0]!), end]
-    } else if (filter)
-      value = filter.operator === 'in' ? [...filter.values] : filter.values[0] || null
-    return {
-      key: field.key,
-      operator: field.dorp || field.choices ? 'eq' : filter?.operator || defaultOperator(field),
-      value,
-    }
+    return initialCondition(field)
   })
+  // 外部快捷筛选必须在查询栏可见 不因用户字段偏好而隐藏生效条件
+  for(const filter of props.initialFilters||[]){
+    const field=fieldFor(filter.field)
+    if(field&&!conditions.value.some(item=>item.key===field.key))conditions.value.push(initialCondition(field))
+  }
+}
+// 将已提交条件还原为公共查询组件的输入值
+function initialCondition(field:FieldDefinition):Condition{
+  const filter=props.initialFilters?.find(item=>item.field===field.key)
+  let value:Value=null
+  if(filter?.operator==='range'&&filter.values.length===2){
+    const end=new Date(filter.values[1]!);end.setDate(end.getDate()-1)
+    value=[new Date(filter.values[0]!),end]
+  }else if(filter)value=filter.operator==='in'?[...filter.values]:filter.values[0]||null
+  return {key:field.key,operator:field.dorp||field.choices?'eq':filter?.operator||defaultOperator(field),value}
 }
 // 比较字段签名 避免虚拟表头重新创建相同属性时清空输入
 watch(
@@ -297,6 +302,8 @@ function reset() {
             :key="item.key"
             v-model="item.value as string | null"
             :resource="fieldFor(item.key)!.dorp!"
+            :consumer="consumer"
+            :action="action"
           />
           <el-select
             v-else-if="fieldFor(item.key)?.choices"

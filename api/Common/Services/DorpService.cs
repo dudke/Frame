@@ -17,7 +17,9 @@ namespace API.Common.Services;
 /// <param name="current">当前登录者</param>
 /// <param name="dictionaries">业务字典选项</param>
 /// <param name="accounting">本人记账选项仓储</param>
-public sealed class DorpService(DorpRepository repository, CurrentUser current, SystemInfrastructureService dictionaries, API.Domains.Personal.Repositories.AccountingRepository accounting)
+/// <param name="notes">本人便签本业务选项</param>
+public sealed class DorpService(DorpRepository repository, CurrentUser current, SystemInfrastructureService dictionaries, API.Domains.Personal.Repositories.AccountingRepository accounting,
+    API.Domains.Personal.Repositories.NoteRepository notes)
 {
     /// <summary>
     /// 一次获取多个已注册来源 每个来源仍独立校验权限并限制分页
@@ -68,6 +70,12 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
     {
         Validate(input);
         resource = resource switch { "user" => "users", "menu" => "menus", "role" => "roles", "department" => "departments", "position" => "positions", "organization" => "organizations", _ => resource };
+        if (resource == "note-notebooks")
+        {
+            if (input.Consumer != "notes" || input.Action is not ("read" or "create" or "update" or "move")) throw new BusinessException("不支持此业务选项动作");
+            await current.RequireAsync("notes:" + input.Action);
+            return await notes.NotebookDorpAsync(input);
+        }
         if (resource is "accounting-category-roots-expense" or "accounting-category-roots-income")
         {
             if (input.Consumer is not (null or "" or "accounting-categories") || input.Action is not (null or "create" or "update")) throw new BusinessException("不支持此业务选项动作");
@@ -101,7 +109,7 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
         {
             if (resource == "dictionary:note_label")
             {
-                if (input.Consumer is not (null or "" or "notes") || input.Action is not (null or "create" or "update"))
+                if (input.Consumer is not (null or "" or "notes") || input.Action is not (null or "read" or "create" or "update"))
                     throw new BusinessException("不支持此业务选项动作");
                 if (input.Consumer == "notes" || !await current.CanAsync("dictionary:read"))
                     await current.RequireAsync("notes:" + (input.Action ?? "read"));

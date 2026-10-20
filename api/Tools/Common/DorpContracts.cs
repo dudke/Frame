@@ -22,7 +22,7 @@ public sealed class DorpQuery
     /// </summary>
     public string? Consumer { get; set; }
     /// <summary>
-    /// 业务表单动作 仅支持 create 或 update
+    /// 业务动作 各来源独立校验 read create update move 等固定值
     /// </summary>
     public string Action { get; set; } = "create";
     /// <summary>

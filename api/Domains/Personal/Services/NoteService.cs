@@ -50,7 +50,7 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
     /// <returns>便签公开内容及版本</returns>
     private static object View(PersonalNote note, IEnumerable<NoteAttachment> files) => new
     {
-        note.Id, note.Title, note.Content, tags = Tags(note.Tags), note.IsPinned, note.CreatedAt,
+        note.Id, notebookId = note.NotebookId ?? 0, note.Title, note.Content, tags = Tags(note.Tags), note.IsPinned, note.CreatedAt,
         note.UpdatedAt, version = note.UpdatedAt, attachments = files.Select(FileView).ToArray()
     };
 
@@ -73,8 +73,12 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
     /// </summary>
     /// <param name="query">查询条件</param>
     /// <returns>校验完成</returns>
-    private static void ValidateQuery(NoteQuery query)
+    private void ValidateQuery(NoteQuery query)
     {
+        if (query.Keywords == null || query.Keywords.Length > limits.MaxFilterValues
+            || query.Keywords.Any(x => x == null || x.Length > Math.Min(200, limits.MaxFilterLength))
+            || query.KeywordOperator is not ("contains" or "eq" or "notContains" or "in"))
+            throw new BusinessException("查询值数量或长度超限");
         if ((long)query.Page * query.PageSize > int.MaxValue || query.From.HasValue && query.From.Value.Kind != DateTimeKind.Utc
             || query.Until.HasValue && query.Until.Value.Kind != DateTimeKind.Utc || query.From >= query.Until)
             throw new BusinessException("分页或日期范围无效");
@@ -94,11 +98,13 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
     /// <summary>
     /// 读取本人使用过的标签及上传大小约束
     /// </summary>
+    /// <param name="notebookId">当前便签本 空值表示全部</param>
     /// <returns>标签及容量设置</returns>
-    public async Task<object> OptionsAsync()
+    public async Task<object> OptionsAsync(long? notebookId = null)
     {
         var tags = (await repository.TagsAsync()).SelectMany(Tags).Distinct().Order().ToArray();
-        return new { tags, tagNames = await repository.TagNamesAsync(tags), limits.MaxUploadBytes };
+        if (notebookId != null) await ValidateNotebookAsync(notebookId.Value);
+        return new { tags, tagNames = await repository.TagNamesAsync(tags), limits.MaxUploadBytes, notebookName = await NotebookNameAsync(notebookId == 0 ? null : notebookId) };
     }
 
     /// <summary>
@@ -135,6 +141,12 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
                 if (string.IsNullOrWhiteSpace(content) && string.IsNullOrWhiteSpace(input.Title) && input.Files.Count == 0 && retained.Length == 0)
                     throw new BusinessException("请填写便签内容或添加附件");
                 var previousVersion = note.UpdatedAt;
+                await ValidateNotebookAsync(input.NotebookId);
+                var moving = id.HasValue && (note.NotebookId ?? 0) != input.NotebookId;
+                if (moving && !await current.CanAsync("notes:move")) throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
+                var previousNotebookName = moving ? await NotebookNameAsync(note.NotebookId) : "";
+                if (id.HasValue) await EnsureBaselineAsync(note);
+                note.NotebookId = input.NotebookId == 0 ? null : input.NotebookId;
                 note.Title = (input.Title ?? "").Trim();
                 note.Content = content;
                 note.Tags = tags.Length == 0 ? "" : "|" + string.Join("|", tags) + "|";
@@ -161,6 +173,7 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
                 if (newFiles.Count > 0) await repository.InsertFilesAsync(newFiles);
                 var removed = existing.Where(x => !retained.Contains(x.Id)).Select(x => x.Id).ToArray();
                 if (removed.Length > 0) await repository.RemoveFilesAsync(removed);
+                await RecordHistoryAsync(note, id.HasValue ? moving ? "move" : "update" : "create", previousNotebookName);
                 id = note.Id;
                 return true;
             }, $"personal-note:{current.OrganizationId}:{current.Id}:0");
@@ -188,12 +201,14 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
         await unit.ExecuteAsync(async () =>
         {
             var note = await RequiredAsync(id);
+            await EnsureBaselineAsync(note);
             note.IsDeleted = true;
             note.UpdatedAt = Now();
             note.UpdateByUserId = current.Id;
             if (await repository.UpdateAsync(note, UtcTime.FromDatabase(version)) == 0)
                 throw new BusinessException("便签已被修改，请重新加载后再保存", HttpStatusCode.Conflict);
             var files = await repository.FilesAsync([id]);
+            await RecordHistoryAsync(note, "delete");
             if (files.Count > 0) await repository.RemoveFilesAsync(files.Select(x => x.Id).ToArray());
             return true;
         }, $"personal-note:{current.OrganizationId}:{current.Id}:0");
@@ -222,9 +237,160 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
 
 
     /// <summary>
-    /// 去重指纹使用的稳定序列化规则
+    /// 业务快照与去重指纹使用的稳定序列化规则
     /// </summary>
-    private static readonly JsonSerializerOptions FingerprintJson = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions ContentJson = new(JsonSerializerDefaults.Web);
+
+    /// <summary>
+    /// 验证便签本属于当前组织和本人
+    /// </summary>
+    /// <param name="id">便签本标识 零为默认本</param>
+    /// <returns>校验完成</returns>
+    private async Task ValidateNotebookAsync(long id)
+    {
+        if (id < 0 || id != 0 && await repository.FindNotebookAsync(id) == null)
+            throw new BusinessException("便签本不存在", HttpStatusCode.NotFound);
+    }
+
+    /// <summary>
+    /// 读取本人便签本及数量
+    /// </summary>
+    /// <returns>便签本和统计</returns>
+    public Task<object> NotebooksAsync() => repository.NotebooksAsync();
+
+    /// <summary>
+    /// 保留历史时记录当时的便签本名称 默认本使用空值避免固定语言
+    /// </summary>
+    /// <param name="id">便签本标识</param>
+    /// <returns>当时的业务名称</returns>
+    private async Task<string> NotebookNameAsync(long? id) => id == null ? "" : (await repository.FindNotebookAsync(id.Value))?.Name ?? "";
+
+    /// <summary>
+    /// 首次变更前保存原有版本 不伪造此前未记录的操作
+    /// </summary>
+    /// <param name="note">尚未修改的完整便签</param>
+    /// <returns>原版本保留任务</returns>
+    private async Task EnsureBaselineAsync(PersonalNote note)
+    {
+        if (!await repository.HasHistoryAsync(note.Id)) await RecordHistoryAsync(note, "baseline");
+    }
+
+    /// <summary>
+    /// 在当前事务内保存完整正文及附件公开元数据快照
+    /// </summary>
+    /// <param name="note">当前完整内容</param>
+    /// <param name="operation">固定操作类型</param>
+    /// <param name="previousNotebookName">移动前的便签本名称</param>
+    /// <returns>写入任务</returns>
+    private async Task RecordHistoryAsync(PersonalNote note, string operation, string previousNotebookName = "")
+    {
+        var files = await repository.FilesAsync([note.Id]);
+        await repository.InsertHistoryAsync(new PersonalNoteHistory
+        {
+            OrganizationId = current.OrganizationId, CreatedByUserId = current.Id, CreatedAt = Now(),
+            NoteId = note.Id, NotebookId = note.NotebookId, NotebookName = note.NotebookId == null ? "默认便签本" : await NotebookNameAsync(note.NotebookId),
+            PreviousNotebookName = previousNotebookName, Title = note.Title, Content = note.Content,
+            Tags = note.Tags, IsPinned = note.IsPinned, Operation = operation, VersionAt = note.UpdatedAt ?? note.CreatedAt,
+            AttachmentsJson = JsonSerializer.Serialize(files.Select(x => new { x.FileName, x.Length }), ContentJson)
+        });
+    }
+
+    /// <summary>
+    /// 分页查询本人历史摘要 日期和偏移量与便签查询采用相同边界
+    /// </summary>
+    /// <param name="input">历史筛选条件</param>
+    /// <returns>分页历史</returns>
+    public async Task<object> HistoryAsync(NoteHistoryQuery input)
+    {
+        ValidateQuery(new NoteQuery { Page = input.Page, PageSize = input.PageSize });
+        if (input.PageSize > limits.MaxPageSize) throw new BusinessException("每页不能超过 {0} 条", HttpStatusCode.BadRequest, limits.MaxPageSize);
+        var predicate = FieldCatalog.Predicate<PersonalNoteHistory>(input.Filters, limits, definitions:
+        [
+            new("Title", "便签标题", "text", true, false), new("NotebookName", "便签本名称", "text", true, false),
+            new("Operation", "操作类型", "text", true, false), new("CreatedAt", "记录时间", "date", true, false)
+        ]);
+        var (items, total) = await repository.HistoryAsync(input, predicate);
+        return new { items = items.Select(x => new { x.Id, x.NoteId, notebookId = x.NotebookId ?? 0, x.NotebookName,
+            x.PreviousNotebookName, x.Title, x.Operation, x.CreatedAt, x.VersionAt }), total, input.Page, input.PageSize };
+    }
+
+    /// <summary>
+    /// 查看本人历史正文 不开放快照的修改或恢复操作
+    /// </summary>
+    /// <param name="id">历史标识</param>
+    /// <returns>完整只读快照</returns>
+    public async Task<object> HistoryDetailAsync(long id)
+    {
+        var item = await repository.HistoryDetailAsync(id) ?? throw new BusinessException("历史记录不存在", HttpStatusCode.NotFound);
+        return new { item.Id, item.NoteId, notebookId = item.NotebookId ?? 0, item.NotebookName, item.PreviousNotebookName,
+            item.Title, item.Content, tags = Tags(item.Tags), item.IsPinned, item.Operation, item.CreatedAt, item.VersionAt,
+            attachments = JsonSerializer.Deserialize<JsonElement>(item.AttachmentsJson) };
+    }
+
+    /// <summary>
+    /// 在便签共用事务锁内创建或重命名便签本
+    /// </summary>
+    /// <param name="id">已有便签本标识</param>
+    /// <param name="input">名称及版本</param>
+    /// <returns>保存完成</returns>
+    public Task<bool> SaveNotebookAsync(long? id, NotebookInput input) => unit.ExecuteAsync(async () =>
+    {
+        var name = input.Name.Trim();
+        if (name.Length == 0) throw new BusinessException("请填写便签本名称");
+        var book = id == null ? new PersonalNotebook { OrganizationId = current.OrganizationId, CreatedByUserId = current.Id, CreatedAt = Now() }
+            : await repository.FindNotebookAsync(id.Value) ?? throw new BusinessException("便签本不存在", HttpStatusCode.NotFound);
+        var version = book.UpdatedAt;
+        if (id != null && (input.Version == null || UtcTime.FromDatabase(input.Version.Value) != version))
+            throw new BusinessException("便签本已变化，请刷新后重试", HttpStatusCode.Conflict);
+        book.Name = name;
+        book.UpdatedAt = Now();
+        if (version != null && book.UpdatedAt <= version) book.UpdatedAt = version.Value.AddTicks(10);
+        book.UpdateByUserId = current.Id;
+        if (await repository.SaveNotebookAsync(book, version) == 0) throw new BusinessException("便签本已变化，请刷新后重试", HttpStatusCode.Conflict);
+        return true;
+    }, $"personal-note:{current.OrganizationId}:{current.Id}:0");
+
+    /// <summary>
+    /// 仅允许软删除空便签本 默认本不参与删除
+    /// </summary>
+    /// <param name="id">本人便签本标识</param>
+    /// <param name="version">原版本</param>
+    /// <returns>删除完成</returns>
+    public Task<bool> DeleteNotebookAsync(long id, DateTime version) => unit.ExecuteAsync(async () =>
+    {
+        var book = await repository.FindNotebookAsync(id) ?? throw new BusinessException("便签本不存在", HttpStatusCode.NotFound);
+        if (await repository.NotebookHasNotesAsync(id)) throw new BusinessException("请先移动本内便签再删除便签本");
+        book.IsDeleted = true;
+        book.UpdatedAt = Now();
+        book.UpdateByUserId = current.Id;
+        if (await repository.SaveNotebookAsync(book, UtcTime.FromDatabase(version)) == 0)
+            throw new BusinessException("便签本已变化，请刷新后重试", HttpStatusCode.Conflict);
+        return true;
+    }, $"personal-note:{current.OrganizationId}:{current.Id}:0");
+
+    /// <summary>
+    /// 只移动便签归属 不改变正文及附件
+    /// </summary>
+    /// <param name="id">本人便签标识</param>
+    /// <param name="input">目标及版本</param>
+    /// <returns>移动完成</returns>
+    public Task<bool> MoveAsync(long id, NoteMoveInput input) => unit.ExecuteAsync(async () =>
+    {
+        await ValidateNotebookAsync(input.NotebookId);
+        var note = await RequiredAsync(id);
+        if (note.UpdatedAt != UtcTime.FromDatabase(input.Version)) throw new BusinessException("便签已被修改，请重新加载后再保存", HttpStatusCode.Conflict);
+        if ((note.NotebookId ?? 0) == input.NotebookId) return true;
+        await EnsureBaselineAsync(note);
+        var previousNotebookName = await NotebookNameAsync(note.NotebookId);
+        note.NotebookId = input.NotebookId == 0 ? null : input.NotebookId;
+        note.UpdatedAt = Now();
+        if (note.UpdatedAt <= UtcTime.FromDatabase(input.Version)) note.UpdatedAt = UtcTime.FromDatabase(input.Version).AddTicks(10);
+        note.UpdateByUserId = current.Id;
+        if (await repository.UpdateAsync(note, UtcTime.FromDatabase(input.Version)) == 0)
+            throw new BusinessException("便签已被修改，请重新加载后再保存", HttpStatusCode.Conflict);
+        await RecordHistoryAsync(note, "move", previousNotebookName);
+        return true;
+    }, $"personal-note:{current.OrganizationId}:{current.Id}:0");
     /// <summary>
     /// 按当前查询导出本人全部匹配便签 包含完整附件 超限整体失败
     /// </summary>
@@ -268,12 +434,13 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
     }, $"personal-note:{current.OrganizationId}:{current.Id}:0");
 
     /// <summary>
-    /// 导入便签工作簿 在本人范围去重 整批失败清理附件
+    /// 导入便签工作簿 在本人目标便签本内去重 整批失败清理附件
     /// </summary>
     /// <param name="file">按便签模板填写或此前导出的工作簿</param>
     /// <param name="token">取消令牌</param>
+    /// <param name="notebookId">导入目标便签本 零为默认本</param>
     /// <returns>新增与跳过数量</returns>
-    public async Task<object> ImportAsync(IFormFile file, CancellationToken token)
+    public async Task<object> ImportAsync(IFormFile file, CancellationToken token, long notebookId = 0)
     {
         var imported = await ReadWorkbookAsync(file);
         // 所有记录在写入前完成校验 避免边校验边写入
@@ -291,15 +458,16 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
         {
             return await unit.ExecuteAsync<object>(async () =>
             {
+                await ValidateNotebookAsync(notebookId);
                 var seen = new HashSet<string>(StringComparer.Ordinal);
-                foreach (var note in await repository.AllAsync(limits.MaxExportRows))
+                foreach (var note in await repository.AllAsync(limits.MaxExportRows, new NoteQuery { NotebookId = notebookId }))
                     seen.Add(Fingerprint(await ReadTransferItemAsync(note, token)));
                 var inserted = 0;
                 foreach (var item in imported)
                 {
                     token.ThrowIfCancellationRequested();
                     if (!seen.Add(Fingerprint(item))) continue;
-                    var note = new PersonalNote { OrganizationId = current.OrganizationId, CreatedByUserId = current.Id,
+                    var note = new PersonalNote { NotebookId = notebookId == 0 ? null : notebookId, OrganizationId = current.OrganizationId, CreatedByUserId = current.Id,
                         UpdateByUserId = current.Id, CreatedAt = Now(), UpdatedAt = Now(), Title = item.Title.Trim(), Content = item.Content,
                         Tags = item.Tags.Length == 0 ? "" : "|" + string.Join("|", item.Tags.Distinct()) + "|", IsPinned = item.IsPinned };
                     await repository.InsertAsync(note);
@@ -312,6 +480,7 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
                         written.Add(target);
                         await repository.InsertFilesAsync([target]);
                     }
+                    await RecordHistoryAsync(note, "import");
                     inserted++;
                 }
                 return new { inserted, skipped = imported.Count - inserted };
@@ -421,5 +590,5 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
         title = item.Title.Trim(), item.Content, tags = item.Tags.Distinct().Order(StringComparer.Ordinal).ToArray(), item.IsPinned,
         files = item.Attachments.Select(x => new { x.FileName, hash = Convert.ToHexString(SHA256.HashData(x.Data)) })
             .OrderBy(x => x.FileName, StringComparer.Ordinal).ThenBy(x => x.hash, StringComparer.Ordinal).ToArray()
-    }, FingerprintJson)));
+    }, ContentJson)));
 }

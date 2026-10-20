@@ -30,5 +30,45 @@
   "notes.workbook.invalid": {
     "zh-CN": "便签工作簿格式无效",
     "en-US": "Invalid note workbook format"
+  },
+  "notes.notebook.0": {
+    "zh-CN": "便签本不存在",
+    "en-US": "Notebook not found"
+  },
+  "notes.notebook.1": {
+    "zh-CN": "便签本已变化，请刷新后重试",
+    "en-US": "This notebook has changed. Refresh and try again."
+  },
+  "notes.notebook.2": {
+    "zh-CN": "请填写便签本名称",
+    "en-US": "Enter a notebook name"
+  },
+  "notes.notebook.3": {
+    "zh-CN": "请先移动本内便签再删除便签本",
+    "en-US": "Move all notes out before deleting this notebook"
+  },
+  "notes.navigation.0": {
+    "zh-CN": "个人便签",
+    "en-US": "Personal notes"
+  },
+  "notes.navigation.1": {
+    "zh-CN": "我的便签本",
+    "en-US": "My notebooks"
+  },
+  "notes.navigation.2": {
+    "zh-CN": "全部便签",
+    "en-US": "All notes"
+  },
+  "notes.navigation.4": {
+    "zh-CN": "默认便签本",
+    "en-US": "Default notebook"
+  },
+  "notes.navigation.6": {
+    "zh-CN": "移动",
+    "en-US": "Move"
+  },
+  "notes.navigation.7": {
+    "zh-CN": "重命名",
+    "en-US": "Rename"
   }
 }

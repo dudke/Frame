@@ -2,7 +2,7 @@ import { request } from '@/api/common/client'
 import { selectedOrganizationIds } from '@/api/common/management-context'
 
 export interface Option { id: string; code: string; name: string }
-export interface OptionQuery { keyword?: string; code?: string; ids?: string[]; page?: number; pageSize?: number; consumer?: string; action?: 'create' | 'update' }
+export interface OptionQuery { keyword?: string; code?: string; ids?: string[]; page?: number; pageSize?: number; consumer?: string; action?: 'create' | 'update' | 'read' | 'move' }
 type Batch = Record<string, Option[]>
 interface Group { keys: Set<string>; consumers: { key: string; resolve: (rows: Option[]) => void; reject: (error: unknown) => void }[] }
 const groups = new Map<string, Group>()

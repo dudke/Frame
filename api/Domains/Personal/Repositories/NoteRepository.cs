@@ -4,7 +4,9 @@ using API.Common.Repositories;
 using API.Domains.Personal.Dtos;
 using API.Domains.Personal.Entities;
 using API.Infrastructure;
+using API.Tools.Common;
 using SqlSugar;
+using System.Linq.Expressions;
 
 namespace API.Domains.Personal.Repositories;
 
@@ -89,16 +91,32 @@ public sealed class NoteRepository(DatabaseConnections connections, CurrentUser 
     private ISugarQueryable<PersonalNote> Filtered(NoteQuery input)
     {
         var keyword = input.Keyword ?? "";
+        var keywords = input.KeywordOperator == "in" ? input.Keywords : keyword.Length == 0 ? [] : new[] { keyword };
         var tag = "|" + input.Tag + "|";
-        var query = Owned().WhereIF(keyword.Length > 0, x => x.Title.Contains(keyword) || x.Content.Contains(keyword)
+        var query = Owned()
+            .WhereIF(input.NotebookId == 0, x => x.NotebookId == null)
+            .WhereIF(input.NotebookId > 0, x => x.NotebookId == input.NotebookId)
+            .WhereIF(keyword.Length > 0 && input.KeywordOperator == "contains", x => x.Title.Contains(keyword) || x.Content.Contains(keyword)
             || x.Tags.Contains(keyword) || SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id
                 && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == current.Id && a.FileName.Contains(keyword)).Any())
+            .WhereIF(keywords.Length > 0 && (input.KeywordOperator == "eq" || input.KeywordOperator == "in"), x => keywords.Contains(x.Title)
+                || keywords.Contains(x.Content) || keywords.Contains(x.Tags) || SqlFunc.Subqueryable<NoteAttachment>()
+                    .Where(a => !a.IsDeleted && a.NoteId == x.Id && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == current.Id && keywords.Contains(a.FileName)).Any())
+            .WhereIF(keyword.Length > 0 && input.KeywordOperator == "notContains", x => !x.Title.Contains(keyword) && !x.Content.Contains(keyword)
+                && !x.Tags.Contains(keyword) && !SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id
+                    && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == current.Id && a.FileName.Contains(keyword)).Any())
             .WhereIF(!string.IsNullOrEmpty(input.Tag), x => x.Tags.Contains(tag))
             .WhereIF(input.PinnedOnly, x => x.IsPinned)
             .WhereIF(input.From.HasValue, x => x.CreatedAt >= input.From!.Value)
             .WhereIF(input.Until.HasValue, x => x.CreatedAt < input.Until!.Value)
             .WhereIF(input.WithAttachments, x => SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id
                 && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == current.Id).Any());
+        var predicate = FieldCatalog.Predicate<PersonalNote>(input.Filters, current.Options, definitions:
+        [
+            new("Title", "便签标题", "text", true, false), new("Content", "便签正文", "text", true, false),
+            new("IsPinned", "是否置顶", "boolean", true, false)
+        ]);
+        if (predicate != null) query = query.Where(predicate);
         var order = input.OldestFirst ? OrderByType.Asc : OrderByType.Desc;
         return query.OrderBy(x => x.IsPinned, OrderByType.Desc).OrderBy(x => x.CreatedAt, order).OrderBy(x => x.Id, order);
     }
@@ -113,7 +131,7 @@ public sealed class NoteRepository(DatabaseConnections connections, CurrentUser 
         var query = Filtered(input);
         var total = await query.CountAsync();
         var items = await query
-            .Select(x => new PersonalNote { Id = x.Id, Title = x.Title, Content = x.Content.Substring(0, 360), Tags = x.Tags,
+            .Select(x => new PersonalNote { Id = x.Id, NotebookId = x.NotebookId, Title = x.Title, Content = x.Content.Substring(0, 360), Tags = x.Tags,
                 IsPinned = x.IsPinned, CreatedAt = x.CreatedAt, UpdatedAt = x.UpdatedAt, OrganizationId = x.OrganizationId })
             .ToPageListAsync(input.Page, input.PageSize);
         foreach (var item in items) BaseRepository<PersonalNote>.NormalizeUtc(item);
@@ -154,7 +172,7 @@ public sealed class NoteRepository(DatabaseConnections connections, CurrentUser 
     /// <param name="version">读取时的数据库版本</param>
     /// <returns>受影响行数</returns>
     public Task<int> UpdateAsync(PersonalNote note, DateTime version) => Db.Updateable(note)
-        .UpdateColumns(x => new { x.Title, x.Content, x.Tags, x.IsPinned, x.IsDeleted, x.UpdatedAt, x.UpdateByUserId })
+        .UpdateColumns(x => new { x.NotebookId, x.Title, x.Content, x.Tags, x.IsPinned, x.IsDeleted, x.UpdatedAt, x.UpdateByUserId })
         .Where(x => x.Id == note.Id && !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == current.Id
             && x.UpdatedAt == version).ExecuteCommandAsync();
 
@@ -173,4 +191,133 @@ public sealed class NoteRepository(DatabaseConnections connections, CurrentUser 
     public Task<int> RemoveFilesAsync(long[] ids) => Db.Updateable<NoteAttachment>().SetColumns(x => new NoteAttachment
         { IsDeleted = true, UpdatedAt = DateTime.UtcNow, UpdateByUserId = current.Id })
         .Where(x => ids.Contains(x.Id) && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == current.Id).ExecuteCommandAsync();
+
+    /// <summary>
+    /// 查询本人有效便签本
+    /// </summary>
+    /// <returns>限定归属的查询</returns>
+    private ISugarQueryable<PersonalNotebook> Books() => Db.Queryable<PersonalNotebook>()
+        .Where(x => !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == current.Id);
+
+    /// <summary>
+    /// 读取本人便签本及聚合数量 不读取正文
+    /// </summary>
+    /// <returns>便签本和各本统计</returns>
+    public async Task<object> NotebooksAsync()
+    {
+        var books = await Books().OrderBy(x => x.CreatedAt).ToListAsync();
+        foreach (var book in books) BaseRepository<PersonalNotebook>.NormalizeUtc(book);
+        var counts = await Owned().GroupBy(x => x.NotebookId)
+            .Select(x => new { NotebookId = x.NotebookId, Count = SqlFunc.AggregateCount(x.Id), Latest = SqlFunc.AggregateMax(x.UpdatedAt ?? x.CreatedAt) }).ToListAsync();
+        return new { books, counts = counts.Select(x => new { x.NotebookId, x.Count, Latest = UtcTime.FromDatabase(x.Latest) }).ToArray() };
+    }
+
+    /// <summary>
+    /// 读取本人指定便签本
+    /// </summary>
+    /// <param name="id">便签本标识</param>
+    /// <returns>便签本或空值</returns>
+    public async Task<PersonalNotebook?> FindNotebookAsync(long id) => BaseRepository<PersonalNotebook>.NormalizeUtc(await Books().Where(x => x.Id == id).FirstAsync());
+
+    /// <summary>
+    /// 保存服务端已校验归属的便签本
+    /// </summary>
+    /// <param name="book">新内容</param>
+    /// <param name="version">原版本 新建为空</param>
+    /// <returns>受影响行数</returns>
+    public Task<int> SaveNotebookAsync(PersonalNotebook book, DateTime? version) => version == null
+        ? Db.Insertable(book).ExecuteCommandAsync()
+        : Db.Updateable(book).UpdateColumns(x => new { x.Name, x.IsDeleted, x.UpdatedAt, x.UpdateByUserId })
+            .Where(x => x.Id == book.Id && !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == current.Id && x.UpdatedAt == version).ExecuteCommandAsync();
+
+    /// <summary>
+    /// 检查当前便签本是否仍含有效记录
+    /// </summary>
+    /// <param name="id">便签本标识</param>
+    /// <returns>是否非空</returns>
+    public Task<bool> NotebookHasNotesAsync(long id) => Owned().Where(x => x.NotebookId == id).AnyAsync();
+
+    /// <summary>
+    /// 分页查询本人便签本 默认本作为固定零标识选项参与分页和回显
+    /// </summary>
+    /// <param name="input">搜索 分页及已选编码</param>
+    /// <returns>只包含标识和名称的选项</returns>
+    public async Task<DorpOption[]> NotebookDorpAsync(DorpQuery input)
+    {
+        var defaultName = ApiMessages.Text("默认便签本");
+        var keyword = input.Keyword ?? "";
+        var query = Books();
+        var includeDefault = input.Ids.Length == 0 && defaultName.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(input.Code))
+        {
+            if (!long.TryParse(input.Code, out var id) || id < 0) return [];
+            if (id == 0) return [new DorpOption(0, "0", defaultName)];
+            query = query.Where(x => x.Id == id);
+            includeDefault = false;
+        }
+        query = query.WhereIF(input.Ids.Length > 0, x => input.Ids.Contains(x.Id)).WhereIF(keyword.Length > 0, x => x.Name.Contains(keyword));
+        var offset = (input.Page - 1) * input.PageSize;
+        var take = input.PageSize - (includeDefault && offset == 0 ? 1 : 0);
+        var rows = take == 0 ? [] : await query.OrderBy(x => x.CreatedAt).OrderBy(x => x.Id)
+            .Select(x => new { x.Id, x.Name }).Skip(Math.Max(0, offset - (includeDefault ? 1 : 0))).Take(take).ToListAsync();
+        var result = rows.Select(x => new DorpOption(x.Id, x.Id.ToString(), x.Name)).ToList();
+        if (includeDefault && offset == 0) result.Insert(0, new DorpOption(0, "0", defaultName));
+        return result.ToArray();
+    }
+
+    /// <summary>
+    /// 固定组织和本人边界读取历史 包含已删除便签的快照
+    /// </summary>
+    /// <returns>只读历史查询</returns>
+    private ISugarQueryable<PersonalNoteHistory> History() => Db.Queryable<PersonalNoteHistory>()
+        .Where(x => !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == current.Id);
+
+    /// <summary>
+    /// 检查本人便签是否已有版本记录
+    /// </summary>
+    /// <param name="noteId">便签标识</param>
+    /// <returns>是否已有历史</returns>
+    public Task<bool> HasHistoryAsync(long noteId) => History().Where(x => x.NoteId == noteId).AnyAsync();
+
+    /// <summary>
+    /// 写入已由业务赋予归属的快照 不提供修改和删除入口
+    /// </summary>
+    /// <param name="history">完整快照</param>
+    /// <returns>写入任务</returns>
+    public Task<int> InsertHistoryAsync(PersonalNoteHistory history) => Db.Insertable(history).ExecuteCommandAsync();
+
+    /// <summary>
+    /// 分页读取历史摘要 不加载正文与附件快照
+    /// </summary>
+    /// <param name="input">固定字段筛选</param>
+    /// <param name="predicate">通过统一查询白名单编译的条件</param>
+    /// <returns>摘要和总数</returns>
+    public async Task<(List<PersonalNoteHistory> Items, int Total)> HistoryAsync(NoteHistoryQuery input, Expression<Func<PersonalNoteHistory, bool>>? predicate)
+    {
+        var query = History().WhereIF(input.NoteId != null, x => x.NoteId == input.NoteId);
+        if (predicate != null) query = query.Where(predicate);
+        var total = await query.CountAsync();
+        var items = await query.OrderBy(x => x.CreatedAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc)
+            .Select(x => new PersonalNoteHistory { Id = x.Id, NoteId = x.NoteId, NotebookId = x.NotebookId, NotebookName = x.NotebookName,
+                PreviousNotebookName = x.PreviousNotebookName, Title = x.Title, Operation = x.Operation, CreatedAt = x.CreatedAt, VersionAt = x.VersionAt })
+            .ToPageListAsync(input.Page, input.PageSize);
+        foreach (var item in items)
+        {
+            BaseRepository<PersonalNoteHistory>.NormalizeUtc(item);
+            item.VersionAt = UtcTime.FromDatabase(item.VersionAt);
+        }
+        return (items, total);
+    }
+
+    /// <summary>
+    /// 按本人边界读取单个完整快照 不依赖原便签是否已删除
+    /// </summary>
+    /// <param name="id">历史标识</param>
+    /// <returns>完整快照或空值</returns>
+    public async Task<PersonalNoteHistory?> HistoryDetailAsync(long id)
+    {
+        var item = BaseRepository<PersonalNoteHistory>.NormalizeUtc(await History().Where(x => x.Id == id).FirstAsync());
+        if (item != null) item.VersionAt = UtcTime.FromDatabase(item.VersionAt);
+        return item;
+    }
 }

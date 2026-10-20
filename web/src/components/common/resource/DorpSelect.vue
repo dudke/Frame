@@ -10,7 +10,7 @@ interface Option {
   code: string
   name: string
 }
-const props = defineProps<{ resource: string; organizationId?: string; disabled?: boolean; loginOrganization?: boolean; refreshKey?: number; consumer?: string; action?: 'create' | 'update'; valueMode?: 'id' | 'code' }>()
+const props = defineProps<{ resource: string; organizationId?: string; disabled?: boolean; loginOrganization?: boolean; refreshKey?: number; consumer?: string; action?: 'create' | 'update' | 'read' | 'move'; valueMode?: 'id' | 'code' }>()
 const model = defineModel<string | null>({ default: null })
 const rows = ref<Option[]>([])
 const chosen = ref<Option | null>(null)
