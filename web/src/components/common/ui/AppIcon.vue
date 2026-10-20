@@ -5,6 +5,17 @@ withDefaults(
   { size: 20, strokeWidth: 1.7 },
 )
 const paths: Record<string, string> = {
+  'accounting-overview':'M3 3h8v8H3zM15 3h6v5h-6zM3 15h8v6H3zM15 12h6v9h-6z',
+  'accounting-accounts':'M3 6h18v14H3zM3 6l14-3v3M15 11h6v5h-6zM17 13h1',
+  'accounting-categories':'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 17h6M17 14v6',
+  'accounting-currencies':'M12 3v18M16 7h-6a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7',
+  'accounting-templates':'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  'arrow-down':'M12 4v16M6 14l6 6 6-6',
+  'arrow-up':'M12 20V4M6 10l6-6 6 6',
+  transfer:'M3 7h17M15 2l5 5-5 5M21 17H4M9 12l-5 5 5 5',
+  camera:'M3 6h4l2-3h6l2 3h4v15H3zM8 13a4 4 0 1 0 8 0 4 4 0 0 0-8 0',
+  attachment:'M8 12l7-7a4 4 0 0 1 6 6L10 22a6 6 0 0 1-8-8L13 3M6 16l10-10',
+  accounting: 'M4 3h16v18H4zM8 7h8M8 11h8M8 15h2M14 15h2M8 18h2M14 18h2',
   'greater-equal':'M6 4l12 6-12 6M6 21h12',
   'less-equal':'M18 4L6 10l12 6M6 21h12',
   rabbitmq: 'M3 3h5v5H3zM16 3h5v5h-5zM9 16h6v5H9zM5.5 8v4H18.5V8M12 12v4',

@@ -1,0 +1,890 @@
+{
+  "workbook.0": {
+    "zh-CN": "上级部门",
+    "en-US": "Parent department"
+  },
+  "workbook.1": {
+    "zh-CN": "上线时间",
+    "en-US": "Connected at"
+  },
+  "workbook.2": {
+    "zh-CN": "上线记录",
+    "en-US": "Presence records"
+  },
+  "workbook.3": {
+    "zh-CN": "业务对象",
+    "en-US": "Business target"
+  },
+  "workbook.4": {
+    "zh-CN": "业务模块",
+    "en-US": "Module"
+  },
+  "workbook.5": {
+    "zh-CN": "个人记账",
+    "en-US": "Personal accounting"
+  },
+  "workbook.6": {
+    "zh-CN": "主机",
+    "en-US": "Host"
+  },
+  "workbook.7": {
+    "zh-CN": "主键",
+    "en-US": "Primary key"
+  },
+  "workbook.8": {
+    "zh-CN": "主题",
+    "en-US": "Subject"
+  },
+  "workbook.9": {
+    "zh-CN": "仅本人",
+    "en-US": "Self only"
+  },
+  "workbook.10": {
+    "zh-CN": "任务名称",
+    "en-US": "Task name"
+  },
+  "workbook.11": {
+    "zh-CN": "任务组",
+    "en-US": "Task group"
+  },
+  "workbook.12": {
+    "zh-CN": "便签标题",
+    "en-US": "Note title"
+  },
+  "workbook.13": {
+    "zh-CN": "停用",
+    "en-US": "Disabled"
+  },
+  "workbook.14": {
+    "zh-CN": "允许多处登录",
+    "en-US": "Allow simultaneous sessions"
+  },
+  "workbook.15": {
+    "zh-CN": "分类",
+    "en-US": "Category"
+  },
+  "workbook.16": {
+    "zh-CN": "创建时间",
+    "en-US": "Created at"
+  },
+  "workbook.17": {
+    "zh-CN": "初始密码",
+    "en-US": "Initial password"
+  },
+  "workbook.18": {
+    "zh-CN": "加密方式",
+    "en-US": "Encryption"
+  },
+  "workbook.19": {
+    "zh-CN": "发件人",
+    "en-US": "Sender"
+  },
+  "workbook.20": {
+    "zh-CN": "发送时间",
+    "en-US": "Sent at"
+  },
+  "workbook.21": {
+    "zh-CN": "发送结果",
+    "en-US": "Send result"
+  },
+  "workbook.22": {
+    "zh-CN": "名称",
+    "en-US": "Name"
+  },
+  "workbook.23": {
+    "zh-CN": "否",
+    "en-US": "No"
+  },
+  "workbook.24": {
+    "zh-CN": "启用",
+    "en-US": "Enabled"
+  },
+  "workbook.25": {
+    "zh-CN": "启用状态",
+    "en-US": "Enabled"
+  },
+  "workbook.26": {
+    "zh-CN": "告警确认人",
+    "en-US": "Acknowledged by"
+  },
+  "workbook.27": {
+    "zh-CN": "告警确认时间",
+    "en-US": "Acknowledged at"
+  },
+  "workbook.28": {
+    "zh-CN": "商户或交易对象",
+    "en-US": "Merchant or counterparty"
+  },
+  "workbook.29": {
+    "zh-CN": "在线时长秒",
+    "en-US": "Online duration in seconds"
+  },
+  "workbook.30": {
+    "zh-CN": "处理器",
+    "en-US": "Handler"
+  },
+  "workbook.31": {
+    "zh-CN": "备注",
+    "en-US": "Remarks"
+  },
+  "workbook.32": {
+    "zh-CN": "头像",
+    "en-US": "Avatar"
+  },
+  "workbook.33": {
+    "zh-CN": "女",
+    "en-US": "Female"
+  },
+  "workbook.34": {
+    "zh-CN": "字典类型",
+    "en-US": "Dictionary type"
+  },
+  "workbook.35": {
+    "zh-CN": "审计日志",
+    "en-US": "Audit logs"
+  },
+  "workbook.36": {
+    "zh-CN": "客户端地址",
+    "en-US": "Client IP"
+  },
+  "workbook.37": {
+    "zh-CN": "岗位",
+    "en-US": "Position"
+  },
+  "workbook.38": {
+    "zh-CN": "岗位名称",
+    "en-US": "Position name"
+  },
+  "workbook.39": {
+    "zh-CN": "岗位编码",
+    "en-US": "Position code"
+  },
+  "workbook.40": {
+    "zh-CN": "序号",
+    "en-US": "No."
+  },
+  "workbook.41": {
+    "zh-CN": "异常日志",
+    "en-US": "Exception logs"
+  },
+  "workbook.42": {
+    "zh-CN": "异常类型",
+    "en-US": "Exception type"
+  },
+  "workbook.43": {
+    "zh-CN": "异常说明",
+    "en-US": "Exception summary"
+  },
+  "workbook.44": {
+    "zh-CN": "性别",
+    "en-US": "Gender"
+  },
+  "workbook.45": {
+    "zh-CN": "所属岗位",
+    "en-US": "Position"
+  },
+  "workbook.46": {
+    "zh-CN": "所属组织",
+    "en-US": "Organization"
+  },
+  "workbook.47": {
+    "zh-CN": "所属部门",
+    "en-US": "Department"
+  },
+  "workbook.48": {
+    "zh-CN": "手机号",
+    "en-US": "Phone"
+  },
+  "workbook.49": {
+    "zh-CN": "排序",
+    "en-US": "Sort order"
+  },
+  "workbook.50": {
+    "zh-CN": "操作",
+    "en-US": "Actions"
+  },
+  "workbook.51": {
+    "zh-CN": "操作审计",
+    "en-US": "Operation audit"
+  },
+  "workbook.52": {
+    "zh-CN": "操作类型",
+    "en-US": "Operation type"
+  },
+  "workbook.53": {
+    "zh-CN": "操作账号",
+    "en-US": "Account"
+  },
+  "workbook.54": {
+    "zh-CN": "支出",
+    "en-US": "Expense"
+  },
+  "workbook.55": {
+    "zh-CN": "收件人",
+    "en-US": "Recipient"
+  },
+  "workbook.56": {
+    "zh-CN": "收入",
+    "en-US": "Income"
+  },
+  "workbook.57": {
+    "zh-CN": "数据库占用大小",
+    "en-US": "Database size"
+  },
+  "workbook.58": {
+    "zh-CN": "数据库编号",
+    "en-US": "Database number"
+  },
+  "workbook.59": {
+    "zh-CN": "数据范围",
+    "en-US": "Data scope"
+  },
+  "workbook.60": {
+    "zh-CN": "时区",
+    "en-US": "Time zone"
+  },
+  "workbook.61": {
+    "zh-CN": "是",
+    "en-US": "Yes"
+  },
+  "workbook.62": {
+    "zh-CN": "是否管理员",
+    "en-US": "Administrator"
+  },
+  "workbook.63": {
+    "zh-CN": "显示名称",
+    "en-US": "Display label"
+  },
+  "workbook.64": {
+    "zh-CN": "最后心跳",
+    "en-US": "Last heartbeat"
+  },
+  "workbook.65": {
+    "zh-CN": "未设置",
+    "en-US": "Not set"
+  },
+  "workbook.66": {
+    "zh-CN": "本组织全部",
+    "en-US": "All in organization"
+  },
+  "workbook.67": {
+    "zh-CN": "本部门",
+    "en-US": "Own department"
+  },
+  "workbook.68": {
+    "zh-CN": "本部门及下级",
+    "en-US": "Own department and descendants"
+  },
+  "workbook.69": {
+    "zh-CN": "标签",
+    "en-US": "Tags"
+  },
+  "workbook.70": {
+    "zh-CN": "正文",
+    "en-US": "Body"
+  },
+  "workbook.71": {
+    "zh-CN": "每日便签",
+    "en-US": "Daily notes"
+  },
+  "workbook.72": {
+    "zh-CN": "浏览器与设备",
+    "en-US": "Browser and device"
+  },
+  "workbook.73": {
+    "zh-CN": "状态",
+    "en-US": "Status"
+  },
+  "workbook.74": {
+    "zh-CN": "状态码",
+    "en-US": "Status code"
+  },
+  "workbook.75": {
+    "zh-CN": "用户",
+    "en-US": "User"
+  },
+  "workbook.76": {
+    "zh-CN": "用户名",
+    "en-US": "Username"
+  },
+  "workbook.77": {
+    "zh-CN": "男",
+    "en-US": "Male"
+  },
+  "workbook.78": {
+    "zh-CN": "登录方式",
+    "en-US": "Login method"
+  },
+  "workbook.79": {
+    "zh-CN": "登录账号",
+    "en-US": "Login account"
+  },
+  "workbook.80": {
+    "zh-CN": "确认断开时间",
+    "en-US": "Disconnect confirmed at"
+  },
+  "workbook.81": {
+    "zh-CN": "端口",
+    "en-US": "Port"
+  },
+  "workbook.82": {
+    "zh-CN": "管理端口",
+    "en-US": "Management port"
+  },
+  "workbook.83": {
+    "zh-CN": "类型",
+    "en-US": "Type"
+  },
+  "workbook.84": {
+    "zh-CN": "组织",
+    "en-US": "Organizations"
+  },
+  "workbook.85": {
+    "zh-CN": "组织名称",
+    "en-US": "Organization name"
+  },
+  "workbook.86": {
+    "zh-CN": "组织编码",
+    "en-US": "Organization code"
+  },
+  "workbook.87": {
+    "zh-CN": "结束时间",
+    "en-US": "Completed at"
+  },
+  "workbook.88": {
+    "zh-CN": "结果说明",
+    "en-US": "Result description"
+  },
+  "workbook.89": {
+    "zh-CN": "编码",
+    "en-US": "Encoding"
+  },
+  "workbook.90": {
+    "zh-CN": "置顶",
+    "en-US": "Pinned"
+  },
+  "workbook.91": {
+    "zh-CN": "菜单",
+    "en-US": "Menu"
+  },
+  "workbook.92": {
+    "zh-CN": "菜单名称",
+    "en-US": "Menu name"
+  },
+  "workbook.93": {
+    "zh-CN": "菜单编码",
+    "en-US": "Menu code"
+  },
+  "workbook.94": {
+    "zh-CN": "表数量",
+    "en-US": "Table count"
+  },
+  "workbook.95": {
+    "zh-CN": "角色",
+    "en-US": "Role"
+  },
+  "workbook.96": {
+    "zh-CN": "角色名称",
+    "en-US": "Role name"
+  },
+  "workbook.97": {
+    "zh-CN": "角色编码",
+    "en-US": "Role code"
+  },
+  "workbook.98": {
+    "zh-CN": "触发方式",
+    "en-US": "Trigger"
+  },
+  "workbook.99": {
+    "zh-CN": "记录状态",
+    "en-US": "Record status"
+  },
+  "workbook.100": {
+    "zh-CN": "详细说明",
+    "en-US": "Details"
+  },
+  "workbook.101": {
+    "zh-CN": "请求方法",
+    "en-US": "HTTP method"
+  },
+  "workbook.102": {
+    "zh-CN": "请求路径",
+    "en-US": "Request path"
+  },
+  "workbook.103": {
+    "zh-CN": "账户",
+    "en-US": "Account"
+  },
+  "workbook.104": {
+    "zh-CN": "转入账户",
+    "en-US": "Destination account"
+  },
+  "workbook.105": {
+    "zh-CN": "转账",
+    "en-US": "Transfer"
+  },
+  "workbook.106": {
+    "zh-CN": "连接别名",
+    "en-US": "Database alias"
+  },
+  "workbook.107": {
+    "zh-CN": "连接结果",
+    "en-US": "Connection result"
+  },
+  "workbook.108": {
+    "zh-CN": "邮件配置",
+    "en-US": "Email configuration"
+  },
+  "workbook.109": {
+    "zh-CN": "邮箱",
+    "en-US": "Email"
+  },
+  "workbook.110": {
+    "zh-CN": "部门",
+    "en-US": "Department"
+  },
+  "workbook.111": {
+    "zh-CN": "部门名称",
+    "en-US": "Department name"
+  },
+  "workbook.112": {
+    "zh-CN": "部门编码",
+    "en-US": "Department code"
+  },
+  "workbook.113": {
+    "zh-CN": "配置名称",
+    "en-US": "Configuration name"
+  },
+  "workbook.114": {
+    "zh-CN": "金额",
+    "en-US": "Amount"
+  },
+  "workbook.115": {
+    "zh-CN": "链路标识",
+    "en-US": "Trace ID"
+  },
+  "workbook.116": {
+    "zh-CN": "附件",
+    "en-US": "Attachments"
+  },
+  "workbook.117": {
+    "zh-CN": "默认配置",
+    "en-US": "Default configuration"
+  },
+  "workbook.118": {
+    "zh-CN": "AMQP消息端口",
+    "en-US": "AMQP port"
+  },
+  "workbook.119": {
+    "zh-CN": "Cron表达式",
+    "en-US": "Cron expression"
+  },
+  "workbook.120": {
+    "zh-CN": "HTML正文",
+    "en-US": "HTML body"
+  },
+  "workbook.121": {
+    "zh-CN": "Markdown 正文 无业务字数上限",
+    "en-US": "Markdown content"
+  },
+  "workbook.122": {
+    "zh-CN": "SSL加密",
+    "en-US": "SSL encryption"
+  },
+  "workbook.123": {
+    "zh-CN": "上级组织标识",
+    "en-US": "Parent organization ID"
+  },
+  "workbook.124": {
+    "zh-CN": "上级菜单标识",
+    "en-US": "Parent menu ID"
+  },
+  "workbook.125": {
+    "zh-CN": "上线记录标识",
+    "en-US": "Presence record ID"
+  },
+  "workbook.126": {
+    "zh-CN": "主表名称",
+    "en-US": "Main table name"
+  },
+  "workbook.127": {
+    "zh-CN": "令牌使用时间",
+    "en-US": "Token used at"
+  },
+  "workbook.128": {
+    "zh-CN": "令牌到期时间",
+    "en-US": "Token expires at"
+  },
+  "workbook.129": {
+    "zh-CN": "令牌摘要",
+    "en-US": "Token hash"
+  },
+  "workbook.130": {
+    "zh-CN": "任务参数",
+    "en-US": "Job arguments"
+  },
+  "workbook.131": {
+    "zh-CN": "任务标识",
+    "en-US": "Job ID"
+  },
+  "workbook.132": {
+    "zh-CN": "会话到期时间",
+    "en-US": "Session expires at"
+  },
+  "workbook.133": {
+    "zh-CN": "会话标识",
+    "en-US": "Session ID"
+  },
+  "workbook.134": {
+    "zh-CN": "便签",
+    "en-US": "Notes"
+  },
+  "workbook.135": {
+    "zh-CN": "便签序号",
+    "en-US": "Note number"
+  },
+  "workbook.136": {
+    "zh-CN": "共享账号",
+    "en-US": "Shared account"
+  },
+  "workbook.137": {
+    "zh-CN": "关联权限编码",
+    "en-US": "Related permission code"
+  },
+  "workbook.138": {
+    "zh-CN": "内容",
+    "en-US": "Data"
+  },
+  "workbook.139": {
+    "zh-CN": "分段序号",
+    "en-US": "Part number"
+  },
+  "workbook.140": {
+    "zh-CN": "创建用户标识",
+    "en-US": "Created by user ID"
+  },
+  "workbook.141": {
+    "zh-CN": "前端组件",
+    "en-US": "Frontend component"
+  },
+  "workbook.142": {
+    "zh-CN": "前端路径",
+    "en-US": "Frontend path"
+  },
+  "workbook.143": {
+    "zh-CN": "加密凭据",
+    "en-US": "Encrypted credentials"
+  },
+  "workbook.144": {
+    "zh-CN": "加密密码",
+    "en-US": "Encrypted password"
+  },
+  "workbook.145": {
+    "zh-CN": "加密连接",
+    "en-US": "Encrypted connection"
+  },
+  "workbook.146": {
+    "zh-CN": "发生时间UTC",
+    "en-US": "Occurred at UTC"
+  },
+  "workbook.147": {
+    "zh-CN": "响应状态码",
+    "en-US": "Response status code"
+  },
+  "workbook.148": {
+    "zh-CN": "失败原因",
+    "en-US": "Failure reason"
+  },
+  "workbook.149": {
+    "zh-CN": "失败访问次数",
+    "en-US": "Failed visits"
+  },
+  "workbook.150": {
+    "zh-CN": "安全标识",
+    "en-US": "Security stamp"
+  },
+  "workbook.151": {
+    "zh-CN": "完成时间",
+    "en-US": "Completed at"
+  },
+  "workbook.152": {
+    "zh-CN": "密码摘要",
+    "en-US": "Password hash"
+  },
+  "workbook.153": {
+    "zh-CN": "导入模板",
+    "en-US": "Import template"
+  },
+  "workbook.154": {
+    "zh-CN": "总段数",
+    "en-US": "Total parts"
+  },
+  "workbook.155": {
+    "zh-CN": "成功标记",
+    "en-US": "Success flag"
+  },
+  "workbook.156": {
+    "zh-CN": "所属组织标识",
+    "en-US": "Organization ID"
+  },
+  "workbook.157": {
+    "zh-CN": "执行状态",
+    "en-US": "Execution status"
+  },
+  "workbook.158": {
+    "zh-CN": "接口访问次数",
+    "en-US": "API visits"
+  },
+  "workbook.159": {
+    "zh-CN": "接收用户标识",
+    "en-US": "Recipient user ID"
+  },
+  "workbook.160": {
+    "zh-CN": "提交指纹",
+    "en-US": "Submission fingerprint"
+  },
+  "workbook.161": {
+    "zh-CN": "提交租约到期时间",
+    "en-US": "Submission lease expires at"
+  },
+  "workbook.162": {
+    "zh-CN": "操作人",
+    "en-US": "Operator"
+  },
+  "workbook.163": {
+    "zh-CN": "操作名称",
+    "en-US": "Operation name"
+  },
+  "workbook.164": {
+    "zh-CN": "数据",
+    "en-US": "Data"
+  },
+  "workbook.165": {
+    "zh-CN": "数据库初始化完成",
+    "en-US": "Database initialized"
+  },
+  "workbook.166": {
+    "zh-CN": "文件名",
+    "en-US": "File name"
+  },
+  "workbook.167": {
+    "zh-CN": "是否成功",
+    "en-US": "Successful"
+  },
+  "workbook.168": {
+    "zh-CN": "是否生成菜单",
+    "en-US": "Generate menu"
+  },
+  "workbook.169": {
+    "zh-CN": "最后修改用户",
+    "en-US": "Last modified by"
+  },
+  "workbook.170": {
+    "zh-CN": "最后访问时间",
+    "en-US": "Last visited at"
+  },
+  "workbook.171": {
+    "zh-CN": "服务地址",
+    "en-US": "Service URL"
+  },
+  "workbook.172": {
+    "zh-CN": "标题",
+    "en-US": "Title"
+  },
+  "workbook.173": {
+    "zh-CN": "模块中文名称",
+    "en-US": "Module display name"
+  },
+  "workbook.174": {
+    "zh-CN": "正文续页",
+    "en-US": "Content continuation"
+  },
+  "workbook.175": {
+    "zh-CN": "流水",
+    "en-US": "Transactions"
+  },
+  "workbook.176": {
+    "zh-CN": "测试通过时间",
+    "en-US": "Tests passed at"
+  },
+  "workbook.177": {
+    "zh-CN": "源码快照",
+    "en-US": "Source snapshot"
+  },
+  "workbook.178": {
+    "zh-CN": "用户标识",
+    "en-US": "User ID"
+  },
+  "workbook.179": {
+    "zh-CN": "登录会话",
+    "en-US": "Login sessions"
+  },
+  "workbook.180": {
+    "zh-CN": "登录会话标识",
+    "en-US": "Login session ID"
+  },
+  "workbook.181": {
+    "zh-CN": "登录失败次数",
+    "en-US": "Failed login attempts"
+  },
+  "workbook.182": {
+    "zh-CN": "登录锁定截止时间",
+    "en-US": "Login lockout ends at"
+  },
+  "workbook.183": {
+    "zh-CN": "租约到期",
+    "en-US": "Lease expires at"
+  },
+  "workbook.184": {
+    "zh-CN": "竖线分隔的标签",
+    "en-US": "Tags"
+  },
+  "workbook.185": {
+    "zh-CN": "管理接口HTTPS",
+    "en-US": "Management API HTTPS"
+  },
+  "workbook.186": {
+    "zh-CN": "组织数据库名",
+    "en-US": "Organization database name"
+  },
+  "workbook.187": {
+    "zh-CN": "统计日期",
+    "en-US": "Statistics date"
+  },
+  "workbook.188": {
+    "zh-CN": "耗时毫秒",
+    "en-US": "Duration ms"
+  },
+  "workbook.189": {
+    "zh-CN": "菜单标识",
+    "en-US": "Menu ID"
+  },
+  "workbook.190": {
+    "zh-CN": "菜单类型 目录 菜单 按钮",
+    "en-US": "Menu type"
+  },
+  "workbook.191": {
+    "zh-CN": "虚拟主机",
+    "en-US": "Virtual host"
+  },
+  "workbook.192": {
+    "zh-CN": "表结构快照",
+    "en-US": "Schema snapshot"
+  },
+  "workbook.193": {
+    "zh-CN": "规范登录账号",
+    "en-US": "Normalized username"
+  },
+  "workbook.194": {
+    "zh-CN": "角色标识",
+    "en-US": "Role ID"
+  },
+  "workbook.195": {
+    "zh-CN": "认证用户名",
+    "en-US": "Authentication username"
+  },
+  "workbook.196": {
+    "zh-CN": "访问次数",
+    "en-US": "Visit count"
+  },
+  "workbook.197": {
+    "zh-CN": "访问账号",
+    "en-US": "Visiting account"
+  },
+  "workbook.198": {
+    "zh-CN": "请求标识",
+    "en-US": "Request ID"
+  },
+  "workbook.199": {
+    "zh-CN": "请求链路",
+    "en-US": "Request trace"
+  },
+  "workbook.200": {
+    "zh-CN": "请求链路标识",
+    "en-US": "Request trace ID"
+  },
+  "workbook.201": {
+    "zh-CN": "软删除标记",
+    "en-US": "Deleted flag"
+  },
+  "workbook.202": {
+    "zh-CN": "连接主机",
+    "en-US": "Connection host"
+  },
+  "workbook.203": {
+    "zh-CN": "连接标识",
+    "en-US": "Connection ID"
+  },
+  "workbook.204": {
+    "zh-CN": "通知内容",
+    "en-US": "Notification content"
+  },
+  "workbook.205": {
+    "zh-CN": "通知标题",
+    "en-US": "Notification title"
+  },
+  "workbook.206": {
+    "zh-CN": "邮件标识",
+    "en-US": "Email ID"
+  },
+  "workbook.207": {
+    "zh-CN": "配置值或当前序列值",
+    "en-US": "Configuration or sequence value"
+  },
+  "workbook.208": {
+    "zh-CN": "配置编码",
+    "en-US": "Configuration code"
+  },
+  "workbook.209": {
+    "zh-CN": "错误说明",
+    "en-US": "Error description"
+  },
+  "workbook.210": {
+    "zh-CN": "阅读时间",
+    "en-US": "Read at"
+  },
+  "workbook.211": {
+    "zh-CN": "附件信息",
+    "en-US": "Attachment information"
+  },
+  "workbook.212": {
+    "zh-CN": "附件序号",
+    "en-US": "Attachment number"
+  },
+  "workbook.213": {
+    "zh-CN": "附件说明",
+    "en-US": "Attachment names"
+  },
+  "workbook.214": {
+    "zh-CN": "图片1",
+    "en-US": "Image 1"
+  },
+  "workbook.215": {
+    "zh-CN": "图片2",
+    "en-US": "Image 2"
+  },
+  "workbook.216": {
+    "zh-CN": "图片3",
+    "en-US": "Image 3"
+  },
+  "workbook.217": {
+    "zh-CN": "图片4",
+    "en-US": "Image 4"
+  },
+  "workbook.218": {
+    "zh-CN": "图片5",
+    "en-US": "Image 5"
+  },
+  "workbook.duplicate-header": {
+    "zh-CN": "导出列名重复 请检查语言配置",
+    "en-US": "Duplicate export headers. Check the language configuration"
+  },
+  "workbook.transaction-kind": {
+    "zh-CN": "收支类型",
+    "en-US": "Transaction type"
+  },
+  "workbook.template-filename": {
+    "zh-CN": "{0}导入模板.xlsx",
+    "en-US": "{0} import template.xlsx"
+  }
+}

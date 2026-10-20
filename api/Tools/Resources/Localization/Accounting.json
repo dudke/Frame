@@ -1,0 +1,262 @@
+{
+  "accounting.0": {
+    "zh-CN": "记账记录已变更 请刷新后重试",
+    "en-US": "The record has changed. Refresh and try again"
+  },
+  "accounting.1": {
+    "zh-CN": "记账记录不存在",
+    "en-US": "Accounting record not found"
+  },
+  "accounting.2": {
+    "zh-CN": "记账查询范围无效",
+    "en-US": "Invalid accounting query range"
+  },
+  "accounting.3": {
+    "zh-CN": "记账金额时间或请求标识无效",
+    "en-US": "Invalid amount, time or request identifier"
+  },
+  "accounting.4": {
+    "zh-CN": "该记账请求已删除 请使用新的请求标识",
+    "en-US": "This request was deleted. Use a new request identifier"
+  },
+  "accounting.5": {
+    "zh-CN": "记账请求标识已用于其他内容",
+    "en-US": "The request identifier was used for different content"
+  },
+  "accounting.6": {
+    "zh-CN": "转账需要不同账户且不能设置收支分类",
+    "en-US": "Transfers require different accounts and no income or expense category"
+  },
+  "accounting.7": {
+    "zh-CN": "请选择与收支类型一致的分类",
+    "en-US": "Select a category matching the transaction type"
+  },
+  "accounting.8": {
+    "zh-CN": "记账统计月份无效",
+    "en-US": "Invalid statistics month"
+  },
+  "accounting.9": {
+    "zh-CN": "记账名称或金额无效",
+    "en-US": "Invalid accounting name or amount"
+  },
+  "accounting.10": {
+    "zh-CN": "记账名称重复",
+    "en-US": "Accounting name already exists"
+  },
+  "accounting.11": {
+    "zh-CN": "记账分类或预算无效",
+    "en-US": "Invalid accounting category or budget"
+  },
+  "accounting.12": {
+    "zh-CN": "已使用的记账分类不能改变类型",
+    "en-US": "Cannot change the type of a category in use"
+  },
+  "accounting.13": {
+    "zh-CN": "账户或分类仍被流水引用",
+    "en-US": "This account or category is used by transactions"
+  },
+  "accounting.14": {
+    "zh-CN": "记账维护类型无效",
+    "en-US": "Invalid accounting setting type"
+  },
+  "accounting.16": {
+    "zh-CN": "请上传大小有效的 xlsx 记账文件",
+    "en-US": "Upload an xlsx accounting workbook within the size limit"
+  },
+  "accounting.17": {
+    "zh-CN": "记账工作簿格式无效",
+    "en-US": "Invalid accounting workbook format"
+  },
+  "accounting.18": {
+    "zh-CN": "记账导入需包含一至两千条流水",
+    "en-US": "Import must contain between 1 and 2000 transactions"
+  },
+  "accounting.19": {
+    "zh-CN": "记账工作簿字段无效",
+    "en-US": "Invalid accounting workbook fields"
+  },
+  "accounting.capture.0": {
+    "zh-CN": "记账录入内容无效",
+    "en-US": "Invalid transaction input"
+  },
+  "accounting.capture.1": {
+    "zh-CN": "记账附件为空或超过数量及大小限制",
+    "en-US": "An attachment is empty or exceeds the count or size limit"
+  },
+  "accounting.capture.2": {
+    "zh-CN": "记账附件不属于当前流水或超过数量限制",
+    "en-US": "Attachments do not belong to this transaction or exceed the count limit"
+  },
+  "accounting.24": {
+    "zh-CN": "新增分类",
+    "en-US": "Add category"
+  },
+  "accounting.26": {
+    "zh-CN": "具体分类",
+    "en-US": "Category"
+  },
+  "accounting.29": {
+    "zh-CN": "选择已有大类",
+    "en-US": "Choose existing parent"
+  },
+  "accounting.30": {
+    "zh-CN": "新建大类",
+    "en-US": "New parent category"
+  },
+  "accounting.33": {
+    "zh-CN": "请选择具体分类并填写金额",
+    "en-US": "Select a category and enter an amount"
+  },
+  "accounting.34": {
+    "zh-CN": "照片",
+    "en-US": "Photos"
+  },
+  "accounting.40": {
+    "zh-CN": "只能上传 JPG PNG WebP GIF 或 BMP 图片",
+    "en-US": "Only JPG PNG WebP GIF or BMP images are allowed"
+  },
+  "accounting.48": {
+    "zh-CN": "历史记录",
+    "en-US": "History"
+  },
+  "accounting.51": {
+    "zh-CN": "实际支出",
+    "en-US": "Actual spending"
+  },
+  "accounting.53": {
+    "zh-CN": "快捷模板",
+    "en-US": "Quick templates"
+  },
+  "accounting.56": {
+    "zh-CN": "新建账户",
+    "en-US": "Create account"
+  },
+  "accounting.60": {
+    "zh-CN": "模板名称",
+    "en-US": "Template name"
+  },
+  "accounting.61": {
+    "zh-CN": "确定",
+    "en-US": "Confirm"
+  },
+  "accounting.65": {
+    "zh-CN": "请先新建账户",
+    "en-US": "Create an account first"
+  },
+  "accounting.66": {
+    "zh-CN": "请刷新后重试",
+    "en-US": "Refresh and try again"
+  },
+  "accounting.69": {
+    "zh-CN": "预算",
+    "en-US": "Budget"
+  },
+  "accounting.70": {
+    "zh-CN": "预算历史",
+    "en-US": "Budget history"
+  },
+  "accounting.72": {
+    "zh-CN": "预算模板",
+    "en-US": "Budget template"
+  },
+  "accounting.73": {
+    "zh-CN": "月份",
+    "en-US": "Month"
+  },
+  "accounting.74": {
+    "zh-CN": "保存时间",
+    "en-US": "Saved at"
+  },
+  "accounting.75": {
+    "zh-CN": "修改时间",
+    "en-US": "Updated at"
+  },
+  "accounting.76": {
+    "zh-CN": "图片尺寸过大",
+    "en-US": "Image dimensions are too large"
+  },
+  "accounting.77": {
+    "zh-CN": "模板名称已存在",
+    "en-US": "Template name already exists"
+  },
+  "accounting.78": {
+    "zh-CN": "模板数量已达上限",
+    "en-US": "Template limit reached"
+  },
+  "accounting.79": {
+    "zh-CN": "请先处理该分类下的子分类",
+    "en-US": "Handle subcategories before deleting this category"
+  },
+  "accounting.80": {
+    "zh-CN": "请选择同收支类型的一级分类",
+    "en-US": "Select a parent category with the same transaction type"
+  },
+  "accounting.83": {
+    "zh-CN": "文件名无效",
+    "en-US": "Invalid file name"
+  },
+  "accounting.84": {
+    "zh-CN": "币种",
+    "en-US": "Currency"
+  },
+  "accounting.85": {
+    "zh-CN": "人民币",
+    "en-US": "Chinese yuan"
+  },
+  "accounting.86": {
+    "zh-CN": "美元",
+    "en-US": "US dollar"
+  },
+  "accounting.87": {
+    "zh-CN": "越南盾",
+    "en-US": "Vietnamese dong"
+  },
+  "accounting.88": {
+    "zh-CN": "汇率",
+    "en-US": "Exchange rate"
+  },
+  "accounting.89": {
+    "zh-CN": "折合人民币",
+    "en-US": "CNY equivalent"
+  },
+  "accounting.90": {
+    "zh-CN": "币种无效",
+    "en-US": "Invalid currency"
+  },
+  "accounting.91": {
+    "zh-CN": "币种金额精度无效",
+    "en-US": "Invalid currency amount precision"
+  },
+  "accounting.92": {
+    "zh-CN": "汇率无效",
+    "en-US": "Invalid exchange rate"
+  },
+  "accounting.93": {
+    "zh-CN": "分类列表",
+    "en-US": "Categories"
+  },
+  "accounting.94": {
+    "zh-CN": "汇率维护",
+    "en-US": "Exchange rates"
+  },
+  "accounting.95": {
+    "zh-CN": "币种编码",
+    "en-US": "Currency code"
+  },
+  "accounting.96": {
+    "zh-CN": "币种名称",
+    "en-US": "Currency name"
+  },
+  "accounting.97": {
+    "zh-CN": "折合人民币汇率",
+    "en-US": "Exchange rate to CNY"
+  },
+  "accounting.98": {
+    "zh-CN": "账本",
+    "en-US": "Account book"
+  },
+  "accounting.99": {
+    "zh-CN": "其他",
+    "en-US": "Other"
+  }
+}

@@ -1076,6 +1076,7 @@ button:disabled {
 .sidebar-collapsed .sidebar {
   width: 72px;
 }
+@media(min-width:901px){.sidebar-collapsed .nav-submenu-heading>span,.sidebar-collapsed .nav-submenu-heading>svg:last-child{display:none}.sidebar-collapsed .nav-submenu-heading{justify-content:center;padding:10px 0}.sidebar-collapsed .nav-submenu-links{margin-left:0;padding-left:0;border:0}}
 .sidebar-collapsed .main-shell {
   margin-left: 72px;
 }

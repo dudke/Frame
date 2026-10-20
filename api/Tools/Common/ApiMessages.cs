@@ -100,6 +100,22 @@ public static class ApiMessages
             template = values.GetValueOrDefault(language) ?? (Resources.ContainsKey(key) ? fallback : values.GetValueOrDefault("zh-CN") ?? fallback);
         return parameters is { Count: > 0 } ? string.Format(culture, template, parameters.ToArray()) : template;
     }
+
+    /// <summary>
+    /// 获取跨语言导入可识别的内置和当前组织文案
+    /// </summary>
+    /// <param name="message">元数据说明或资源键</param>
+    /// <returns>所有支持语言的别名</returns>
+    public static IEnumerable<string> Aliases(string message)
+    {
+        yield return message;
+        var key = Key(message);
+        if (key is null) yield break;
+        if (Resources.TryGetValue(key, out var defaults))
+            foreach (var value in defaults.Values) yield return value;
+        if (Overrides()?.TryGetValue(key, out var overrides) == true)
+            foreach (var value in overrides.Values) yield return value;
+    }
 }
 /// <summary>
 /// 默认语言资源定义

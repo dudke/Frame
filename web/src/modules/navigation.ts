@@ -4,8 +4,14 @@ import type { Module } from '@/components/common/resource/resource'
 export type NavigationModule = Pick<
   Module,
   'resource' | 'title' | 'group' | 'readonly' | 'generated' | 'adminOnly'
->
+> & { parent?: string }
 const builtin: NavigationModule[] = [
+  { resource: 'accounting-overview', title: '收支概览', group: '个人空间', parent: '个人记账' },
+  { resource: 'accounting', title: '记账流水', group: '个人空间', parent: '个人记账' },
+  { resource: 'accounting-accounts', title: '我的账户', group: '个人空间', parent: '个人记账' },
+  { resource: 'accounting-categories', title: '分类与预算', group: '个人空间', parent: '个人记账' },
+  { resource: 'accounting-currencies', title: '汇率维护', group: '个人空间', parent: '个人记账' },
+  { resource: 'accounting-templates', title: '快捷模板', group: '个人空间', parent: '个人记账' },
   { resource: 'notes', title: '每日便签', group: '个人空间' },
   { resource: 'system-config', title: '系统配置', group: '配置与功能' },
   { resource: 'language-resources', title: '语言资源维护', group: '配置与功能' },
@@ -81,6 +87,8 @@ const groupPaths: Record<string,string> = {
 }
 // 按菜单所属模块取得页面路径
 export function modulePath(resource: string) {
+  const accountingPaths: Record<string,string> = {accounting:'entries','accounting-overview':'overview','accounting-accounts':'accounts','accounting-categories':'categories','accounting-templates':'templates','accounting-currencies':'currencies'}
+  if(accountingPaths[resource])return '/personal/accounting/'+accountingPaths[resource]
   const generated = generatedRoutes.find(item => item.resource === resource)
   if (generated) return generated.path
   const module = builtin.find(item => item.resource === resource)
@@ -150,6 +158,7 @@ export function navigation(profile: Profile | null) {
             ? trail
             : [
                 { id: 'group:' + group, label: group },
+                ...(module.parent ? [{id:'parent:'+module.parent,label:module.parent}] : []),
                 { id: 'page:' + module.resource, label: module.title },
               ],
           group,

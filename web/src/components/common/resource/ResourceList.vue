@@ -159,7 +159,8 @@ const {
         </div>
       </div>
     </div>
-    <ImportDialog v-model="importVisible" :module="module" @saved="saved" />
+    <slot name="import-dialog"><ImportDialog v-model="importVisible" :module="module" @saved="saved" /></slot>
+    <slot name="editor">
     <EntityDialog
       v-model="editVisible"
       :module="module"
@@ -172,7 +173,9 @@ const {
         <slot :name="name" v-bind="context" />
       </template>
     </EntityDialog>
-    <el-dialog draggable
+    </slot>
+    <slot name="detail-dialog">
+    <el-dialog draggable align-center append-to-body
       v-model="detailVisible"
       :title="t(t('{0}详情', [t(module.title.replace(/(?:管理|维护)$/, ''))]))"
       :width="module.detail ? 'min(1200px, 95vw)' : 'min(900px, 95vw)'"
@@ -194,5 +197,6 @@ const {
         :config="module.detail"
       />
     </el-dialog>
+    </slot>
   </section>
 </template>

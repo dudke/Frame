@@ -10,7 +10,7 @@ import { ElMessage, ElMessageBox, ElRadioGroup, ElRadioButton } from 'element-pl
 import { notesApi, fileSize, type Note, type NoteFile, type NoteDraft } from '@/api/Personal/Notes/notes'
 import { t } from '@/i18n'
 import NoteTagSelect from './NoteTagSelect.vue'
-import NoteBody from './NoteBody.vue'
+import NoteBody from '@/components/common/content/RichTextBody.vue'
 import NoteAttachmentPreview from './NoteAttachmentPreview.vue'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
 const visible = defineModel<boolean>({ required: true })

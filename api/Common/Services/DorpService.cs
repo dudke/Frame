@@ -16,7 +16,8 @@ namespace API.Common.Services;
 /// <param name="repository">下拉公共仓储</param>
 /// <param name="current">当前登录者</param>
 /// <param name="dictionaries">业务字典选项</param>
-public sealed class DorpService(DorpRepository repository, CurrentUser current, SystemInfrastructureService dictionaries)
+/// <param name="accounting">本人记账选项仓储</param>
+public sealed class DorpService(DorpRepository repository, CurrentUser current, SystemInfrastructureService dictionaries, API.Domains.Personal.Repositories.AccountingRepository accounting)
 {
     /// <summary>
     /// 一次获取多个已注册来源 每个来源仍独立校验权限并限制分页
@@ -67,6 +68,35 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
     {
         Validate(input);
         resource = resource switch { "user" => "users", "menu" => "menus", "role" => "roles", "department" => "departments", "position" => "positions", "organization" => "organizations", _ => resource };
+        if (resource is "accounting-category-roots-expense" or "accounting-category-roots-income")
+        {
+            if (input.Consumer is not (null or "" or "accounting-categories") || input.Action is not (null or "create" or "update")) throw new BusinessException("不支持此业务选项动作");
+            await current.RequireAsync("accounting-categories:" + (input.Action ?? "read"));
+            var kind = resource.EndsWith("expense", StringComparison.Ordinal) ? "expense" : "income";
+            var keyword = input.Keyword ?? "";
+            var roots = await accounting.Owned<API.Domains.Personal.Entities.AccountingCategory>().Where(x => x.Kind == kind && x.ParentId == null)
+                .WhereIF(input.Ids.Length > 0, x => input.Ids.Contains(x.Id)).WhereIF(keyword.Length > 0, x => x.Name.Contains(keyword))
+                .OrderBy(x => x.CreatedAt).OrderBy(x => x.Id).Select(x => new { x.Id, x.Name }).ToPageListAsync(input.Page, input.PageSize);
+            return roots.Select(x => new DorpOption(x.Id, x.Id.ToString(), x.Name)).ToArray();
+        }
+        if (resource is "accounting-accounts" or "accounting-expense-categories" or "accounting-income-categories")
+        {
+            if (input.Consumer is not (null or "" or "accounting") || input.Action is not (null or "create" or "update")) throw new BusinessException("不支持此业务选项动作");
+            await current.RequireAsync("accounting:" + (input.Action ?? "read"));
+            var keyword = input.Keyword ?? "";
+            if (resource == "accounting-accounts")
+            {
+                var query = accounting.Owned<API.Domains.Personal.Entities.PersonalAccount>()
+                    .WhereIF(input.Ids.Length > 0, x => input.Ids.Contains(x.Id)).WhereIF(keyword.Length > 0, x => x.Name.Contains(keyword));
+                var rows = await query.OrderBy(x => x.Name).Select(x => new { x.Id, x.Name }).ToPageListAsync(input.Page, input.PageSize);
+                return rows.Select(x => new DorpOption(x.Id, x.Id.ToString(), x.Name)).ToArray();
+            }
+            var kind = resource == "accounting-expense-categories" ? "expense" : "income";
+            var categories = await accounting.Owned<API.Domains.Personal.Entities.AccountingCategory>().Where(x => x.Kind == kind)
+                .WhereIF(input.Ids.Length > 0, x => input.Ids.Contains(x.Id)).WhereIF(keyword.Length > 0, x => x.Name.Contains(keyword))
+                .OrderBy(x => x.Name).Select(x => new { x.Id, x.Name }).ToPageListAsync(input.Page, input.PageSize);
+            return categories.Select(x => new DorpOption(x.Id, x.Id.ToString(), x.Name)).ToArray();
+        }
         if (resource.StartsWith("dictionary:", StringComparison.Ordinal))
         {
             if (resource == "dictionary:note_label")

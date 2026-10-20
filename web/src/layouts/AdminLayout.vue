@@ -77,6 +77,11 @@ onUnmounted(()=>{avatarVersion++;window.removeEventListener('frame:profile-updat
 const passwordVisible = ref(false)
 const refreshing = ref(false)
 const entries = computed(() => navigation(auth.profile))
+const expandedSubmenus=ref<string[]>(['个人记账'])
+// 二级业务目录只展示用户获权的子页面
+function submenus(group:string){return [...new Set(entries.value.filter(entry=>entry.group===group&&entry.parent).map(entry=>entry.parent!))]}
+// 切换二级业务目录
+function toggleSubmenu(name:string){expandedSubmenus.value=expandedSubmenus.value.includes(name)?expandedSubmenus.value.filter(value=>value!==name):[...expandedSubmenus.value,name]}
 const groups = computed(() => [
   ...new Set([
     '平台管理',
@@ -194,7 +199,7 @@ async function passwordSaved() {
             <div class="nav-group-links">
           <RouterLink
             v-for="entry in entries.filter(
-              (item) => item.group === group,
+              (item) => item.group === group && !item.parent,
             )"
             :key="entry.resource"
             :to="entry.path"
@@ -206,6 +211,10 @@ async function passwordSaved() {
               t(entry.label)
             }}</span></RouterLink
           >
+          <div v-for="parent in submenus(group)" :key="parent" class="nav-submenu">
+            <button class="nav-submenu-heading" :aria-expanded="expandedSubmenus.includes(parent)" :title="t(parent)" @click="toggleSubmenu(parent)"><AppIcon name="accounting"/><span>{{t(parent)}}</span><AppIcon name="chevron" :size="12" :class="{rotated:expandedSubmenus.includes(parent)}"/></button>
+            <div v-if="expandedSubmenus.includes(parent)" class="nav-submenu-links"><RouterLink v-for="entry in entries.filter(item=>item.group===group&&item.parent===parent)" :key="entry.resource" :to="entry.path" class="nav-entry" :title="t(entry.label)" :class="{active:route.path===entry.path}" @click="sidebarOpen=false"><AppIcon :name="entry.resource" :size="17"/><span>{{t(entry.label)}}</span></RouterLink></div>
+          </div>
             </div>
           </div>
         </div>
@@ -271,6 +280,7 @@ async function passwordSaved() {
   </div>
 </template>
 <style scoped>
+.nav-submenu-heading{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:inherit;padding:11px 13px;cursor:pointer;text-align:left;font:inherit;font-size:13px;height:38px}.nav-submenu-heading span{flex:1}.nav-submenu-heading .rotated{transform:rotate(90deg)}.nav-submenu-links{margin-left:22px;padding-left:6px;border-left:0}.nav-submenu-links .nav-entry{font-size:13px}
 .organization-selection{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--el-text-color-regular)}
 .sidebar-brand-text{min-width:0}.sidebar-brand-title{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>

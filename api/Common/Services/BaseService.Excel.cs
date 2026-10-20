@@ -14,7 +14,7 @@ using API.Tools.Common;
 
 namespace API.Common.Services;
 /// <summary>
-/// 公共业务服务的工作簿处理 包含中文列名 映射校验和整批事务
+/// 公共业务服务的工作簿处理 包含本地化列名 映射校验和整批事务
 /// </summary>
 public partial class BaseService<TEntity, TDto>
 {
@@ -23,7 +23,7 @@ public partial class BaseService<TEntity, TDto>
     /// 公开字段同时用于前端查询和导入列选择
     /// </summary>
     /// <returns>字段定义</returns>
-    public FieldDefinition[] Fields() => FieldCatalog.For(typeof(TEntity)).Where(x => ExposesField(x.Key)).ToArray();
+    public FieldDefinition[] Fields() => FieldCatalog.For(typeof(TEntity)).Where(x => ExposesField(x.Key)).Select(x => x with { Label = ApiMessages.Text(x.Label) }).ToArray();
     /// <summary>
     /// 检查文件大小并复制上传内容
     /// </summary>
@@ -45,7 +45,8 @@ public partial class BaseService<TEntity, TDto>
             memory.Position = 0;
             var first = MiniExcel.Query(memory, false, sheetName: sheet).Cast<IDictionary<string, object>>().FirstOrDefault()
                 ?? throw new BusinessException("工作簿没有表头");
-            var columns = first.Select(x => new ImportSourceColumn(x.Key, Convert.ToString(x.Value, CultureInfo.InvariantCulture) ?? "")).ToArray();
+            var fields = FieldCatalog.For(typeof(TEntity)).Where(field => field.Importable && ExposesField(field.Key)).ToArray();
+            var columns = first.Select(x => new ImportSourceColumn(x.Key, Convert.ToString(x.Value, CultureInfo.InvariantCulture) ?? "", fields.Where(field => field.Key.Equals(Convert.ToString(x.Value), StringComparison.OrdinalIgnoreCase) || WorkbookFiles.Matches(field.Label, Convert.ToString(x.Value) ?? "")).Select(field => field.Key).ToArray())).ToArray();
             return new(columns, Fields().Where(x => x.Importable).ToArray(), Current.Options.MaxImportRows);
         }
         catch (BusinessException) { throw; }
@@ -73,11 +74,14 @@ public partial class BaseService<TEntity, TDto>
                 if (property.GetCustomAttribute<CodeReferenceAttribute>() is { } reference)
                     names[property.Name] = await (references ?? throw new BusinessException("模块缺少关联名称查询服务"))
                         .NamesAsync(reference.Resource, rows.Select(entity => Convert.ToString(typeof(TEntity).GetProperty(property.Name)!.GetValue(entity), CultureInfo.InvariantCulture) ?? ""));
+        var labels = properties.ToDictionary(property => property.Name, property => ApiMessages.Text(FieldCatalog.Label(typeof(TEntity), property.Name)));
+        if (labels.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() != labels.Count)
+            throw new BusinessException("导出列名重复 请检查语言配置");
         var dtos = rows.Adapt<List<TDto>>();
         await EnrichAsync(dtos);
         var values = dtos.Select(dto =>
         {
-            return properties.ToDictionary(property => FieldCatalog.Label(typeof(TEntity), property.Name), property =>
+            return properties.ToDictionary(property => labels[property.Name], property =>
             {
                 var value = property.GetValue(dto);
                 return (object)(names.TryGetValue(property.Name, out var lookup)
@@ -90,10 +94,10 @@ public partial class BaseService<TEntity, TDto>
         {
             // 空集合无法提供字典列结构 仅为表头建立空表 不装载业务数据
             using var headers = new DataTable();
-            foreach (var property in properties) headers.Columns.Add(FieldCatalog.Label(typeof(TEntity), property.Name), typeof(string));
-            await MiniExcel.SaveAsAsync(stream, headers, sheetName: "数据", configuration: configuration);
+            foreach (var property in properties) headers.Columns.Add(labels[property.Name], typeof(string));
+            await MiniExcel.SaveAsAsync(stream, headers, sheetName: ApiMessages.Text("数据"), configuration: configuration);
         }
-        else await MiniExcel.SaveAsAsync(stream, values, sheetName: "数据", configuration: configuration);
+        else await MiniExcel.SaveAsAsync(stream, values, sheetName: ApiMessages.Text("数据"), configuration: configuration);
         return stream.ToArray();
     }
     /// <summary>
@@ -145,7 +149,7 @@ public partial class BaseService<TEntity, TDto>
                     if (value.Length == 0) continue;
                     if (!headers.TryGetValue(cell.Key, out var property)) continue;
                     var type = Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType;
-                    try { property.SetValue(input, property.Name == "Gender" ? value.Trim() switch { "男" => "male", "女" => "female", "未设置" => "", _ => value } : type == typeof(bool) ? WorkbookFiles.Boolean(value) : type.IsEnum ? WorkbookFiles.EnumValue(type, value) : Convert.ChangeType(value, type, CultureInfo.InvariantCulture)); }
+                    try { property.SetValue(input, property.Name == "Gender" ? WorkbookFiles.Gender(value) : type == typeof(bool) ? WorkbookFiles.Boolean(value) : type.IsEnum ? WorkbookFiles.EnumValue(type, value) : Convert.ChangeType(value, type, CultureInfo.InvariantCulture)); }
                     catch (Exception error) when (error is FormatException or InvalidCastException or OverflowException or ArgumentException)
                     { throw new BusinessException("第 {0} 行 {1} 格式错误", HttpStatusCode.BadRequest, row, property.Name); }
                 }

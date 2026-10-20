@@ -1,4 +1,5 @@
 using API.Authentication.Entities;
+using API.Domains.Personal.Entities;
 using API.Common.Entities;
 using API.Common.Services;
 using API.Domains.Logs.Entities;
@@ -69,7 +70,7 @@ public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAc
         InitKeyType = InitKeyType.Attribute,
         ConfigureExternalServices = new ConfigureExternalServices
         {
-            EntityNameService = (_, entity) => entity.IsDisabledDelete = true,
+            EntityNameService = (_, entity) => entity.IsDisabledDelete = false,
             EntityService = (property, column) =>
             {
                 if (string.IsNullOrWhiteSpace(property.GetCustomAttribute<SugarColumn>()?.ColumnName))
@@ -138,6 +139,9 @@ public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAc
         {
             await LockSchemaAsync(db);
             db.CodeFirst.InitTables(entities);
+            if (!catalog)
+                await db.Updateable<AccountingEntry>().SetColumns(x => x.BaseAmount == x.Amount)
+                    .Where(x => x.Currency == "CNY" && x.BaseAmount == 0 && x.Amount > 0).ExecuteCommandAsync();
             if (catalog)
             {
                 // 移除已取消的组织管理员列 避免旧非空字段阻止新成员写入 不删除业务记录
@@ -241,6 +245,32 @@ public sealed class DatabaseSchemaSynchronizer(DatabaseFactory factory, ILogger<
             await DatabaseSeeder.SynchronizeMenuGroupsAsync(tenant, org.Id);
         }
         logger.LogInformation("数据库结构同步完成 主库一个 组织库 {Count}", organizations.Count);
+    }
+    /// <summary>
+    /// 只读核对实体列与现存列 不输出业务内容或连接信息
+    /// </summary>
+    /// <returns>结构差异</returns>
+    public async Task InspectAsync()
+    {
+        using var catalog = factory.Create(factory.CatalogName);
+        var organizations = await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.IsReady).ToListAsync();
+        foreach (var database in new[] { factory.CatalogName }.Concat(organizations.Select(x => x.DatabaseName)).Distinct())
+        {
+            using var db = factory.Create(database); var isCatalog = database == factory.CatalogName;
+            var entities = typeof(BaseEntity).Assembly.GetTypes().Where(type => type.IsClass && !type.IsAbstract && type.IsSubclassOf(typeof(BaseEntity))
+                && type.GetCustomAttribute<SugarTable>() is not null && DatabaseFactory.IsCatalog(type) == isCatalog);
+            var tables = db.DbMaintenance.GetTableInfoList(false).Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (var type in entities)
+            {
+                var entity = db.EntityMaintenance.GetEntityInfo(type);
+                if (!tables.Contains(entity.DbTableName)) { Console.WriteLine($"新增表 {database}/{entity.DbTableName}"); continue; }
+                var expected = entity.Columns.Where(x => !x.IsIgnore).Select(x => x.DbColumnName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                var existing = db.DbMaintenance.GetColumnInfosByTableName(entity.DbTableName, false);
+                foreach (var column in existing.Where(x => !expected.Contains(x.DbColumnName))) Console.WriteLine($"删除废弃列 {database}/{entity.DbTableName}/{column.DbColumnName}");
+                foreach (var column in expected.Where(x => existing.All(c => !c.DbColumnName.Equals(x, StringComparison.OrdinalIgnoreCase)))) Console.WriteLine($"新增列 {database}/{entity.DbTableName}/{column}");
+            }
+        }
+        Console.WriteLine("结构差异核对完成");
     }
     /// <summary>
     /// 在维护连接持有排他锁时创建缺失数据库

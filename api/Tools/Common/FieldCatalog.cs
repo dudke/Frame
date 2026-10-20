@@ -16,7 +16,7 @@ namespace API.Tools.Common;
 /// 前后端共享字段定义 查询及导入只接受此白名单
 /// </summary>
 /// <param name="Key">属性名</param>
-/// <param name="Label">中文名称</param>
+/// <param name="Label">原始字段说明 展示时按请求语言翻译</param>
 /// <param name="Type">字段类型</param>
 /// <param name="Searchable">可查询</param>
 /// <param name="Importable">可导入</param>
@@ -29,7 +29,7 @@ public sealed record FieldDefinition(string Key, string Label, string Type, bool
 /// <param name="Values">文本值集合 日期使用带时区的 ISO 格式</param>
 public sealed record FieldFilter(string Field, string Operator, string[] Values);
 /// <summary>
-/// DTO 决定公开字段 实体中文说明决定列名
+/// DTO 决定公开字段 实体说明决定显示元数据
 /// </summary>
 public static class FieldCatalog
 {
@@ -85,8 +85,9 @@ public static class FieldCatalog
     /// <param name="json">条件 JSON</param>
     /// <param name="options">查询限制</param>
     /// <param name="exposes">当前身份的字段可见性限制</param>
+    /// <param name="definitions">领域显式声明的公开查询字段 为空时读取模型元数据</param>
     /// <returns>组合查询表达式</returns>
-    public static Expression<Func<T, bool>>? Predicate<T>(string? json, FrameworkOptions options, Func<string, bool>? exposes = null)
+    public static Expression<Func<T, bool>>? Predicate<T>(string? json, FrameworkOptions options, Func<string, bool>? exposes = null, IReadOnlyList<FieldDefinition>? definitions = null)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;
         FieldFilter[] filters;
@@ -98,7 +99,7 @@ public static class FieldCatalog
         foreach (var filter in filters)
         {
             if (filter is null || string.IsNullOrWhiteSpace(filter.Field)) throw new BusinessException("查询字段不能为空");
-            var field = For(typeof(T)).FirstOrDefault(x => x.Searchable && (exposes is null || exposes(x.Key)) && x.Key.Equals(filter.Field, StringComparison.OrdinalIgnoreCase))
+            var field = (definitions ?? For(typeof(T))).FirstOrDefault(x => x.Searchable && (exposes is null || exposes(x.Key)) && x.Key.Equals(filter.Field, StringComparison.OrdinalIgnoreCase))
                 ?? throw new BusinessException("不支持的查询字段 {0}", HttpStatusCode.BadRequest, filter.Field);
             var property = typeof(T).GetProperty(field.Key, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)!;
             var member = Expression.Property(row, property);

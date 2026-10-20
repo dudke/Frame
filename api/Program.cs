@@ -33,6 +33,7 @@ internal static class Program
     {
         // 使用统一字符编码 避免终端将中文日志按其他编码解析
         Console.OutputEncoding = new UTF8Encoding(false);
+        var schemaPlan = args.Contains("--schema-plan", StringComparer.OrdinalIgnoreCase);
         var migrationOnly = args.Contains("--migrate", StringComparer.OrdinalIgnoreCase);
         #region 日志引导
         // 初始化引导日志 服务注册失败时也能输出异常
@@ -43,7 +44,7 @@ internal static class Program
         {
             // migrate 参数是应用开关 不交给键值形式的配置参数解析器
             var builder = WebApplication.CreateBuilder(args.Where(x =>
-                !string.Equals(x, "--migrate", StringComparison.OrdinalIgnoreCase)).ToArray());
+                !string.Equals(x, "--migrate", StringComparison.OrdinalIgnoreCase) && !string.Equals(x, "--schema-plan", StringComparison.OrdinalIgnoreCase)).ToArray());
             #region 服务注册
             builder.Services.Configure<RequestLocalizationOptions>(options =>
             {
@@ -113,6 +114,12 @@ internal static class Program
             var app = builder.Build();
             ApiMessages.Configure(app.Services.GetRequiredService<IHttpContextAccessor>());
             app.UseForwardedHeaders();
+            if (schemaPlan)
+            {
+                using var scope = app.Services.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<DatabaseSchemaSynchronizer>().InspectAsync();
+                await app.DisposeAsync(); return;
+            }
             #region 数据库同步
             // migrate 参数仅同步数据库 不启动 HTTP 服务
             // 启动配置为 true 或手动传入 migrate 时执行相同的实体同步逻辑

@@ -1,0 +1,64 @@
+export interface CurrencyOption {code:string;name:string;decimals:number;exchangeRate:number}
+import { request, authenticatedBlob, ApiError } from '@/api/common/client'
+import { selectedOrganizationIds } from '@/api/common/management-context'
+import { t } from '@/i18n'
+import type { FieldDefinition, Page, Query, Row } from '@/api/common/admin'
+
+export interface AccountingFile { id: string; entryId: string; fileName: string; length: string }
+export interface Entry { id: string; kind: string; amount: number; currency:string; exchangeRate:number; baseAmount:number; accountId: string; toAccountId: string | null; categoryId: string | null; occurredAt: string; remark: string; content: string; merchant: string; tags: string; attachments: AccountingFile[]; source: string; clientRequestId: string; updatedAt: string }
+export interface Account { id: string; name: string; openingBalance: number; balance: number; updatedAt: string }
+export interface Category { id: string; name: string; kind: string; parentId: string|null; monthlyBudget: number; updatedAt: string }
+export interface Settings { accounts: Account[]; categories: Category[] }
+export interface EntryPage { items: Entry[]; total: number; totals: { kind: string; amount: number }[] }
+export interface Statistic { categoryId: string|null; kind: string; amount: number }
+export interface OverviewRecent {id:string;kind:string;amount:number;currency:string;occurredAt:string;categoryName:string;accountName:string}
+export interface Workspace {currencies:CurrencyOption[];income:number;expense:number;netAssets:number;accountCount:number;spending:{categoryId:string;name:string;amount:number}[];budget:{total:number;spent:number;items:{id:string;name:string;amount:number;spent:number}[]};recent:OverviewRecent[]}
+
+export interface EntryContext { accounts: Pick<Account,'id'|'name'>[]; categories: Pick<Category,'id'|'name'|'kind'|'parentId'>[]; maxUploadMB: number; selectedCurrency?:string; currencies?:CurrencyOption[]; selectedAccountId?: string; templates?: QuickTemplate[] }
+export interface BudgetItem { categoryId: string; name: string; amount: number }
+export interface BudgetData { categories: Category[]; items: BudgetItem[]; version: string|null; spent: {categoryId:string;amount:number}[] }
+export interface TemplateContent { currency:string; kind: string; categoryId: string; amount: number; tags: string; items: BudgetItem[] }
+export interface QuickTemplate {id:string;name:string;content:Pick<TemplateContent,'kind'|'categoryId'|'amount'|'currency'|'tags'>}
+export interface AccountingTemplate { id:string; name:string; type:string; updatedAt:string; content:TemplateContent }
+export interface BudgetHistory { id:string; month:string; createdAt:string; items:BudgetItem[] }
+// 私人数据始终指定单个组织
+function headers() {
+  if (selectedOrganizationIds.value.length !== 1) throw new ApiError(t('请先选择一个组织再执行此操作'), 400)
+  return { 'X-Organization-Id': selectedOrganizationIds.value[0]! }
+}
+export const accountingApi = {
+  currencyDetail: (id:string) => request<Row>('/accounting/currencies/'+id,{headers:headers()}),
+  saveCurrency: (id:string,body:object) => request('/accounting/currencies/'+id,{method:'PUT',body,headers:headers()}),
+  templatePage: (query:Query,signal?:AbortSignal) => request<Page>('/accounting/templates/page?'+new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])}),{headers:headers(),signal}),
+  templateContext: () => request<Pick<EntryContext,'categories'|'currencies'>>('/accounting/templates/context',{headers:headers()}),
+  templateDetail: (id:string) => request<Row>('/accounting/templates/'+id,{headers:headers()}),
+  templates: (budget=false) => request<AccountingTemplate[]>('/accounting/'+(budget?'budget-templates':'templates'),{headers:headers()}),
+  saveTemplate: (input:object,id?:string,budget=false) => request('/accounting/'+(budget?'budget-templates':'templates')+(id?'/'+id:''),{method:id?'PUT':'POST',body:input,headers:headers()}),
+  deleteTemplate: (id:string,version:string,budget=false) => request('/accounting/'+(budget?'budget-templates':'templates')+'/'+id+'?'+new URLSearchParams({version}),{method:'DELETE',headers:headers()}),
+  quick: (id:string,accountId:string|number,clientRequestId:string) => request<Entry>('/accounting/quick/'+id,{method:'POST',body:{accountId,clientRequestId},headers:headers()}),
+  createAccount: (name:string,entryId?:string) => request<Account>('/accounting/capture'+(entryId?'/'+entryId:'')+'/accounts',{method:'POST',body:{name},headers:headers()}),
+  budget: (month:string,from:string,until:string) => request<BudgetData>('/accounting/budgets?'+new URLSearchParams({month,from,until}),{headers:headers()}),
+  saveBudget: (body:object) => request<{version:string}>('/accounting/budgets',{method:'POST',body,headers:headers()}),
+  budgetHistory: (query:Query) => request<{items:BudgetHistory[];total:number}>('/accounting/budgets/history?'+new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])}),{headers:headers()}),
+  fields: (section:string) => request<FieldDefinition[]>('/accounting/'+(section==='entries'?'':section+'/')+'fields',{headers:headers()}),
+  page: (section:string, query:Query, signal?:AbortSignal) => {
+    const params=new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])})
+    return request<Page & {totals?:{kind:string;amount:number}[]}>('/accounting'+(section==='entries'?'':'/'+section)+'?'+params,{headers:headers(),signal})
+  },
+  accountDetail: (id:string) => request<Row>('/accounting/accounts/'+id,{headers:headers()}),
+  createCategory: (input:object, entryId?:string) => request<Category>('/accounting/capture'+(entryId?'/'+entryId:'')+'/categories',{method:'POST',body:input,headers:headers()}),
+  context: () => request<Pick<EntryContext,'categories'|'currencies'>>('/accounting/context', { headers: headers() }),
+  captureContext: (id?:string) => request<EntryContext>('/accounting/capture-context'+(id?'/'+id:''),{headers:headers()}),
+  workspace: (from: string, until: string, signal?: AbortSignal) => request<Workspace>('/accounting/overview?' + new URLSearchParams({ from, until,month:new Date(from).getFullYear()+'-'+String(new Date(from).getMonth()+1).padStart(2,'0') }), { headers: headers(), signal }),
+  detail: (id: string) => request<Entry>('/accounting/'+id, { headers: headers() }),
+  file: (file: {id:string}, signal?: AbortSignal) => authenticatedBlob('/accounting/attachments/'+file.id, { headers: headers(), signal }),
+  capture: (input: object, files: File[], retained: string[], id?: string) => {
+    const body=new FormData();body.set('payload',JSON.stringify(input));files.forEach(file=>body.append('files',file,file.name));retained.forEach(value=>body.append('retainedAttachmentIds',value))
+    return request<Entry>('/accounting/capture'+(id?'/'+id:''),{method:id?'PUT':'POST',body,headers:headers(),timeout:120000})
+  },
+  saveSetting: (type: string, input: object, id?: string) => request('/accounting/' + type + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body: input, headers: headers() }),
+  remove: (type: string, id: string, version: string) => request('/accounting/' + type + '/' + id + '?' + new URLSearchParams({ version }), { method: 'DELETE', headers: headers() }),
+  export: (query: URLSearchParams) => authenticatedBlob('/accounting/export?' + query, { headers: headers() }),
+  template: () => authenticatedBlob('/accounting/import-template', { headers: headers() }),
+  import: (file: File) => { const body = new FormData(); body.set('file', file); return request<{ inserted: number; skipped: number }>('/accounting/import', { method: 'POST', body, headers: headers(), timeout: 120000 }) },
+}

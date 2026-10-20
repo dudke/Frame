@@ -33,13 +33,14 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             await DatabaseFactory.LockTransactionAsync(db, "management:" + organizationId);
             var menus = await db.Queryable<Menu>().Where(x => x.OrganizationId == organizationId).ToListAsync();
             await MergeUserMenusAsync(db, organizationId, menus);
+            await SynchronizeAccountingMenusAsync(db, organizationId, menus);
             // 新增个人空间只补菜单定义 不给已有角色自动授予权限 也不恢复已删除节点
-            var personalMenus = CreateMenus(organizationId).Where(x => x.Code == "personal" || x.Code == "notes" || x.Code.StartsWith("notes:") || x.Code == "code-generator:delete").ToList();
+            var personalMenus = CreateMenus(organizationId).Where(x => x.Code == "personal" || x.Code == "notes" || x.Code.StartsWith("notes:") || x.Code == "accounting" || x.Code.StartsWith("accounting:") || x.Code == "code-generator:delete").ToList();
             foreach (var definition in personalMenus)
             {
                 var existing = menus.FirstOrDefault(x => x.Code == definition.Code);
                 if (existing is not null) continue;
-                var parentCode = definition.Code == "notes" ? "personal" : definition.Code.Contains(':') ? definition.Code.Split(':')[0] : null;
+                var parentCode = definition.Code == "accounting" ? "accounting-group" : definition.Code == "notes" ? "personal" : definition.Code.Contains(':') ? definition.Code.Split(':')[0] : null;
                 if (parentCode is not null)
                 {
                     var parent = menus.FirstOrDefault(x => x.Code == parentCode && !x.IsDeleted);
@@ -143,13 +144,18 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
     /// <returns>页面路径</returns>
     public static string PagePath(string code) => "/" + (code switch
     {
-        "notes" => "personal",
+        "notes" or "accounting" or "accounting-overview" or "accounting-accounts" or "accounting-categories" or "accounting-templates" or "accounting-currencies" => "personal",
         "organizations" or "code-generator" => "platform",
         "departments" or "positions" => "organization",
         "audit-logs" or "exception-logs" or "login-logs" or "operation-logs" or "job-logs" => "logs",
         "system-config" or "language-resources" or "dictionary" or "mail" or "rabbitmq" or "redis" or "scheduled-jobs" => "configuration",
         _ => "system"
-    }) + "/" + code;
+    }) + "/" + (code switch
+    {
+        "accounting" => "accounting/entries", "accounting-overview" => "accounting/overview",
+        "accounting-accounts" => "accounting/accounts", "accounting-categories" => "accounting/categories",
+        "accounting-templates" => "accounting/templates", "accounting-currencies" => "accounting/currencies", _ => code
+    });
 
     /// <summary>
     /// 第一次启动创建默认组织库和全局管理员
@@ -182,7 +188,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             groups[code] = directory;
         }
         foreach (var (code, name, group) in new[] { ("users", "用户维护", "system"), ("roles", "角色维护", "system"), ("menus", "菜单维护", "system"), ("code-generator", "代码生成器", "platform"),
-            ("organizations", "组织维护", "platform"), ("positions", "岗位维护", "organization"), ("departments", "部门维护", "organization"), ("sessions", "登录会话管理", "system"), ("login-logs", "上线记录", "logs"), ("operation-logs", "操作审计", "logs"), ("notes", "每日便签", "personal") })
+            ("organizations", "组织维护", "platform"), ("positions", "岗位维护", "organization"), ("departments", "部门维护", "organization"), ("sessions", "登录会话管理", "system"), ("login-logs", "上线记录", "logs"), ("operation-logs", "操作审计", "logs"), ("notes", "每日便签", "personal"), ("accounting", "个人记账", "personal") })
         {
             var page = new Menu { Name = name, Code = code, Kind = "menu", ParentId = groups[group].Id, Path = PagePath(code),
                 PermissionCode = code + ":read", OrganizationId = organizationId, Sort = code == "positions" ? 999 : 0 };
@@ -197,6 +203,65 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             foreach (var (action, label) in actions) result.Add(new Menu { Name = label, Code = code + ":" + action,
                 PermissionCode = code + ":" + action, Kind = "button", ParentId = page.Id, OrganizationId = organizationId });
         }
+        var accounting = result.First(x => x.Code == "accounting");
+        accounting.Name = "记账流水";
+        var accountingGroup = new Menu { Code = "accounting-group", Name = "个人记账", Kind = "directory", ParentId = groups["personal"].Id, OrganizationId = organizationId };
+        result.Add(accountingGroup); accounting.ParentId = accountingGroup.Id;
+        foreach (var (code, name) in new[] { ("accounting-overview", "收支概览"), ("accounting-accounts", "我的账户"), ("accounting-categories", "分类与预算"), ("accounting-templates", "快捷模板"), ("accounting-currencies", "汇率维护") })
+        {
+            var page = new Menu { Code = code, Name = name, Kind = "menu", ParentId = accountingGroup.Id, Path = PagePath(code),
+                PermissionCode = code + ":read", OrganizationId = organizationId };
+            result.Add(page);
+            if (code == "accounting-currencies") result.Add(new Menu { Code = code + ":update", Name = "编辑", Kind = "button", ParentId = page.Id, PermissionCode = code + ":update", OrganizationId = organizationId });
+            if (code is "accounting-accounts" or "accounting-categories" or "accounting-templates")
+                foreach (var (action, label) in new[] { ("create", "新增"), ("update", "编辑"), ("delete", "删除") })
+                    result.Add(new Menu { Code = code + ":" + action, Name = label, Kind = "button", ParentId = page.Id, PermissionCode = code + ":" + action, OrganizationId = organizationId });
+        }
         return result;
+    }
+
+    /// <summary>
+    /// 按旧单页已有能力迁移子页面授权 不恢复已删除节点
+    /// </summary>
+    /// <param name="db">组织事务连接</param>
+    /// <param name="organizationId">组织标识</param>
+    /// <param name="menus">已有菜单</param>
+    /// <returns>迁移任务</returns>
+    private static async Task SynchronizeAccountingMenusAsync(SqlSugarClient db, long organizationId, List<Menu> menus)
+    {
+        var oldPage = menus.FirstOrDefault(x => x.Code == "accounting");
+        if (oldPage?.IsDeleted == true) return;
+        // 先确保个人空间存在 再依次创建记账目录及页面和按钮
+        foreach (var definition in CreateMenus(organizationId).Where(x => x.Code == "personal" || x.Code == "accounting-group" || x.Code.StartsWith("accounting-", StringComparison.Ordinal)))
+        {
+            if (menus.Any(x => x.Code == definition.Code)) continue;
+            var parentCode = definition.Code == "personal" ? null : definition.Code == "accounting-group" ? "personal" : definition.Code.Contains(':') ? definition.Code.Split(':')[0] : "accounting-group";
+            var parent = parentCode is null ? null : menus.FirstOrDefault(x => x.Code == parentCode && !x.IsDeleted);
+            if (parentCode is not null && parent is null) continue;
+            definition.ParentId = parent?.Id; await db.Insertable(definition).ExecuteCommandAsync(); menus.Add(definition);
+            if (oldPage is null || !oldPage.Enabled || definition.Code is "personal" or "accounting-group" || (definition.Code.StartsWith("accounting-templates", StringComparison.Ordinal) || definition.Code.StartsWith("accounting-currencies", StringComparison.Ordinal))) continue;
+            var action = definition.Code.Contains(':') ? definition.Code.Split(':')[1] : "read";
+            var source = action == "read" ? oldPage : menus.FirstOrDefault(x => x.Code == "accounting:" + action && !x.IsDeleted && x.Enabled);
+            if (source is null) continue;
+            var grants = await db.Queryable<RoleMenu>().Where(x => !x.IsDeleted && x.OrganizationId == organizationId && x.MenuId == source.Id).ToListAsync();
+            foreach (var grant in grants)
+                if (!await db.Queryable<RoleMenu>().Where(x => !x.IsDeleted && x.OrganizationId == organizationId && x.RoleId == grant.RoleId && x.MenuId == definition.Id).AnyAsync())
+                    await db.Insertable(new RoleMenu { OrganizationId = organizationId, RoleId = grant.RoleId, MenuId = definition.Id }).ExecuteCommandAsync();
+        }
+        // 合并报表页面时迁移原报表读取授权 保留角色授权历史
+        var report = menus.FirstOrDefault(x => x.Code == "accounting-reports" && !x.IsDeleted);
+        var overview = menus.FirstOrDefault(x => x.Code == "accounting-overview" && !x.IsDeleted && x.Enabled);
+        if (report is not null && overview is not null)
+        {
+            var grants = await db.Queryable<RoleMenu>().Where(x => !x.IsDeleted && x.OrganizationId == organizationId && x.MenuId == report.Id).ToListAsync();
+            foreach (var grant in grants)
+                if (!await db.Queryable<RoleMenu>().Where(x => !x.IsDeleted && x.OrganizationId == organizationId && x.RoleId == grant.RoleId && x.MenuId == overview.Id).AnyAsync())
+                    await db.Insertable(new RoleMenu { OrganizationId = organizationId, RoleId = grant.RoleId, MenuId = overview.Id }).ExecuteCommandAsync();
+            await db.Updateable<Menu>().SetColumns(x => new Menu { IsDeleted = true, UpdatedAt = DateTime.UtcNow }).Where(x => x.Id == report.Id && x.OrganizationId == organizationId).ExecuteCommandAsync();
+        }
+        var group = menus.FirstOrDefault(x => x.Code == "accounting-group" && !x.IsDeleted);
+        if (oldPage is not null && group is not null && oldPage.ParentId != group.Id)
+            await db.Updateable<Menu>().SetColumns(x => new Menu { ParentId = group.Id, Name = "记账流水", Path = PagePath("accounting"), UpdatedAt = DateTime.UtcNow })
+                .Where(x => x.Id == oldPage.Id && x.OrganizationId == organizationId).ExecuteCommandAsync();
     }
 }

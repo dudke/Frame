@@ -6,7 +6,6 @@ using API.Domains.Personal.Repositories;
 using API.Infrastructure;
 using API.Tools.Common;
 using System.Text.Json;
-using System.Data;
 using System.Globalization;
 using MiniExcelLibs;
 using MiniExcelLibs.OpenXml;
@@ -237,15 +236,9 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
     {
         ValidateQuery(query);
         // 主表保持可编辑的业务列 超长正文与附件内容放在附表
-        DataTable Table(params string[] columns)
-        {
-            var table = new DataTable();
-            foreach (var column in columns) table.Columns.Add(column, typeof(string));
-            return table;
-        }
-        using var notes = Table("序号", "标题", "正文", "标签", "置顶", "附件说明");
-        using var bodies = Table("便签序号", "分段序号", "正文");
-        using var files = Table("便签序号", "附件序号", "文件名", "分段序号", "总段数", "内容");
+        using var notes = WorkbookFiles.Table<NoteWorkbookRow>(typeof(PersonalNote), "Index", "Title", "Content", "Tags", "IsPinned", "AttachmentNames");
+        using var bodies = WorkbookFiles.Table<NoteWorkbookRow>(typeof(PersonalNote), "NoteIndex", "Part", "Content");
+        using var files = WorkbookFiles.Table<NoteWorkbookRow>(typeof(PersonalNote), "NoteIndex", "FileIndex", "FileName", "Part", "PartCount", "Data");
         var index = 0;
         long total = 0;
         if (!template)
@@ -254,7 +247,7 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
                 token.ThrowIfCancellationRequested();
                 var item = await ReadTransferItemAsync(note, token);
                 var chunks = WorkbookFiles.TextChunks(item.Content).ToArray();
-                notes.Rows.Add(++index, item.Title, chunks.FirstOrDefault() ?? "", string.Join(", ", item.Tags), item.IsPinned ? "是" : "否", WorkbookFiles.TextChunks(string.Join("、", item.Attachments.Select(x => x.FileName))).FirstOrDefault() ?? "");
+                notes.Rows.Add(++index, item.Title, chunks.FirstOrDefault() ?? "", string.Join(", ", item.Tags), ApiMessages.Text(item.IsPinned ? "是" : "否"), WorkbookFiles.TextChunks(string.Join("、", item.Attachments.Select(x => x.FileName))).FirstOrDefault() ?? "");
                 for (var part = 1; part < chunks.Length; part++) bodies.Rows.Add(index, part + 1, chunks[part]);
                 var fileIndex = 0;
                 foreach (var file in item.Attachments)
@@ -268,7 +261,7 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
                 if (total > limits.MaxExpandedBytes) throw new BusinessException("工作簿内容过大");
             }
         using var output = new MemoryStream();
-        await MiniExcel.SaveAsAsync(output, new Dictionary<string, object> { ["便签"] = notes, ["正文续页"] = bodies, ["附件"] = files },
+        await MiniExcel.SaveAsAsync(output, new Dictionary<string, object> { [ApiMessages.Text("便签")] = notes, [ApiMessages.Text("正文续页")] = bodies, [ApiMessages.Text("附件")] = files },
             configuration: new OpenXmlConfiguration { EnableWriteFilePath = false, FreezeRowCount = 1 });
         if (output.Length > limits.MaxUploadBytes) throw new BusinessException("便签备份超过文件大小限制");
         return output.ToArray();
@@ -348,14 +341,16 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
             var first = WorkbookFiles.Validate(stream, limits);
             stream.Position = 0;
             var sheets = MiniExcel.GetSheetNames(stream);
+            var normalize = WorkbookFiles.Mapper<NoteWorkbookRow>(typeof(PersonalNote));
             List<IDictionary<string, object>> Read(string name)
             {
-                if (!sheets.Contains(name)) return [];
+                name = WorkbookFiles.Sheet(sheets, name) ?? "";
+                if (name.Length == 0) return [];
                 stream.Position = 0;
                 WorkbookFiles.Validate(stream, limits, name);
-                stream.Position = 0;
+                WorkbookFiles.ValidateHeaders(stream, name, normalize);
                 return MiniExcel.Query(stream, useHeaderRow: true, sheetName: name, excelType: ExcelType.XLSX)
-                    .Cast<IDictionary<string, object>>().Where(row => row.Values.Any(value => !string.IsNullOrWhiteSpace(Convert.ToString(value, CultureInfo.InvariantCulture)))).ToList();
+                    .Cast<IDictionary<string, object>>().Select(normalize).Where(row => row.Values.Any(value => !string.IsNullOrWhiteSpace(Convert.ToString(value, CultureInfo.InvariantCulture)))).ToList();
             }
             string Text(IDictionary<string, object> row, string key) => Convert.ToString((row.TryGetValue(key, out var cell) ? cell : null), CultureInfo.InvariantCulture) ?? "";
             int Number(IDictionary<string, object> row, string key) => int.TryParse(Text(row, key), out var value) && value > 0 ? value : throw new BusinessException("便签工作簿格式无效");
@@ -364,27 +359,27 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
             var items = new Dictionary<int, NoteTransferItem>();
             foreach (var row in rows)
             {
-                if (!row.ContainsKey("标题") || !row.ContainsKey("正文")) throw new BusinessException("便签工作簿格式无效");
-                var id = string.IsNullOrWhiteSpace(Text(row, "序号")) ? items.Count + 1 : Number(row, "序号");
-                var pinned = Text(row, "置顶");
-                if (!items.TryAdd(id, new(Text(row, "标题"), Text(row, "正文"), Text(row, "标签").Split([',', '，'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), pinned.Length > 0 && WorkbookFiles.Boolean(pinned), [])))
+                if (!row.ContainsKey("Title") || !row.ContainsKey("Content")) throw new BusinessException("便签工作簿格式无效");
+                var id = string.IsNullOrWhiteSpace(Text(row, "Index")) ? items.Count + 1 : Number(row, "Index");
+                var pinned = Text(row, "IsPinned");
+                if (!items.TryAdd(id, new(Text(row, "Title"), Text(row, "Content"), Text(row, "Tags").Split([',', '，'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries), pinned.Length > 0 && WorkbookFiles.Boolean(pinned), [])))
                     throw new BusinessException("便签工作簿格式无效");
             }
-            foreach (var group in Read("正文续页").GroupBy(row => Number(row, "便签序号")))
+            foreach (var group in Read("正文续页").GroupBy(row => Number(row, "NoteIndex")))
             {
                 if (!items.TryGetValue(group.Key, out var item)) throw new BusinessException("便签工作簿格式无效");
-                var ordered = group.OrderBy(row => Number(row, "分段序号")).ToArray();
-                if (!ordered.Select(row => Number(row, "分段序号")).SequenceEqual(Enumerable.Range(2, ordered.Length))) throw new BusinessException("便签工作簿格式无效");
-                items[group.Key] = item with { Content = item.Content + string.Concat(ordered.Select(row => Text(row, "正文"))) };
+                var ordered = group.OrderBy(row => Number(row, "Part")).ToArray();
+                if (!ordered.Select(row => Number(row, "Part")).SequenceEqual(Enumerable.Range(2, ordered.Length))) throw new BusinessException("便签工作簿格式无效");
+                items[group.Key] = item with { Content = item.Content + string.Concat(ordered.Select(row => Text(row, "Content"))) };
             }
-            foreach (var group in Read("附件").GroupBy(row => (Note: Number(row, "便签序号"), File: Number(row, "附件序号"))))
+            foreach (var group in Read("附件").GroupBy(row => (Note: Number(row, "NoteIndex"), File: Number(row, "FileIndex"))))
             {
                 if (!items.TryGetValue(group.Key.Note, out var item)) throw new BusinessException("便签工作簿格式无效");
-                var ordered = group.OrderBy(row => Number(row, "分段序号")).ToArray();
-                var name = Text(ordered[0], "文件名");
-                if (!ordered.Select(row => Number(row, "分段序号")).SequenceEqual(Enumerable.Range(1, ordered.Length))
-                    || ordered.Any(row => Text(row, "文件名") != name || Number(row, "总段数") != ordered.Length)) throw new BusinessException("便签工作簿格式无效");
-                var encoded = string.Concat(ordered.Select(row => Text(row, "内容")));
+                var ordered = group.OrderBy(row => Number(row, "Part")).ToArray();
+                var name = Text(ordered[0], "FileName");
+                if (!ordered.Select(row => Number(row, "Part")).SequenceEqual(Enumerable.Range(1, ordered.Length))
+                    || ordered.Any(row => Text(row, "FileName") != name || Number(row, "PartCount") != ordered.Length)) throw new BusinessException("便签工作簿格式无效");
+                var encoded = string.Concat(ordered.Select(row => Text(row, "Data")));
                 if (encoded.Length > (limits.MaxUploadBytes + 2L) / 3 * 4) throw new BusinessException("文件为空或超过上传限制");
                 item.Attachments.Add(new(name, Convert.FromBase64String(encoded)));
             }

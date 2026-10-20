@@ -7,7 +7,8 @@ namespace API.Common.Dtos;
 /// </summary>
 /// <param name="Column">列坐标</param>
 /// <param name="Label">表头内容</param>
-public sealed record ImportSourceColumn(string Column, string Label);
+/// <param name="TargetFields">匹配所有语言后的候选字段 只有唯一匹配才自动选择</param>
+public sealed record ImportSourceColumn(string Column, string Label, string[] TargetFields);
 
 /// <summary>
 /// 一对一导入映射

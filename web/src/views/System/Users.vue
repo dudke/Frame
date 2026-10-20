@@ -20,7 +20,7 @@ import AssignmentDialog from '@/components/common/authorization/AssignmentDialog
 import UserOrganizations from '@/components/System/Users/UserOrganizations.vue'
 const auth = useAuthStore()
 const module = {
-  resource:'users',title:'用户维护',group:'系统管理',importable:true,
+  resource:'users',title:'用户维护',group:'系统管理',description:'统一维护账号资料和组织归属',importable:true,
   queryFields:[{key:'userName'},{key:'displayName'},{key:'phone'}],
   fields:[
     {key:'avatarData',label:'头像',wide:true,default:''},
@@ -64,7 +64,8 @@ function clearReferences(form:Record<string,unknown>){form.departmentId=null;for
 async function saveUser(row:Row|null,body:Record<string,unknown>){
   const organization = (row?.organizationIds as string[]|undefined)?.[0] || (body.organizationIds as string[]|undefined)?.[0] || targetOf()
   const result = await request(row?'/users/'+row.id:'/users',{method:row?'PUT':'POST',body,headers:{'X-Organization-Id':organization}})
-  if(row?.id===auth.profile?.user.id){auth.profile.user.displayName=String(body.displayName || '').trim();window.dispatchEvent(new Event('frame:profile-updated'))}
+  const profile=auth.profile
+  if(profile&&row?.id===profile.user.id){profile.user.displayName=String(body.displayName || '').trim();window.dispatchEvent(new Event('frame:profile-updated'))}
   return result
 }
 // 移出组织后由后端判断是否还需删除没有其他组织归属的账号

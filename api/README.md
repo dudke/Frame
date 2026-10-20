@@ -1,6 +1,6 @@
 # Frame 后端通用架构
 
-.NET 10 通用管理框架，当前不预建具体业务。开发要求见 [开发规范](../开发规范README.md)，命令、部署和验证结果见 [文件与发布说明](../文件与发布说明.md)。
+.NET 10 通用管理框架，包含个人便签和个人记账。开发要求见 [开发规范](../开发规范README.md)，命令和部署见 [文件与发布说明](../文件与发布说明.md)。
 
 ## api 根目录
 
@@ -30,6 +30,58 @@
 | Configuration | 参数、语言、字典、通知、邮件、Redis、RabbitMQ、任务及安全策略 |
 | Logs | 上线、操作、业务审计、异常和基础服务日志 |
 | Dashboard | 请求及登录趋势、实时在线、主机及基础服务监控、异常与慢接口 |
+| Personal | 本人便签与人民币记账 包括账户 收支分类 转账和月度预算 |
+
+## 个人记账与未来 App 接入
+
+个人空间的记账目录包含收支概览、记账流水、我的账户、分类与预算、快捷模板、汇率维护。原收支报表已并入概览，旧报表读取授权迁移至概览，菜单软删除，保留授权历史；快捷模板配置使用独立的 accounting-templates 权限，不自动授予已有角色。
+
+录入顺序为账户、收入或支出、具体分类、币种金额、时间和标签。默认人民币、美元、越南盾，币种与账户一样按组织和用户记忆。流水保存原币金额和当时汇率及折合人民币金额，余额与预算按人民币汇总，概览及流水汇总可切换显示币种直接折算。汇率实体持久化于 personal_accounting_currency 通过独立汇率维护页面按本人编辑 初始值只在首次访问补齐 不覆盖已编辑汇率 人民币基准固定为一 已有流水的汇率快照不重算 初始参考日 2026-10-19，USD/CNY 6.6808，CNY/VND 3875.9653，越南盾折人民币保留十二位小数。来源：[USD/CNY](https://www.investing.com/currencies/usd-cny-historical-data)、[CNY/VND](https://www.investing.com/currencies/cny-vnd-historical-data)。账户优先使用上次选择，否则使用首个未删除账户；无账户必须提示用户新建，不自动创建日常账户。网页账户记忆按用户及组织隔离，成功记账同时保存服务端偏好。全部账户均可软删除，历史流水及私有图片保留。旧备注、商户、正文和文件字段继续归档，简化编辑省略时不会覆盖旧内容。
+
+金额右侧提供拍照入口，点击后打开摄像头，也可在该窗口选择已有图片。每条最多五张图片，前后端同时限制数量；上传仍遵循组织 maxUploadMB 限制，校验扩展名、文件头、归属与实际大小。只展示照片，不再提供任意附件录入。网页不增加移动端专用布局，未来 UniApp 可复用接口与表结构。
+
+默认分类按版本补充，含早餐、午餐、晚餐、夜宵、咖啡奶茶、买菜、数码配件、家用电器、加班费、租金、彩票、别人转账等两级分类；不覆盖自定义内容，不恢复已删除的默认项。录入中可直接新增分类，分类页同步可见。
+
+分类与预算包含分类列表、预算、预算历史三个页签：分类采用左侧树、右侧详情；预算卡片每行四个 按 yyyy-MM 月份维护一级支出分类额度，子分类实际支出归并至一级，显示预算、实际支出、剩余额度及进度图。每次保存生成不可变快照，保留当时分类名称、额度、保存时间；历史列表使用标准筛选及分页。预算可保存为命名模板，确认套用后写入当前月份并形成历史。旧分类表上的 MonthlyBudget 仅保留归档，不再作为所有月份的动态额度来源。
+
+快捷模板持久保存名称、收入或支出、分类、币种、金额和标签。配置页使用标准 ResourceList 与字段查询分页；仅在录入窗口提供快捷入口，点击并确认后使用服务端当前 UTC 时间记账。单次确认保持相同 UUID，网络重试不会重复记账。预算模板与快捷模板分开使用，均按本人和组织隔离。转账作为单条双账户流水保存，统计时同时计入收入和支出，账户总余额不会因此增加。
+
+接口前缀 `/api/accounting`，沿用 Bearer 会话及 `X-Organization-Id`。归属由服务端赋值，雪花 ID 以字符串传输，日期和并发版本统一 UTC 微秒精度。列表、导出共用标准 filters，分页上限遵循组织配置，独立页面各按对应动作授权。
+
+| 接口 | 用途 |
+| --- | --- |
+| GET /、GET /{id}、GET /fields | 标准流水分页、详情、字段 |
+| POST /、PUT /{id} | JSON 流水接口 |
+| POST /capture、PUT /capture/{id} | 流水与图片的原子提交 |
+| GET /context | 列表仅获取分类名称及汇总汇率 |
+| GET /capture-context、GET /capture-context/{id} | 按新增或本人流水编辑权限获取录入分类、账户、偏好、精简快捷模板及上传限制 |
+| POST /capture/accounts、POST /capture/{id}/accounts | 已获权录入动作中创建必要账户 |
+| POST /capture/categories、POST /capture/{id}/categories | 已获权录入动作中创建两级分类 |
+| GET /attachments/{id} | 验证本人流水及附件归属后读取私有图片 |
+| GET /overview | 紧凑的月度汇总、前十分类加其他、前三预算进度及最近五条摘要 不含账户分类完整实体和图片列表 |
+| GET /currencies、GET /currencies/fields、GET /currencies/{id}、PUT /currencies/{id} | 标准汇率查询及按版本编辑 使用 accounting-currencies:read/update 权限 |
+| GET /accounts、GET /accounts/fields、GET /accounts/{id} | 标准账户维护查询 |
+| POST /accounts、PUT /accounts/{id} | 账户维护 |
+| POST /categories、PUT /categories/{id} | 分类树维护 |
+| GET /budgets、POST /budgets、GET /budgets/history | 分类树、月度预算及历史 |
+| GET /budget-templates、POST /budget-templates、DELETE /budget-templates/{id} | 预算模板 |
+| GET /templates/page、GET /templates/fields、GET /templates/{id}、GET /templates/context | 快捷模板标准配置列表和编辑上下文 |
+| POST /templates、PUT /templates/{id}、DELETE /templates/{id} | 快捷模板维护 |
+| POST /quick/{id} | 确认快捷记账 |
+| DELETE /{type}/{id}?version=UTC时间 | 软删除 entries、accounts 或 categories |
+| GET /export、GET /import-template、POST /import | Excel 筛选导出、模板及原子导入 |
+
+JSON 录入示例：
+
+```json
+{"kind":"expense","amount":28.50,"accountId":"账户ID","categoryId":"分类ID","occurredAt":"2026-10-19T04:00:00Z","tags":"午餐","source":"app","clientRequestId":"c9805f51-b051-429c-a45d-01f3b0929d40"}
+```
+
+图片录入使用 multipart/form-data：payload 为 AccountingInput JSON，files 为新增图片，retainedAttachmentIds 为保留的原附件 ID。新图片只接受 JPG、PNG、WebP、GIF、BMP。移除图片或流水均软删除元数据；保存失败只清理本次新上传残留。历史普通文件可原样保留，但不占新增图片额度。
+
+导出为随当前语言生成表头的 xlsx 并兼容中英文工作簿回导，沿用 [MiniExcel](https://github.com/mini-software/MiniExcel) 的数据导出，以 [ImageSharp](https://docs.sixlabors.com/articles/imagesharp/thumbnails.html) 生成 PNG 缩略图，嵌入每行图片1至图片5列，并设置对应行高及列宽。当前版本导入账目数据，重复导入保留原记录及图片，不从 Excel 绘图新增附件。导出最多一万条，导入最多两千条，并服从组织行列、解压容量及上传限制，导入文件额外不超过 10 MB。分类使用 大类 / 子类 完整路径，旧长正文仍分段归档于详细说明工作表；错误或冲突整批回滚。
+
+参考 [Firefly III](https://github.com/firefly-iii/firefly-iii) 与 [Wallos](https://github.com/ellite/Wallos) 的个人财务及分类统计方向，按本项目架构独立实现。App 客户端和离线同步尚未实现。
 
 Tools/Common 保存响应、分页、字段与校验契约；Tools/Infrastructure 保存数据库工厂、DI、日志、缓存、锁、文件、消息及调度；Tools/Resources/Localization 保存内置翻译；Tools/GeneratedDefinitions 保存生成器功能定义，不是代码备份。
 
@@ -80,3 +132,11 @@ dotnet build API.csproj -c Release
 ```
 
 真实接口回归从 web/scripts 执行，必须显式指定独立测试实例，见根目录说明。对外部署前配置可信来源、代理、密钥与数据库凭据，并按用途关闭 Bootstrap、公开注册、生成器、Swagger 和自动同步。已有数据库、文件和密钥不能作为冗余代码清理。
+
+结构同步：CodeFirst 按实体新增和修改列，实体移除的列也同步删除。改名必须标注 SugarColumn.OldColumnName 防止被当成删旧列加新列。保留在实体中的历史归档字段不会被删除。`dotnet run -- --schema-plan` 只读列出新增表和增删列，`dotnet run -- --migrate` 执行主库和组织库结构同步及菜单迁移，不启动 HTTP 服务。类型转换不兼容时事务回滚，不以删列重建兜底。
+
+概况独立聚合余额及月度收支 复用一次月度分类聚合生成图表和预算支出 最近流水单独取五条投影 不再调用完整流水分页或预算工作区 因而不再查询其分页计数和附件列表 性能修改仅核对调用链 未使用登录会话实测耗时 全局资源详情及账单详情均使用居中对话框 分类树默认收起子分类 按层级手风琴展开并限高滚动
+
+汇率维护页面使用常见报价方向：美元显示 1 美元等于多少人民币，越南盾显示 1 人民币等于多少越南盾。维护接口使用 quotedRate 并返回 baseCurrency 和 quoteCurrency 明确单位；内部汇率与流水快照仍统一为每单位币种折人民币，越南盾报价保存时取倒数，汇总用同一内部汇率换算。历史流水不重新计价。报价四位小数，越南盾内部折算率保留十二位小数。
+
+导入导出统一沿用 MiniExcel。通用列表从 FieldCatalog 读取字段白名单；便签和记账的工作簿模型限定业务列，实体 ColumnDescription 优先，合成列使用 DisplayName。表头、工作表、文件名和状态说明按请求语言及组织语言资源生成；导入兼容固定属性名、内置中英文及当前组织语言别名，旧中文模板继续识别。重复或歧义映射不得自动选择，金额和时间仍使用固定精度及 ISO UTC 格式。字段元数据缓存不包含语言，避免请求间语言串用。本次仅静态核对，未编译、测试或修改数据库。

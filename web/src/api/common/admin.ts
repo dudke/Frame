@@ -28,7 +28,7 @@ export interface Profile {
   user: Pick<UserInfo, 'id' | 'userName' | 'displayName'>
   roles: string[]
   permissions: string[]
-  menus: Omit<MenuInfo, 'kind' | 'permissionCode'>[]
+  menus: Pick<MenuInfo, 'id' | 'name' | 'code' | 'parentId' | 'path' | 'sort'>[]
   organizationId: Id
   isAdministrator: boolean
 }
@@ -117,7 +117,7 @@ export interface FrameworkSettings {
   maxFilterCount: number
 }
 export interface ImportPreview {
-  columns: { column: string; label: string }[]
+  columns: { column: string; label: string; targetFields: string[] }[]
   fields: FieldDefinition[]
   maxRows: number
 }
@@ -194,10 +194,10 @@ export const adminApi = {
   export: (resource: string, name: string, filters: FieldFilter[] = []) =>
     download(
       `/${resource}/export?${new URLSearchParams({ filters: JSON.stringify(filters) })}`,
-      `${name}.xlsx`,
+      `${t(name)}.xlsx`,
     ),
   template: (resource: string, name: string) =>
-    download(`/${resource}/import-template`, t('{0}导入模板.xlsx', [name])),
+    download(`/${resource}/import-template`, t('{0}导入模板.xlsx', [t(name)])),
   import(resource: string, file: File, mapping: ImportMapping[], timeout: number) {
     const body = new FormData()
     body.append('file', file)

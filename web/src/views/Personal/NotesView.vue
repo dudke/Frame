@@ -11,7 +11,7 @@ import { t, language } from '@/i18n'
 const NoteEditor = defineAsyncComponent(() => import('@/components/Personal/Notes/NoteEditor.vue'))
 import NoteCover from '@/components/Personal/Notes/NoteCover.vue'
 import DorpSelect from '@/components/common/resource/DorpSelect.vue'
-import NoteBody from '@/components/Personal/Notes/NoteBody.vue'
+import NoteBody from '@/components/common/content/RichTextBody.vue'
 import NoteAttachmentPreview from '@/components/Personal/Notes/NoteAttachmentPreview.vue'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
 const auth=useAuthStore()
@@ -80,7 +80,7 @@ async function remove(note:Note){
 async function downloadTemplate(){
   if(transferBusy.value)return
   transferBusy.value=true
-  try{saveBlob(await notesApi.template(),'每日便签导入模板.xlsx')}
+  try{saveBlob(await notesApi.template(),t('{0}导入模板.xlsx',[t('每日便签')]))}
   catch(cause){ElMessage.error(cause instanceof Error?cause.message:t('下载失败'))}
   finally{transferBusy.value=false}
 }
@@ -88,7 +88,7 @@ async function downloadTemplate(){
 async function exportQuery(){
   if(transferBusy.value)return
   transferBusy.value=true
-  try{saveBlob(await notesApi.exportQuery(queryParameters()),'每日便签.xlsx')}
+  try{saveBlob(await notesApi.exportQuery(queryParameters()),`${t('每日便签')}.xlsx`)}
   catch(cause){ElMessage.error(cause instanceof Error?cause.message:t('导出失败'))}
   finally{transferBusy.value=false}
 }

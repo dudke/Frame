@@ -23,6 +23,7 @@ const router = createRouter({
       path: '/',
       component: () => import('@/layouts/AdminLayout.vue'),
       children: [
+        ...([{path:'entries',resource:'accounting'}, {path:'overview',resource:'accounting-overview'}, {path:'accounts',resource:'accounting-accounts'}, {path:'categories',resource:'accounting-categories'}, {path:'templates',resource:'accounting-templates'}, {path:'currencies',resource:'accounting-currencies'}]).map(item=>({path:'personal/accounting/'+item.path,name:item.resource,component:()=>import('@/views/Personal/AccountingView.vue'),props:{section:item.path},meta:{resource:item.resource}})),
         { path: 'personal/notes', name: 'notes', component: () => import('@/views/Personal/NotesView.vue'), meta: { resource: 'notes' } },
         { path: 'configuration/system-config', name: 'system-config', component: () => import('@/views/Configuration/SystemConfig.vue'), meta: { resource: 'system-config' } },
         { path: 'configuration/language-resources', name: 'language-resources', component: () => import('@/views/Configuration/LanguageResources.vue'), meta: { resource: 'language-resources' } },
@@ -99,7 +100,8 @@ const router = createRouter({
           name: 'sessions',
           component: () => import('@/views/System/Sessions.vue'),
           meta: { resource: 'sessions' },
-        },        ...generatedRoutes.map((item) => ({
+        },
+        ...generatedRoutes.map((item) => ({
           path: item.path.replace(/^\//, ''),
           name: item.resource,
           component: generatedPages[`../views/${item.page}`]!,

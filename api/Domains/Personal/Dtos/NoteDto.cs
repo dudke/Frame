@@ -96,3 +96,58 @@ public sealed record NoteTransferItem(string Title, string Content, string[] Tag
 /// <param name="FileName">原始名称</param>
 /// <param name="Data">原始字节</param>
 public sealed record NoteTransferFile(string FileName, byte[] Data);
+
+/// <summary>
+/// 工作簿字段白名单 实体字段优先读取实体说明 附表字段使用显示元数据
+/// </summary>
+public sealed class NoteWorkbookRow
+{
+    /// <summary>
+    /// 序号
+    /// </summary>
+    [System.ComponentModel.DisplayName("序号")] public string Index { get; set; } = "";
+    /// <summary>
+    /// 标题
+    /// </summary>
+    [System.ComponentModel.DisplayName("标题")] public string Title { get; set; } = "";
+    /// <summary>
+    /// 正文
+    /// </summary>
+    [System.ComponentModel.DisplayName("正文")] public string Content { get; set; } = "";
+    /// <summary>
+    /// 标签
+    /// </summary>
+    [System.ComponentModel.DisplayName("标签")] public string Tags { get; set; } = "";
+    /// <summary>
+    /// 置顶
+    /// </summary>
+    [System.ComponentModel.DisplayName("置顶")] public string IsPinned { get; set; } = "";
+    /// <summary>
+    /// 附件说明
+    /// </summary>
+    [System.ComponentModel.DisplayName("附件说明")] public string AttachmentNames { get; set; } = "";
+    /// <summary>
+    /// 便签序号
+    /// </summary>
+    [System.ComponentModel.DisplayName("便签序号")] public string NoteIndex { get; set; } = "";
+    /// <summary>
+    /// 分段序号
+    /// </summary>
+    [System.ComponentModel.DisplayName("分段序号")] public string Part { get; set; } = "";
+    /// <summary>
+    /// 附件序号
+    /// </summary>
+    [System.ComponentModel.DisplayName("附件序号")] public string FileIndex { get; set; } = "";
+    /// <summary>
+    /// 文件名
+    /// </summary>
+    [System.ComponentModel.DisplayName("文件名")] public string FileName { get; set; } = "";
+    /// <summary>
+    /// 总段数
+    /// </summary>
+    [System.ComponentModel.DisplayName("总段数")] public string PartCount { get; set; } = "";
+    /// <summary>
+    /// 内容
+    /// </summary>
+    [System.ComponentModel.DisplayName("内容")] public string Data { get; set; } = "";
+}

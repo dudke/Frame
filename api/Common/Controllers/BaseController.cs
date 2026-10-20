@@ -85,7 +85,7 @@ public abstract class BaseController<TDto>(ICrudService<TDto> service) : Control
     }
     #endregion
     /// <summary>
-    /// 文件名使用业务中文名称 生成模块读取实体说明
+    /// 文件名读取业务元数据并按请求语言翻译
     /// </summary>
     /// <returns>业务导出名称</returns>
     private string ExportTitle()
@@ -110,7 +110,7 @@ public abstract class BaseController<TDto>(ICrudService<TDto> service) : Control
     [HttpGet("export")]
     [ResourceAction("export")]
     public async Task<FileContentResult> ExportAsync([FromQuery] PageQuery query) => File(await service.ExportAsync(query: query),
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ExportTitle() + ".xlsx");
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ApiMessages.Text(ExportTitle()) + ".xlsx");
     /// <summary>
     /// 下载导入模板
     /// </summary>
@@ -118,7 +118,7 @@ public abstract class BaseController<TDto>(ICrudService<TDto> service) : Control
     [HttpGet("import-template")]
     [ResourceAction("import")]
     public async Task<FileContentResult> TemplateAsync() => File(await service.ExportAsync(true),
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ExportTitle() + "导入模板.xlsx");
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ApiMessages.Text("{0}导入模板.xlsx", [ApiMessages.Text(ExportTitle())]));
     /// <summary>
     /// 导入 Excel 整批事务保存
     /// </summary>

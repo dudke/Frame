@@ -66,7 +66,7 @@ async function choose(event: Event) {
     for (const field of fields.value) {
       const found = result.columns.filter(
         (column) =>
-          column.label === field.label || column.label.toLowerCase() === field.key.toLowerCase(),
+          column.targetFields?.length === 1 && column.targetFields[0] === field.key,
       )
       if (found.length === 1) sources.value[field.key] = found[0]!.column
     }

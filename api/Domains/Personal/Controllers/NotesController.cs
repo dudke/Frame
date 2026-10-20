@@ -22,7 +22,7 @@ public sealed class NotesController(NoteService service) : ControllerBase
     /// <returns>便签工作簿</returns>
     [HttpGet("export"), ResourceAction("export")]
     public async Task<IActionResult> Export([FromQuery] NoteQuery query, CancellationToken token)
-        => File(await service.ExportAsync(query, token), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "每日便签.xlsx");
+        => File(await service.ExportAsync(query, token), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ApiMessages.Text("每日便签") + ".xlsx");
 
     /// <summary>
     /// 下载便签正文与附件附表的空导入模板
@@ -31,7 +31,7 @@ public sealed class NotesController(NoteService service) : ControllerBase
     /// <returns>便签导入模板</returns>
     [HttpGet("import-template"), ResourceAction("import")]
     public async Task<IActionResult> Template(CancellationToken token)
-        => File(await service.ExportAsync(new NoteQuery(), token, true), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "每日便签导入模板.xlsx");
+        => File(await service.ExportAsync(new NoteQuery(), token, true), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", ApiMessages.Text("{0}导入模板.xlsx", [ApiMessages.Text("每日便签")]));
 
     /// <summary>
     /// 导入备份内容 重复记录跳过且不覆盖原数据
