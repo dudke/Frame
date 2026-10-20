@@ -70,5 +70,33 @@
   "notes.navigation.7": {
     "zh-CN": "重命名",
     "en-US": "Rename"
+  },
+  "personal.viewer.0": {
+    "zh-CN": "查看他人",
+    "en-US": "View others"
+  },
+  "personal.viewer.1": {
+    "zh-CN": "查看本人",
+    "en-US": "View my data"
+  },
+  "personal.viewer.2": {
+    "zh-CN": "查看对象",
+    "en-US": "View user"
+  },
+  "personal.viewer.3": {
+    "zh-CN": "仅查看当前组织成员的数据",
+    "en-US": "Read-only view of a member of the selected organization"
+  },
+  "personal.viewer.4": {
+    "zh-CN": "查看对象无效",
+    "en-US": "Invalid viewing user"
+  },
+  "personal.viewer.5": {
+    "zh-CN": "查看对象不属于当前所选组织",
+    "en-US": "This user does not belong to the selected organization"
+  },
+  "personal.viewer.6": {
+    "zh-CN": "查看他人数据时仅允许只读操作",
+    "en-US": "Only read-only operations are allowed when viewing another user"
   }
 }

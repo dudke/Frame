@@ -22,8 +22,9 @@ namespace API.Domains.Personal.Services;
 /// <param name="storage">组织私有存储</param>
 /// <param name="limits">文件大小限制</param>
 /// <param name="logger">失败附件清理诊断</param>
+/// <param name="reader">已授权的读取对象</param>
 public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork unit, CurrentUser current, IFileStorage storage,
-    FrameworkOptions limits, ILogger<NoteService> logger)
+    FrameworkOptions limits, ILogger<NoteService> logger, PersonalReadService reader)
 {
     /// <summary>
     /// 生成与数据库微秒精度一致的 UTC 时间
@@ -431,7 +432,7 @@ public sealed class NoteService(NoteRepository repository, DatabaseUnitOfWork un
             configuration: new OpenXmlConfiguration { EnableWriteFilePath = false, FreezeRowCount = 1 });
         if (output.Length > limits.MaxUploadBytes) throw new BusinessException("便签备份超过文件大小限制");
         return output.ToArray();
-    }, $"personal-note:{current.OrganizationId}:{current.Id}:0");
+    }, $"personal-note:{current.OrganizationId}:{reader.UserId}:0");
 
     /// <summary>
     /// 导入便签工作簿 在本人目标便签本内去重 整批失败清理附件

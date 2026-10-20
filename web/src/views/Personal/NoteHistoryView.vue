@@ -10,6 +10,8 @@ import { language, t } from '@/i18n'
 import FieldQuery from '@/components/common/resource/FieldQuery.vue'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
 import NoteBody from '@/components/common/content/RichTextBody.vue'
+import PersonalViewer from '@/components/Personal/PersonalViewer.vue'
+import { personalOwners } from '@/api/Personal/personal-access'
 
 const route=useRoute(),router=useRouter(),auth=useAuthStore()
 const single=computed(()=>selectedOrganizationIds.value.length===1)
@@ -24,7 +26,7 @@ const fields:FieldDefinition[]=[
   {key:'operation',label:'操作类型',type:'text',searchable:true,importable:false,choices:Object.entries(labels).map(([value,label])=>({value,label}))},
   {key:'createdAt',label:'记录时间',type:'date',searchable:true,importable:false},
 ]
-const queryKey=computed(()=>selectedOrganizationIds.value.join(',')+':'+(noteId.value||'all'))
+const queryKey=computed(()=>selectedOrganizationIds.value.join(',')+':'+personalOwners.notes.value+':'+(noteId.value||'all'))
 let abort:AbortController|undefined,detailAbort:AbortController|undefined,revision=0
 // 统一使用当前语言和本地时区阅读服务端 UTC 时间
 function time(value:string){return new Date(value).toLocaleString(language.value,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false})}
@@ -67,6 +69,7 @@ onBeforeUnmount(()=>{revision++;abort?.abort();detailAbort?.abort()})
       <div><span class="history-eyebrow">{{t('个人便签')}} / {{t('历史记录')}}</span><h1>{{t('每一次记录，都有迹可循。')}}</h1><p>{{t('查看便签的新建、修改、移动与删除，以及当时的完整内容。')}}</p></div>
       <div class="history-mark" aria-hidden="true"><AppIcon name="note-history" :size="31" /></div>
     </header>
+    <PersonalViewer resource="notes" />
     <el-alert v-if="!single" :title="t('请先选择一个组织再执行此操作')" type="info" :closable="false" show-icon />
     <div v-if="noteId" class="history-context"><span>{{t('正在查看单条便签的历史')}}</span><el-button class="action-view" link type="primary" @click="allHistory">{{t('查看全部历史')}}</el-button></div>
     <FieldQuery :key="queryKey" :fields="fields" :available-fields="fields" :default-count="3" preference-key="personal-note-history" @search="search"><template #actions><el-button class="action-refresh icon-button" type="info" :disabled="!single" :loading="loading" :aria-label="t('刷新列表')" @click="load"><AppIcon name="refresh" :size="17" /></el-button></template></FieldQuery>

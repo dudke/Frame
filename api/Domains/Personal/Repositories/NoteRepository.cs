@@ -4,6 +4,7 @@ using API.Common.Repositories;
 using API.Domains.Personal.Dtos;
 using API.Domains.Personal.Entities;
 using API.Infrastructure;
+using API.Domains.Personal.Services;
 using API.Tools.Common;
 using SqlSugar;
 using System.Linq.Expressions;
@@ -15,7 +16,8 @@ namespace API.Domains.Personal.Repositories;
 /// </summary>
 /// <param name="connections">组织数据库连接</param>
 /// <param name="current">当前身份</param>
-public sealed class NoteRepository(DatabaseConnections connections, CurrentUser current)
+/// <param name="reader">已授权的只读查看对象</param>
+public sealed class NoteRepository(DatabaseConnections connections, CurrentUser current, PersonalReadService reader)
 {
     /// <summary>
     /// 按当前实体和已授权组织取得数据库连接
@@ -26,13 +28,13 @@ public sealed class NoteRepository(DatabaseConnections connections, CurrentUser 
     /// </summary>
     /// <returns>已固定组织与本人边界的查询</returns>
     private ISugarQueryable<PersonalNote> Owned() => Db.Queryable<PersonalNote>()
-        .Where(x => !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == current.Id);
+        .Where(x => !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == reader.UserId);
     /// <summary>
     /// 构造仅限当前组织和本人且未删除的附件查询
     /// </summary>
     /// <returns>已固定组织与本人边界的查询</returns>
     private ISugarQueryable<NoteAttachment> OwnedFiles() => Db.Queryable<NoteAttachment>()
-        .Where(x => !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == current.Id);
+        .Where(x => !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == reader.UserId);
 
     /// <summary>
     /// 按当前组织回显便签已使用的字典编码 停用值仍保留名称
@@ -98,19 +100,19 @@ public sealed class NoteRepository(DatabaseConnections connections, CurrentUser 
             .WhereIF(input.NotebookId > 0, x => x.NotebookId == input.NotebookId)
             .WhereIF(keyword.Length > 0 && input.KeywordOperator == "contains", x => x.Title.Contains(keyword) || x.Content.Contains(keyword)
             || x.Tags.Contains(keyword) || SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id
-                && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == current.Id && a.FileName.Contains(keyword)).Any())
+                && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == x.CreatedByUserId && a.FileName.Contains(keyword)).Any())
             .WhereIF(keywords.Length > 0 && (input.KeywordOperator == "eq" || input.KeywordOperator == "in"), x => keywords.Contains(x.Title)
                 || keywords.Contains(x.Content) || keywords.Contains(x.Tags) || SqlFunc.Subqueryable<NoteAttachment>()
-                    .Where(a => !a.IsDeleted && a.NoteId == x.Id && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == current.Id && keywords.Contains(a.FileName)).Any())
+                    .Where(a => !a.IsDeleted && a.NoteId == x.Id && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == x.CreatedByUserId && keywords.Contains(a.FileName)).Any())
             .WhereIF(keyword.Length > 0 && input.KeywordOperator == "notContains", x => !x.Title.Contains(keyword) && !x.Content.Contains(keyword)
                 && !x.Tags.Contains(keyword) && !SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id
-                    && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == current.Id && a.FileName.Contains(keyword)).Any())
+                    && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == x.CreatedByUserId && a.FileName.Contains(keyword)).Any())
             .WhereIF(!string.IsNullOrEmpty(input.Tag), x => x.Tags.Contains(tag))
             .WhereIF(input.PinnedOnly, x => x.IsPinned)
             .WhereIF(input.From.HasValue, x => x.CreatedAt >= input.From!.Value)
             .WhereIF(input.Until.HasValue, x => x.CreatedAt < input.Until!.Value)
             .WhereIF(input.WithAttachments, x => SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id
-                && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == current.Id).Any());
+                && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == x.CreatedByUserId).Any());
         var predicate = FieldCatalog.Predicate<PersonalNote>(input.Filters, current.Options, definitions:
         [
             new("Title", "便签标题", "text", true, false), new("Content", "便签正文", "text", true, false),
@@ -197,7 +199,7 @@ public sealed class NoteRepository(DatabaseConnections connections, CurrentUser 
     /// </summary>
     /// <returns>限定归属的查询</returns>
     private ISugarQueryable<PersonalNotebook> Books() => Db.Queryable<PersonalNotebook>()
-        .Where(x => !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == current.Id);
+        .Where(x => !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == reader.UserId);
 
     /// <summary>
     /// 读取本人便签本及聚合数量 不读取正文
@@ -270,7 +272,7 @@ public sealed class NoteRepository(DatabaseConnections connections, CurrentUser 
     /// </summary>
     /// <returns>只读历史查询</returns>
     private ISugarQueryable<PersonalNoteHistory> History() => Db.Queryable<PersonalNoteHistory>()
-        .Where(x => !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == current.Id);
+        .Where(x => !x.IsDeleted && x.OrganizationId == current.OrganizationId && x.CreatedByUserId == reader.UserId);
 
     /// <summary>
     /// 检查本人便签是否已有版本记录

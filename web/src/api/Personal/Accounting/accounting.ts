@@ -1,3 +1,4 @@
+import { personalOwnerHeaders } from '@/api/Personal/personal-access'
 export interface CurrencyOption {code:string;name:string;decimals:number;exchangeRate:number}
 import { request, authenticatedBlob, ApiError } from '@/api/common/client'
 import { selectedOrganizationIds } from '@/api/common/management-context'
@@ -24,7 +25,7 @@ export interface BudgetHistory { id:string; month:string; createdAt:string; item
 // 私人数据始终指定单个组织
 function headers() {
   if (selectedOrganizationIds.value.length !== 1) throw new ApiError(t('请先选择一个组织再执行此操作'), 400)
-  return { 'X-Organization-Id': selectedOrganizationIds.value[0]! }
+  return { 'X-Organization-Id': selectedOrganizationIds.value[0]!, ...personalOwnerHeaders('accounting') }
 }
 export const accountingApi = {
   currencyDetail: (id:string) => request<Row>('/accounting/currencies/'+id,{headers:headers()}),

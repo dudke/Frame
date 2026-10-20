@@ -130,5 +130,12 @@
   "当时的附件": "Attachments at the time",
   "移动": "Move",
   "关闭": "Close",
-  "是否置顶": "Pinned"
+  "是否置顶": "Pinned",
+  "查看他人": "View others",
+  "查看本人": "View my data",
+  "查看对象": "View user",
+  "仅查看当前组织成员的数据": "Read-only view of a member of the selected organization",
+  "查看对象无效": "Invalid viewing user",
+  "查看对象不属于当前所选组织": "This user does not belong to the selected organization",
+  "查看他人数据时仅允许只读操作": "Only read-only operations are allowed when viewing another user"
 }

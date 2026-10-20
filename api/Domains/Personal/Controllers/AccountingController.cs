@@ -9,6 +9,7 @@ namespace API.Domains.Personal.Controllers;
 /// 按独立记账页面和动作授权的 Web 及 App 入口
 /// </summary>
 /// <param name="service">记账业务</param>
+[ServiceFilter(typeof(PersonalReadService))]
 [ApiController, Authorize, Route("api/accounting"), ResourcePermission("accounting")]
 public sealed class AccountingController(AccountingService service) : ControllerBase
 {

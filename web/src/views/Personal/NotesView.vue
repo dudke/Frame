@@ -7,6 +7,8 @@ import { notesApi, previewKind, fileSize, type Note, type NoteFile, type Noteboo
 import { saveBlob } from '@/components/common/files/download'
 import { selectedOrganizationIds } from '@/api/common/management-context'
 import { useAuthStore } from '@/stores/auth'
+import PersonalViewer from '@/components/Personal/PersonalViewer.vue'
+import { personalOwners, canPersonal } from '@/api/Personal/personal-access'
 import { t, language } from '@/i18n'
 const NoteEditor = defineAsyncComponent(() => import('@/components/Personal/Notes/NoteEditor.vue'))
 import NoteCover from '@/components/Personal/Notes/NoteCover.vue'
@@ -19,6 +21,8 @@ import AppIcon from '@/components/common/ui/AppIcon.vue'
 const props=defineProps<{section:'notebooks'|'entries'}>()
 const route=useRoute(),router=useRouter()
 const auth=useAuthStore()
+const owner=personalOwners.notes
+const can=(permission:string)=>canPersonal('notes',permission)
 const selectedNotebookName=ref('')
 const moveVisible=ref(false),moveTarget=ref<string|null>('0')
 const shelf=computed(()=>props.section==='notebooks')
@@ -29,10 +33,10 @@ const noteCount=computed(()=>bookCounts.value.reduce((sum,item)=>sum+item.count,
 // 按组织快照加载便签本及数量 避免旧响应覆盖新组织
 async function loadBooks(){
   if(!shelf.value||!singleOrganization.value)return
-  const organization=selectedOrganizationIds.value.join(',');booksLoading.value=true;error.value=''
-  try{const result=await notesApi.notebooks();if(organization!==selectedOrganizationIds.value.join(',')||!shelf.value)return;notebooks.value=result.books;bookCounts.value=result.counts}
-  catch(cause){if(organization===selectedOrganizationIds.value.join(','))error.value=cause instanceof Error?cause.message:t('便签读取失败')}
-  finally{if(organization===selectedOrganizationIds.value.join(','))booksLoading.value=false}
+  const organization=selectedOrganizationIds.value.join(',')+':'+owner.value;booksLoading.value=true;error.value=''
+  try{const result=await notesApi.notebooks();if(organization!==selectedOrganizationIds.value.join(',')+':'+owner.value||!shelf.value)return;notebooks.value=result.books;bookCounts.value=result.counts}
+  catch(cause){if(organization===selectedOrganizationIds.value.join(',')+':'+owner.value)error.value=cause instanceof Error?cause.message:t('便签读取失败')}
+  finally{if(organization===selectedOrganizationIds.value.join(',')+':'+owner.value)booksLoading.value=false}
 }
 // 移动归档只修改便签本 保留正文和附件
 async function moveNote(){
@@ -81,7 +85,7 @@ const queryFields:FieldDefinition[]=[
   {key:'content',label:'便签正文',type:'text',searchable:true,importable:false},
   {key:'isPinned',label:'是否置顶',type:'boolean',searchable:true,importable:false},
 ]
-const queryKey=computed(()=>selectedOrganizationIds.value.join(',')+':'+(notebookId.value??'all'))
+const queryKey=computed(()=>selectedOrganizationIds.value.join(',')+':'+(owner.value||'self')+':'+(notebookId.value??'all'))
 const tagNames=ref<Record<string,string>>({})
 const tagLabel=(value:string)=>tagNames.value[value]||value
 const cover=(note:Note)=>note.attachments.find(item=>previewKind(item.fileName)==='image')
@@ -96,7 +100,7 @@ let abort:AbortController|undefined,revision=0
 const formatTime=(value:string)=>new Date(value).toLocaleString(language.value,{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false})
 const summary=(text:string)=>text.replace(/```[\s\S]*?```/g,t('代码片段')).replace(/!\[[^\]]*\]\([^)]*\)/g,'').replace(/\[([^\]]+)\]\([^)]*\)/g,'$1').replace(/(^|\n)\s{0,3}(?:#{1,6}\s|>\s|[-*+]\s)/g,'$1').replace(/[*_`~]/g,'').trim()
 // 读取当前条件可用的选项
-async function options(){const organization=selectedOrganizationIds.value.join(',');try{const selected=notebookId.value;const result=await notesApi.options(selected);if(selected!==notebookId.value||shelf.value)return;if(organization!==selectedOrganizationIds.value.join(','))return;tags.value=result.tags;tagNames.value=result.tagNames;maxUploadBytes.value=String(result.maxUploadBytes);selectedNotebookName.value=result.notebookName}catch(cause){if(organization===selectedOrganizationIds.value.join(','))error.value=cause instanceof Error?cause.message:t('便签读取失败')}}
+async function options(){const organization=selectedOrganizationIds.value.join(',')+':'+owner.value;try{const selected=notebookId.value;const result=await notesApi.options(selected);if(selected!==notebookId.value||shelf.value)return;if(organization!==selectedOrganizationIds.value.join(',')+':'+owner.value)return;tags.value=result.tags;tagNames.value=result.tagNames;maxUploadBytes.value=String(result.maxUploadBytes);selectedNotebookName.value=result.notebookName}catch(cause){if(organization===selectedOrganizationIds.value.join(',')+':'+owner.value)error.value=cause instanceof Error?cause.message:t('便签读取失败')}}
 // 构造列表和导出共用的查询参数
 function queryParameters(){
   const query=new URLSearchParams({page:String(page.value),pageSize:String(pageSize.value),pinnedOnly:String(filter.value==='pinned'),withAttachments:String(filter.value==='attachments'),oldestFirst:String(sort.value==='old')})
@@ -194,10 +198,12 @@ async function importWorkbook(event:Event){
 // 将完整便签正文导出为文件
 function exportNote(note:Note){saveBlob(new Blob([note.content],{type:'text/markdown;charset=utf-8'}),(note.title||t('未命名便签'))+'.md')}
 // 路由切换和组织切换共同清理旧状态 列表页只加载自身业务数据
-watch(()=>[selectedOrganizationIds.value.join(','),props.section,route.query.notebookId],()=>{
+watch(()=>[selectedOrganizationIds.value.join(','),props.section,route.query.notebookId,owner.value],(value,previous)=>{
+  const clearNotebook=!!previous&&value[3]!==previous[3]&&!!route.query.notebookId
   revision++;abort?.abort();loading.value=false;opening.value=false;moveVisible.value=false;notebookId.value=typeof route.query.notebookId==='string'&&/^\d+$/.test(route.query.notebookId)?route.query.notebookId:null
   notebooks.value=[];bookCounts.value=[];booksLoading.value=false;selectedNotebookName.value='';reading.value=null;file.value=null;editorVisible.value=false;editing.value=null;tags.value=[];tagNames.value={};items.value=[];error.value='';page.value=1
   appliedFilters.value=[];filter.value='all';sort.value='new'
+  if(clearNotebook){void router.replace({name:route.name!,query:{}});return}
   if(!singleOrganization.value)return
   if(shelf.value)void loadBooks()
   else{void load();void options()}
@@ -211,28 +217,29 @@ onBeforeUnmount(()=>{revision++;abort?.abort();})
 <template>
   <section class="daily-notes">
     <header class="notes-welcome"><div><span class="notes-eyebrow">{{t('每日灵感 · 日常碎片')}}</span><h1>{{t('让想法，有处安放。')}}</h1><p>{{t('灵光一现、日常碎片，或是一篇很长的思考。都值得记下来。')}}</p></div><div class="notes-date"><strong>{{day}}</strong><div>{{month}}<small>{{t('慢慢记录，自有回响')}}</small></div></div></header>
+    <PersonalViewer resource="notes" />
     <el-alert v-if="!singleOrganization" :title="t('请先选择一个组织再执行此操作')" type="info" :closable="false" show-icon />
     <section v-if="shelf" class="notebook-shelf" v-loading="booksLoading">
-      <div class="shelf-toolbar"><div><h2>{{t('我的便签本')}}</h2><p>{{t('把零散的想法，收进各自的故事里。')}}</p></div><div class="shelf-actions"><el-button class="action-refresh" type="info" :disabled="!singleOrganization" :aria-label="t('刷新列表')" @click="loadBooks"><AppIcon name="refresh" :size="16" /></el-button><el-button class="action-create" v-if="auth.can('notebooks:create')" type="success" :disabled="!singleOrganization||bookBusy" @click="editBook()"><AppIcon name="plus" :size="15" />{{t('新增便签本')}}</el-button></div></div>
+      <div class="shelf-toolbar"><div><h2>{{t('我的便签本')}}</h2><p>{{t('把零散的想法，收进各自的故事里。')}}</p></div><div class="shelf-actions"><el-button class="action-refresh" type="info" :disabled="!singleOrganization" :aria-label="t('刷新列表')" @click="loadBooks"><AppIcon name="refresh" :size="16" /></el-button><el-button class="action-create" v-if="can('notebooks:create')" type="success" :disabled="!singleOrganization||bookBusy" @click="editBook()"><AppIcon name="plus" :size="15" />{{t('新增便签本')}}</el-button></div></div>
       <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
       <div v-if="singleOrganization" class="notebook-grid">
         <article v-for="(book,index) in shelfBooks" :key="book.id" class="notebook-card" :class="'notebook-tone-'+index%4">
-          <button :disabled="!auth.can('notes:read')" class="notebook-open" @click="enterBook(book.id)"><div class="notebook-cover"><span class="notebook-spine" /><span class="notebook-number">{{String(index+1).padStart(2,'0')}}</span><span class="notebook-cover-title">{{book.name}}</span><span class="notebook-cover-line" /><span class="notebook-cover-caption">{{t('留住每一个值得记录的瞬间')}}</span><span class="notebook-bookmark" /></div><div class="notebook-caption"><h3>{{book.name}}</h3><span>{{t('共 {0} 条',[bookStats(book.id)?.count||0])}}</span></div><p class="notebook-time">{{bookStats(book.id)?.latest?t('最近记录')+' · '+formatTime(bookStats(book.id)!.latest):t('从第一条记录开始')}}</p></button>
-          <div class="notebook-actions"><span v-if="book.id==='0'">{{t('旧时光与新想法，都在这里')}}</span><template v-else><el-button v-if="auth.can('notebooks:update')" class="action-edit" link type="primary" :disabled="bookBusy" @click="editBook(book)">{{t('重命名')}}</el-button><el-button v-if="auth.can('notebooks:delete')" class="action-delete" link type="danger" :disabled="bookBusy||!!bookStats(book.id)?.count" :title="t('请先移动本内便签再删除便签本')" @click="deleteBook(book)">{{t('删除')}}</el-button></template></div>
+          <button :disabled="!can('notes:read')" class="notebook-open" @click="enterBook(book.id)"><div class="notebook-cover"><span class="notebook-spine" /><span class="notebook-number">{{String(index+1).padStart(2,'0')}}</span><span class="notebook-cover-title">{{book.name}}</span><span class="notebook-cover-line" /><span class="notebook-cover-caption">{{t('留住每一个值得记录的瞬间')}}</span><span class="notebook-bookmark" /></div><div class="notebook-caption"><h3>{{book.name}}</h3><span>{{t('共 {0} 条',[bookStats(book.id)?.count||0])}}</span></div><p class="notebook-time">{{bookStats(book.id)?.latest?t('最近记录')+' · '+formatTime(bookStats(book.id)!.latest):t('从第一条记录开始')}}</p></button>
+          <div class="notebook-actions"><span v-if="book.id==='0'">{{t('旧时光与新想法，都在这里')}}</span><template v-else><el-button v-if="can('notebooks:update')" class="action-edit" link type="primary" :disabled="bookBusy" @click="editBook(book)">{{t('重命名')}}</el-button><el-button v-if="can('notebooks:delete')" class="action-delete" link type="danger" :disabled="bookBusy||!!bookStats(book.id)?.count" :title="t('请先移动本内便签再删除便签本')" @click="deleteBook(book)">{{t('删除')}}</el-button></template></div>
         </article>
-        <button v-if="auth.can('notes:read')" class="notebook-all" @click="enterBook(null)"><AppIcon name="notes" :size="28" /><h3>{{t('全部便签')}}</h3><p>{{t('共 {0} 条',[noteCount])}}</p><span>{{t('跨便签本查找所有记录')}} →</span></button>
+        <button v-if="can('notes:read')" class="notebook-all" @click="enterBook(null)"><AppIcon name="notes" :size="28" /><h3>{{t('全部便签')}}</h3><p>{{t('共 {0} 条',[noteCount])}}</p><span>{{t('跨便签本查找所有记录')}} →</span></button>
       </div><p class="notes-endline">{{t('一本一主题，一页一日常。')}}</p>
     </section>
     <template v-else>
-    <div class="notebook-navigation"><el-button v-if="auth.can('notebooks:read')" text @click="backToBooks">← {{t('我的便签本')}}</el-button><span>/</span><strong>{{currentBookName}}</strong><DorpSelect v-if="singleOrganization" :key="selectedOrganizationIds.join(',')" :model-value="notebookId" class="notebook-switch" resource="note-notebooks" consumer="notes" action="read" @update:model-value="enterBook($event)" /><small>{{t('仅本人可见')}}</small></div>
-    <div v-if="auth.can('notes:create')" class="notes-quick-capture"><div class="notes-avatar">{{auth.profile?.user.displayName?.slice(0,1)||'✎'}}</div><button :disabled="!singleOrganization" class="notes-capture-prompt" @click="newNote">{{t('此刻，你在想些什么？')}}<small>{{t('文字、照片、文件，都可以放在这里')}}</small></button><el-button class="action-create" type="success" :disabled="!singleOrganization" @click="newNote"><AppIcon name="plus" :size="15" />{{t('新增便签')}}</el-button></div>
+    <div class="notebook-navigation"><el-button v-if="can('notebooks:read')" text @click="backToBooks">← {{t('我的便签本')}}</el-button><span>/</span><strong>{{currentBookName}}</strong><DorpSelect v-if="singleOrganization" :key="queryKey" :model-value="notebookId" class="notebook-switch" resource="note-notebooks" consumer="notes" action="read" @update:model-value="enterBook($event)" /><small>{{t('仅本人可见')}}</small></div>
+    <div v-if="can('notes:create')" class="notes-quick-capture"><div class="notes-avatar">{{auth.profile?.user.displayName?.slice(0,1)||'✎'}}</div><button :disabled="!singleOrganization" class="notes-capture-prompt" @click="newNote">{{t('此刻，你在想些什么？')}}<small>{{t('文字、照片、文件，都可以放在这里')}}</small></button><el-button class="action-create" type="success" :disabled="!singleOrganization" @click="newNote"><AppIcon name="plus" :size="15" />{{t('新增便签')}}</el-button></div>
     <div class="notes-layout"><aside class="notes-sidebar"><div class="notes-nav-label">{{t('我的记录')}}</div><button v-for="item in filterOptions" :key="item.key" :class="{active:filter===item.key&&!tag}" @click="selectFilter(item.key)"><AppIcon :name="item.icon" :size="15" /><span>{{t(item.label)}}</span></button><div class="notes-nav-label tag-label">{{t('按标签浏览')}}</div><button v-for="value in tags" :key="value" :class="{active:tag===value}" @click="selectTag(value)"><span class="tag-hash">#</span><span>{{tagLabel(value)}}</span></button><p v-if="!tags.length" class="notes-no-tags">{{t('写下第一条带标签的便签')}}</p><div class="notes-private"><AppIcon name="permissions" :size="13" />{{t('仅本人可见')}}</div></aside>
       <div class="notes-main">
         <FieldQuery v-if="singleOrganization" :key="queryKey" :fields="queryFields" :available-fields="queryFields" :initial-filters="appliedFilters" :default-count="3" preference-key="personal-notes" consumer="notes" action="read" @search="search">
-          <template #actions><el-button class="action-refresh" type="info" :loading="loading" :disabled="!singleOrganization" :aria-label="t('刷新列表')" @click="load"><AppIcon name="refresh" :size="17" /></el-button><el-button class="action-import" v-if="auth.can('notes:import')" type="warning" :disabled="!singleOrganization||transferBusy" @click="importInput?.click()"><AppIcon name="upload" :size="16" />{{t('导入')}}</el-button><el-button class="action-view" v-if="auth.can('notes:import')" :disabled="!singleOrganization||transferBusy" @click="downloadTemplate">{{t('下载模板')}}</el-button><el-button class="action-export" v-if="auth.can('notes:export')" type="success" :disabled="!singleOrganization||transferBusy" @click="exportQuery"><AppIcon name="download" :size="16" />{{t('导出')}}</el-button></template>
+          <template #actions><el-button class="action-refresh" type="info" :loading="loading" :disabled="!singleOrganization" :aria-label="t('刷新列表')" @click="load"><AppIcon name="refresh" :size="17" /></el-button><el-button class="action-import" v-if="can('notes:import')" type="warning" :disabled="!singleOrganization||transferBusy" @click="importInput?.click()"><AppIcon name="upload" :size="16" />{{t('导入')}}</el-button><el-button class="action-view" v-if="can('notes:import')" :disabled="!singleOrganization||transferBusy" @click="downloadTemplate">{{t('下载模板')}}</el-button><el-button class="action-export" v-if="can('notes:export')" type="success" :disabled="!singleOrganization||transferBusy" @click="exportQuery"><AppIcon name="download" :size="16" />{{t('导出')}}</el-button></template>
         </FieldQuery>
         <input ref="importInput" type="file" accept=".xlsx" hidden @change="importWorkbook" />
-        <p v-if="auth.can('notes:import')" class="notebook-import-hint">{{t(notebookId===null?'导入的便签将归入默认便签本':'导入的便签将归入当前便签本')}}</p>
+        <p v-if="can('notes:import')" class="notebook-import-hint">{{t(notebookId===null?'导入的便签将归入默认便签本':'导入的便签将归入当前便签本')}}</p>
         <div class="notes-list-toolbar"><h2>{{listTitle}} <small>{{t('共 {0} 条',[total])}}</small></h2><el-select v-model="sort" class="notes-sort" :aria-label="t('排序方式')" @change="resizePage"><el-option value="new" :label="t('最新记录')" /><el-option value="old" :label="t('最早记录')" /></el-select></div>
       <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
       <div class="content-card notes-cards-panel">
@@ -250,7 +257,7 @@ onBeforeUnmount(()=>{revision++;abort?.abort();})
     </div>
     </template>
     <NoteEditor :notebook-id="notebookId||'0'" v-if="editorVisible" ref="noteEditor" v-model="editorVisible" :initial="editing" :tag-names="tagNames" :max-upload-bytes="maxUploadBytes" @saved="saved" />
-    <el-dialog :model-value="!!reading" :title="t('便签预览')" width="900px" append-to-body @update:model-value="!$event&&(reading=null)"><template v-if="reading"><div class="note-reading-header"><div class="notes-eyebrow">{{formatTime(reading.createdAt)}}</div><h1>{{reading.title||t('未命名便签')}}</h1><div class="note-reading-tags"><span v-for="value in reading.tags" :key="value" class="note-tag"># {{tagLabel(value)}}</span></div></div><NoteBody :content="reading.content" /><div class="note-reading-files"><button v-for="attachment in reading.attachments" :key="attachment.id" @click="file=attachment"><AppIcon name="upload" :size="17" /><span>{{attachment.fileName}}<small>{{fileSize(attachment.length)}} · {{t(previewKind(attachment.fileName)==='download'?'下载文件':'点击预览')}}</small></span><AppIcon name="arrow" :size="14" /></button></div></template><template #footer><div v-if="reading" class="note-reading-footer"><el-button class="action-delete" v-if="auth.can('notes:delete')" type="danger" plain @click="remove(reading)">{{t('删除')}}</el-button><span /><el-button v-if="auth.can('note-history:read')" class="action-view" @click="router.push({name:'note-history',query:{noteId:reading.id}})">{{t('历史记录')}}</el-button><el-button v-if="auth.can('notes:move')" class="action-edit" @click="moveTarget=reading.notebookId;moveVisible=true">{{t('移动到便签本')}}</el-button><el-button class="action-export" v-if="auth.can('notes:export')" @click="exportNote(reading)">{{t('导出 Markdown')}}</el-button><el-button class="action-edit" v-if="auth.can('notes:update')" type="primary" @click="edit(reading)">{{t('编辑便签')}}</el-button></div></template></el-dialog>
+    <el-dialog :model-value="!!reading" :title="t('便签预览')" width="900px" append-to-body @update:model-value="!$event&&(reading=null)"><template v-if="reading"><div class="note-reading-header"><div class="notes-eyebrow">{{formatTime(reading.createdAt)}}</div><h1>{{reading.title||t('未命名便签')}}</h1><div class="note-reading-tags"><span v-for="value in reading.tags" :key="value" class="note-tag"># {{tagLabel(value)}}</span></div></div><NoteBody :content="reading.content" /><div class="note-reading-files"><button v-for="attachment in reading.attachments" :key="attachment.id" @click="file=attachment"><AppIcon name="upload" :size="17" /><span>{{attachment.fileName}}<small>{{fileSize(attachment.length)}} · {{t(previewKind(attachment.fileName)==='download'?'下载文件':'点击预览')}}</small></span><AppIcon name="arrow" :size="14" /></button></div></template><template #footer><div v-if="reading" class="note-reading-footer"><el-button class="action-delete" v-if="can('notes:delete')" type="danger" plain @click="remove(reading)">{{t('删除')}}</el-button><span /><el-button v-if="can('note-history:read')" class="action-view" @click="router.push({name:'note-history',query:{noteId:reading.id}})">{{t('历史记录')}}</el-button><el-button v-if="can('notes:move')" class="action-edit" @click="moveTarget=reading.notebookId;moveVisible=true">{{t('移动到便签本')}}</el-button><el-button class="action-export" v-if="can('notes:export')" @click="exportNote(reading)">{{t('导出 Markdown')}}</el-button><el-button class="action-edit" v-if="can('notes:update')" type="primary" @click="edit(reading)">{{t('编辑便签')}}</el-button></div></template></el-dialog>
     <el-dialog v-model="moveVisible" :title="t('移动到便签本')" width="420px" append-to-body :close-on-click-modal="false"><DorpSelect v-if="moveVisible" v-model="moveTarget" resource="note-notebooks" consumer="notes" action="move" style="width:100%" /><template #footer><el-button :disabled="bookBusy" @click="moveVisible=false">{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="bookBusy" :disabled="!moveTarget||moveTarget===reading?.notebookId" @click="moveNote">{{t('保存')}}</el-button></template></el-dialog>
     <NoteAttachmentPreview v-model="file" />
   </section>

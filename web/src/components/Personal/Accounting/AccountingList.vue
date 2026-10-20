@@ -8,15 +8,16 @@ import type { Row, FieldFilter } from '@/api/common/admin'
 import { accountingApi, type Entry, type EntryContext } from '@/api/Personal/Accounting/accounting'
 import { selectedOrganizationIds } from '@/api/common/management-context'
 import { saveBlob } from '@/components/common/files/download'
-import { useAuthStore } from '@/stores/auth'
+import { canPersonal } from '@/api/Personal/personal-access'
 import { currencyMoney } from './currency'
 import { t, language } from '@/i18n'
 import AccountingEditor from './AccountingEditor.vue'
 import AccountingDetail from './AccountingDetail.vue'
+const can=(permission:string)=>canPersonal('accounting',permission)
 const props=defineProps<{section:string}>()
 const displayCurrency=ref('CNY')
 const summaryMoney=(value:number)=>currencyMoney(value/(context.value.currencies?.find(c=>c.code===displayCurrency.value)?.exchangeRate||1),displayCurrency.value)
-const auth=useAuthStore(),emit=defineEmits<{saved:[]}>()
+const emit=defineEmits<{saved:[]}>()
 const ledger=props.section==='entries'
 const organization=computed(()=>selectedOrganizationIds.value.length===1?selectedOrganizationIds.value[0]!:null)
 const context=ref<EntryContext>({accounts:[],categories:[],maxUploadMB:0}),totals=ref<{kind:string;amount:number}[]>([]),duplicate=ref(false)
@@ -33,7 +34,7 @@ function categoryName(id:unknown){const child=context.value.categories.find(c=>c
 // 刷新名称上下文时拒绝使用其他组织的响应
 async function names(){const scope=organization.value;if(!scope||contextScope===scope)return;const result=await accountingApi.context();if(scope===organization.value){context.value={...context.value,...result};contextScope=scope}}
 const state=useResourceList(module,{
-  can:action=>!!organization.value&&auth.can(module.resource+':'+action),
+  can:action=>!!organization.value&&can(module.resource+':'+action),
   requests:{fields:()=>accountingApi.fields(props.section),page:async(query,signal)=>{if(!organization.value)return{items:[],total:0,page:query.page,pageSize:query.pageSize};if(ledger)await names();const response=await accountingApi.page(props.section,query,signal);if(!signal?.aborted)totals.value=response.totals||[];return{...response,items:response.items.map(row=>({...row,__rowKey:row.id,...(ledger?{categoryName:categoryName(row.categoryId),photoCount:(row.attachments as {fileName:string}[]||[]).filter(f=>/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.fileName)).length}:{} )}))}},
     get:async id=>ledger?await accountingApi.detail(id) as unknown as Row:await accountingApi.accountDetail(id),
     save:(row,body)=>accountingApi.saveSetting(props.section,{...body,version:row?.updatedAt},row?.id),
@@ -42,7 +43,7 @@ const state=useResourceList(module,{
   beforeReload:async()=>{if(ledger&&organization.value)await names()},
   format:(value,column)=>column.key==='kind'?t(({expense:'支出',income:'收入',transfer:'转账'} as Record<string,string>)[String(value)]||String(value)):['amount','monthlyBudget','spent','openingBalance','balance'].includes(column.key)?new Intl.NumberFormat(language.value,{style:'currency',currency:'CNY'}).format(Number(value)):undefined,
   cell:ledger?(row,column)=>column.key==='amount'?h('span',currencyMoney(Number(row.amount),String(row.currency||'CNY'))):undefined:undefined,
-  actions:ledger?row=>auth.can('accounting:create')?[h(ElButton,{link:true,type:'success',class:'action-create',onClick:()=>{duplicate.value=true;state.editRecord.value=row;state.editVisible.value=true}},()=>t('再记一笔'))]:[]:undefined,
+  actions:ledger?row=>can('accounting:create')?[h(ElButton,{link:true,type:'success',class:'action-create',onClick:()=>{duplicate.value=true;state.editRecord.value=row;state.editVisible.value=true}},()=>t('再记一笔'))]:[]:undefined,
   actionWidth:ledger?90:0
 })
 const selectedEntry=computed(()=>state.editRecord.value as unknown as Entry|null)

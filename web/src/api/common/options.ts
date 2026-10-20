@@ -1,3 +1,4 @@
+import { personalOwnerHeaders } from '@/api/Personal/personal-access'
 import { request } from '@/api/common/client'
 import { selectedOrganizationIds } from '@/api/common/management-context'
 
@@ -11,12 +12,13 @@ function batch(keys: string[], query: OptionQuery = {}, loginOrganization = fals
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(query)) if (value !== undefined)
     for (const item of Array.isArray(value) ? value : [value]) search.append(key, String(item))
+  const personalModule=query.consumer==='notes'||keys.some(key=>key==='note-notebooks')?'notes':query.consumer?.startsWith('accounting')||keys.some(key=>key.startsWith('accounting-'))?'accounting':null
   return request<Batch>('/dorp/batch?' + search, { method: 'POST', body: keys, loginOrganization,
-    headers: !loginOrganization && organizationId ? { 'X-Organization-Id': organizationId } : undefined })
+    headers: !loginOrganization && organizationId ? { 'X-Organization-Id': organizationId, ...(personalModule?personalOwnerHeaders(personalModule):{}) } : undefined })
 }
 // 同一轮渲染的字典和 Dorp 自动合并 查询结束即释放 不缓存选项权限
 function get(key: string, query: OptionQuery = {}, loginOrganization = false, organization = selectedOrganizationIds.value[0]): Promise<Option[]> {
-  const id = JSON.stringify([loginOrganization ? 'login' : organization, query])
+  const id = JSON.stringify([loginOrganization ? 'login' : organization, query, personalOwnerHeaders('notes'), personalOwnerHeaders('accounting')])
   let group = groups.get(id)
   if (!group) {
     group = { keys: new Set(), consumers: [] }; groups.set(id, group)

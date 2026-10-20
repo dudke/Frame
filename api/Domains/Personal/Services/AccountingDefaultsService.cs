@@ -13,7 +13,8 @@ namespace API.Domains.Personal.Services;
 /// <param name="repository">本人边界仓储</param>
 /// <param name="unit">组织事务</param>
 /// <param name="current">当前身份</param>
-public sealed class AccountingDefaultsService(AccountingRepository repository, DatabaseUnitOfWork unit, CurrentUser current)
+/// <param name="reader">只读查看对象</param>
+public sealed class AccountingDefaultsService(AccountingRepository repository, DatabaseUnitOfWork unit, CurrentUser current, PersonalReadService reader)
 {
     /// <summary>
     /// 请求内复用初始化结果
@@ -51,6 +52,7 @@ public sealed class AccountingDefaultsService(AccountingRepository repository, D
     private async Task<AccountingProfile> ReadAsync()
     {
         var profile = await repository.Owned<AccountingProfile>().FirstAsync();
+        if (reader.ViewingOthers) return profile ?? new AccountingProfile();
         return profile is not null && profile.DefaultsVersion >= 3 ? profile : await InitializeAsync();
     }
     /// <summary>

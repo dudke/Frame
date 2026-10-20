@@ -17,9 +17,12 @@ namespace API.Common.Services;
 /// <param name="current">当前登录者</param>
 /// <param name="dictionaries">业务字典选项</param>
 /// <param name="accounting">本人记账选项仓储</param>
-/// <param name="notes">本人便签本业务选项</param>
+/// <param name="notes">便签本业务选项</param>
+/// <param name="reader">个人空间读取对象</param>
+/// <param name="personalAccess">当前组织成员选项</param>
 public sealed class DorpService(DorpRepository repository, CurrentUser current, SystemInfrastructureService dictionaries, API.Domains.Personal.Repositories.AccountingRepository accounting,
-    API.Domains.Personal.Repositories.NoteRepository notes)
+    API.Domains.Personal.Repositories.NoteRepository notes, API.Domains.Personal.Services.PersonalReadService reader,
+    API.Domains.Personal.Repositories.PersonalAccessRepository personalAccess)
 {
     /// <summary>
     /// 一次获取多个已注册来源 每个来源仍独立校验权限并限制分页
@@ -70,6 +73,15 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
     {
         Validate(input);
         resource = resource switch { "user" => "users", "menu" => "menus", "role" => "roles", "department" => "departments", "position" => "positions", "organization" => "organizations", _ => resource };
+        if (resource is "personal-note-users" or "personal-accounting-users")
+        {
+            var module = resource == "personal-note-users" ? "notes" : "accounting";
+            if (input.Consumer != module || input.Action != "read") throw new BusinessException("不支持此业务选项动作");
+            await current.RequireAsync(module + ":view-others");
+            return await personalAccess.MembersAsync(input);
+        }
+        if (resource.StartsWith("accounting-", StringComparison.Ordinal)) await reader.SelectAsync("accounting");
+        if (resource == "note-notebooks" || resource == "dictionary:note_label" && input.Consumer == "notes") await reader.SelectAsync("notes");
         if (resource == "note-notebooks")
         {
             if (input.Consumer != "notes" || input.Action is not ("read" or "create" or "update" or "move")) throw new BusinessException("不支持此业务选项动作");

@@ -200,6 +200,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             var actions = new List<(string, string)> { ("create", "新增"), ("update", "修改"), ("delete", "删除"), ("import", "导入"), ("export", "导出") };
             if (code == "organizations") actions.RemoveAll(x => x.Item1 == "import" || x.Item1 == "delete");
             if (code == "sessions") actions = [("delete", "撤销会话")];
+            if (code is "notes" or "accounting") actions.Add(("view-others", "查看他人"));
             if (code == "users") actions.AddRange([("reset-password", "重置密码"), ("assign-roles", "分配角色")]);
             if (code == "roles") actions.Add(("assign-menus", "分配菜单"));
             foreach (var (action, label) in actions) result.Add(new Menu { Name = label, Code = code + ":" + action,

@@ -11,6 +11,7 @@ namespace API.Domains.Personal.Controllers;
 /// 个人便签与业务附件入口 无通用文件维护权限要求
 /// </summary>
 /// <param name="service">便签业务服务</param>
+[ServiceFilter(typeof(PersonalReadService))]
 [ApiController, Authorize, Route("api/notes"), ResourcePermission("notes")]
 public sealed class NotesController(NoteService service) : ControllerBase
 {

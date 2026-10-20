@@ -4,6 +4,7 @@ using API.Common.Repositories;
 using API.Domains.Personal.Dtos;
 using API.Domains.Personal.Entities;
 using API.Infrastructure;
+using API.Domains.Personal.Services;
 using API.Tools.Common;
 using SqlSugar;
 
@@ -14,7 +15,8 @@ namespace API.Domains.Personal.Repositories;
 /// </summary>
 /// <param name="connections">组织连接</param>
 /// <param name="current">当前身份</param>
-public sealed class AccountingRepository(DatabaseConnections connections, CurrentUser current)
+/// <param name="reader">已授权的读取对象</param>
+public sealed class AccountingRepository(DatabaseConnections connections, CurrentUser current, PersonalReadService reader)
 {
     /// <summary>
     /// 当前组织数据库
@@ -27,7 +29,7 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
     /// <param name="includeDeleted">是否包含已删除记录</param>
     /// <returns>受限查询</returns>
     public ISugarQueryable<T> Owned<T>(bool includeDeleted = false) where T : BaseEntity, new() => Db.Queryable<T>()
-        .Where(x => x.OrganizationId == current.OrganizationId && x.CreatedByUserId == current.Id)
+        .Where(x => x.OrganizationId == current.OrganizationId && x.CreatedByUserId == reader.UserId)
         .WhereIF(!includeDeleted, x => !x.IsDeleted);
     /// <summary>
     /// 构造列表与导出相同筛选
@@ -40,7 +42,7 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
         return Owned<AccountingEntry>().WhereIF(predicate is not null, predicate!)
         .WhereIF(!string.IsNullOrEmpty(q.Keyword), x => x.Remark.Contains(q.Keyword!) || x.Merchant.Contains(q.Keyword!) || x.Tags.Contains(q.Keyword!))
         .WhereIF(q.WithAttachments, x => SqlFunc.Subqueryable<AccountingAttachment>().Where(a => !a.IsDeleted && a.EntryId == x.Id
-            && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == current.Id).Any())
+            && a.OrganizationId == current.OrganizationId && a.CreatedByUserId == x.CreatedByUserId).Any())
         .WhereIF(!string.IsNullOrEmpty(q.Kind), x => x.Kind == q.Kind)
         .WhereIF(q.AccountId.HasValue, x => x.AccountId == q.AccountId || x.ToAccountId == q.AccountId)
         .WhereIF(q.CategoryId.HasValue, x => x.CategoryId == q.CategoryId)
