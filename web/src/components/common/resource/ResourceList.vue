@@ -60,6 +60,7 @@ const {
       :preference-key="queryPreferenceKey"
       @search="search"
       ><template #after-query>
+        <slot name="before-create" />
         <el-button class="action-create" v-if="!module.readonly && can('create')" type="success" @click="create"
           ><AppIcon name="plus" :size="17" />{{ t(createLabel) }}</el-button
         >

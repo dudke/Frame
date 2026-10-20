@@ -326,6 +326,33 @@ public static class AccountingCurrencies
 public sealed record AccountingCurrencyOption(string Code, string Name, int Decimals, decimal ExchangeRate);
 
 /// <summary>
+/// 新增币种配置 编码与金额精度创建后固定
+/// </summary>
+public sealed class AccountingCurrencyCreateInput
+{
+    /// <summary>
+    /// 三位字母币种编码
+    /// </summary>
+    [Required, RegularExpression("^[A-Za-z]{3}$")] public string Code { get; set; } = "";
+    /// <summary>
+    /// 币种名称
+    /// </summary>
+    [Required, StringLength(80)] public string Name { get; set; } = "";
+    /// <summary>
+    /// 金额小数位 与现有金额存储精度一致
+    /// </summary>
+    [Range(0, 2)] public int Decimals { get; set; } = 2;
+    /// <summary>
+    /// 币种折合人民币报价 越南盾沿用反向报价
+    /// </summary>
+    public decimal QuotedRate { get; set; }
+    /// <summary>
+    /// 人民币折外币或外币折人民币 空值保留已有方向
+    /// </summary>
+    [RegularExpression("^(cny-to-foreign|foreign-to-cny)$")] public string? QuoteDirection { get; set; }
+}
+
+/// <summary>
 /// 汇率维护输入 编码及精度不允许更改
 /// </summary>
 public sealed class AccountingCurrencyInput
@@ -338,6 +365,10 @@ public sealed class AccountingCurrencyInput
     /// 美元报价为美元折人民币 越南盾报价为人民币折越南盾
     /// </summary>
     public decimal QuotedRate { get; set; }
+    /// <summary>
+    /// 人民币折外币或外币折人民币 空值保留已有方向
+    /// </summary>
+    [RegularExpression("^(cny-to-foreign|foreign-to-cny)$")] public string? QuoteDirection { get; set; }
     /// <summary>
     /// 当前并发版本
     /// </summary>

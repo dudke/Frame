@@ -370,6 +370,13 @@ public sealed class AccountingController(AccountingService service) : Controller
     [HttpGet("currencies/{id:long}"), Permission("accounting-currencies:read")]
     public async Task<ApiResponse<object>> Currency(long id) => ApiResponse<object>.Create(HttpContext, await service.CurrencyDetailAsync(id));
     /// <summary>
+    /// 新增本人币种与汇率
+    /// </summary>
+    /// <param name="input">币种配置</param>
+    /// <returns>新增结果</returns>
+    [HttpPost("currencies"), Permission("accounting-currencies:create")]
+    public async Task<ApiResponse<object>> CreateCurrency(AccountingCurrencyCreateInput input) => ApiResponse<object>.Create(HttpContext, await service.CreateCurrencyAsync(input));
+    /// <summary>
     /// 按版本编辑本人汇率
     /// </summary>
     /// <param name="id">本人汇率</param>

@@ -17,6 +17,7 @@ import { personalOwners, canPersonal } from '@/api/Personal/personal-access'
 import { t,language } from '@/i18n'
 const props=defineProps<{section:string}>()
 const can=(permission:string)=>canPersonal('accounting',permission)
+const categoryTab=ref('categories')
 const owner=personalOwners.accounting
 const ownerKey=computed(()=>organization.value+':'+(owner.value||'self'))
 const single=computed(()=>selectedOrganizationIds.value.length===1),organization=computed(()=>single.value?selectedOrganizationIds.value[0]:undefined)
@@ -51,8 +52,7 @@ onBeforeUnmount(()=>{revision++;abort?.abort()})
 </script>
 <template>
   <main class="accounting-workspace" :class="{'page-list-layout':['entries','accounts','templates','currencies'].includes(section)}" v-loading="loading">
-    <header class="workspace-header"><div><div class="workspace-eyebrow"><span class="tiny-line"/>{{t('个人记账')}}<span>/</span>{{t(sectionTitles[section])}}</div><h1>{{t(sectionTitles[section])}}</h1></div><div class="header-controls"><el-select v-if="section==='overview'" v-model="displayCurrency" style="width:125px"><el-option v-for="currency in currencies" :key="currency.code" :value="currency.code" :label="t(currency.name)"/></el-select><div v-if="['overview'].includes(section)" class="month-switch"><button :aria-label="t('上个月')" @click="shiftMonth(-1)">‹</button><el-date-picker v-model="month" type="month" :clearable="false"/><button :aria-label="t('下个月')" @click="shiftMonth(1)">›</button></div><el-button v-if="can('accounting:create')&&['overview'].includes(section)" class="action-create capture-button" type="success" :disabled="!single" @click="open()"><AppIcon name="plus" :size="16"/>{{t('记一笔')}}</el-button></div></header>
-    <PersonalViewer resource="accounting" />
+    <header class="workspace-header"><div><div class="workspace-eyebrow"><span class="tiny-line"/>{{t('个人记账')}}<span>/</span>{{t(sectionTitles[section])}}</div><h1>{{t(sectionTitles[section])}}</h1></div><div class="header-controls"><el-select v-if="section==='overview'" v-model="displayCurrency" style="width:125px"><el-option v-for="currency in currencies" :key="currency.code" :value="currency.code" :label="t(currency.name)"/></el-select><div v-if="['overview'].includes(section)" class="month-switch"><button :aria-label="t('上个月')" @click="shiftMonth(-1)">‹</button><el-date-picker v-model="month" type="month" :clearable="false"/><button :aria-label="t('下个月')" @click="shiftMonth(1)">›</button></div><PersonalViewer v-if="section==='overview'" resource="accounting" /><el-button v-if="can('accounting:create')&&['overview'].includes(section)" class="action-create capture-button" type="success" :disabled="!single" @click="open()"><AppIcon name="plus" :size="16"/>{{t('记一笔')}}</el-button></div></header>
     <el-alert v-if="!single" :title="t('请先选择一个组织再执行此操作')" type="warning" :closable="false"/><el-alert v-if="error" :title="error" type="error" :closable="false"/>
 
 
@@ -65,7 +65,7 @@ onBeforeUnmount(()=>{revision++;abort?.abort()})
 
     <AccountingList v-else-if="['entries','accounts'].includes(section)" :key="section+':'+ownerKey" :section="section" @saved="saved" />
 
-    <AccountingCategories v-else-if="section==='categories'&&single" :key="ownerKey" :organization-id="organization!"/>
+    <AccountingCategories v-model:tab="categoryTab" v-else-if="section==='categories'&&single" :key="ownerKey" :organization-id="organization!"/>
     <AccountingTemplates v-else-if="section==='templates'&&single" :key="ownerKey"/>
 
     <AccountingCurrencies v-else-if="section==='currencies'&&single" :key="ownerKey"/>

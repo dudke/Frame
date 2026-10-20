@@ -31,6 +31,7 @@ export interface ResourceRequests {
   export: (filters: FieldFilter[]) => Promise<void>
 }
 export interface ResourceOptions {
+  detailFromServer?: boolean
   initialize?: () => Promise<void>
   can?: (action: string) => boolean
   canPermission?: (permission: string) => boolean
@@ -248,7 +249,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
   async function detail(row: Row) {
     if (row.queryOrganizationId) rowOrganizations.set(row.id, String(row.queryOrganizationId))
     await run(`detail:${row.id}`, async () => {
-      detailRecord.value = module.value!.readonly ? row : await requests.get(row.id)
+      detailRecord.value = module.value!.readonly && !options.detailFromServer ? row : await requests.get(row.id)
       detailVisible.value = true
     })
   }

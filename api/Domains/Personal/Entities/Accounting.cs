@@ -224,4 +224,8 @@ public sealed class AccountingCurrency : BaseEntity
     /// 每单位币种折合人民币
     /// </summary>
     [SugarColumn(Length = 24, DecimalDigits = 12)] public decimal ExchangeRate { get; set; } = 1;
+    /// <summary>
+    /// 报价方向 空值沿用旧版币种方向以兼容已有配置
+    /// </summary>
+    [SugarColumn(Length = 20, IsNullable = true)] public string? QuoteDirection { get; set; }
 }

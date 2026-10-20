@@ -13,6 +13,7 @@ import { currencyMoney } from './currency'
 import { t, language } from '@/i18n'
 import AccountingEditor from './AccountingEditor.vue'
 import AccountingDetail from './AccountingDetail.vue'
+import PersonalViewer from '@/components/Personal/PersonalViewer.vue'
 const can=(permission:string)=>canPersonal('accounting',permission)
 const props=defineProps<{section:string}>()
 const displayCurrency=ref('CNY')
@@ -60,6 +61,7 @@ async function template(){await state.run('template',async()=>saveBlob(await acc
 </script>
 <template>
   <ResourceList :state="state" :create-label="ledger?'记一笔':'新增'">
+    <template #before-create><PersonalViewer resource="accounting" /></template>
     <template v-if="ledger" #context><div class="ledger-summary"><el-select v-model="displayCurrency" size="small" style="width:115px"><el-option v-for="currency in context.currencies||[]" :key="currency.code" :value="currency.code" :label="t(currency.name)"/></el-select><span>{{t('筛选收入')}} <b>{{summaryMoney(totals.find(x=>x.kind==='income')?.amount||0)}}</b></span><span>{{t('筛选支出')}} <b>{{summaryMoney(totals.find(x=>x.kind==='expense')?.amount||0)}}</b></span></div></template>
     <template v-if="ledger" #editor><AccountingEditor v-if="state.editVisible.value&&organization" v-model="state.editVisible.value" :initial="selectedEntry" :duplicate="duplicate" :organization-id="organization" @saved="saved"/></template>
     <template v-if="ledger" #detail-dialog><AccountingDetail v-model="state.detailVisible.value" :entry="detailEntry" :categories="context.categories"/></template>

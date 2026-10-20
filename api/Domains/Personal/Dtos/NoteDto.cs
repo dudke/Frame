@@ -142,7 +142,7 @@ public sealed class NoteHistoryQuery
     /// <summary>
     /// 每页数量
     /// </summary>
-    [Range(1, 60)] public int PageSize { get; set; } = 20;
+    [Range(1, int.MaxValue)] public int PageSize { get; set; } = 20;
     /// <summary>
     /// 指定便签的历史
     /// </summary>

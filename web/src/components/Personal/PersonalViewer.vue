@@ -21,17 +21,13 @@ function mine(){owner.value=null;expanded.value=false}
 </script>
 
 <template>
-  <div v-if="allowed" class="personal-viewer">
-    <el-button class="action-view" type="primary" plain :disabled="!single" @click="expanded=!expanded"><AppIcon name="users" :size="16" />{{t('查看他人')}}</el-button>
-    <template v-if="single&&(expanded||owner)">
-      <span class="viewer-label">{{t('查看对象')}}</span>
-      <DorpSelect :key="selectedOrganizationIds.join(',')" v-model="owner" :resource="resource==='notes'?'personal-note-users':'personal-accounting-users'" :consumer="resource" action="read" value-mode="id" />
-      <el-button class="action-view" text @click="mine">{{t('查看本人')}}</el-button>
-    </template>
-    <span v-if="readonly" class="viewer-readonly">{{t('仅查看当前组织成员的数据')}}</span>
-  </div>
+  <span v-if="allowed" class="personal-viewer">
+    <el-popover v-model:visible="expanded" trigger="click" placement="bottom-end" :width="320" :disabled="!single">
+      <template #reference><el-button class="action-view viewer-trigger" :class="{'viewer-active':readonly}" type="primary" plain :disabled="!single"><AppIcon name="users" :size="16" />{{t('查看他人')}}<span v-if="readonly" class="viewer-dot" /><AppIcon name="chevron" :size="12" /></el-button></template>
+      <div class="viewer-popover"><label>{{t('查看对象')}}</label><DorpSelect :key="selectedOrganizationIds.join(',')" v-model="owner" :resource="resource==='notes'?'personal-note-users':'personal-accounting-users'" :consumer="resource" action="read" value-mode="id" /><div class="viewer-footer"><span v-if="readonly">{{t('仅查看当前组织成员的数据')}}</span><el-button class="action-view" link type="primary" @click="mine">{{t('查看本人')}}</el-button></div></div>
+    </el-popover>
+  </span>
 </template>
-
 <style scoped>
-.personal-viewer{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px;padding:12px 16px;border:1px solid var(--el-border-color-lighter);border-radius:12px;background:var(--el-bg-color)}.personal-viewer .el-select{width:240px;max-width:100%}.personal-viewer .el-button{margin-left:0}.viewer-label{font-size:12px;color:var(--el-text-color-secondary)}.viewer-readonly{font-size:11px;color:var(--el-text-color-placeholder);margin-left:auto}@media(max-width:680px){.personal-viewer{padding:12px}.viewer-readonly{margin-left:0;width:100%}.personal-viewer .el-select{width:200px}}
+.personal-viewer{display:inline-flex;align-items:center;vertical-align:middle;flex-shrink:0}.viewer-trigger{gap:6px;border-radius:8px;margin:0;transition:box-shadow .2s}.viewer-trigger:hover{box-shadow:0 3px 10px #386e9c12}.viewer-active{box-shadow:inset 0 0 0 1px var(--el-color-primary-light-5)}.viewer-dot{width:5px;height:5px;background:var(--el-color-primary);border-radius:50%}.viewer-popover{padding:5px}.viewer-popover label{display:block;font-size:12px;color:var(--el-text-color-secondary);margin:0 0 10px}.viewer-popover :deep(.dorp-select),.viewer-popover :deep(.el-select){width:100%}.viewer-footer{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:13px}.viewer-footer>span{font-size:10px;color:var(--el-text-color-placeholder);margin-right:auto}.viewer-footer .el-button{margin:0}
 </style>

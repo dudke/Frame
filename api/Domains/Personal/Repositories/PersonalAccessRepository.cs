@@ -40,6 +40,6 @@ public sealed class PersonalAccessRepository(DatabaseConnections connections, Cu
             .WhereIF(keyword.Length > 0, x => x.DisplayName.Contains(keyword) || x.UserName.Contains(keyword))
             .OrderBy(x => x.UserName).OrderBy(x => x.Id).Select(x => new { x.Id, x.DisplayName, x.UserName })
             .ToPageListAsync(input.Page, input.PageSize);
-        return rows.Select(x => new DorpOption(x.Id, x.Id.ToString(), string.IsNullOrWhiteSpace(x.DisplayName) ? x.UserName : x.DisplayName + " · " + x.UserName)).ToArray();
+        return rows.Select(x => new DorpOption(x.Id, x.Id.ToString(), string.IsNullOrWhiteSpace(x.DisplayName) ? x.UserName : x.DisplayName)).ToArray();
     }
 }

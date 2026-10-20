@@ -10,7 +10,7 @@ interface Option {
   code: string
   name: string
 }
-const props = defineProps<{ resource: string; organizationId?: string; disabled?: boolean; loginOrganization?: boolean; refreshKey?: number; consumer?: string; action?: 'create' | 'update' | 'read' | 'move'; valueMode?: 'id' | 'code' }>()
+const props = defineProps<{ resource: string; placeholder?: string; organizationId?: string; disabled?: boolean; loginOrganization?: boolean; refreshKey?: number; consumer?: string; action?: 'create' | 'update' | 'read' | 'move'; valueMode?: 'id' | 'code' }>()
 const model = defineModel<string | null>({ default: null })
 const rows = ref<Option[]>([])
 const chosen = ref<Option | null>(null)
@@ -108,7 +108,7 @@ onBeforeUnmount(() => {
       clearable
       :remote-method="(value: string) => search(value)"
       :loading="loading"
-      :placeholder="t('搜索名称或编码')"
+      :placeholder="t(placeholder || '搜索名称或编码')"
     >
       <el-option
         v-for="row in options"

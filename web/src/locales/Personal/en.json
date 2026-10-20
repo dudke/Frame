@@ -137,5 +137,6 @@
   "仅查看当前组织成员的数据": "Read-only view of a member of the selected organization",
   "查看对象无效": "Invalid viewing user",
   "查看对象不属于当前所选组织": "This user does not belong to the selected organization",
-  "查看他人数据时仅允许只读操作": "Only read-only operations are allowed when viewing another user"
+  "查看他人数据时仅允许只读操作": "Only read-only operations are allowed when viewing another user",
+  "选择 xlsx 文件": "Choose an xlsx file"
 }

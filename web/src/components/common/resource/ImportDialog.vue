@@ -9,7 +9,7 @@ import { ElMessage } from 'element-plus'
 import { adminApi, type ImportPreview } from '@/api/common/admin'
 import type { Module } from '@/components/common/resource/resource'
 import { useAuthStore } from '@/stores/auth'
-const props = defineProps<{ module: Module }>()
+const props = defineProps<{ module: Module; downloadTemplate?: () => Promise<void>; importFile?: (file: File) => Promise<void>; hint?: string }>()
 const visible = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ saved: [] }>()
 const auth = useAuthStore()
@@ -53,6 +53,8 @@ async function choose(event: Event) {
   }
   busy.value = true
   try {
+    // 业务工作簿由对应接口校验多工作表 不进入通用单表列映射
+    if (props.importFile) { file.value = selected; return }
     const result = await adminApi.preview(
       props.module.resource,
       selected,
@@ -78,15 +80,35 @@ async function choose(event: Event) {
 }
 // 下载当前功能的导入模板
 async function template() {
+  if (busy.value) return
+  busy.value = true
   try {
-    await adminApi.template(props.module.resource, props.module.title)
+    if (props.downloadTemplate) await props.downloadTemplate()
+    else await adminApi.template(props.module.resource, props.module.title)
   } catch (cause) {
     error.value = String(cause)
+  } finally {
+    busy.value = false
   }
 }
 // 提交当前编辑内容并处理保存结果
 async function save() {
-  if (!file.value || !auth.settings) return
+  if (busy.value || !file.value || !auth.settings) return
+  // 复用统一弹窗和文件校验 专用工作簿交由业务接口完整导入
+  if (props.importFile) {
+    busy.value = true
+    error.value = ''
+    try {
+      await props.importFile(file.value)
+      visible.value = false
+      emit('saved')
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : t('导入失败')
+    } finally {
+      busy.value = false
+    }
+    return
+  }
   const mapping = Object.entries(sources.value)
     .filter(([, source]) => source)
     .map(([targetField, sourceColumn]) => ({ targetField, sourceColumn }))
@@ -136,11 +158,11 @@ async function save() {
       >
     </div>
     <label class="import-file"
-      ><span>{{ t(file?.name || t('选择 xlsx 文件，自动解析列头')) }}</span
+      ><span>{{ file?.name || t(importFile ? '选择 xlsx 文件' : '选择 xlsx 文件，自动解析列头') }}</span
       ><input type="file" accept=".xlsx" :disabled="busy" @change="choose"
     /></label>
     <el-alert v-if="error" :title="t(error)" type="error" :closable="false" class="dialog-alert" />
-    <div v-loading="busy" class="import-mapping">
+    <div v-if="!importFile" v-loading="busy" class="import-mapping">
       <template v-if="preview"
         ><div class="mapping-heading">
           <span>{{ t('本页面可导入字段') }}</span
@@ -167,13 +189,13 @@ async function save() {
         </div>
       </template>
     </div>
-    <p class="field-hint">
-      {{ t('按编码匹配已有记录时更新，否则新增。未匹配的来源列忽略；任意行失败整批回滚。') }}
+    <p v-if="hint !== ''" class="field-hint">
+      {{ hint || t('按编码匹配已有记录时更新，否则新增。未匹配的来源列忽略；任意行失败整批回滚。') }}
     </p>
     <template #footer
       ><el-button :disabled="busy" @click="visible = false"
         ><AppIcon name="close" :size="16" />{{ t('取消') }}</el-button
-      ><el-button type="primary" :loading="busy" :disabled="!preview" @click="save"
+      ><el-button class="action-import" type="primary" :loading="busy" :disabled="importFile ? !file : !preview" @click="save"
         ><AppIcon name="upload" :size="16" />{{ t('确认导入') }}</el-button
       ></template
     >

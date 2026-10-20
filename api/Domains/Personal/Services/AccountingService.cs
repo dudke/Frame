@@ -963,6 +963,29 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         return new { items = items.Select(CurrencyView), total, query.Page, query.PageSize };
     }
     /// <summary>
+    /// 新增本人币种并防止编码重复
+    /// </summary>
+    /// <param name="input">币种与报价</param>
+    /// <returns>新增币种</returns>
+    public async Task<object> CreateCurrencyAsync(AccountingCurrencyCreateInput input)
+    {
+        await defaults.EnsureAsync();
+        return await unit.ExecuteAsync<object>(async () =>
+        {
+            var code = (input.Code ?? "").Trim().ToUpperInvariant();
+            if (code.Length != 3 || code.Any(c => c < 'A' || c > 'Z')) throw new BusinessException("币种编码无效");
+            if (input.Decimals < 0 || input.Decimals > 2) throw new BusinessException("币种金额精度无效");
+            if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 80 || input.QuotedRate <= 0 || input.QuotedRate > 1000000
+                || decimal.Round(input.QuotedRate, 4) != input.QuotedRate || code == "CNY" && input.QuotedRate != 1) throw new BusinessException("汇率无效");
+            if (await repository.Owned<AccountingCurrency>(true).Where(x => x.Code == code).AnyAsync()) throw new BusinessException("币种编码已存在");
+            var direction = CurrencyQuoteDirection(code, input.QuoteDirection);
+            var row = new AccountingCurrency { Code = code, Name = input.Name.Trim(), Decimals = input.Decimals, QuoteDirection = direction,
+                ExchangeRate = direction == "cny-to-foreign" ? decimal.Round(1m / input.QuotedRate, 12, MidpointRounding.AwayFromZero) : input.QuotedRate };
+            Stamp(row, true); await repository.InsertAsync(row); currencyCache = null;
+            return CurrencyView(row);
+        }, LockKey);
+    }
+    /// <summary>
     /// 按版本修改汇率 人民币作为基准固定为一
     /// </summary>
     /// <param name="id">本人汇率</param>
@@ -973,7 +996,8 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         var row = await Required<AccountingCurrency>(id); Version(row, input.Version);
         if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 80 || input.QuotedRate <= 0 || input.QuotedRate > 1000000
             || decimal.Round(input.QuotedRate, 4) != input.QuotedRate || row.Code == "CNY" && input.QuotedRate != 1) throw new BusinessException("汇率无效");
-        var version = row.UpdatedAt; row.Name = input.Name.Trim(); row.ExchangeRate = row.Code == "VND" ? decimal.Round(1m / input.QuotedRate, 12, MidpointRounding.AwayFromZero) : input.QuotedRate; Stamp(row, false);
+        var direction = CurrencyQuoteDirection(row.Code, input.QuoteDirection ?? row.QuoteDirection);
+        var version = row.UpdatedAt; row.Name = input.Name.Trim(); row.QuoteDirection = direction; row.ExchangeRate = direction == "cny-to-foreign" ? decimal.Round(1m / input.QuotedRate, 12, MidpointRounding.AwayFromZero) : input.QuotedRate; Stamp(row, false);
         if (await repository.UpdateAsync(row, version) != 1) throw new BusinessException("记账记录已变更 请刷新后重试");
         currencyCache = null; return CurrencyView(row);
     }, LockKey);
@@ -985,16 +1009,29 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
     public async Task<object> CurrencyDetailAsync(long id) => CurrencyView(await Required<AccountingCurrency>(id));
 
     /// <summary>
-    /// 维护报价用常见方向展示 避免越南盾出现难读的小数
+    /// 校验报价方向并兼容历史配置 人民币维持基准方向
+    /// </summary>
+    /// <param name="code">币种编码</param>
+    /// <param name="direction">维护方向</param>
+    /// <returns>有效报价方向</returns>
+    private static string CurrencyQuoteDirection(string code, string? direction)
+    {
+        direction ??= code == "VND" ? "cny-to-foreign" : "foreign-to-cny";
+        if (direction is not ("cny-to-foreign" or "foreign-to-cny")) throw new BusinessException("汇率报价方向无效");
+        return code == "CNY" ? "foreign-to-cny" : direction;
+    }
+    /// <summary>
+    /// 按维护方向展示报价并保持统一人民币折算
     /// </summary>
     /// <param name="row">人民币折算汇率</param>
     /// <returns>报价与明确的两端币种</returns>
     private static object CurrencyView(AccountingCurrency row)
     {
         BaseRepository<AccountingCurrency>.NormalizeUtc(row);
-        return new { row.Id, row.Code, row.Name, row.CreatedAt, row.UpdatedAt,
-            quotedRate = decimal.Round(row.Code == "VND" ? 1m / row.ExchangeRate : row.ExchangeRate, 4, MidpointRounding.AwayFromZero),
-            baseCurrency = row.Code == "VND" ? "CNY" : row.Code, quoteCurrency = row.Code == "VND" ? "VND" : "CNY" };
+        var direction = CurrencyQuoteDirection(row.Code, row.QuoteDirection);
+        return new { row.Id, row.Code, row.Name, row.Decimals, row.CreatedAt, row.UpdatedAt, quoteDirection = direction,
+            quotedRate = decimal.Round(direction == "cny-to-foreign" ? 1m / row.ExchangeRate : row.ExchangeRate, 4, MidpointRounding.AwayFromZero),
+            baseCurrency = direction == "cny-to-foreign" ? "CNY" : row.Code, quoteCurrency = direction == "cny-to-foreign" ? row.Code : "CNY" };
     }
 
 }
