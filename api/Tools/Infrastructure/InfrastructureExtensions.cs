@@ -19,6 +19,7 @@ public static class InfrastructureExtensions
     /// <returns>操作处理结果</returns>
     public static IServiceCollection AddFrameInfrastructure(this IServiceCollection services, IConfiguration configuration, IWebHostEnvironment? environment = null)
     {
+        services.AddMemoryCache();
         services.AddDataProtection().SetApplicationName("Frame")
             .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(environment?.ContentRootPath ?? AppContext.BaseDirectory, ".secrets", "data-protection")));
         var section = configuration.GetSection("Infrastructure");
@@ -48,6 +49,8 @@ public static class InfrastructureExtensions
             services.AddScoped<IDistributedLock, PostgresDistributedLock>();
         }
         services.AddScoped<OrganizationCache>();
+        services.AddHttpClient("wechat-identity", client => client.Timeout = TimeSpan.FromSeconds(15))
+            .RemoveAllLoggers();
         services.AddSingleton<OrganizationRedisPool>();
         services.AddScoped<IAppCache, DatabaseOrganizationCache>();
         services.AddScoped<StorageKeys>();
@@ -65,9 +68,15 @@ public static class InfrastructureExtensions
         if (section.GetValue<bool>("Scheduler:Enabled"))
         {
             var jobs = section.GetSection("Scheduler:Jobs").Get<ScheduleDefinition[]>() ?? [];
+            if (jobs.Any(x => x.Name == "couple-reminders")) throw new InvalidOperationException("couple-reminders 是情侣提醒保留任务名称");
             if (jobs.Select(x => x.Name).Distinct(StringComparer.Ordinal).Count() != jobs.Length) throw new InvalidOperationException("定时任务名称不可重复");
             services.AddQuartz(options =>
             {
+                var coupleKey = new JobKey("couple-reminders", "frame");
+                options.AddJob<CoupleReminderJob>(j => j.WithIdentity(coupleKey));
+                options.AddTrigger(t => t.WithIdentity("couple-reminders-trigger", "frame").ForJob(coupleKey)
+                    .StartAt(DateTimeOffset.UtcNow.AddMinutes(1))
+                    .WithSimpleSchedule(s => s.WithIntervalInMinutes(1).RepeatForever().WithMisfireHandlingInstructionNextWithRemainingCount()));
                 foreach (var job in jobs)
                 {
                     if (string.IsNullOrWhiteSpace(job.Name) || string.IsNullOrWhiteSpace(job.Task) || !CronExpression.IsValidExpression(job.Cron))

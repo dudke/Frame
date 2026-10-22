@@ -1,3 +1,5 @@
+using API.Domains.Personal.Couple.Repositories;
+using API.Domains.Personal.Couple.Entities;
 using API.Authentication.Entities;
 using API.Domains.Personal.Entities;
 using API.Common.Entities;
@@ -32,9 +34,9 @@ public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAc
     /// </summary>
     /// <param name="type">实体类型</param>
     /// <returns>是否属于主库</returns>
-    public static bool IsCatalog(Type type) => IsShared(type) || type == typeof(RequestSubmission) || type == typeof(User) || type == typeof(Organization)
+    public static bool IsCatalog(Type type) => typeof(CoupleContent).IsAssignableFrom(type) || typeof(CoupleInteractionContent).IsAssignableFrom(type) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleInteraction) || type == typeof(CoupleRelationship) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleRecord) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleFile) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleDelivery) || IsShared(type) || type == typeof(RequestSubmission) || type == typeof(User) || type == typeof(Organization)
         || type == typeof(OrganizationMember) || type == typeof(AuthSession) || type == typeof(RefreshToken) || type == typeof(LoginLog)
-        || type == typeof(ExceptionLog) || type == typeof(PresenceConnection);
+        || type == typeof(ExceptionLog) || type == typeof(PresenceConnection) || type == typeof(WechatBinding);
     /// <summary>
     /// 是否跨组织共享的账号或配置实体
     /// </summary>
@@ -144,6 +146,9 @@ public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAc
                     .Where(x => x.Currency == "CNY" && x.BaseAmount == 0 && x.Amount > 0).ExecuteCommandAsync();
             if (catalog)
             {
+                await LockTransactionAsync(db, "personal-couple-v1");
+                await CoupleContentStore.Migrate(db);
+                await CoupleInteractionContentStore.Migrate(db);
                 // 移除已取消的组织管理员列 避免旧非空字段阻止新成员写入 不删除业务记录
                 var table = typeof(OrganizationMember).GetCustomAttribute<SugarTable>()!.TableName;
                 var column = db.DbMaintenance.GetColumnInfosByTableName(table, false)

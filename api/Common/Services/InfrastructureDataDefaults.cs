@@ -16,6 +16,7 @@ public static class InfrastructureDataDefaults
     /// </summary>
     public static async Task SeedAsync(SqlSugarClient db, long organizationId)
     {
+        await CoupleDictionaryDefaults.SeedAsync(db, organizationId);
         // 调用方持有组织初始化事务锁 只补齐不存在的业务键 不恢复用户删除的数据
         var configCodes = (await db.Queryable<SystemConfig>().Where(x => x.OrganizationId == organizationId).Select(x => x.Code).ToListAsync()).ToHashSet();
         var typeCodes = (await db.Queryable<DictionaryType>().Where(x => x.OrganizationId == organizationId).Select(x => x.Code).ToListAsync()).ToHashSet();

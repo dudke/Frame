@@ -258,12 +258,12 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       const valid=values.filter(value=>value!==null && value!==undefined)
       if(!valid.length)return null
       if(valid.every(value=>typeof value==='number'))return (valid as number[]).reduce((a,b)=>a+b,0)
-      if(['requests','failures','successes','users','roles','organizations'].includes(key) && valid.every(value=>typeof value==='string' && /^\d+$/.test(value)))return valid.reduce<number>((sum,value)=>sum+Number(value),0)
+      if(['requests','failures','successes','users','roles','organizations','sessions','receivedBytes','sentBytes','loginFailures','unclassifiedRequests','unclassifiedLogins'].includes(key) && valid.every(value=>typeof value==='string' && /^\d+$/.test(value)))return valid.reduce<number>((sum,value)=>sum+Number(value),0)
       if(valid.every(value=>typeof value==='boolean'))return valid.every(Boolean)
       if(Array.isArray(valid[0])){
         const rows=valid.flat() as Record<string,unknown>[]
         const dates=new Map<string,Record<string,unknown>[]>()
-        for(const row of rows){const date=String(row.date);const bucket=dates.get(date)||[];bucket.push(row);dates.set(date,bucket)}
+        for(const row of rows){const date=String(key === 'clients' ? row.clientType : row.date);const bucket=dates.get(date)||[];bucket.push(row);dates.set(date,bucket)}
         return [...dates.values()].map(bucket=>combine(bucket))
       }
       if(typeof valid[0]==='object')return Object.fromEntries([...new Set(valid.flatMap(value=>Object.keys(value as object)))].map(key=>[key,combine(valid.map(value=>(value as Record<string,unknown>)[key]),key)]))

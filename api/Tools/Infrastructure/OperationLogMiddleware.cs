@@ -32,6 +32,12 @@ public sealed class OperationLogMiddleware(RequestDelegate next, ILogger<Operati
         var watch = Stopwatch.StartNew();
         var traceId = Activity.Current?.Id ?? context.TraceIdentifier;
         int? failureStatus = null;
+        var requestBody = context.Request.Body;
+        var responseBody = context.Response.Body;
+        var received = new TrafficCountingStream(requestBody);
+        var sent = new TrafficCountingStream(responseBody);
+        context.Request.Body = received;
+        context.Response.Body = sent;
         try { await next(context); }
         catch (Exception error)
         {
@@ -40,8 +46,10 @@ public sealed class OperationLogMiddleware(RequestDelegate next, ILogger<Operati
         }
         finally
         {
+            context.Request.Body = requestBody;
+            context.Response.Body = responseBody;
             watch.Stop();
-            await RecordAsync(context, action, method, startedAt, watch.ElapsedMilliseconds, traceId, failureStatus);
+            await RecordAsync(context, action, method, startedAt, watch.ElapsedMilliseconds, traceId, failureStatus, received.ReadBytes, sent.WrittenBytes);
         }
     }
     /// <summary>
@@ -54,9 +62,11 @@ public sealed class OperationLogMiddleware(RequestDelegate next, ILogger<Operati
     /// <param name="elapsed">耗时毫秒</param>
     /// <param name="traceId">链路标识</param>
     /// <param name="failureStatus">未处理异常对应状态</param>
+    /// <param name="receivedBytes">实际读取的正文流量</param>
+    /// <param name="sentBytes">实际写出的正文流量</param>
     /// <returns>日志保存任务</returns>
     private async Task RecordAsync(HttpContext context, ControllerActionDescriptor action,
-        string method, DateTime startedAt, long elapsed, string traceId, int? failureStatus)
+        string method, DateTime startedAt, long elapsed, string traceId, int? failureStatus, long receivedBytes, long sentBytes)
     {
         var threshold = Math.Clamp(context.RequestServices.GetRequiredService<IConfiguration>().GetValue("Monitoring:SlowRequestMilliseconds", 1000), 100, 60000);
         if (elapsed >= threshold && context.Request.Path != "/api/dashboard/alerts")
@@ -71,6 +81,9 @@ public sealed class OperationLogMiddleware(RequestDelegate next, ILogger<Operati
             await writer.EnqueueAsync(database, new OperationLog
             {
                 OrganizationId = org,
+                ClientType = ClientTypes.From(context),
+                ReceivedBytes = receivedBytes,
+                SentBytes = sentBytes,
                 CreatedAt = startedAt,
                 Module = action.ControllerName,
                 Action = action.ActionName,

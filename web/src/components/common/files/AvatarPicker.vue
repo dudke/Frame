@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import AvatarPreview from '@/components/common/files/AvatarPreview.vue'
+import { onBeforeUnmount, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { t } from '@/i18n'
 const value = defineModel<string | null>({default:''})
@@ -7,9 +8,7 @@ const props = defineProps<{disabled?: boolean; name?:string}>()
 const emit = defineEmits<{busy:[value:boolean]}>()
 const input = ref<HTMLInputElement>()
 const processing = ref(false)
-const broken = ref(false)
 let version = 0
-watch(value,()=>{broken.value=false})
 onBeforeUnmount(()=>{version++;emit('busy',false)})
 // 本地解码并压缩头像 两个编辑入口使用相同格式和限制
 async function choose(event:Event) {
@@ -49,8 +48,8 @@ async function choose(event:Event) {
 </script>
 <template>
   <div class="avatar-picker">
-    <div class="avatar-preview"><img v-if="value && !broken" :key="value" :src="value" :alt="t('头像')" @error="broken=true"/><span v-else>{{name?.slice(0,1) || '?'}}</span></div>
-    <div><el-button class="action-edit" :disabled="disabled || processing" :loading="processing" @click="input?.click()">{{t('更换头像')}}</el-button><el-button v-if="value" class="action-delete" text :disabled="disabled || processing" @click="value=''">{{t('移除头像')}}</el-button><p v-if="broken" role="alert">{{t('头像无法显示 请重新选择图片')}}</p></div>
+    <AvatarPreview :src="value" :name="name" :size="72"/>
+    <div><el-button class="action-edit" :disabled="disabled || processing" :loading="processing" @click="input?.click()">{{t('更换头像')}}</el-button></div>
     <input ref="input" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" :disabled="disabled || processing" hidden @change="choose" />
   </div>
 </template>

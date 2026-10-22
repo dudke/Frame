@@ -1,0 +1,41 @@
+const http = require('./request')
+const preferenceCache = new Map()
+let loadingProfile
+const definitions = [
+  { id: 'accounting', name: '个人记账', description: '收支有迹 生活有数', icon: '¥', resources: ['accounting', 'accounting-overview', 'accounting-accounts', 'accounting-categories', 'accounting-currencies', 'accounting-templates'] },
+  { id: 'notes', name: '每日便签', description: '留住灵感 整理日常', icon: '✎', resources: ['notes', 'notebooks', 'note-history'] },
+  { id: 'couple', name: '共享空间', description: '正在准备 敬请期待', icon: '∞', resources: [], unavailable: true },
+]
+function can(code) { const profile = getApp().globalData.profile; return !!profile && (profile.permissions || []).indexOf(code) >= 0 }
+function modules() { return definitions.map(item => Object.assign({}, item, { available: !item.unavailable && item.resources.some(resource => can(resource + ':read')) })) }
+function key() { const profile = getApp().globalData.profile; return profile ? 'frame.preferences.' + profile.user.id + '.' + profile.organizationId : '' }
+function preferences() { const id = key(); if (!preferenceCache.has(id)) preferenceCache.set(id, Object.assign({ autoLoad: true, enabled: [], last: '' }, id ? wx.getStorageSync(id) : {})); return Object.assign({}, preferenceCache.get(id)) }
+function savePreferences(value) { const id = key(); if (id) { const next = Object.assign(preferences(), value); preferenceCache.set(id, next); wx.setStorage({ key: id, data: next, fail: () => wx.showToast({ title: '偏好设置未保存，请重试', icon: 'none' }) }) } }
+function loadProfile() {
+  const credential = http.getTokens() && http.getTokens().accessToken
+  if (!loadingProfile || loadingProfile.credential !== credential) {
+    const pending = http.request('/auth/me').then(result => { getApp().globalData.profile = result; return result }).finally(() => { if (loadingProfile && loadingProfile.pending === pending) loadingProfile = null })
+    loadingProfile = { credential, pending }
+  }
+  return loadingProfile.pending
+}
+function activate(id) {
+  if (!modules().some(item => item.id === id && item.available)) throw new Error('此功能尚未开放或没有访问权限')
+  getApp().globalData.activeModule = id
+  if (preferences().last !== id) savePreferences({ last: id })
+}
+function enter() {
+  const prefs = preferences()
+  const available = modules().filter(item => item.available && prefs.enabled.indexOf(item.id) >= 0)
+  if (prefs.autoLoad && available.some(item => item.id === prefs.last)) { activate(prefs.last); wx.switchTab({ url: '/pages/dashboard/index' }) }
+  else wx.redirectTo({ url: '/pages/modules/index' })
+}
+async function logout() { const tokens = http.getTokens(); if (tokens) await http.request('/auth/logout', { public: true, method: 'POST', data: { refreshToken: tokens.refreshToken } }); clear() }
+function clear() { require('./files').clear(); http.setTokens(null); getApp().globalData.profile = null; getApp().globalData.activeModule = ''; wx.reLaunch({ url: '/pages/login/index' }) }
+function guard(permission) {
+  if (!http.getTokens() || !getApp().globalData.profile) { wx.reLaunch({ url: '/pages/login/index' }); return false }
+  if (permission && !can(permission)) { wx.showToast({ title: '没有访问权限', icon: 'none' }); return false }
+  return true
+}
+function wxCode() { return new Promise((resolve, reject) => wx.login({ success: result => result.code ? resolve(result.code) : reject(new Error('微信登录失败')), fail: () => reject(new Error('微信授权未完成')) })) }
+module.exports = { restore: http.restore, can, modules, preferences, savePreferences, loadProfile, activate, enter, logout, clear, guard, wxCode }

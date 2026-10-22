@@ -18,6 +18,7 @@ const props = withDefaults(
   }>(),
   { createLabel: '新增' },
 )
+const emit = defineEmits<{ reset: [] }>()
 const {
   requests,
   module,
@@ -53,13 +54,15 @@ const {
 </script>
 <template>
   <section v-if="module" class="resource-page page-list-layout">
+    <slot name="query-bar">
     <FieldQuery
-      :default-count="module.group === '日志审计' ? 6 : 3"
+      :default-count="module.group === '日志审计' ? 6 : $slots['query-conditions'] ? 2 : 3"
       :fields="queryFields"
       :available-fields="availableQueryFields"
       :preference-key="queryPreferenceKey"
       @search="search"
-      ><template #after-query>
+      @reset="emit('reset')"
+      ><template #conditions><slot name="query-conditions" /></template><template #after-query>
         <slot name="before-create" />
         <el-button class="action-create" v-if="!module.readonly && can('create')" type="success" @click="create"
           ><AppIcon name="plus" :size="17" />{{ t(createLabel) }}</el-button
@@ -94,6 +97,7 @@ const {
       </template>
       ></FieldQuery
     >
+    </slot>
     <div class="resource-body" :class="{ 'with-tree': !!$slots.aside }">
       <slot name="aside" />
       <div class="content-card resource-table-card">

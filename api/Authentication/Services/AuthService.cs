@@ -1,3 +1,4 @@
+// 页面路由 /login
 using API.Authentication.Dtos;
 using API.Authentication.Entities;
 using API.Authentication.Repositories;
@@ -54,25 +55,43 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
     {
         var user = await AuthenticateAsync(input);
         if (input.OrganizationId is not long id) throw new BusinessException("请选择有效的所属组织");
+        try { return await LoginVerifiedAsync(user, id, input.ClientType); }
+        catch (BusinessException failure)
+        {
+            await RecordFailedClientLoginAsync(id, input.ClientType, "密码登录", failure.Message, user.UserName, user.Id);
+            throw;
+        }
+    }
+    /// <summary>
+    /// 已验证微信身份复用账号状态检查和统一会话签发
+    /// </summary>
+    /// <param name="user">服务端查得的绑定账号</param>
+    /// <param name="id">目标组织</param>
+    /// <param name="clientType">客户端会话分组</param>
+    /// <param name="loginMethod">登录方式</param>
+    /// <returns>令牌与用户公开信息</returns>
+    internal async Task<TokenDto> LoginVerifiedAsync(User user, long id, string clientType, string loginMethod = "密码登录")
+    {
+        if (clientType is not (ClientTypes.Web or ClientTypes.MiniProgram)) throw new BusinessException("客户端类型无效");
         var stamp = user.SecurityStamp;
         List<long> revoked = [];
         var result = await unit.ExecuteAsync(async () =>
         {
             await unit.LockAsync("user:" + user.Id);
             user = await identity.AccountAsync(user.Id) ?? throw new BusinessException("账号不可用", HttpStatusCode.Unauthorized);
-            if (!user.Enabled || user.SecurityStamp != stamp) throw new BusinessException("账号或组织不可用", HttpStatusCode.Unauthorized);
+            if (!user.Enabled || user.SecurityStamp != stamp || user.LockoutEnd > DateTime.UtcNow) throw new BusinessException("账号或组织不可用", HttpStatusCode.Unauthorized);
             var selected = await identity.LoginOrganizationAsync(user, id) ?? throw new BusinessException("请选择有效的所属组织");
             organization.Establish(id, user.IsAdministrator, selected.DatabaseName);
             http.HttpContext!.Items["AuditUserId"] = user.Id;
             http.HttpContext.Items["AuditUserName"] = user.UserName;
-            var loginLog = new LoginLog { UserId = user.Id, UserName = user.UserName, OrganizationId = id,
+            var loginLog = new LoginLog { ClientType = clientType, LoginMethod = loginMethod, UserId = user.Id, UserName = user.UserName, OrganizationId = id,
                 CreatedByUserId = user.Id, ClientIp = RequestClient.Ip(http.HttpContext), UserAgent = RequestClient.UserAgent(http.HttpContext), TraceId = http.HttpContext?.TraceIdentifier ?? "", IsSuccess = true, Reason = "登录成功" };
             if (!user.AllowMultipleSessions)
             {
-                revoked = await identity.ActiveSessionIdsAsync(user.Id);
-                await identity.RevokeSessionsAsync(user.Id);
+                revoked = await identity.ActiveSessionIdsAsync(user.Id, clientType: clientType);
+                await identity.RevokeSessionsAsync(user.Id, clientType);
             }
-            var session = new AuthSession { UserId = user.Id, OrganizationId = id, ExpiresAt = DateTime.UtcNow.AddDays(configuration.GetValue<int>("Jwt:RefreshDays")) };
+            var session = new AuthSession { ClientType = clientType, UserId = user.Id, OrganizationId = id, ExpiresAt = DateTime.UtcNow.AddDays(configuration.GetValue<int>("Jwt:RefreshDays")) };
             await sessions.InsertAsync(session);
             loginLog.SessionId = session.Id;
             await logs.InsertAsync(loginLog);
@@ -95,6 +114,7 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
     private async Task<User> AuthenticateAsync(LoginDto input)
     {
         await loginValidator.ValidateAndThrowAsync(input);
+        http.HttpContext!.Items[ClientTypes.ContextKey] = input.ClientType;
         var result = await unit.ExecuteAsync(async () =>
         {
             // 先查询默认主库账号表 确定平台管理员身份 再验证密码与组织资格
@@ -112,8 +132,13 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
                 Ensure(await manager.AccessFailedAsync(user));
                 error = "账号或密码错误";
             }
-            if (error is not null) await identity.WriteLoginAsync(new LoginLog { UserId = user?.Id, UserName = input.UserName.Trim(),
-                OrganizationId = null, ClientIp = RequestClient.Ip(http.HttpContext), UserAgent = RequestClient.UserAgent(http.HttpContext), TraceId = http.HttpContext?.TraceIdentifier ?? "", Reason = error });
+            if (error is not null)
+            {
+                var selected = input.OrganizationId is long selectedId ? await identity.OrganizationAsync(selectedId) : null;
+                await identity.WriteLoginAsync(new LoginLog { ClientType = input.ClientType, UserId = user?.Id, UserName = input.UserName.Trim(),
+                    OrganizationId = selected is { Enabled: true } ? selected.Id : null, ClientIp = RequestClient.Ip(http.HttpContext),
+                    UserAgent = RequestClient.UserAgent(http.HttpContext), TraceId = http.HttpContext?.TraceIdentifier ?? "", Reason = error });
+            }
             else Ensure(await manager.ResetAccessFailedCountAsync(user!));
             return (User: user, Error: error);
         }, "login:" + input.UserName.Trim().ToUpperInvariant(), catalog: true);
@@ -218,6 +243,33 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
     }
     #endregion
 
+
+    /// <summary>
+    /// 记录已识别客户端的登录失败 不建立组织权限上下文
+    /// </summary>
+    /// <param name="organizationId">请求选择的组织</param>
+    /// <param name="clientType">客户端类型</param>
+    /// <param name="loginMethod">认证方式</param>
+    /// <param name="reason">失败原因</param>
+    /// <param name="userName">经过验证的账号或微信占位标识</param>
+    /// <param name="userId">经过验证的账号标识</param>
+    /// <returns>失败记录任务</returns>
+    internal async Task RecordFailedClientLoginAsync(long organizationId, string clientType, string loginMethod, string reason, string userName = "wechat", long? userId = null)
+    {
+        try
+        {
+            await unit.ExecuteAsync(async () =>
+            {
+                var selected = await identity.OrganizationAsync(organizationId);
+                await identity.WriteLoginAsync(new LoginLog { OrganizationId = selected is { Enabled: true } ? selected.Id : null,
+                    ClientType = clientType, LoginMethod = loginMethod, UserName = userName, UserId = userId,
+                    ClientIp = RequestClient.Ip(http.HttpContext), UserAgent = RequestClient.UserAgent(http.HttpContext),
+                    TraceId = http.HttpContext?.TraceIdentifier ?? "", Reason = reason[..Math.Min(reason.Length, 200)] });
+                return true;
+            }, catalog: true);
+        }
+        catch (Exception failure) { logger.LogWarning(failure, "客户端登录失败日志写入失败"); }
+    }
     #region 令牌签发
     /// <summary>
     /// 为会话生成令牌 数据库仅保存刷新令牌摘要
@@ -227,13 +279,14 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
     /// <returns>访问与刷新令牌</returns>
     private async Task<TokenDto> IssueAsync(User user, AuthSession session)
     {
+        http.HttpContext!.Items[ClientTypes.ContextKey] = session.ClientType;
         var now = DateTime.UtcNow;
         var expires = now.AddMinutes(configuration.GetValue<int>("Jwt:AccessMinutes"));
         if (expires > session.ExpiresAt) expires = session.ExpiresAt;
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()), new Claim(ClaimTypes.Name, user.UserName),
-            new Claim("org", session.OrganizationId!.Value.ToString()), new Claim("sid", session.Id.ToString()), new Claim("stamp", user.SecurityStamp),
+            new Claim(ClientTypes.Claim, session.ClientType), new Claim("org", session.OrganizationId!.Value.ToString()), new Claim("sid", session.Id.ToString()), new Claim("stamp", user.SecurityStamp),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
         };
         var credentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:SigningKey"]!)), SecurityAlgorithms.HmacSha256);

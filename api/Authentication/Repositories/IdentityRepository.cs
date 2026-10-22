@@ -1,3 +1,4 @@
+// 页面路由 /login
 using API.Authentication.Dtos;
 using API.Authentication.Entities;
 using API.Authentication.Services;
@@ -190,21 +191,24 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     /// </summary>
     /// <param name="userId">账号</param>
     /// <param name="organizationId">通知组织或空值</param>
+    /// <param name="clientType">客户端类型 空值为全部端</param>
     /// <returns>有效会话标识</returns>
-    public Task<List<long>> ActiveSessionIdsAsync(long userId, long? organizationId = null) => db.Queryable<AuthSession>()
+    public Task<List<long>> ActiveSessionIdsAsync(long userId, long? organizationId = null, string? clientType = null) => db.Queryable<AuthSession>()
         .Where(x => x.UserId == userId && !x.IsDeleted && x.ExpiresAt > DateTime.UtcNow)
-        .WhereIF(organizationId.HasValue, x => x.OrganizationId == organizationId).Select(x => x.Id).ToListAsync();
+        .WhereIF(organizationId.HasValue, x => x.OrganizationId == organizationId)
+        .WhereIF(clientType != null, x => x.ClientType == clientType).Select(x => x.Id).ToListAsync();
     /// <summary>
-    /// 撤销账号全部会话
+    /// 撤销账号指定端会话 空值保持安全操作的全端撤销
     /// </summary>
     /// <param name="userId">账号</param>
+    /// <param name="clientType">指定客户端 空值撤销全部端</param>
     /// <returns>撤销任务</returns>
-    public async Task RevokeSessionsAsync(long userId)
+    public async Task RevokeSessionsAsync(long userId, string? clientType = null)
     {
         await db.Updateable<AuthSession>().SetColumns(x => new AuthSession { IsDeleted = true, UpdatedAt = DateTime.UtcNow })
-            .Where(x => x.UserId == userId && !x.IsDeleted).ExecuteCommandAsync();
+            .Where(x => x.UserId == userId && !x.IsDeleted).WhereIF(clientType != null, x => x.ClientType == clientType).ExecuteCommandAsync();
         await db.Updateable<RefreshToken>().SetColumns(x => new RefreshToken { IsDeleted = true, UpdatedAt = DateTime.UtcNow })
-            .Where(x => !x.IsDeleted && SqlFunc.Subqueryable<AuthSession>().Where(s => s.Id == x.SessionId && s.UserId == userId).Any()).ExecuteCommandAsync();
+            .Where(x => !x.IsDeleted && SqlFunc.Subqueryable<AuthSession>().Where(s => s.Id == x.SessionId && s.UserId == userId && (clientType == null || s.ClientType == clientType)).Any()).ExecuteCommandAsync();
     }
     /// <summary>
     /// 精确撤销凭据所属会话及全部刷新令牌 不依赖列表数据权限

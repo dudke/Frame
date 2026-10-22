@@ -1,0 +1,94 @@
+{
+  "couple.v2.2": {
+    "zh-CN": "定时揭晓需要选择共同可见",
+    "en-US": "Scheduled reveal requires shared visibility"
+  },
+  "couple.v2.3": {
+    "zh-CN": "封存或撤回的胶囊不能修改",
+    "en-US": "Sealed or withdrawn capsules cannot be edited"
+  },
+  "couple.v2.4": {
+    "zh-CN": "共享空间扩展字段无效",
+    "en-US": "Invalid shared-space fields"
+  },
+  "couple.v2.6": {
+    "zh-CN": "关联记录无效",
+    "en-US": "Invalid linked record"
+  },
+  "couple.v2.7": {
+    "zh-CN": "互动不存在",
+    "en-US": "Interaction not found"
+  },
+  "couple.v2.8": {
+    "zh-CN": "互动类型或内容无效",
+    "en-US": "Invalid interaction type or content"
+  },
+  "couple.v2.9": {
+    "zh-CN": "回忆册日期或收录项目无效",
+    "en-US": "Invalid memory-book range or selection"
+  },
+  "couple.v2.10": {
+    "zh-CN": "回忆册收录项目不可共享",
+    "en-US": "The selected memory cannot be shared"
+  },
+  "couple.v2.11": {
+    "zh-CN": "记录已变更或无权修改",
+    "en-US": "The record changed or you do not have permission to edit it"
+  },
+  "couple.v2.12": {
+    "zh-CN": "胶囊尚未解锁",
+    "en-US": "The capsule is still locked"
+  },
+  "couple.v2.13": {
+    "zh-CN": "清单负责人无效",
+    "en-US": "Invalid checklist assignee"
+  },
+  "couple.v2.14": {
+    "zh-CN": "请编辑或删除已有回应",
+    "en-US": "Edit or remove your existing response"
+  },
+  "couple.v2.16": {
+    "zh-CN": "请设置胶囊解锁时间",
+    "en-US": "Set the capsule unlock time"
+  },
+  "couple.v2.17": {
+    "zh-CN": "日程结束不能早于开始",
+    "en-US": "An event cannot end before it starts"
+  },
+  "couple.v2.18": {
+    "zh-CN": "日程确认状态无效",
+    "en-US": "Invalid event confirmation status"
+  },
+  "couple.v2.19": {
+    "zh-CN": "日程时间范围无效",
+    "en-US": "Invalid event time range"
+  },
+  "couple.v2.20": {
+    "zh-CN": "日历日期范围无效",
+    "en-US": "Invalid calendar date range"
+  },
+  "couple.v2.21": {
+    "zh-CN": "生命周期操作无效",
+    "en-US": "Invalid lifecycle action"
+  },
+  "couple.v2.22": {
+    "zh-CN": "时间戳必须使用UTC",
+    "en-US": "Timestamps must use UTC"
+  },
+  "couple.v2.24": {
+    "zh-CN": "邀请确认需要共同日程",
+    "en-US": "Confirmation requires a shared event"
+  },
+  "couple.v2.25": {
+    "zh-CN": "已有答案的问题不能修改 请新建问题",
+    "en-US": "A question with answers cannot be changed. Create a new question."
+  },
+  "couple.v2.27": {
+    "zh-CN": "原情侣关系已失效",
+    "en-US": "The original relationship is no longer active"
+  },
+  "couple.v2.event.changed": {
+    "en-US": "The event has changed. Refresh before confirming.",
+    "zh-CN": "日程已修改 请刷新后确认"
+  }
+}

@@ -13,6 +13,7 @@ const props = defineProps<{ module: Module; downloadTemplate?: () => Promise<voi
 const visible = defineModel<boolean>({ default: false })
 const emit = defineEmits<{ saved: [] }>()
 const auth = useAuthStore()
+const picker = ref<HTMLInputElement>()
 const file = ref<File | null>(null)
 const preview = ref<ImportPreview | null>(null)
 const sources = ref<Record<string, string>>({})
@@ -157,10 +158,11 @@ async function save() {
         ><AppIcon name="download" :size="16" />{{ t('下载导入模板') }}</el-button
       >
     </div>
-    <label class="import-file"
-      ><span>{{ file?.name || t(importFile ? '选择 xlsx 文件' : '选择 xlsx 文件，自动解析列头') }}</span
-      ><input type="file" accept=".xlsx" :disabled="busy" @change="choose"
-    /></label>
+    <div class="import-file">
+      <div class="import-file-details"><AppIcon name="upload" :size="24"/><div><span class="import-file-name" :title="file?.name">{{ file?.name || t(importFile ? '选择 xlsx 文件' : '选择 xlsx 文件，自动解析列头') }}</span><small v-if="file">{{ (file.size / 1024).toFixed(1) }} KB</small></div></div>
+      <el-button class="action-import" type="warning" plain :disabled="busy" @click="picker?.click()"><AppIcon name="upload" :size="16"/>{{t(file ? '重新选择' : '选择文件')}}</el-button>
+      <input ref="picker" type="file" accept=".xlsx" hidden :disabled="busy" @change="choose"/>
+    </div>
     <el-alert v-if="error" :title="t(error)" type="error" :closable="false" class="dialog-alert" />
     <div v-if="!importFile" v-loading="busy" class="import-mapping">
       <template v-if="preview"

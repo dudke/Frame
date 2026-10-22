@@ -14,10 +14,11 @@ const props = defineProps<{
   availableFields?: FieldDefinition[]
   preferenceKey?: string
   initialFilters?: FieldFilter[]
+  refreshKey?: string
   consumer?: string
   action?: 'read' | 'create' | 'update' | 'move'
 }>()
-const emit = defineEmits<{ search: [filters: FieldFilter[]] }>()
+const emit = defineEmits<{ search: [filters: FieldFilter[]]; reset: [] }>()
 const auth = useAuthStore()
 type Value = string | string[] | Date[] | null
 interface Condition {
@@ -97,6 +98,7 @@ watch(
       props.fields.map((field) => [field.key, field.type, field.dorp, field.choices]),
       available.value.map((field) => [field.key, field.type, field.dorp, field.choices]),
       props.preferenceKey,
+      props.refreshKey,
       props.initialFilters || [],
     ]),
   () => restore(),
@@ -231,6 +233,7 @@ function search() {
 }
 // 清空筛选状态并重新加载数据
 function reset() {
+  emit('reset')
   for (const item of conditions.value) {
     item.value = null
     item.operator = defaultOperator(fieldFor(item.key))
@@ -241,6 +244,7 @@ function reset() {
 <template>
   <form class="field-query" @submit.prevent="search">
     <div class="query-grid">
+      <slot name="conditions" />
       <div v-for="(item, index) in conditions" :key="index" class="query-field">
         <el-select
           v-if="switchable"

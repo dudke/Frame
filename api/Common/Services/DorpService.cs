@@ -21,7 +21,7 @@ namespace API.Common.Services;
 /// <param name="reader">个人空间读取对象</param>
 /// <param name="personalAccess">当前组织成员选项</param>
 public sealed class DorpService(DorpRepository repository, CurrentUser current, SystemInfrastructureService dictionaries, API.Domains.Personal.Repositories.AccountingRepository accounting,
-    API.Domains.Personal.Repositories.NoteRepository notes, API.Domains.Personal.Services.PersonalReadService reader,
+    API.Domains.Personal.Repositories.NotesRepository notes, API.Domains.Personal.Services.PersonalReadService reader,
     API.Domains.Personal.Repositories.PersonalAccessRepository personalAccess)
 {
     /// <summary>

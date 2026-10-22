@@ -1,0 +1,74 @@
+// 页面路由 /personal/accounting/accounts
+// 页面路由 /personal/accounting/categories
+// 页面路由 /personal/accounting/currencies
+// 页面路由 /personal/accounting/entries
+// 页面路由 /personal/accounting/overview
+// 页面路由 /personal/accounting/templates
+// 页面路由 /personal/notes/entries
+// 页面路由 /personal/notes/history
+// 页面路由 /personal/notes/notebooks
+using API.Authentication.Services;
+using API.Domains.Personal.Repositories;
+using API.Infrastructure;
+using API.Tools.Common;
+using Microsoft.AspNetCore.Mvc.Filters;
+
+namespace API.Domains.Personal.Services;
+
+/// <summary>
+/// 请求内选择个人数据的读取对象 身份和所有写入归属始终保持操作者本人
+/// </summary>
+/// <param name="current">当前操作者</param>
+/// <param name="access">当前组织成员边界</param>
+/// <param name="http">请求上下文</param>
+public sealed class PersonalReadService(CurrentUser current, PersonalAccessRepository access, IHttpContextAccessor http) : IAsyncActionFilter
+{
+    /// <summary>
+    /// 已校验的当前请求读取对象 未选择时使用本人
+    /// </summary>
+    public long UserId { get; private set; } = current.Id;
+    /// <summary>
+    /// 是否正在只读查看他人
+    /// </summary>
+    public bool ViewingOthers => UserId != current.Id;
+    /// <summary>
+    /// 已完成校验的模块 同一请求不跨模块复用授权
+    /// </summary>
+    private string? validatedResource;
+
+    /// <summary>
+    /// 每个请求重新校验按钮权限及目标成员关系 并拒绝以他人视角写入
+    /// </summary>
+    /// <param name="resource">notes 或 accounting</param>
+    /// <returns>读取对象校验任务</returns>
+    public async Task SelectAsync(string resource)
+    {
+        if (validatedResource == resource) return;
+        var context = http.HttpContext ?? throw new InvalidOperationException("缺少请求上下文");
+        var raw = context.Request.Headers["X-Personal-User-Id"].ToString();
+        var owner = current.Id;
+        if (!string.IsNullOrEmpty(raw) && (!long.TryParse(raw, out owner) || owner <= 0)) throw new BusinessException("查看对象无效");
+        if (owner != current.Id)
+        {
+            await current.RequireAsync(resource + ":view-others");
+            if (!await access.IsMemberAsync(owner)) throw new BusinessException("查看对象不属于当前所选组织", HttpStatusCode.NotFound);
+            if (!HttpMethods.IsGet(context.Request.Method) && context.GetEndpoint()?.Metadata.GetMetadata<ReadOnlyQueryAttribute>() == null)
+                throw new BusinessException("查看他人数据时仅允许只读操作", HttpStatusCode.Forbidden);
+        }
+        UserId = owner;
+        validatedResource = resource;
+    }
+
+    /// <summary>
+    /// 在个人空间业务执行前确定读取范围 保留原页面和按钮权限检查
+    /// </summary>
+    /// <param name="context">已授权的业务操作</param>
+    /// <param name="next">后续业务</param>
+    /// <returns>业务执行任务</returns>
+    public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        var resource = context.ActionDescriptor.EndpointMetadata.OfType<ResourcePermissionAttribute>().First().Resource;
+        await SelectAsync(resource);
+        await next();
+    }
+}

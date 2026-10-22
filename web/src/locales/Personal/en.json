@@ -138,5 +138,15 @@
   "查看对象无效": "Invalid viewing user",
   "查看对象不属于当前所选组织": "This user does not belong to the selected organization",
   "查看他人数据时仅允许只读操作": "Only read-only operations are allowed when viewing another user",
-  "选择 xlsx 文件": "Choose an xlsx file"
+  "选择 xlsx 文件": "Choose an xlsx file",
+  "金额小数位": "Amount decimal places",
+  "币种编码无效": "Invalid currency code",
+  "币种编码已存在": "Currency code already exists",
+  "报价方向": "Quote direction",
+  "1 外币 = 多少人民币": "1 foreign currency unit = how many CNY",
+  "1 人民币 = 多少外币": "1 CNY = how many foreign currency units",
+  "汇率报价方向无效": "Invalid exchange rate quote direction",
+  "所属人": "Owner",
+  "本人": "Myself",
+  "请选择男或女": "Select male or female"
 }

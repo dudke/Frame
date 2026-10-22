@@ -171,6 +171,10 @@
     "zh-CN": "仅平台管理员可以维护共享账号策略",
     "en-US": "Only platform administrators can maintain shared account policies"
   },
+  "profile.gender.required": {
+    "zh-CN": "请选择男或女",
+    "en-US": "Select male or female"
+  },
   "session.revokeFailed": {
     "zh-CN": "会话退出失败 请刷新后重试",
     "en-US": "Unable to terminate the session; refresh and try again"

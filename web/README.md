@@ -31,7 +31,7 @@ Vue、TypeScript、Vite 管理框架，暂不新增具体业务。开发要求�
 | modules/ | 模块字段、查询和动作权限 |
 | views/ | 登录、工作台及各管理域页面 |
 | components/common/ | 通用列表、表单、条件、Excel、下拉、授权及 UI |
-| components/Dashboard/ | 在线、服务器、基础服务及告警组件 |
+| views/dashboard/shared/ | 在线、服务器、基础服务及告警组件 |
 | api/ | HTTP、令牌刷新、错误、组织上下文和领域接口 |
 | stores/ | 身份、权限和界面状态 |
 | layouts/ | 导航与后台布局 |

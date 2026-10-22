@@ -1,4 +1,4 @@
-import { menuVisitsApi } from '@/api/System/Navigation/menu-visits'
+import { menuVisitsApi } from '@/api/system/menus/menu-visits'
 import { selectedOrganizationIds, organizationOptions } from '@/api/common/management-context'
 import { useAuthStore } from '@/stores/auth'
 import { canOpen, moduleByResource } from '@/modules/navigation'

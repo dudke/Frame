@@ -1,4 +1,4 @@
-import { personalOwnerHeaders } from '@/api/Personal/personal-access'
+import { personalOwnerHeaders } from '@/api/personal/shared/personal-access'
 import { request } from '@/api/common/client'
 import { selectedOrganizationIds } from '@/api/common/management-context'
 

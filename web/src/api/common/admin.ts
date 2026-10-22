@@ -1,3 +1,4 @@
+import { resourceApiPath } from '@/api/common/resource-path'
 // 通用接口请求封装及前后端数据类型
 import { t } from '@/i18n'
 import { download, request, revokeCurrentSession, type TokenPair } from '@/api/common/client'
@@ -125,6 +126,26 @@ export interface ImportMapping {
   sourceColumn: string
   targetField: string
 }
+export interface DashboardClientDay {
+  date: string
+  requests: number | string
+  failures: number | string
+  receivedBytes: number | string
+  sentBytes: number | string
+  successes: number
+  loginFailures: number
+}
+export interface DashboardClient {
+  clientType: 'web' | 'mini-program'
+  sessions: number
+  requests: number | string
+  failures: number | string
+  receivedBytes: number | string
+  sentBytes: number | string
+  successes: number
+  loginFailures: number
+  trend: DashboardClientDay[]
+}
 export interface DashboardData {
   users: number
   roles: number
@@ -132,6 +153,9 @@ export interface DashboardData {
   requests: string
   trend: { date: string; requests: string; failures: string }[]
   loginTrend: { date: string; successes: number; failures: number }[]
+  clients: DashboardClient[]
+  unclassifiedRequests: number | string
+  unclassifiedLogins: number
 }
 export interface SystemSnapshot {
   cpuPercent: number | null
@@ -153,23 +177,23 @@ export interface SystemSnapshot {
 }
 export const adminApi = {
   system: () => request<SystemSnapshot>('/dashboard/system'),
-  fields: (resource: string) => request<FieldDefinition[]>(`/${resource}/fields`),
-  detailFields: (resource: string) => request<FieldDefinition[]>(`/${resource}/details/fields`),
+  fields: (resource: string) => request<FieldDefinition[]>(`/${resourceApiPath(resource)}/fields`),
+  detailFields: (resource: string) => request<FieldDefinition[]>(`/${resourceApiPath(resource)}/details/fields`),
   detailPage(resource: string, id: Id, query: Query, signal?: AbortSignal) {
     const search = new URLSearchParams({
       page: String(query.page),
       pageSize: String(query.pageSize),
     })
     if (query.filters?.length) search.set('filters', JSON.stringify(query.filters))
-    return request<Page>(`/${resource}/${id}/details?${search}`, { signal })
+    return request<Page>(`/${resourceApiPath(resource)}/${id}/details?${search}`, { signal })
   },
   dashboard: () => request<DashboardData>('/dashboard'),
   options: (resource: string, id: Id, kind: string) =>
-    request<Row[]>(`/${resource}/${id}/${kind}/options`),
+    request<Row[]>(`/${resourceApiPath(resource)}/${id}/${kind}/options`),
   preview(resource: string, file: File, timeout: number) {
     const body = new FormData()
     body.append('file', file)
-    return request<ImportPreview>(`/${resource}/import-preview`, { method: 'POST', body, timeout })
+    return request<ImportPreview>(`/${resourceApiPath(resource)}/import-preview`, { method: 'POST', body, timeout })
   },
   page(resource: string, query: Query, signal?: AbortSignal) {
     const search = new URLSearchParams({
@@ -177,31 +201,31 @@ export const adminApi = {
       pageSize: String(query.pageSize),
     })
     if (query.filters?.length) search.set('filters', JSON.stringify(query.filters))
-    return request<Page>(`/${resource}?${search}`, { signal })
+    return request<Page>(`/${resourceApiPath(resource)}?${search}`, { signal })
   },
-  get: (resource: string, id: Id) => request<Row>(`/${resource}/${id}`),
+  get: (resource: string, id: Id) => request<Row>(`/${resourceApiPath(resource)}/${id}`),
   create: (resource: string, body: Record<string, unknown>) =>
-    request<Row>(`/${resource}`, { method: 'POST', body }),
+    request<Row>(`/${resourceApiPath(resource)}`, { method: 'POST', body }),
   update: (resource: string, id: Id, body: Record<string, unknown>) =>
-    request<Row>(`/${resource}/${id}`, { method: 'PUT', body }),
-  remove: (resource: string, id: Id) => request(`/${resource}/${id}`, { method: 'DELETE' }),
+    request<Row>(`/${resourceApiPath(resource)}/${id}`, { method: 'PUT', body }),
+  remove: (resource: string, id: Id) => request(`/${resourceApiPath(resource)}/${id}`, { method: 'DELETE' }),
   resetPassword: (id: Id, password: string) =>
     request(`/users/${id}/password`, { method: 'PUT', body: { password } }),
   relations: (resource: string, id: Id, kind: string) =>
-    request<Id[]>(`/${resource}/${id}/${kind}`),
+    request<Id[]>(`/${resourceApiPath(resource)}/${id}/${kind}`),
   assign: (resource: string, id: Id, kind: string, ids: Id[]) =>
-    request(`/${resource}/${id}/${kind}`, { method: 'PUT', body: { ids } }),
+    request(`/${resourceApiPath(resource)}/${id}/${kind}`, { method: 'PUT', body: { ids } }),
   export: (resource: string, name: string, filters: FieldFilter[] = []) =>
     download(
-      `/${resource}/export?${new URLSearchParams({ filters: JSON.stringify(filters) })}`,
+      `/${resourceApiPath(resource)}/export?${new URLSearchParams({ filters: JSON.stringify(filters) })}`,
       `${t(name)}.xlsx`,
     ),
   template: (resource: string, name: string) =>
-    download(`/${resource}/import-template`, t('{0}导入模板.xlsx', [t(name)])),
+    download(`/${resourceApiPath(resource)}/import-template`, t('{0}导入模板.xlsx', [t(name)])),
   import(resource: string, file: File, mapping: ImportMapping[], timeout: number) {
     const body = new FormData()
     body.append('file', file)
     body.append('mapping', JSON.stringify(mapping))
-    return request<number>(`/${resource}/import`, { method: 'POST', body, timeout })
+    return request<number>(`/${resourceApiPath(resource)}/import`, { method: 'POST', body, timeout })
   },
 }

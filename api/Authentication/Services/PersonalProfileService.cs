@@ -1,3 +1,4 @@
+// 页面路由 /login
 using API.Authentication.Dtos;
 using API.Authentication.Repositories;
 using API.Common.Repositories;
@@ -35,12 +36,12 @@ public sealed class PersonalProfileService(CurrentUser current, IdentityReposito
         input.DisplayName = input.DisplayName?.Trim() ?? "";
         input.Phone = input.Phone?.Trim() ?? "";
         input.Email = input.Email?.Trim() ?? "";
-        input.AvatarData ??= "";
+        if (string.IsNullOrEmpty(input.AvatarData)) input.AvatarData = (await identity.AccountAsync(current.Id))?.AvatarData ?? "";
         var validator = new InlineValidator<PersonalProfileDto>();
         validator.RuleFor(x => x.DisplayName).NotEmpty().MaximumLength(rules.NameMaxLength);
         validator.RuleFor(x => x.Phone).MaximumLength(32).Must(ContactFormats.IsPhone).WithMessage(_ => ApiMessages.Text("手机号格式不正确"));
         validator.RuleFor(x => x.Email).MaximumLength(254).Must(ContactFormats.IsEmail).WithMessage(_ => ApiMessages.Text("邮箱格式不正确"));
-        validator.RuleFor(x => x.Gender).Must(x => x is "" or "male" or "female");
+        validator.RuleFor(x => x.Gender).Must(x => x is "male" or "female").WithMessage(_ => ApiMessages.Text("请选择男或女"));
         var result = await validator.ValidateAsync(input);
         if (!result.IsValid) throw new BusinessException(result.Errors[0].ErrorMessage);
         AvatarImages.Validate(input.AvatarData);

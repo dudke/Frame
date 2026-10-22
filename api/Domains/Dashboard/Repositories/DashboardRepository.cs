@@ -1,4 +1,6 @@
+// 页面路由 /
 using API.Common.Entities;
+using API.Authentication.Entities;
 using API.Common.Services;
 using API.Domains.Dashboard.Entities;
 using API.Domains.Logs.Entities;
@@ -56,10 +58,27 @@ public sealed class DashboardRepository(DatabaseConnections connections, Organiz
     public Task<List<LoginTrendDay>> LoginTrendAsync(DateTime start, DateTime end)
         => connections.Catalog.Queryable<LoginLog>().Where(x => !x.IsDeleted && x.RecordType == LoginLog.Login
                 && x.OrganizationId == context.RequiredId && x.CreatedAt >= start && x.CreatedAt < end)
-            .GroupBy(x => x.CreatedAt.Date).OrderBy(x => x.CreatedAt.Date)
-            .Select(x => new LoginTrendDay { Day = x.CreatedAt.Date,
+            .GroupBy(x => new { Day = x.CreatedAt.Date, x.ClientType }).OrderBy(x => x.CreatedAt.Date)
+            .Select(x => new LoginTrendDay { Day = x.CreatedAt.Date, ClientType = x.ClientType,
                 Successes = SqlFunc.AggregateSum(SqlFunc.IIF(x.IsSuccess, 1, 0)),
                 Failures = SqlFunc.AggregateSum(SqlFunc.IIF(x.IsSuccess, 0, 1)) }).ToListAsync();
+    /// <summary>
+    /// 统计当前组织各端有效会话 不等同于实时在线
+    /// </summary>
+    /// <returns>客户端与会话数</returns>
+    public Task<List<ClientSessionCount>> ClientSessionsAsync()
+    {
+        var now = DateTime.UtcNow;
+        var org = context.RequiredId;
+        return connections.Catalog.Queryable<AuthSession>().InnerJoin<User>((session, user) => session.UserId == user.Id)
+            .Where((session, user) => !session.IsDeleted && session.ExpiresAt > now && session.OrganizationId == org
+                && !user.IsDeleted && user.Enabled && (user.LockoutEnd == null || user.LockoutEnd <= now)
+                && (user.IsAdministrator || SqlFunc.Subqueryable<OrganizationMember>()
+                    .Where(member => !member.IsDeleted && member.Enabled && member.UserId == user.Id && member.OrganizationId == org).Any()))
+            .GroupBy((session, user) => session.ClientType)
+            .Select((session, user) => new ClientSessionCount { ClientType = session.ClientType, Sessions = SqlFunc.AggregateCount(session.Id) }).ToListAsync();
+    }
+
 }
 
 /// <summary>
@@ -67,6 +86,10 @@ public sealed class DashboardRepository(DatabaseConnections connections, Organiz
 /// </summary>
 public sealed class LoginTrendDay
 {
+    /// <summary>
+    /// 客户端类型 空值表示历史未区分
+    /// </summary>
+    public string ClientType { get; set; } = "";
     /// <summary>
     /// UTC 统计日期
     /// </summary>
@@ -79,4 +102,18 @@ public sealed class LoginTrendDay
     /// 失败登录次数
     /// </summary>
     public int Failures { get; set; }
+}
+/// <summary>
+/// 当前组织按端分组的有效会话统计
+/// </summary>
+public sealed class ClientSessionCount
+{
+    /// <summary>
+    /// 客户端类型
+    /// </summary>
+    public string ClientType { get; set; } = "";
+    /// <summary>
+    /// 有效会话数
+    /// </summary>
+    public int Sessions { get; set; }
 }

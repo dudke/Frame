@@ -92,5 +92,10 @@
   "密码或授权码": "Password or authorization code",
   "保存并测试连接": "Save and test connection",
   "多数邮箱需要开启SMTP服务并填写授权码，而不是网页登录密码。465通常使用SSL/TLS，587通常使用STARTTLS。": "Most email services require enabling SMTP and using an authorization code instead of the web login password. Port 465 commonly uses SSL/TLS; port 587 commonly uses STARTTLS.",
-  "邮件配置请选择一个组织": "Select one organization to configure email"
+  "邮件配置请选择一个组织": "Select one organization to configure email",
+  "允许同端多处登录": "Allow concurrent sessions within each client type",
+  "客户端类型": "Client type",
+  "微信小程序": "WeChat Mini Program",
+  "Web 网页": "Web",
+  "历史未区分": "Unclassified history"
 }

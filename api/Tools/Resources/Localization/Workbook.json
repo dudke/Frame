@@ -56,8 +56,8 @@
     "en-US": "Disabled"
   },
   "workbook.14": {
-    "zh-CN": "允许多处登录",
-    "en-US": "Allow simultaneous sessions"
+    "zh-CN": "允许同端多处登录",
+    "en-US": "Allow concurrent sessions within each client type"
   },
   "workbook.15": {
     "zh-CN": "分类",

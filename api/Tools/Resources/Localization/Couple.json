@@ -1,0 +1,162 @@
+{
+  "couple.message.1": {
+    "zh-CN": "查询条件无效",
+    "en-US": "Invalid query filters"
+  },
+  "couple.message.2": {
+    "zh-CN": "存在待处理邀请 请先接受或撤销",
+    "en-US": "A pending invitation exists. Accept or revoke it first."
+  },
+  "couple.message.3": {
+    "zh-CN": "分享级别无效",
+    "en-US": "Invalid sharing level"
+  },
+  "couple.message.4": {
+    "zh-CN": "分享需要有效情侣关系",
+    "en-US": "Sharing requires an active couple relationship"
+  },
+  "couple.message.5": {
+    "zh-CN": "分页或查询参数无效",
+    "en-US": "Invalid pagination or query parameters"
+  },
+  "couple.message.6": {
+    "zh-CN": "关系不存在",
+    "en-US": "Relationship not found"
+  },
+  "couple.message.7": {
+    "zh-CN": "关系不是绑定状态",
+    "en-US": "The relationship is not active"
+  },
+  "couple.message.8": {
+    "zh-CN": "记录不存在或无权访问",
+    "en-US": "Record not found or access denied"
+  },
+  "couple.message.9": {
+    "zh-CN": "记录类型无效",
+    "en-US": "Invalid record type"
+  },
+  "couple.message.10": {
+    "zh-CN": "记录选项无效",
+    "en-US": "Invalid record options"
+  },
+  "couple.message.11": {
+    "zh-CN": "记录已变更 请刷新后重试",
+    "en-US": "The record has changed. Refresh and try again."
+  },
+  "couple.message.12": {
+    "zh-CN": "仅受邀人可以接受",
+    "en-US": "Only the invited user can accept"
+  },
+  "couple.message.13": {
+    "zh-CN": "经期记录日期重叠",
+    "en-US": "Period records overlap"
+  },
+  "couple.message.14": {
+    "zh-CN": "经期日期范围无效",
+    "en-US": "Invalid period date range"
+  },
+  "couple.message.15": {
+    "zh-CN": "历史关系内容不能分享给新伴侣 请另建记录",
+    "en-US": "Historical relationship records cannot be shared with a new partner. Create a new record."
+  },
+  "couple.message.16": {
+    "zh-CN": "链接必须使用 HTTP 或 HTTPS",
+    "en-US": "Links must use HTTP or HTTPS"
+  },
+  "couple.message.17": {
+    "zh-CN": "启用提醒必须设置日期和提前天数",
+    "en-US": "Set an event date and advance days before enabling reminders"
+  },
+  "couple.message.18": {
+    "zh-CN": "请编辑已有本人档案",
+    "en-US": "Edit your existing profile"
+  },
+  "couple.message.19": {
+    "zh-CN": "请求标识或来源无效",
+    "en-US": "Invalid request ID or source"
+  },
+  "couple.message.20": {
+    "zh-CN": "请求标识已用于其他内容",
+    "en-US": "The request ID has already been used for different content"
+  },
+  "couple.message.21": {
+    "zh-CN": "请填写有效完成日期",
+    "en-US": "Enter a valid completion date"
+  },
+  "couple.message.22": {
+    "zh-CN": "请选择本组织有效用户",
+    "en-US": "Select an active user in this organization"
+  },
+  "couple.message.23": {
+    "zh-CN": "日期必须在1901至2099年之间",
+    "en-US": "Dates must be between 1901 and 2099"
+  },
+  "couple.message.24": {
+    "zh-CN": "私人内容不能提醒双方",
+    "en-US": "Private content cannot remind both partners"
+  },
+  "couple.message.25": {
+    "zh-CN": "提醒不存在",
+    "en-US": "Reminder not found"
+  },
+  "couple.message.26": {
+    "zh-CN": "提醒时间或提前天数无效",
+    "en-US": "Invalid reminder time or advance days"
+  },
+  "couple.message.27": {
+    "zh-CN": "图片不存在",
+    "en-US": "Image not found"
+  },
+  "couple.message.28": {
+    "zh-CN": "图片大小无效",
+    "en-US": "Invalid image size"
+  },
+  "couple.message.29": {
+    "zh-CN": "图片数量已达上限",
+    "en-US": "The image limit has been reached"
+  },
+  "couple.message.30": {
+    "zh-CN": "无效关系动作",
+    "en-US": "Invalid relationship action"
+  },
+  "couple.message.31": {
+    "zh-CN": "邀请已失效",
+    "en-US": "The invitation has expired or is no longer valid"
+  },
+  "couple.message.32": {
+    "zh-CN": "在一起日期不能晚于今天",
+    "en-US": "The relationship start date cannot be in the future"
+  },
+  "couple.message.33": {
+    "zh-CN": "账号已有有效情侣关系",
+    "en-US": "An account already has an active couple relationship"
+  },
+  "couple.message.34": {
+    "zh-CN": "只能撤销待处理邀请",
+    "en-US": "Only pending invitations can be revoked"
+  },
+  "couple.message.35": {
+    "zh-CN": "只能上传 JPG 或 PNG 图片",
+    "en-US": "Only JPG or PNG images are allowed"
+  },
+  "couple.message.36": {
+    "zh-CN": "只允许心愿照片和本人头像",
+    "en-US": "Images are allowed only for wishes and your own profile"
+  },
+  "couple.navigation.plans": {
+    "zh-CN": "共同计划",
+    "en-US": "Shared plans"
+  },
+  "couple.navigation.profile": {
+    "zh-CN": "共享档案",
+    "en-US": "Shared profiles"
+  },
+  "couple.refinement.38": {
+    "zh-CN": "请选择有效的业务分类",
+    "en-US": "Choose an enabled category."
+  },
+  "couple.refinement.39": {
+    "zh-CN": "共享档案使用账号头像",
+    "en-US": "Shared profiles use the account avatar."
+  }
+}

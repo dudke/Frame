@@ -1,4 +1,10 @@
-import { personalOwnerHeaders } from '@/api/Personal/personal-access'
+// 页面路由 /personal/accounting/accounts
+// 页面路由 /personal/accounting/categories
+// 页面路由 /personal/accounting/currencies
+// 页面路由 /personal/accounting/entries
+// 页面路由 /personal/accounting/overview
+// 页面路由 /personal/accounting/templates
+import { personalOwnerHeaders } from '@/api/personal/shared/personal-access'
 export interface CurrencyOption {code:string;name:string;decimals:number;exchangeRate:number}
 import { request, authenticatedBlob, ApiError } from '@/api/common/client'
 import { selectedOrganizationIds } from '@/api/common/management-context'
@@ -28,38 +34,39 @@ function headers() {
   return { 'X-Organization-Id': selectedOrganizationIds.value[0]!, ...personalOwnerHeaders('accounting') }
 }
 export const accountingApi = {
-  currencyDetail: (id:string) => request<Row>('/accounting/currencies/'+id,{headers:headers()}),
-  saveCurrency: (id:string,body:object) => request('/accounting/currencies/'+id,{method:'PUT',body,headers:headers()}),
-  templatePage: (query:Query,signal?:AbortSignal) => request<Page>('/accounting/templates/page?'+new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])}),{headers:headers(),signal}),
-  templateContext: () => request<Pick<EntryContext,'categories'|'currencies'>>('/accounting/templates/context',{headers:headers()}),
-  templateDetail: (id:string) => request<Row>('/accounting/templates/'+id,{headers:headers()}),
-  templates: (budget=false) => request<AccountingTemplate[]>('/accounting/'+(budget?'budget-templates':'templates'),{headers:headers()}),
-  saveTemplate: (input:object,id?:string,budget=false) => request('/accounting/'+(budget?'budget-templates':'templates')+(id?'/'+id:''),{method:id?'PUT':'POST',body:input,headers:headers()}),
-  deleteTemplate: (id:string,version:string,budget=false) => request('/accounting/'+(budget?'budget-templates':'templates')+'/'+id+'?'+new URLSearchParams({version}),{method:'DELETE',headers:headers()}),
-  quick: (id:string,accountId:string|number,clientRequestId:string) => request<Entry>('/accounting/quick/'+id,{method:'POST',body:{accountId,clientRequestId},headers:headers()}),
-  createAccount: (name:string,entryId?:string) => request<Account>('/accounting/capture'+(entryId?'/'+entryId:'')+'/accounts',{method:'POST',body:{name},headers:headers()}),
-  budget: (month:string,from:string,until:string) => request<BudgetData>('/accounting/budgets?'+new URLSearchParams({month,from,until}),{headers:headers()}),
-  saveBudget: (body:object) => request<{version:string}>('/accounting/budgets',{method:'POST',body,headers:headers()}),
-  budgetHistory: (query:Query) => request<{items:BudgetHistory[];total:number}>('/accounting/budgets/history?'+new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])}),{headers:headers()}),
-  fields: (section:string) => request<FieldDefinition[]>('/accounting/'+(section==='entries'?'':section+'/')+'fields',{headers:headers()}),
+  currencyDetail: (id:string) => request<Row>('/personal/accounting/currencies/'+id,{headers:headers()}),
+  createCurrency: (body:object) => request('/personal/accounting/currencies',{method:'POST',body,headers:headers()}),
+  saveCurrency: (id:string,body:object) => request('/personal/accounting/currencies/'+id,{method:'PUT',body,headers:headers()}),
+  templatePage: (query:Query,signal?:AbortSignal) => request<Page>('/personal/accounting/templates/page?'+new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])}),{headers:headers(),signal}),
+  templateContext: () => request<Pick<EntryContext,'categories'|'currencies'>>('/personal/accounting/templates/context',{headers:headers()}),
+  templateDetail: (id:string) => request<Row>('/personal/accounting/templates/'+id,{headers:headers()}),
+  templates: (budget=false) => request<AccountingTemplate[]>('/personal/accounting/'+(budget?'budget-templates':'templates'),{headers:headers()}),
+  saveTemplate: (input:object,id?:string,budget=false) => request('/personal/accounting/'+(budget?'budget-templates':'templates')+(id?'/'+id:''),{method:id?'PUT':'POST',body:input,headers:headers()}),
+  deleteTemplate: (id:string,version:string,budget=false) => request('/personal/accounting/'+(budget?'budget-templates':'templates')+'/'+id+'?'+new URLSearchParams({version}),{method:'DELETE',headers:headers()}),
+  quick: (id:string,accountId:string|number,clientRequestId:string) => request<Entry>('/personal/accounting/quick/'+id,{method:'POST',body:{accountId,clientRequestId},headers:headers()}),
+  createAccount: (name:string,entryId?:string) => request<Account>('/personal/accounting/capture'+(entryId?'/'+entryId:'')+'/accounts',{method:'POST',body:{name},headers:headers()}),
+  budget: (month:string,from:string,until:string) => request<BudgetData>('/personal/accounting/budgets?'+new URLSearchParams({month,from,until}),{headers:headers()}),
+  saveBudget: (body:object) => request<{version:string}>('/personal/accounting/budgets',{method:'POST',body,headers:headers()}),
+  budgetHistory: (query:Query) => request<{items:BudgetHistory[];total:number}>('/personal/accounting/budgets/history?'+new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])}),{headers:headers()}),
+  fields: (section:string) => request<FieldDefinition[]>('/personal/accounting/'+(section==='entries'?'':section+'/')+'fields',{headers:headers()}),
   page: (section:string, query:Query, signal?:AbortSignal) => {
     const params=new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])})
-    return request<Page & {totals?:{kind:string;amount:number}[]}>('/accounting'+(section==='entries'?'':'/'+section)+'?'+params,{headers:headers(),signal})
+    return request<Page & {totals?:{kind:string;amount:number}[]}>('/personal/accounting'+(section==='entries'?'':'/'+section)+'?'+params,{headers:headers(),signal})
   },
-  accountDetail: (id:string) => request<Row>('/accounting/accounts/'+id,{headers:headers()}),
-  createCategory: (input:object, entryId?:string) => request<Category>('/accounting/capture'+(entryId?'/'+entryId:'')+'/categories',{method:'POST',body:input,headers:headers()}),
-  context: () => request<Pick<EntryContext,'categories'|'currencies'>>('/accounting/context', { headers: headers() }),
-  captureContext: (id?:string) => request<EntryContext>('/accounting/capture-context'+(id?'/'+id:''),{headers:headers()}),
-  workspace: (from: string, until: string, signal?: AbortSignal) => request<Workspace>('/accounting/overview?' + new URLSearchParams({ from, until,month:new Date(from).getFullYear()+'-'+String(new Date(from).getMonth()+1).padStart(2,'0') }), { headers: headers(), signal }),
-  detail: (id: string) => request<Entry>('/accounting/'+id, { headers: headers() }),
-  file: (file: {id:string}, signal?: AbortSignal) => authenticatedBlob('/accounting/attachments/'+file.id, { headers: headers(), signal }),
+  accountDetail: (id:string) => request<Row>('/personal/accounting/accounts/'+id,{headers:headers()}),
+  createCategory: (input:object, entryId?:string) => request<Category>('/personal/accounting/capture'+(entryId?'/'+entryId:'')+'/categories',{method:'POST',body:input,headers:headers()}),
+  context: () => request<Pick<EntryContext,'categories'|'currencies'>>('/personal/accounting/context', { headers: headers() }),
+  captureContext: (id?:string) => request<EntryContext>('/personal/accounting/capture-context'+(id?'/'+id:''),{headers:headers()}),
+  workspace: (from: string, until: string, signal?: AbortSignal) => request<Workspace>('/personal/accounting/overview?' + new URLSearchParams({ from, until,month:new Date(from).getFullYear()+'-'+String(new Date(from).getMonth()+1).padStart(2,'0') }), { headers: headers(), signal }),
+  detail: (id: string) => request<Entry>('/personal/accounting/'+id, { headers: headers() }),
+  file: (file: {id:string}, signal?: AbortSignal) => authenticatedBlob('/personal/accounting/attachments/'+file.id, { headers: headers(), signal }),
   capture: (input: object, files: File[], retained: string[], id?: string) => {
     const body=new FormData();body.set('payload',JSON.stringify(input));files.forEach(file=>body.append('files',file,file.name));retained.forEach(value=>body.append('retainedAttachmentIds',value))
-    return request<Entry>('/accounting/capture'+(id?'/'+id:''),{method:id?'PUT':'POST',body,headers:headers(),timeout:120000})
+    return request<Entry>('/personal/accounting/capture'+(id?'/'+id:''),{method:id?'PUT':'POST',body,headers:headers(),timeout:120000})
   },
-  saveSetting: (type: string, input: object, id?: string) => request('/accounting/' + type + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body: input, headers: headers() }),
-  remove: (type: string, id: string, version: string) => request('/accounting/' + type + '/' + id + '?' + new URLSearchParams({ version }), { method: 'DELETE', headers: headers() }),
-  export: (query: URLSearchParams) => authenticatedBlob('/accounting/export?' + query, { headers: headers() }),
-  template: () => authenticatedBlob('/accounting/import-template', { headers: headers() }),
-  import: (file: File) => { const body = new FormData(); body.set('file', file); return request<{ inserted: number; skipped: number }>('/accounting/import', { method: 'POST', body, headers: headers(), timeout: 120000 }) },
+  saveSetting: (type: string, input: object, id?: string) => request('/personal/accounting/' + type + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body: input, headers: headers() }),
+  remove: (type: string, id: string, version: string) => request('/personal/accounting/' + type + '/' + id + '?' + new URLSearchParams({ version }), { method: 'DELETE', headers: headers() }),
+  export: (query: URLSearchParams) => authenticatedBlob('/personal/accounting/export?' + query, { headers: headers() }),
+  template: () => authenticatedBlob('/personal/accounting/import-template', { headers: headers() }),
+  import: (file: File) => { const body = new FormData(); body.set('file', file); return request<{ inserted: number; skipped: number }>('/personal/accounting/import', { method: 'POST', body, headers: headers(), timeout: 120000 }) },
 }

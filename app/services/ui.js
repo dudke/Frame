@@ -1,0 +1,9 @@
+function error(page, failure) { page.setData({ error: failure.message || '操作失败 请重试', loading: false, saving: false }) }
+function confirm(content) { return new Promise(resolve => wx.showModal({ title: '请确认', content, confirmColor: '#26745d', success: result => resolve(result.confirm), fail: () => resolve(false) })) }
+function uuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, value => { const random = Math.floor(Math.random() * 16); return (value === 'x' ? random : (random & 3) | 8).toString(16) }) }
+function monthRange(month) { const parts = month.split('-').map(Number); return { month, from: new Date(parts[0], parts[1] - 1, 1).toISOString(), until: new Date(parts[0], parts[1], 1).toISOString() } }
+function month() { const now = new Date(); return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') }
+function date(value) { const now = value ? new Date(value) : new Date(); return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0') }
+function chooseFiles() { return new Promise((resolve, reject) => wx.chooseMessageFile({ count: 9, type: 'all', success: result => resolve(result.tempFiles.map(file => ({ path: file.path, name: file.name, size: file.size }))), fail: failure => failure.errMsg.indexOf('cancel') >= 0 ? resolve([]) : reject(new Error('选择附件失败')) })) }
+function choosePhotos() { return new Promise((resolve, reject) => wx.chooseMedia({ count: 9, mediaType: ['image'], sourceType: ['album', 'camera'], success: result => resolve(result.tempFiles.map((file, index) => ({ path: file.tempFilePath, name: '照片-' + Date.now() + '-' + index + '.' + (file.tempFilePath.split('.').pop() || 'jpg'), size: file.size }))), fail: failure => failure.errMsg.indexOf('cancel') >= 0 ? resolve([]) : reject(new Error('选择照片失败')) })) }
+module.exports = { error, confirm, uuid, monthRange, month, date, chooseFiles, choosePhotos }

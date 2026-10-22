@@ -1,5 +1,6 @@
 <!-- 后台导航、菜单折叠、账号操作与页面布局。 -->
 <script setup lang="ts">
+import AvatarPreview from '@/components/common/files/AvatarPreview.vue'
 import { recordMenuVisit } from '@/modules/menu-visits'
 import { t } from '@/i18n'
 import LanguageSwitch from '@/components/common/ui/LanguageSwitch.vue'
@@ -15,7 +16,7 @@ import { useAuthStore } from '@/stores/auth'
 import { canOpen, navigation } from '@/modules/navigation'
 import { moduleByResource } from '@/modules/navigation'
 import AppIcon from '@/components/common/ui/AppIcon.vue'
-import ProfileDialog from '@/components/Personal/Profile/ProfileDialog.vue'
+import ProfileDialog from '@/views/personal/profile/shared/ProfileDialog.vue'
 import { authApi, type PersonalProfile } from '@/api/common/admin'
 import PasswordDialog from '@/components/common/authorization/PasswordDialog.vue'
 import WidthHandle from '@/components/common/ui/WidthHandle.vue'
@@ -96,7 +97,7 @@ const groups = computed(() => [
 watch(
   () => route.path,
   (path) => {
-    const current = entries.value.find((entry) => entry.path === path)
+    const current = entries.value.find((entry) => entry.path.split('?')[0] === path)
     if (current && !expandedGroups.value.includes(current.group))
       expandedGroups.value.push(current.group)
   },
@@ -158,15 +159,15 @@ async function passwordSaved() {
         label="拖动调整菜单宽度"
         @change="sidebarWidth = $event"
       />
-      <RouterLink to="/" class="sidebar-brand" @click="sidebarOpen = false"
+      <RouterLink to="/dashboard" class="sidebar-brand" @click="sidebarOpen = false"
         ><span class="brand-mark">{{ appearance.systemName.slice(0, 1) }}</span
         ><span class="sidebar-brand-text"><span class="sidebar-brand-title" :title="appearance.systemName">{{ appearance.systemName }}</span><span class="brand-subtitle">ADMIN WORKSPACE</span></span></RouterLink
       >
       <nav class="sidebar-nav" :aria-label="t('主导航')">
         <RouterLink
-          to="/"
+          to="/dashboard"
           class="nav-entry"
-          :class="{ active: route.path === '/' }"
+          :class="{ active: route.path === '/dashboard' }"
           @click="sidebarOpen = false"
           :title="t('工作台')"
           ><AppIcon name="home" /><span>{{ t('工作台') }}</span></RouterLink
@@ -205,7 +206,7 @@ async function passwordSaved() {
             :to="entry.path"
             class="nav-entry"
             :title="t(entry.label)"
-            :class="{ active: route.path === entry.path }"
+            :class="{ active: route.path === entry.path.split('?')[0] }"
             @click="sidebarOpen = false"
             ><AppIcon :name="entry.generated ? 'code' : entry.resource" /><span>{{
               t(entry.label)
@@ -213,7 +214,7 @@ async function passwordSaved() {
           >
           <div v-for="parent in submenus(group)" :key="parent" class="nav-submenu">
             <button class="nav-submenu-heading" :aria-expanded="expandedSubmenus.includes(parent)" :title="t(parent)" @click="toggleSubmenu(parent)"><AppIcon name="accounting"/><span>{{t(parent)}}</span><AppIcon name="chevron" :size="12" :class="{rotated:expandedSubmenus.includes(parent)}"/></button>
-            <div v-if="expandedSubmenus.includes(parent)" class="nav-submenu-links"><RouterLink v-for="entry in entries.filter(item=>item.group===group&&item.parent===parent)" :key="entry.resource" :to="entry.path" class="nav-entry" :title="t(entry.label)" :class="{active:route.path===entry.path}" @click="sidebarOpen=false"><AppIcon :name="entry.resource" :size="17"/><span>{{t(entry.label)}}</span></RouterLink></div>
+            <div v-if="expandedSubmenus.includes(parent)" class="nav-submenu-links"><RouterLink v-for="entry in entries.filter(item=>item.group===group&&item.parent===parent)" :key="entry.resource" :to="entry.path" class="nav-entry" :title="t(entry.label)" :class="{active:route.path===entry.path.split('?')[0]}" @click="sidebarOpen=false"><AppIcon :name="entry.resource" :size="17"/><span>{{t(entry.label)}}</span></RouterLink></div>
           </div>
             </div>
           </div>
@@ -249,11 +250,10 @@ async function passwordSaved() {
           </el-select>
           <div class="topbar-utilities"><LanguageSwitch /><NotificationCenter /></div>
           <el-dropdown @command="command" trigger="click"
-            ><button class="profile-trigger">
-              <span class="profile-avatar"><img v-if="avatarData" :src="avatarData" :alt="t('头像')" style="width:100%;height:100%;object-fit:cover;border-radius:inherit"/><template v-else>{{userName.slice(0, 1) || 'F'}}</template></span
-              ><span class="profile-text"
+            ><div class="profile-trigger" role="button" tabindex="0">
+              <AvatarPreview :src="avatarData" :name="userName" :size="36"/><span class="profile-text"
                 >{{ userName }}<small>{{ auth.profile?.user.userName }}</small></span
-              ><AppIcon name="chevron" :size="15" /></button
+              ><AppIcon name="chevron" :size="15" /></div
             ><template #dropdown
               ><el-dropdown-menu
                 ><el-dropdown-item command="profile">{{t('个人资料')}}</el-dropdown-item

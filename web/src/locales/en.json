@@ -336,5 +336,7 @@
   "暂无最近访问": "No recently visited menus",
   "访问 {0} 次": "Visited {0} times",
   "菜单编码无效": "Invalid menu code",
-  "菜单不存在或无权访问": "Menu does not exist or access is denied"
+  "菜单不存在或无权访问": "Menu does not exist or access is denied",
+  "选择文件": "Choose file",
+  "重新选择": "Choose another file"
 }

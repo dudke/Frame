@@ -66,11 +66,28 @@ public sealed class OperationLogWriter(DatabaseFactory factory, ILogger<Operatio
                         await DatabaseFactory.LockTransactionAsync(db, $"request-count:{daily.Key.OrganizationId}:{daily.Key.Day:yyyyMMdd}");
                         var count = daily.Count();
                         var failures = daily.Count(x => x.Log.StatusCode >= 400);
+                        var webRequests = daily.LongCount(entry => entry.Log.ClientType == ClientTypes.Web);
+                        var webFailures = daily.LongCount(entry => entry.Log.ClientType == ClientTypes.Web && entry.Log.StatusCode >= 400);
+                        var webReceivedBytes = daily.Where(entry => entry.Log.ClientType == ClientTypes.Web).Sum(entry => entry.Log.ReceivedBytes);
+                        var webSentBytes = daily.Where(entry => entry.Log.ClientType == ClientTypes.Web).Sum(entry => entry.Log.SentBytes);
+                        var miniProgramRequests = daily.LongCount(entry => entry.Log.ClientType == ClientTypes.MiniProgram);
+                        var miniProgramFailures = daily.LongCount(entry => entry.Log.ClientType == ClientTypes.MiniProgram && entry.Log.StatusCode >= 400);
+                        var miniProgramReceivedBytes = daily.Where(entry => entry.Log.ClientType == ClientTypes.MiniProgram).Sum(entry => entry.Log.ReceivedBytes);
+                        var miniProgramSentBytes = daily.Where(entry => entry.Log.ClientType == ClientTypes.MiniProgram).Sum(entry => entry.Log.SentBytes);
                         var changed = await db.Updateable<RequestDaily>()
-                            .SetColumns(x => new RequestDaily { Requests = x.Requests + count, Failures = x.Failures + failures })
+                            .SetColumns(x => new RequestDaily { Requests = x.Requests + count, Failures = x.Failures + failures,
+                                WebRequests = x.WebRequests + webRequests,
+                                WebFailures = x.WebFailures + webFailures,
+                                WebReceivedBytes = x.WebReceivedBytes + webReceivedBytes,
+                                WebSentBytes = x.WebSentBytes + webSentBytes,
+                                MiniProgramRequests = x.MiniProgramRequests + miniProgramRequests,
+                                MiniProgramFailures = x.MiniProgramFailures + miniProgramFailures,
+                                MiniProgramReceivedBytes = x.MiniProgramReceivedBytes + miniProgramReceivedBytes,
+                                MiniProgramSentBytes = x.MiniProgramSentBytes + miniProgramSentBytes })
                             .Where(x => x.OrganizationId == daily.Key.OrganizationId && x.Day == daily.Key.Day).ExecuteCommandAsync();
                         if (changed == 0) await db.Insertable(new RequestDaily { OrganizationId = daily.Key.OrganizationId,
-                            Day = daily.Key.Day, Requests = count, Failures = failures }).ExecuteCommandAsync();
+                            Day = daily.Key.Day, Requests = count, Failures = failures,
+                            WebRequests = webRequests, WebFailures = webFailures, WebReceivedBytes = webReceivedBytes, WebSentBytes = webSentBytes, MiniProgramRequests = miniProgramRequests, MiniProgramFailures = miniProgramFailures, MiniProgramReceivedBytes = miniProgramReceivedBytes, MiniProgramSentBytes = miniProgramSentBytes }).ExecuteCommandAsync();
                     }
                     await db.Ado.CommitTranAsync();
                 }

@@ -79,7 +79,7 @@ public sealed class InfrastructurePermissionService(DatabaseFactory factory)
                 if (existing.All(x => x.Code != code))
                 {
                     var page = new Menu { Code = code, Name = name, Kind = "menu",
-                    Path = DatabaseSeeder.PagePath(code), PermissionCode = code + ":read", OrganizationId = organizationId,
+                    Path = DatabaseSeeder.PagePath(code), Component = DatabaseSeeder.PageComponent(DatabaseSeeder.PagePath(code)), PermissionCode = code + ":read", OrganizationId = organizationId,
                     ParentId = existing.FirstOrDefault(x => !x.IsDeleted && x.Code == directory)?.Id ?? configuration.Id };
                     await db.Insertable(page).ExecuteCommandAsync();
                     existing.Add(page);
@@ -118,7 +118,9 @@ public sealed class InfrastructurePermissionService(DatabaseFactory factory)
             foreach (var page in existing.Where(x => !x.IsDeleted && x.Kind == "menu" && new[] { "mail", "redis", "rabbitmq", "scheduled-jobs", "system-config", "language-resources", "dictionary", "job-logs", "audit-logs", "exception-logs" }.Contains(x.Code)))
             {
                 var route = DatabaseSeeder.PagePath(page.Code);
-                if (page.Path != route) await db.Updateable<Menu>().SetColumns(x => x.Path == route).Where(x => x.Id == page.Id).ExecuteCommandAsync();
+                var component = DatabaseSeeder.PageComponent(route);
+                if (page.Path != route || page.Component != component)
+                    await db.Updateable<Menu>().SetColumns(x => new Menu { Path = route, Component = component }).Where(x => x.Id == page.Id).ExecuteCommandAsync();
             }
             await db.Ado.CommitTranAsync();
         }

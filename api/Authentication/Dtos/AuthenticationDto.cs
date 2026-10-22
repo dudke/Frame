@@ -1,3 +1,4 @@
+// 页面路由 /login
 namespace API.Authentication.Dtos;
 
 /// <summary>
@@ -5,6 +6,10 @@ namespace API.Authentication.Dtos;
 /// </summary>
 public sealed class LoginDto
 {
+    /// <summary>
+    /// 登录客户端类型 同端会话独立互斥 默认兼容网页
+    /// </summary>
+    public string ClientType { get; set; } = "web";
     /// <summary>
     /// 登录页预加载组织选项 与账号密码一起提交
     /// </summary>

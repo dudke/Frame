@@ -98,5 +98,17 @@
   "personal.viewer.6": {
     "zh-CN": "查看他人数据时仅允许只读操作",
     "en-US": "Only read-only operations are allowed when viewing another user"
+  },
+  "accounting.currency.code.invalid": {
+    "zh-CN": "币种编码无效",
+    "en-US": "Invalid currency code"
+  },
+  "accounting.currency.code.exists": {
+    "zh-CN": "币种编码已存在",
+    "en-US": "Currency code already exists"
+  },
+  "accounting.currency.direction.invalid": {
+    "zh-CN": "汇率报价方向无效",
+    "en-US": "Invalid exchange rate quote direction"
   }
 }

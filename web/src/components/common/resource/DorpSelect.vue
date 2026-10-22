@@ -9,8 +9,9 @@ interface Option {
   id: string
   code: string
   name: string
+  disabled?: boolean
 }
-const props = defineProps<{ resource: string; placeholder?: string; organizationId?: string; disabled?: boolean; loginOrganization?: boolean; refreshKey?: number; consumer?: string; action?: 'create' | 'update' | 'read' | 'move'; valueMode?: 'id' | 'code' }>()
+const props = defineProps<{ resource: string; placeholder?: string; clearable?: boolean; showCode?: boolean; organizationId?: string; disabled?: boolean; loginOrganization?: boolean; refreshKey?: number; consumer?: string; action?: 'create' | 'update' | 'read' | 'move'; valueMode?: 'id' | 'code' }>()
 const model = defineModel<string | null>({ default: null })
 const rows = ref<Option[]>([])
 const chosen = ref<Option | null>(null)
@@ -21,14 +22,20 @@ const more = ref(false), page = ref(1), keyword = ref('')
 let abort: AbortController | null = null
 let echoAbort: AbortController | null = null
 const valueOf = (row: Option) => props.valueMode === 'id' ? row.id : row.code
-const options = computed(() => {
+// 选中标签直接根据当前数据计算 避免组件缓存临时加载文案
+const selectedName = computed(() => {
+  const known = rows.value.find(row => valueOf(row) === model.value)
+    || (chosen.value && valueOf(chosen.value) === model.value ? chosen.value : null)
+  if (known) return props.resource.startsWith('enum-') ? t(known.name) : known.name
+  return t(echoLoading.value || loading.value ? '加载中' : '关联数据不可用')
+})
+const options = computed<Option[]>(() => {
   const values = [...rows.value]
-  if (model.value && !values.some((row) => valueOf(row) === model.value))
-    values.unshift(
-      chosen.value && valueOf(chosen.value) === model.value
-        ? chosen.value
-        : { id: props.valueMode === 'id' ? model.value : '', code: model.value, name: t(echoLoading.value ? '加载中' : '关联数据不可用') },
-    )
+  if (model.value && !values.some(row => valueOf(row) === model.value)) {
+    if (chosen.value && valueOf(chosen.value) === model.value) values.unshift(chosen.value)
+    else if (!echoLoading.value && !loading.value)
+      values.unshift({ id: props.valueMode === 'id' ? model.value : '', code: model.value, name: t('关联数据不可用'), disabled: true })
+  }
   return values
 })
 // 应用查询条件并加载匹配数据
@@ -64,7 +71,7 @@ watch(
   { immediate: true },
 )
 watch(
-  () => [props.resource, props.refreshKey, props.loginOrganization, props.consumer, props.action, props.valueMode, model.value],
+  () => [props.resource, props.organizationId, props.refreshKey, props.loginOrganization, props.consumer, props.action, props.valueMode, model.value],
   async () => {
     echoAbort?.abort()
     const current = new AbortController()
@@ -82,7 +89,7 @@ watch(
     }
     echoLoading.value = true
     try {
-      const result = await optionsApi.get(props.resource, { ...(props.valueMode === 'id' ? { ids: [model.value] } : { code: model.value }), pageSize: 1, consumer: props.consumer, action: props.action }, props.loginOrganization)
+      const result = await optionsApi.get(props.resource, { ...(props.valueMode === 'id' ? { ids: [model.value] } : { code: model.value }), pageSize: 1, consumer: props.consumer, action: props.action }, props.loginOrganization, props.organizationId)
       if (!current.signal.aborted && echoAbort === current) chosen.value = result[0] || null
     } catch (cause) {
       if (!current.signal.aborted)
@@ -105,18 +112,20 @@ onBeforeUnmount(() => {
       :disabled="disabled"
       filterable
       remote
-      clearable
+      :clearable="clearable !== false"
       :remote-method="(value: string) => search(value)"
-      :loading="loading"
+      :loading="loading || echoLoading"
       :placeholder="t(placeholder || '搜索名称或编码')"
     >
+      <template #label>{{ selectedName }}</template>
       <el-option
         v-for="row in options"
         :key="row.code"
         :value="valueOf(row)"
+        :disabled="row.disabled"
         :label="resource.startsWith('enum-') ? t(row.name) : row.name"
         ><span>{{ row.name }}</span
-        ><span v-if="row.id" class="option-code">{{ row.code }}</span></el-option
+        ><span v-if="showCode !== false && row.id && !(resource === 'note-notebooks' && row.code === '0')" class="option-code">{{ row.code }}</span></el-option
       >
       <template #footer v-if="more"><el-button text :loading="loading" @click="search(keyword, true)">{{ t('加载更多') }}</el-button></template>
     </el-select>

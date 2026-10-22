@@ -1,3 +1,4 @@
+import { coupleSections, coupleGroups, coupleGroup, couplePath } from '@/views/personal/couple/shared/sections'
 // 页面导航目录 模块发现 菜单分组及访问权限 不包含业务字段配置
 // 导航元数据与业务字段配置分离 业务配置由各页面维护
 import type { Module } from '@/components/common/resource/resource'
@@ -6,6 +7,7 @@ export type NavigationModule = Pick<
   'resource' | 'title' | 'group' | 'readonly' | 'generated' | 'adminOnly'
 > & { parent?: string }
 const builtin: NavigationModule[] = [
+  ...coupleSections.map(item=>({resource:item.resource,title:item.title,group:'个人空间',parent:'共享空间'})),
   { resource: 'accounting-overview', title: '收支概览', group: '个人空间', parent: '个人记账' },
   { resource: 'accounting', title: '记账流水', group: '个人空间', parent: '个人记账' },
   { resource: 'accounting-accounts', title: '我的账户', group: '个人空间', parent: '个人记账' },
@@ -89,6 +91,8 @@ const groupPaths: Record<string,string> = {
 }
 // 按菜单所属模块取得页面路径
 export function modulePath(resource: string) {
+  const shared=coupleSections.find(item=>item.resource===resource)
+  if(shared)return couplePath(shared.section)
   const notePaths: Record<string,string> = {notes:'entries',notebooks:'notebooks','note-history':'history'}
   if(notePaths[resource])return '/personal/notes/'+notePaths[resource]
   const accountingPaths: Record<string,string> = {accounting:'entries','accounting-overview':'overview','accounting-accounts':'accounts','accounting-categories':'categories','accounting-templates':'templates','accounting-currencies':'currencies'}
@@ -110,7 +114,8 @@ export function canOpen(module: NavigationModule, profile: Profile | null) {
   if (profile?.managementResources?.includes(module.resource)) return true
   if (module.resource === 'redis' && profile?.permissions.includes('redis:test')) return true
   if (module.resource === 'scheduled-jobs' && (profile?.permissions.includes('job-logs:read') || profile?.managementResources?.includes('job-logs'))) return true
-  if (!profile?.permissions.includes(`${module.resource}:read`)) return false
+  const permission=coupleSections.some(item=>item.resource===module.resource)?'couple:read':`${module.resource}:read`
+  if (!profile?.permissions.includes(permission)) return false
   return (
     module.readonly ||
     profile.menus.some(
@@ -122,8 +127,7 @@ export function canOpen(module: NavigationModule, profile: Profile | null) {
 
 // 按已授权菜单构造导航层级
 export function navigation(profile: Profile | null) {
-  return (
-    modules
+  const visible = modules
       .filter((module) => module.resource !== 'job-logs' && canOpen(module, profile))
       // 生成模块的入口取决于当前组织菜单 关闭生成菜单时不自动添加侧栏入口
       .filter(
@@ -168,10 +172,34 @@ export function navigation(profile: Profile | null) {
           group,
           label,
           order: menu?.sort || 0,
-          path: menu?.path || modulePath(module.resource),
+          path: coupleSections.some(item=>item.resource===module.resource) ? modulePath(module.resource) : menu?.path || modulePath(module.resource),
         }
       })
       .sort((a, b) => (a.resource === 'positions' ? Number.MAX_SAFE_INTEGER : a.order)
         - (b.resource === 'positions' ? Number.MAX_SAFE_INTEGER : b.order))
-  )
+  const seen=new Set<string>()
+  return visible.filter(item=>{
+    const section=coupleSections.find(section=>section.resource===item.resource)
+    const group=section&&coupleGroup(section.section)
+    if(!group)return true
+    if(seen.has(group.section))return false
+    seen.add(group.section)
+    item.label=group.title
+    item.trail[item.trail.length-1]!.label=group.title
+    return true
+  })
+}
+
+// 未指定标签时只选择已授权功能 非法或未授权标签不回退到其他页面
+export function coupleRouteResource(path:string, tab:unknown, profile:Profile|null) {
+  const group=coupleGroupsForPath(path)
+  if(!group)return undefined
+  if(tab!==undefined){
+    if(typeof tab!=='string'||!(group.sections as readonly string[]).includes(tab))return null
+    return coupleSections.find(item=>item.section===tab)?.resource||null
+  }
+  return coupleSections.find(item=>(group.sections as readonly string[]).includes(item.section)&&canOpen(moduleByResource(item.resource)!,profile))?.resource||null
+}
+function coupleGroupsForPath(path:string) {
+  return coupleGroups.find(group=>path==='/personal/couple/'+group.section)
 }

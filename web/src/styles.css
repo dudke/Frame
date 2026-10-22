@@ -806,8 +806,10 @@ button:disabled {
 .row-actions {
   display: flex;
   align-items: center;
+  gap: 12px;
   white-space: nowrap;
 }
+.row-actions .el-button + .el-button { margin-left: 0; }
 .el-table-v2__header-cell {
   background: #f7f9fc;
   color: #64748b;
@@ -923,7 +925,9 @@ button:disabled {
   margin-top: 16px;
   display: flex;
   align-items: center;
+  gap: 12px;
 }
+.query-actions > .el-button { margin-left: 0; }
 .resource-body {
   display: flex;
   gap: 16px;
@@ -1013,9 +1017,11 @@ button:disabled {
   margin-bottom: 16px;
   background: #f6f9ff;
 }
-.import-file input {
-  max-width: 235px;
-}
+.import-file-details { display:flex; align-items:center; gap:12px; min-width:0; flex:1; color:var(--el-color-primary); }
+.import-file-details > div { min-width:0; }
+.import-file-name { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--el-text-color-regular); }
+.import-file-details small { display:block; margin-top:6px; color:var(--el-text-color-secondary); }
+.import-file > .el-button { flex-shrink:0; margin:0; gap:6px; }
 .import-mapping {
   max-height: 390px;
   overflow: auto;
@@ -1564,7 +1570,10 @@ button:disabled {
 }
 
 .schema-editor .schema-table { min-width: 1920px; }
-.global-organization-select { width:100px; max-width: 30vw; }
+.global-organization-select { width:100px; max-width:30vw; }
+.global-organization-select .el-select__wrapper { padding-left:10px; }
+/* 自定义组织文字取消多选标签的负边距以保留左侧留白 */
+.global-organization-select .el-select__selection.is-near { margin-left:0; }
 .mail-attachments { width:100%; display:grid; gap:10px; }
 .mail-attachment { display:flex; align-items:center; flex-wrap:wrap; gap:12px; padding:8px 12px; border:1px solid var(--el-border-color-lighter); border-radius:6px; }
 .mail-attachment > span { color:var(--el-text-color-secondary); font-size:12px; }
@@ -1802,3 +1811,6 @@ button:disabled {
 .el-button.action-save{--el-button-bg-color:#5256b8;--el-button-border-color:#5256b8;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#5256b8 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#5256b8 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#5256b8 85%,#000);--el-button-active-border-color:color-mix(in srgb,#5256b8 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#5256b8 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#5256b8 45%,#fff)}.el-button.action-save.is-link,.el-button.action-save.is-text{color:#5256b8;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#5256b8 10%,transparent)}
 .el-button.action-edit{--el-button-bg-color:#138c91;--el-button-border-color:#138c91;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#138c91 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#138c91 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#138c91 85%,#000);--el-button-active-border-color:color-mix(in srgb,#138c91 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#138c91 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#138c91 45%,#fff)}.el-button.action-edit.is-link,.el-button.action-edit.is-text{color:#138c91;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#138c91 10%,transparent)}
 .el-button.action-view{--el-button-bg-color:#1684b2;--el-button-border-color:#1684b2;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#1684b2 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#1684b2 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#1684b2 85%,#000);--el-button-active-border-color:color-mix(in srgb,#1684b2 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#1684b2 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#1684b2 45%,#fff)}.el-button.action-view.is-link,.el-button.action-view.is-text{color:#1684b2;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#1684b2 10%,transparent)}
+
+.header-controls > .personal-owner-condition,
+.shelf-actions > .personal-owner-condition { width:auto; max-width:100%; }
