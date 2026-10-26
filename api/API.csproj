@@ -10,13 +10,15 @@
   <ItemGroup>
     <PackageReference Include="Autofac.Extensions.DependencyInjection" Version="11.0.2" />
     <PackageReference Include="Serilog.AspNetCore" Version="10.0.0" />
-    <PackageReference Include="SqlSugarCore" Version="5.1.4.221" />
+    <PackageReference Include="SqlSugarCoreNoDrive" Version="5.1.4.221" />
+    <PackageReference Include="Npgsql" Version="5.0.18" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="10.2.3" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
     <PackageReference Include="FluentValidation" Version="12.1.1" />
     <PackageReference Include="Mapster" Version="10.0.13" />
     <PackageReference Include="MiniExcel" Version="1.46.0" />
-    <PackageReference Include="SixLabors.ImageSharp" Version="4.1.2" />
+    <PackageReference Include="SkiaSharp" Version="4.153.1" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.153.1" />
     <PackageReference Include="StackExchange.Redis" Version="3.4.0" />
     <PackageReference Include="MailKit" Version="4.18.1" />
     <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.13" />
@@ -26,9 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="storage\" />
     <Folder Include="Tools\GeneratedDefinitions\" />
     <EmbeddedResource Include="Tools\Resources\Localization\*.json" LogicalName="API.Localization.%(Filename).json" />
+    <None Include="$(NuGetPackageRoot)skiasharp/4.153.1/LICENSE.txt" Link="licenses/SkiaSharp/LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(NuGetPackageRoot)skiasharp.nativeassets.linux.nodependencies/4.153.1/THIRD-PARTY-NOTICES.txt" Link="licenses/SkiaSharp/THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

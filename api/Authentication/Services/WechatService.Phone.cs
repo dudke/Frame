@@ -41,31 +41,32 @@ public sealed partial class WechatService
     public async Task<object> PhoneLoginAsync(WechatPhoneLoginDto input)
     {
         if (!PhoneEnabled) throw new BusinessException("微信手机号登录尚未启用");
-        var identityTask = IdentityAsync(input.Code);
-        var phoneTask = phones.VerifyAsync(input.PhoneCode);
+        var identityTask = IdentityAsync(input.Code); var phoneTask = phones.VerifyAsync(input.PhoneCode);
         await Task.WhenAll(identityTask, phoneTask);
         var hash = await identityTask; var phone = await phoneTask; var phoneHash = PhoneHash(phone);
         return await unit.ExecuteAsync<object>(async () =>
         {
-            await unit.LockAsync("wechat-phone:" + phoneHash);
-            await unit.LockAsync("wechat:" + hash);
+            await unit.LockAsync("wechat-phone:" + phoneHash); await unit.LockAsync("wechat:" + hash);
             var binding = await repository.FindAsync(hash);
-            var users = await repository.VerifiedUserIdsAsync(phoneHash);
-            long? userId = users.Count == 1 ? users[0] : null;
+            API.Domains.SystemManagement.Entities.User user;
             if (binding is { IsDeleted: false })
             {
-                var bound = await identity.AccountAsync(binding.UserId);
-                if (bound is not null && PhoneHash(bound.Phone) == phoneHash && users.All(candidate => candidate == bound.Id)) userId = bound.Id;
-                else throw new BusinessException("微信与手机号对应账号不一致 请使用账号密码确认");
+                user = await identity.AccountAsync(binding.UserId) ?? throw new BusinessException("账号不可用");
+                if (PhoneHash(user.Phone) != phoneHash) throw new BusinessException("微信与手机号对应账号不一致 请使用账号密码确认");
             }
-            if (userId is not long id || binding is not null && binding.UserId != id)
-                return new { requiresBinding = true, bindingProof = PhoneProof(hash, phone, input.OrganizationId) };
-            await unit.LockAsync("user:" + id);
-            var user = await identity.AccountAsync(id) ?? throw new BusinessException("账号或组织不可用", HttpStatusCode.Unauthorized);
-            if (PhoneHash(user.Phone) != phoneHash || !await identity.CanLoginAsync(user, input.OrganizationId))
-                throw new BusinessException("账号或组织不可用 请使用账号登录", HttpStatusCode.Unauthorized);
-            await SavePhoneBindingAsync(binding, hash, id, phoneHash);
-            return await auth.LoginVerifiedAsync(user, input.OrganizationId, ClientTypes.MiniProgram, "微信手机号登录");
+            else
+            {
+                user = await repository.RegisteredUserAsync("wx_" + hash[..20].ToLowerInvariant(), phone);
+                if (user is null)
+                {
+                    var registered = await publicRegistration.RegisterWechatAsync(hash, phone);
+                    user = registered.User;
+                }
+            }
+            await unit.LockAsync("user:" + user.Id);
+            var id = await auth.MiniOrganizationAsync(user, input.OrganizationId);
+            await SavePhoneBindingAsync(binding, hash, user.Id, phoneHash);
+            return await auth.LoginVerifiedAsync(user, id, ClientTypes.MiniProgram, "微信手机号登录");
         }, catalog: true);
     }
     /// <summary>
@@ -110,6 +111,7 @@ public sealed partial class WechatService
             var binding = await repository.FindAsync(hash);
             if (binding is { IsDeleted: false } && binding.UserId != current.Id) throw new BusinessException("此微信已绑定其他账号");
             if (await repository.SavePhoneAsync(current.Id, phone) != 1) throw new BusinessException("账号不可用");
+            if (user.Phone != phone) await identity.ClearPhoneBindingsAsync(current.Id);
             await SavePhoneBindingAsync(binding, hash, current.Id, phoneHash);
             return new { phone };
         }, catalog: true);

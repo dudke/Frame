@@ -1,6 +1,6 @@
 // 页面路由 /personal/notes/notebooks
-// 后端目录 api/Domains/personal/notes/notebooks
-// 网页入口 web/src/views/personal/notes/notebooks/index.vue
+// 后端目录 api/Domains/Personal/Notes/Notebooks
+// 网页入口 web/src/views/Personal/Notes/Notebooks/index.vue
 const pageState = require('../../../../services/page-state')
 const session = require('../../../../services/session')
 const http = require('../../../../services/request')

@@ -1,5 +1,5 @@
-import { menuVisitsApi } from '@/api/system/menus/menu-visits'
-import { selectedOrganizationIds, organizationOptions } from '@/api/common/management-context'
+import { menuVisitsApi } from '@/api/System/Menus/menu-visits'
+import { selectedOrganizationIds, organizationOptions } from '@/api/Common/management-context'
 import { useAuthStore } from '@/stores/auth'
 import { canOpen, moduleByResource } from '@/modules/navigation'
 const pending = new Set<Promise<void>>()
@@ -7,6 +7,7 @@ const pending = new Set<Promise<void>>()
 export function recordMenuVisit(code:string){
   const auth=useAuthStore(),module=moduleByResource(code)
   if(!module || !auth.profile || !canOpen(module,auth.profile))return
+  if(module.group==='个人空间' || module.group==='小游戏')return
   for(const id of [...selectedOrganizationIds.value]){
     const organization=organizationOptions.value.find(item=>item.id===id)
     if(!auth.profile.isAdministrator && !organization?.permissions.includes(code+':read'))continue

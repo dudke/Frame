@@ -60,7 +60,7 @@ public static class FieldCatalog
     {
         var generated = entity.Assembly.GetTypes().FirstOrDefault(type => type.GetCustomAttribute<GeneratedEntityAttribute>()?.EntityType == entity);
         var dto = Dtos.GetValueOrDefault(entity, generated ?? entity);
-        return dto.GetProperties().Where(p => p.Name is not ("IsDeleted" or "Details")).Select(p =>
+        return dto.GetProperties().Where(p => p.Name is not ("IsDeleted" or "Details" or "PhoneChallengeId" or "PhoneCode" or "EmailChallengeId" or "EmailCode" or "ProtectedInitialPassword")).Select(p =>
         {
             var property = entity.GetProperty(p.Name);
             var label = p.Name == "Password" ? "初始密码" : property?.GetCustomAttribute<SugarColumn>()?.ColumnDescription

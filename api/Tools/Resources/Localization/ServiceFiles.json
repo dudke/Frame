@@ -1,0 +1,22 @@
+{
+  "service-files.path": {
+    "zh-CN": "文件路径无效",
+    "en-US": "Invalid file path"
+  },
+  "service-files.link": {
+    "zh-CN": "不支持链接目录",
+    "en-US": "Linked directories are not supported"
+  },
+  "service-files.missing": {
+    "zh-CN": "目录不存在",
+    "en-US": "Directory does not exist"
+  },
+  "dictionary.category": {
+    "zh-CN": "请选择有效的字典分类",
+    "en-US": "Select a valid dictionary category"
+  },
+  "couple.mood": {
+    "zh-CN": "请选择有效的心情",
+    "en-US": "Select a valid mood"
+  }
+}

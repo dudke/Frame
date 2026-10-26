@@ -16,6 +16,9 @@ namespace API.Infrastructure;
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class ReadOnlyQueryAttribute : Attribute;
+/// <summary>已在业务事务内实现持久化幂等或单调更新的账号接口，重试返回原结果。</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class PersistentAccountCommandsAttribute : Attribute;
 /// <summary>
 /// 数据库原子占用提交指纹 跨实例拒绝在途及短时间重复写请求
 /// </summary>
@@ -37,8 +40,9 @@ public sealed class SubmissionGuardFilter(DatabaseConnections connections, Datab
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         var http = context.HttpContext;
-        if (context.ActionDescriptor.EndpointMetadata.OfType<ReadOnlyQueryAttribute>().Any()) { await next(); return; }
-        if (http.User.Identity?.IsAuthenticated != true || organization.Id is null
+        if (context.ActionDescriptor.EndpointMetadata.OfType<ReadOnlyQueryAttribute>().Any()
+            || context.ActionDescriptor.EndpointMetadata.OfType<PersistentAccountCommandsAttribute>().Any()) { await next(); return; }
+        if (http.User.Identity?.IsAuthenticated != true
             || http.Request.Method is not ("POST" or "PUT" or "PATCH" or "DELETE")
             || http.Request.HasFormContentType || !configuration.GetValue("SubmissionGuard:Enabled", true))
         { await next(); return; }
@@ -47,7 +51,7 @@ public sealed class SubmissionGuardFilter(DatabaseConnections connections, Datab
         var payload = JsonSerializer.Serialize(args, json.Value.JsonSerializerOptions);
         var actor = CurrentUser.ActorId(http) ?? 0;
         var fingerprint = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{actor}:{organization.RequiredId}:{http.Request.Method}:{http.Request.Path}:{http.Request.QueryString}:{payload}")));
+            $"{actor}:{((http.Request.Path.StartsWithSegments("/api/personal") || http.Request.Path.StartsWithSegments("/api/games")) ? 0 : organization.Id ?? 0)}:{http.Request.Method}:{http.Request.Path}:{http.Request.QueryString}:{payload}")));
         var lease = Math.Clamp(configuration.GetValue("SubmissionGuard:InFlightSeconds", 300), 30, 1800);
         var window = Math.Clamp(configuration.GetValue("SubmissionGuard:WindowMilliseconds", 1500), 100, 10000);
         var db = connections.Catalog;
@@ -59,7 +63,7 @@ public sealed class SubmissionGuardFilter(DatabaseConnections connections, Datab
             var previous = await db.Queryable<RequestSubmission>().Where(x => x.Fingerprint == fingerprint).FirstAsync();
             if (previous is not null && UtcTime.FromDatabase(previous.ExpiresAt) > now) return false;
             if (previous is not null) await db.Deleteable<RequestSubmission>().In(previous.Id).ExecuteCommandAsync();
-            await db.Insertable(new RequestSubmission { Id = id, CreatedAt = now, OrganizationId = organization.RequiredId,
+            await db.Insertable(new RequestSubmission { Id = id, CreatedAt = now, OrganizationId = (http.Request.Path.StartsWithSegments("/api/personal") || http.Request.Path.StartsWithSegments("/api/games")) ? null : organization.Id,
                 CreatedByUserId = actor, Fingerprint = fingerprint, ExpiresAt = now.AddSeconds(lease) }).ExecuteCommandAsync();
             return true;
         }, "submission:" + fingerprint, catalog: true);

@@ -32,6 +32,7 @@ public sealed class ExceptionLogWriter(DatabaseFactory factory, ILogger<Exceptio
                 UserName = (context.User.Identity?.Name ?? "")[..Math.Min(100, (context.User.Identity?.Name ?? "").Length)],
                 ClientIp = RequestClient.Ip(context), HttpMethod = context.Request.Method,
                 Path = context.Request.Path.Value ?? "", StatusCode = statusCode,
+                ElapsedMilliseconds = context.Items["RequestStopwatch"] is System.Diagnostics.Stopwatch watch ? watch.ElapsedMilliseconds : null,
                 ExceptionType = type[..Math.Min(300, type.Length)]
             }).ExecuteCommandAsync();
         }

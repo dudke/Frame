@@ -5,7 +5,7 @@ import { LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { language, t } from '@/i18n'
-import type { DashboardClient } from '@/api/common/admin'
+import type { DashboardClient } from '@/api/Common/admin'
 use([LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 type OnlinePoint = { at: string; count: number | null }
 const props = defineProps<{ clients: DashboardClient[]; onlineTrend: OnlinePoint[]; onlineClients: { clientType: string; trend: OnlinePoint[] }[] }>()

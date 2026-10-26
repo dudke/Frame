@@ -91,10 +91,10 @@ public static class ApplicationServices
             };
             options.Events = new JwtBearerEvents
             {
-                // 浏览器 WebSocket 无法自定义 Authorization；仅允许通知 Hub 使用查询令牌。
+                // 浏览器 WebSocket 无法自定义 Authorization；仅允许精确的通知与聊天 Hub 路径使用查询令牌。
                 OnMessageReceived = context =>
                 {
-                    if (context.Request.Path.StartsWithSegments("/hubs/notifications") &&
+                    if ((context.Request.Path == "/hubs/notifications" || context.Request.Path == "/hubs/chat") &&
                         context.Request.Query.TryGetValue("access_token", out var token)) context.Token = token;
                     return Task.CompletedTask;
                 },
@@ -110,7 +110,8 @@ public static class ApplicationServices
                     if (session is null) { context.Fail("会话失效"); return; }
                     if (session.Account is { } account) context.HttpContext.Items["ValidatedAccount"] = account;
                     SecurityPolicyService.UseValidatedSnapshot(context.HttpContext, session.Policy);
-                    provider.GetRequiredService<OrganizationContext>().Establish(orgId, session.IsAdministrator, session.DatabaseName);
+                    if (orgId == 0) provider.GetRequiredService<OrganizationContext>().EstablishAccount(session.IsAdministrator);
+                    else provider.GetRequiredService<OrganizationContext>().Establish(orgId, session.IsAdministrator, session.DatabaseName);
                 }
             };
         });
@@ -118,6 +119,7 @@ public static class ApplicationServices
         services.AddRateLimiter(options =>
         {
             options.RejectionStatusCode = (int)HttpStatusCode.TooManyRequests;
+            options.AddPolicy("account-chat", context => RateLimitPartition.GetFixedWindowLimiter(context.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? "anonymous", _ => new FixedWindowRateLimiterOptions { PermitLimit = 600, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
             options.AddPolicy("auth", context => RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", _ =>
                 new FixedWindowRateLimiterOptions { PermitLimit = configuration.GetValue<int>("Security:AuthRequestsPerMinute"), Window = TimeSpan.FromSeconds(authWindow), QueueLimit = authQueue }));
         });

@@ -1,6 +1,6 @@
 // 页面路由 /personal/accounting/entries
-// 后端目录 api/Domains/personal/accounting/entries
-// 网页入口 web/src/views/personal/accounting/entries/index.vue
+// 后端目录 api/Domains/Personal/Accounting/Entries
+// 网页入口 web/src/views/Personal/Accounting/Entries/index.vue
 const pageState = require('../../../../services/page-state')
 const pageMode = require('../../../../services/page-mode')
 const editor = require('../shared/editor')

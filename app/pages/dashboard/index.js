@@ -13,6 +13,7 @@ const sections = [
 Page({
   data: { modules: [], active: {}, sections: [], name: '', canCreate: false },
   onShow() {
+    if(this.getTabBar&&this.getTabBar())this.getTabBar().setData({selected:0})
     if (!session.guard()) return
     const enabled = session.preferences().enabled
     const modules = session.modules().filter(item => item.available && enabled.indexOf(item.id) >= 0)

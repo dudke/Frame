@@ -1,0 +1,174 @@
+{
+  "gomoku-online.d57e29bbe5ff98d2": {
+    "zh-CN": "搜索联系人名称",
+    "en-US": "Search contacts by name"
+  },
+  "gomoku-online.1ed9b8829e97ac1a": {
+    "zh-CN": "没有匹配的联系人",
+    "en-US": "No matching contacts"
+  },
+  "gomoku-online.f809a4cd00b6bf6d": {
+    "zh-CN": "批量确认",
+    "en-US": "Confirm selected"
+  },
+  "gomoku-online.dd4fcb2d38b00be6": {
+    "zh-CN": "已确认 {0} 条异常",
+    "en-US": "Confirmed {0} exceptions"
+  },
+  "gomoku-online.9d0251e4ede440c8": {
+    "zh-CN": "已确认 {0} 条，其余确认失败：{1}",
+    "en-US": "Confirmed {0}; the remaining confirmations failed: {1}"
+  },
+  "gomoku-online.d2cd8b26100952f9": {
+    "zh-CN": "设置待办的提醒时间后，到点会在这里显示站内提醒，可标记已读。",
+    "en-US": "Set a task reminder time to receive an inbox reminder here. You can mark it as read."
+  },
+  "gomoku-online.669959c3c8fdb034": {
+    "zh-CN": "本地双人",
+    "en-US": "Local multiplayer"
+  },
+  "gomoku-online.97c53b2726a2c7d5": {
+    "zh-CN": "好友联机",
+    "en-US": "Play with friends"
+  },
+  "gomoku-online.0c0d02052a7d660a": {
+    "zh-CN": "邀请好友后，对方在五子棋的好友联机页签接受邀请即可开始。黑棋先行，邀请十分钟内有效。",
+    "en-US": "Invite a friend, who can accept in the Play with friends tab. Black plays first. Invitations expire after ten minutes."
+  },
+  "gomoku-online.5c4a449cee0ed2b4": {
+    "zh-CN": "好友对局",
+    "en-US": "Friend matches"
+  },
+  "gomoku-online.0cb63dc1f68b92d0": {
+    "zh-CN": "选择好友",
+    "en-US": "Choose a friend"
+  },
+  "gomoku-online.1955b265d56843b1": {
+    "zh-CN": "邀请",
+    "en-US": "Invite"
+  },
+  "gomoku-online.22495022516458fa": {
+    "zh-CN": "暂无好友对局",
+    "en-US": "No friend matches yet"
+  },
+  "gomoku-online.9ae4ec57518e8839": {
+    "zh-CN": "好友邀请",
+    "en-US": "Friend invitation"
+  },
+  "gomoku-online.0e52cc701eefe73d": {
+    "zh-CN": "我的邀请",
+    "en-US": "My invitation"
+  },
+  "gomoku-online.251ef41b40d0914f": {
+    "zh-CN": "待接受",
+    "en-US": "Awaiting acceptance"
+  },
+  "gomoku-online.82cfac4ce655d705": {
+    "zh-CN": "等待接受",
+    "en-US": "Awaiting acceptance"
+  },
+  "gomoku-online.a37778f17c5f3ee5": {
+    "zh-CN": "已取消",
+    "en-US": "Cancelled"
+  },
+  "gomoku-online.2fe0e3339ac4d1bb": {
+    "zh-CN": "已过期",
+    "en-US": "Expired"
+  },
+  "gomoku-online.d79b1d0e5c61745b": {
+    "zh-CN": "已结束",
+    "en-US": "Finished"
+  },
+  "gomoku-online.1c370ecd3462540f": {
+    "zh-CN": "你执黑棋",
+    "en-US": "You play black"
+  },
+  "gomoku-online.c16e1e31322a4e59": {
+    "zh-CN": "你执白棋",
+    "en-US": "You play white"
+  },
+  "gomoku-online.5e4d911089711913": {
+    "zh-CN": "轮到你落子",
+    "en-US": "Your turn"
+  },
+  "gomoku-online.a45ca880ebf6ffe5": {
+    "zh-CN": "等待好友落子",
+    "en-US": "Waiting for your friend"
+  },
+  "gomoku-online.a34e26a2e1d9e188": {
+    "zh-CN": "接受邀请",
+    "en-US": "Accept invitation"
+  },
+  "gomoku-online.57be5396614dc935": {
+    "zh-CN": "取消邀请",
+    "en-US": "Cancel invitation"
+  },
+  "gomoku-online.723a6c54ab51ab9c": {
+    "zh-CN": "联机五子棋棋盘",
+    "en-US": "Online Gomoku board"
+  },
+  "gomoku-online.173ddc8a25a19e6d": {
+    "zh-CN": "确定认输并结束本局？",
+    "en-US": "Resign and end this match?"
+  },
+  "gomoku-online.5f03fecac8095f65": {
+    "zh-CN": "认输",
+    "en-US": "Resign"
+  },
+  "gomoku-online.9dcce98a8711fb1c": {
+    "zh-CN": "你获胜了",
+    "en-US": "You won"
+  },
+  "gomoku-online.8c97db1069c60de1": {
+    "zh-CN": "好友获胜",
+    "en-US": "Your friend won"
+  },
+  "gomoku-online.3bd3d93eb26cd363": {
+    "zh-CN": "选择好友对局，或发送新的邀请",
+    "en-US": "Select a match or send a new invitation"
+  },
+  "gomoku-online.c90da7ce73f46e07": {
+    "zh-CN": "对局不存在或无权访问",
+    "en-US": "Match not found or access denied"
+  },
+  "gomoku-online.929c5968443928ca": {
+    "zh-CN": "好友尚未开通五子棋游戏权限",
+    "en-US": "Your friend does not have Gomoku access yet"
+  },
+  "gomoku-online.f1861c916efab9f1": {
+    "zh-CN": "与该好友已有邀请或进行中的对局",
+    "en-US": "You already have an invitation or active match with this friend"
+  },
+  "gomoku-online.ce5f8c4daf78c14f": {
+    "zh-CN": "邀请已失效或无权处理",
+    "en-US": "Invitation expired or access denied"
+  },
+  "gomoku-online.c31830498f168b6a": {
+    "zh-CN": "邀请已失效或无权取消",
+    "en-US": "Invitation expired or cancellation not allowed"
+  },
+  "gomoku-online.978b0a350419a8fb": {
+    "zh-CN": "对局尚未开始或已结束",
+    "en-US": "The match has not started or has already ended"
+  },
+  "gomoku-online.a18e77b841c3e020": {
+    "zh-CN": "落子位置无效",
+    "en-US": "Invalid move position"
+  },
+  "gomoku-online.29466456ab06711e": {
+    "zh-CN": "尚未轮到你落子",
+    "en-US": "It is not your turn"
+  },
+  "gomoku-online.c31e982441a7a86d": {
+    "zh-CN": "此处已有棋子",
+    "en-US": "This position is occupied"
+  },
+  "gomoku-online.d0fb11ba06285bd8": {
+    "zh-CN": "支持本地双人和好友联机；邀请好友对弈，黑棋先行，连续五子获胜。",
+    "en-US": "Play locally or invite a friend online. Black starts; connect five stones to win."
+  },
+  "gomoku-online.b53fe261dba51c5c": {
+    "zh-CN": "个人娱乐记录，不用于竞技排名；本地对局由客户端上报，联机对局由服务器记录。",
+    "en-US": "Personal entertainment records, not competitive rankings. Local results are client reported; online matches are recorded by the server."
+  }
+}

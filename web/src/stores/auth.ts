@@ -2,10 +2,12 @@
 import { t } from '@/i18n'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { authApi, type Profile } from '@/api/common/admin'
-import { hasSession, setSession, revokeCurrentSession } from '@/api/common/client'
+import { authApi, type Profile } from '@/api/Common/admin'
+import { hasSession, setSession, revokeCurrentSession, request, type TokenPair } from '@/api/Common/client'
 import { resetAppearance, runtimeSettings, setLoginOrganization } from './appearance'
-import { managementContext, selectedOrganizationIds, organizationOptions, rowOrganizations } from '@/api/common/management-context'
+import { managementContext, selectedOrganizationIds, organizationOptions, rowOrganizations } from '@/api/Common/management-context'
+import { isPersonalPermission } from '@/api/Personal/Shared/scope'
+import { synchronizePersonalActor } from '@/api/Personal/Shared/personal-access'
 
 export const useAuthStore = defineStore('auth', () => {
   const profile = ref<Profile | null>(null)
@@ -15,22 +17,25 @@ export const useAuthStore = defineStore('auth', () => {
   let initializing: Promise<void> | null = null
   let version = 0
   const can = (permission: string) =>
-    !!profile.value?.isAdministrator || (managementContext.value ? managementContext.value.permissions.includes(permission) : permissionSet.value.has(permission))
+    !!profile.value?.isAdministrator || (isPersonalPermission(permission) ? permissionSet.value.has(permission) : managementContext.value ? managementContext.value.permissions.includes(permission) : permissionSet.value.has(permission))
 
   // 读取当前用户身份菜单和权限
   async function loadProfile() {
     const current = version
     const result = await authApi.profile()
     if (current === version && hasSession()) {
+      synchronizePersonalActor(result.user.id)
       profile.value = result
-      setLoginOrganization(result.organizationId)
+      setLoginOrganization(result.organizationId || '')
+      return result
     }
+    return null
   }
   // 初始化当前页面的数据和权限范围
   async function initialize() {
     if (!hasSession() || profile.value) return
     if (!initializing)
-      initializing = loadProfile().finally(() => {
+      initializing = loadProfile().then(() => undefined).finally(() => {
         initializing = null
       })
     return initializing
@@ -48,8 +53,26 @@ export const useAuthStore = defineStore('auth', () => {
       loading.value = false
     }
   }
+  async function switchOrganization(id:string,leave=false) {
+    const result=await request<TokenPair>(leave?'/auth/leave-organization':'/auth/switch-organization',{method:'POST',body:{organizationId:id}})
+    setSession(result)
+    managementContext.value=null;rowOrganizations.clear()
+    version++
+    profile.value=null
+    let activeProfile: Profile | null
+    try {
+      activeProfile = await loadProfile()
+    } catch(error) {
+      clear()
+      throw error
+    }
+    if(!activeProfile?.organizationId)resetAppearance()
+    organizationOptions.value=activeProfile?.organizations||[]
+    selectedOrganizationIds.value=activeProfile?.organizationId?[activeProfile.organizationId]:[]
+  }
   // 取消旧请求并释放预览资源
   function clear() {
+    synchronizePersonalActor(undefined)
     resetAppearance()
     managementContext.value=null
     selectedOrganizationIds.value=[]
@@ -66,5 +89,5 @@ export const useAuthStore = defineStore('auth', () => {
     clear()
     await revocation
   }
-  return { profile, settings, loading, can, initialize, login, logout, clear, loadProfile }
+  return { profile, settings, loading, can, initialize, login, logout, clear, loadProfile, switchOrganization }
 })

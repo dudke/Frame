@@ -1,0 +1,46 @@
+export const accountFeatures = [
+  {
+    resource: 'todos-tasks',
+    title: '我的待办',
+    group: '个人空间',
+    parent: '个人待办',
+    path: '/personal/todos/tasks',
+  },
+  {
+    resource: 'todos-lists',
+    title: '待办清单',
+    group: '个人空间',
+    parent: '个人待办',
+    path: '/personal/todos/lists',
+  },
+  {
+    resource: 'todos-history',
+    title: '完成记录',
+    group: '个人空间',
+    parent: '个人待办',
+    path: '/personal/todos/history',
+  },
+  {
+    resource: 'chat-messages',
+    title: '我的消息',
+    group: '个人空间',
+    parent: '在线聊天',
+    path: '/personal/chat/messages',
+  },
+  {
+    resource: 'chat-contacts',
+    title: '联系人',
+    group: '个人空间',
+    parent: '在线聊天',
+    path: '/personal/chat/contacts',
+  },
+  { resource: 'games-lobby', title: '游戏大厅', group: '小游戏', path: '/games/lobby' },
+  {
+    resource: 'games-twenty-forty-eight',
+    title: '2048',
+    group: '小游戏',
+    path: '/games/twenty-forty-eight',
+  },
+  { resource: 'games-gomoku', title: '五子棋', group: '小游戏', path: '/games/gomoku' },
+  { resource: 'games-records', title: '我的记录', group: '小游戏', path: '/games/records' },
+]

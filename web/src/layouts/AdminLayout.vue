@@ -1,25 +1,28 @@
 <!-- 后台导航、菜单折叠、账号操作与页面布局。 -->
 <script setup lang="ts">
-import AvatarPreview from '@/components/common/files/AvatarPreview.vue'
+import SetCredentialsDialog from '@/components/Common/Authorization/SetCredentialsDialog.vue'
+import AvatarPreview from '@/components/Common/Files/AvatarPreview.vue'
 import { recordMenuVisit } from '@/modules/menu-visits'
 import { t } from '@/i18n'
-import LanguageSwitch from '@/components/common/ui/LanguageSwitch.vue'
-import NotificationCenter from '@/components/common/notifications/NotificationCenter.vue'
+import LanguageSwitch from '@/components/Common/Ui/LanguageSwitch.vue'
+import NotificationCenter from '@/components/Common/Notifications/NotificationCenter.vue'
 import { appearance, refreshAppearance } from '@/stores/appearance'
-import MenuBreadcrumb from '@/components/common/navigation/MenuBreadcrumb.vue'
+import MenuBreadcrumb from '@/components/Common/Navigation/MenuBreadcrumb.vue'
 
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
-import { organizationOptions, selectedOrganizationIds, establishGlobalScope, rowOrganizations } from '@/api/common/management-context'
+import { organizationOptions, selectedOrganizationIds, establishGlobalScope, rowOrganizations } from '@/api/Common/management-context'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { canOpen, navigation } from '@/modules/navigation'
+import { canOpen, navigation, accountHome } from '@/modules/navigation'
 import { moduleByResource } from '@/modules/navigation'
-import AppIcon from '@/components/common/ui/AppIcon.vue'
-import ProfileDialog from '@/views/personal/profile/shared/ProfileDialog.vue'
-import { authApi, type PersonalProfile } from '@/api/common/admin'
-import PasswordDialog from '@/components/common/authorization/PasswordDialog.vue'
-import WidthHandle from '@/components/common/ui/WidthHandle.vue'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
+import ChatEntry from '@/views/Personal/Chat/Shared/ChatEntry.vue'
+import ProfileDialog from '@/views/Personal/Profile/Shared/ProfileDialog.vue'
+import OrganizationApplicationDialog from '@/views/Personal/Shared/OrganizationApplicationDialog.vue'
+import { authApi, type PersonalProfile } from '@/api/Common/admin'
+import PasswordDialog from '@/components/Common/Authorization/PasswordDialog.vue'
+import WidthHandle from '@/components/Common/Ui/WidthHandle.vue'
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
@@ -27,6 +30,7 @@ const sidebarOpen = ref(false)
 const organizationLoading = ref(true)
 const selectedOrganizationNames = computed(()=>organizationOptions.value.filter(item=>selectedOrganizationIds.value.includes(item.id)).map(item=>item.name))
 const scopeVersion = ref(0)
+const personalPage = computed(() => (route.path.startsWith('/personal/') || route.path.startsWith('/games/') || route.path === '/403' || route.path === '/404'))
 // 更新组织运行资源并同步界面
 function refreshRuntimeResources(event: Event) {
   if (!selectedOrganizationIds.value.length) return
@@ -37,7 +41,10 @@ function refreshRuntimeResources(event: Event) {
 window.addEventListener('frame:runtime-resources-changed', refreshRuntimeResources)
 onUnmounted(() => window.removeEventListener('frame:runtime-resources-changed', refreshRuntimeResources))
 // 切换当前组织并重新加载授权数据
-function changeOrganization() {
+async function changeOrganization() {
+  if (selectedOrganizationIds.value.length===1 && selectedOrganizationIds.value[0]!==auth.profile?.organizationId) {
+    try{await auth.switchOrganization(selectedOrganizationIds.value[0]!)}catch(cause){ElMessage.error(cause instanceof Error?cause.message:t('组织读取失败'));selectedOrganizationIds.value=auth.profile?.organizationId?[auth.profile.organizationId]:[];return}
+  }
   rowOrganizations.clear()
   establishGlobalScope(String(route.meta.resource || 'dashboard'))
   if (!selectedOrganizationIds.value.length) {scopeVersion.value++;return}
@@ -48,8 +55,8 @@ function changeOrganization() {
 onMounted(async()=>{
   try {
     organizationOptions.value=auth.profile?.organizations || []
-    selectedOrganizationIds.value=[organizationOptions.value.find(item=>item.id===auth.profile?.organizationId)?.id || organizationOptions.value[0]?.id || ''].filter(Boolean)
-    changeOrganization()
+    selectedOrganizationIds.value=[organizationOptions.value.find(item=>item.id===auth.profile?.organizationId)?.id || ''].filter(Boolean)
+    await changeOrganization()
   } catch(cause) {ElMessage.error(cause instanceof Error?cause.message:t('组织读取失败'))}
   finally {organizationLoading.value=false}
 })
@@ -62,6 +69,7 @@ function toggleGroup(group: string) {
     ? expandedGroups.value.filter((value) => value !== group)
     : [...expandedGroups.value, group]
 }
+const applicationVisible = ref(false)
 const profileVisible = ref(false)
 const avatarData = ref('')
 let avatarVersion = 0
@@ -112,6 +120,14 @@ watch(
   },
 )
 async function command(action: string) {
+  if(action==='personal-space'||action==='leave-organization'){
+    try{
+      if(action==='leave-organization')await ElMessageBox.confirm(t('退出组织后保留账号和个人数据，重新加入需要组织授权。'),t('退出当前组织'))
+      await auth.switchOrganization(action==='leave-organization'?auth.profile?.organizationId||'0':'0',action==='leave-organization')
+      await router.replace(accountHome(auth.profile))
+    }catch(cause){if(cause!=='cancel'&&cause!=='close')ElMessage.error(cause instanceof Error?cause.message:t('操作失败'))}
+  }
+  if (action === 'organization-application') applicationVisible.value=true
   if (action === 'profile') profileVisible.value = true
   if (action === 'password') passwordVisible.value = true
   if (action === 'refresh') {
@@ -242,13 +258,13 @@ async function passwordSaved() {
           ><MenuBreadcrumb />
         </div>
         <div class="topbar-right">
-          <el-select v-model="selectedOrganizationIds" multiple :clearable="false"
+          <el-select v-if="organizationOptions.length > 1 || (!auth.profile?.organizationId && organizationOptions.length > 0)" v-model="selectedOrganizationIds" multiple :clearable="false"
             :loading="organizationLoading" :disabled="organizationLoading" :placeholder="t('选择组织')"
             :aria-label="t('组织')" class="global-organization-select" @change="changeOrganization">
             <template #tag><span v-if="selectedOrganizationNames.length" class="organization-selection" :title="selectedOrganizationNames.join('、')">{{selectedOrganizationNames.length===1?selectedOrganizationNames[0]:t('已选 {0} 个组织',[selectedOrganizationNames.length])}}</span></template>
             <el-option v-for="organization in organizationOptions" :key="organization.id" :label="organization.name" :value="organization.id"/>
           </el-select>
-          <div class="topbar-utilities"><LanguageSwitch /><NotificationCenter /></div>
+          <div class="topbar-utilities"><LanguageSwitch /><ChatEntry /><NotificationCenter v-if="auth.profile?.organizationId" /></div>
           <el-dropdown @command="command" trigger="click"
             ><div class="profile-trigger" role="button" tabindex="0">
               <AvatarPreview :src="avatarData" :name="userName" :size="36"/><span class="profile-text"
@@ -257,10 +273,10 @@ async function passwordSaved() {
             ><template #dropdown
               ><el-dropdown-menu
                 ><el-dropdown-item command="profile">{{t('个人资料')}}</el-dropdown-item
-                ><el-dropdown-item command="refresh" :disabled="refreshing">{{
+                ><el-dropdown-item command="organization-application">{{t('申请注册组织')}}</el-dropdown-item><el-dropdown-item command="refresh" :disabled="refreshing">{{
                   t('刷新权限')
                 }}</el-dropdown-item
-                ><el-dropdown-item command="password">{{ t('修改密码') }}</el-dropdown-item
+                ><el-dropdown-item v-if="auth.profile?.organizationId" command="personal-space">{{t('进入个人空间')}}</el-dropdown-item><el-dropdown-item v-if="auth.profile?.organizationId" command="leave-organization">{{t('退出当前组织')}}</el-dropdown-item><el-dropdown-item command="password">{{ t('修改密码') }}</el-dropdown-item
                 ><el-dropdown-item command="logout" divided>{{
                   t('退出登录')
                 }}</el-dropdown-item></el-dropdown-menu
@@ -270,12 +286,12 @@ async function passwordSaved() {
         </div>
       </header>
       <main class="workspace-main">
-        <RouterView v-if="!organizationLoading && selectedOrganizationIds.length" :key="String(route.meta.resource || route.name)+':'+scopeVersion" />
+        <RouterView v-if="!organizationLoading && (personalPage || selectedOrganizationIds.length)" :key="String(route.meta.resource || route.name)+':'+(personalPage ? auth.profile?.user.id : scopeVersion)" />
         <el-empty v-else-if="!organizationLoading" :description="t('请选择至少一个组织')" />
       </main>
       <footer class="workspace-footer">{{ t('Frame · 简洁、有序、可追溯') }}</footer>
     </div>
-    <ProfileDialog v-model="profileVisible" @saved="profileSaved" />
+    <SetCredentialsDialog/><OrganizationApplicationDialog v-model="applicationVisible"/><ProfileDialog v-model="profileVisible" @saved="profileSaved" />
     <PasswordDialog v-model="passwordVisible" @saved="passwordSaved" />
   </div>
 </template>

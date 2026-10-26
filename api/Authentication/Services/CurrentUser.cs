@@ -21,7 +21,7 @@ namespace API.Authentication.Services;
 /// <param name="organization">已验证组织边界</param>
 /// <param name="options">框架配置</param>
 /// <param name="access">组织管理授权服务</param>
-public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository identity, AuthorizationRepository authorization, OrganizationContext organization, FrameworkOptions options, OrganizationAccessService access)
+public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository identity, AuthorizationRepository authorization, OrganizationContext organization, FrameworkOptions options, OrganizationAccessService access, API.Domains.Personal.Repositories.PersonalAuthorizationRepository personalAuthorization)
 {
     /// <summary>
     /// 当前请求解析出的权限编码 避免同一请求重复计算
@@ -82,7 +82,7 @@ public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository id
     /// 读取本次登录可用角色
     /// </summary>
     /// <returns>角色集合</returns>
-    public Task<List<Role>> RolesAsync() => roles ??= authorization.RolesAsync(Id);
+    public Task<List<Role>> RolesAsync() => roles ??= organization.Id == null ? Task.FromResult(new List<Role>()) : authorization.RolesAsync(Id);
     /// <summary>
     /// 同一请求复用有效菜单与按钮 不跨请求保存授权结果
     /// </summary>
@@ -92,7 +92,13 @@ public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository id
     /// 使用本请求已加载角色读取菜单
     /// </summary>
     /// <returns>有效授权节点</returns>
-    private async Task<List<Menu>> ReadMenusAsync() => await authorization.MenusAsync((await RolesAsync()).Select(x => x.Id).ToArray());
+    private async Task<List<Menu>> ReadMenusAsync()
+    {
+        var personal = await personalAuthorization.MenusAsync(Id, IsAdministrator);
+        var definitions = API.Domains.Personal.Repositories.PersonalAuthorizationRepository.Definitions().Select(x => x.Code).ToHashSet();
+        var organizational = organization.Id == null ? new List<Menu>() : await authorization.MenusAsync((await RolesAsync()).Select(x => x.Id).ToArray());
+        return organizational.Where(x => !definitions.Contains(x.Code) && !API.Domains.Personal.Repositories.PersonalAuthorizationRepository.IsPersonalPermission(x.PermissionCode)).Concat(personal).ToList();
+    }
     /// <summary>
     /// 当前请求目标组织的成员关系
     /// </summary>
@@ -132,7 +138,7 @@ public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository id
         var account = await UserAsync();
         return new(new ProfileUserDto(account.Id, account.UserName, account.DisplayName), roles.Select(x => x.Code).ToArray(),
             menus.Where(x => x.PermissionCode.Length > 0 && (IsAdministrator || !x.PermissionCode.StartsWith("organizations:", StringComparison.Ordinal))).Select(x => x.PermissionCode).Distinct().ToArray(),
-            menus.Where(x => x.Kind is "menu" or "directory").Select(x => new NavigationMenuDto(x.Id, x.ParentId, x.Name, x.Code, x.Path, x.Sort)).ToArray(), OrganizationId, IsAdministrator) { Organizations = organizations,
+            menus.Where(x => x.Kind is "menu" or "directory").Select(x => new NavigationMenuDto(x.Id, x.ParentId, x.Name, x.Code, x.Path, x.Sort)).ToArray(), organization.Id, IsAdministrator) { Organizations = organizations, AllowAppOrganizationSelection = account.AllowAppOrganizationSelection, RequiresCredentials = account.RequiresCredentials,
                 ManagementResources = IsAdministrator ? OrganizationAccessService.Resources : OrganizationAccessService.Resources
                     .Where(resource => organizations.Any(org => org.Permissions.Contains(resource + ":read"))).ToArray() };
     }

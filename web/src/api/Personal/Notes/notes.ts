@@ -1,10 +1,8 @@
 // 页面路由 /personal/notes/entries
 // 页面路由 /personal/notes/history
 // 页面路由 /personal/notes/notebooks
-import { request, authenticatedBlob, ApiError } from '@/api/common/client'
-import { selectedOrganizationIds } from '@/api/common/management-context'
-import { t } from '@/i18n'
-import { personalOwnerHeaders } from '@/api/personal/shared/personal-access'
+import { request, authenticatedBlob } from '@/api/Common/client'
+import { personalOwnerHeaders } from '@/api/Personal/Shared/personal-access'
 
 export interface NoteFile { id: string; noteId: string; fileName: string; length: string }
 export interface Note { id: string; notebookId: string; title: string; content: string; tags: string[]; isPinned: boolean; createdAt: string; updatedAt: string; version: string; attachments: NoteFile[] }
@@ -18,10 +16,9 @@ export interface NoteHistoryDetail extends NoteHistory { content: string; tags: 
 export interface NoteHistoryPage { items: NoteHistory[]; total: number; page: number; pageSize: number }
 export interface NoteDraft { id?: string; notebookId: string | null; title: string; content: string; tags: string; isPinned: boolean; version?: string; attachments: NoteFile[] }
 
-// 私人便签始终明确指定单个组织 避免全局管理的多组织合并改变结果
+// 便签请求仅携带已选择账号，不携带顶部组织筛选。
 export function noteHeaders() {
-  if (selectedOrganizationIds.value.length !== 1) throw new ApiError(t('请先选择一个组织再执行此操作'), 400)
-  return { 'X-Organization-Id': selectedOrganizationIds.value[0]!, ...personalOwnerHeaders('notes') }
+  return personalOwnerHeaders('notes')
 }
 export const notesApi = {
   history: (query: URLSearchParams, signal?: AbortSignal) => request<NoteHistoryPage>('/personal/notes/history?' + query, { headers: noteHeaders(), signal }),
@@ -52,4 +49,4 @@ export const notesApi = {
   file: (file: NoteFile, signal?: AbortSignal) => authenticatedBlob('/personal/notes/attachments/' + file.id, { headers: noteHeaders(), signal }),
 }
 
-export { previewKind, previewMime, fileSize } from '@/components/common/files/media'
+export { previewKind, previewMime, fileSize } from '@/components/Common/Files/media'

@@ -20,6 +20,8 @@ public static class InfrastructureExtensions
     public static IServiceCollection AddFrameInfrastructure(this IServiceCollection services, IConfiguration configuration, IWebHostEnvironment? environment = null)
     {
         services.AddMemoryCache();
+        services.AddSingleton<ChatConnections>();
+        services.AddHostedService<ChatConnectionMonitor>();
         services.AddDataProtection().SetApplicationName("Frame")
             .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(environment?.ContentRootPath ?? AppContext.BaseDirectory, ".secrets", "data-protection")));
         var section = configuration.GetSection("Infrastructure");
@@ -68,10 +70,13 @@ public static class InfrastructureExtensions
         if (section.GetValue<bool>("Scheduler:Enabled"))
         {
             var jobs = section.GetSection("Scheduler:Jobs").Get<ScheduleDefinition[]>() ?? [];
-            if (jobs.Any(x => x.Name == "couple-reminders")) throw new InvalidOperationException("couple-reminders 是情侣提醒保留任务名称");
+            if (jobs.Any(x => x.Name is "couple-reminders" or "todo-reminders")) throw new InvalidOperationException("couple-reminders 是情侣提醒保留任务名称");
             if (jobs.Select(x => x.Name).Distinct(StringComparer.Ordinal).Count() != jobs.Length) throw new InvalidOperationException("定时任务名称不可重复");
             services.AddQuartz(options =>
             {
+                var todoKey = new JobKey("todo-reminders", "frame");
+                options.AddJob<TodoReminderJob>(j => j.WithIdentity(todoKey));
+                options.AddTrigger(t => t.WithIdentity("todo-reminders-trigger", "frame").ForJob(todoKey).StartAt(DateTimeOffset.UtcNow.AddMinutes(1)).WithSimpleSchedule(s => s.WithIntervalInMinutes(1).RepeatForever()));
                 var coupleKey = new JobKey("couple-reminders", "frame");
                 options.AddJob<CoupleReminderJob>(j => j.WithIdentity(coupleKey));
                 options.AddTrigger(t => t.WithIdentity("couple-reminders-trigger", "frame").ForJob(coupleKey)

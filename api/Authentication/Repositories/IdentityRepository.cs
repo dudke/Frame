@@ -31,6 +31,30 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     /// </summary>
     private SqlSugarClient db => connections.Catalog;
     /// <summary>
+    /// 手机号更换后撤销旧手机号证明 微信身份绑定本身保留
+    /// </summary>
+    /// <param name="id">账号标识</param>
+    /// <returns>清理任务</returns>
+    public Task<int> ClearPhoneBindingsAsync(long id) => db.Updateable<WechatBinding>()
+        .SetColumns(x => new WechatBinding { VerifiedPhoneHash = "", PhoneVerifiedAt = null, UpdatedAt = DateTime.UtcNow, UpdateByUserId = id })
+        .Where(x => x.UserId == id && !x.IsDeleted).ExecuteCommandAsync();
+    /// <summary>
+    /// 首次设置账号后同步组织成员的账号快照 不修改组织归属
+    /// </summary>
+    /// <param name="id">本人账号</param>
+    /// <param name="name">新登录账号</param>
+    /// <returns>同步任务</returns>
+    public Task<int> RenameMembershipsAsync(long id, string name) => db.Updateable<OrganizationMember>()
+        .SetColumns(x => new OrganizationMember { UserName = name, UpdatedAt = DateTime.UtcNow, UpdateByUserId = id }).Where(x => x.UserId == id && !x.IsDeleted).ExecuteCommandAsync();
+    /// <summary>
+    /// 只在验证手机号成功后标记本人手机号
+    /// </summary>
+    /// <param name="id">账号</param>
+    /// <param name="phone">验证后的号码</param>
+    /// <returns>写入行数</returns>
+    public Task<int> MarkPhoneVerifiedAsync(long id, string phone) => db.Updateable<User>().SetColumns(x => new User { PhoneVerified = true })
+        .Where(x => x.Id == id && x.Phone == phone && !x.IsDeleted).ExecuteCommandAsync();
+    /// <summary>
     /// 单次查询验证账号 会话 组织和成员资格 不缓存跨请求认证状态
     /// </summary>
     /// <param name="userId">令牌账号</param>
@@ -42,6 +66,14 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     public async Task<ValidatedSession?> ValidateSessionAsync(long userId, long sessionId, long organizationId, string stamp, bool includeAccount = false)
     {
         var now = DateTime.UtcNow;
+        if (organizationId == 0)
+        {
+            var accountQuery = db.Queryable<AuthSession>().InnerJoin<User>((s, u) => s.UserId == u.Id)
+                .LeftJoin<SecurityPolicy>((s, u, p) => p.Code == "platform" && !p.IsDeleted)
+                .Where((s, u, p) => s.Id == sessionId && s.UserId == userId && s.OrganizationId == null && !s.IsDeleted
+                    && s.ExpiresAt > now && !u.IsDeleted && u.Enabled && u.SecurityStamp == stamp && (u.LockoutEnd == null || u.LockoutEnd <= now));
+            return await accountQuery.Select((s, u, p) => new ValidatedSession { IsAdministrator = u.IsAdministrator, Account = u, Policy = p }).FirstAsync();
+        }
         var query = db.Queryable<AuthSession>().InnerJoin<User>((s, u) => s.UserId == u.Id)
             .InnerJoin<Organization>((s, u, o) => s.OrganizationId == o.Id)
             .LeftJoin<SecurityPolicy>((s, u, o, p) => p.Code == "platform" && !p.IsDeleted)
@@ -115,7 +147,7 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     /// <returns>保存任务</returns>
     public async Task SaveAccountAsync(User user, bool creating)
     {
-        if (creating) await db.Insertable(user).ExecuteCommandAsync();
+        if (creating) { await db.Insertable(user).ExecuteCommandAsync(); await API.Domains.Personal.Repositories.PersonalAuthorizationRepository.AssignBasicAsync(db, user.Id); }
         else
         {
             user.UpdatedAt = DateTime.UtcNow;
@@ -167,9 +199,10 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     /// </summary>
     /// <param name="defaultCode">默认组织编码</param>
     /// <returns>可选组织</returns>
-    public async Task<List<LoginOrganizationOption>> LoginOrganizationsAsync(string defaultCode)
+    public async Task<List<LoginOrganizationOption>> LoginOrganizationsAsync(string defaultCode, User user)
     {
         var rows = await db.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady)
+            .WhereIF(!user.IsAdministrator, x => SqlFunc.Subqueryable<OrganizationMember>().Where(m => m.UserId == user.Id && m.OrganizationId == x.Id && !m.IsDeleted && m.Enabled).Any())
             .OrderBy(x => x.Name).Select(x => new { x.Id, x.Name, x.Code }).ToListAsync();
         return rows.OrderByDescending(x => x.Code == defaultCode)
             .Select(x => new LoginOrganizationOption(x.Id, x.Name, x.Code)).ToList();
@@ -232,6 +265,21 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     /// <param name="log">登录结果</param>
     /// <returns>写入任务</returns>
     public async Task WriteLoginAsync(LoginLog log) => await db.Insertable(log).ExecuteCommandAsync();
+
+    public Task<int> InsertSessionAsync(AuthSession session) => db.Insertable(session).ExecuteCommandAsync();
+    public Task<int> LeaveOrganizationAsync(long user, long organization) => db.Updateable<OrganizationMember>()
+        .SetColumns(x => new OrganizationMember { IsDeleted = true, UpdatedAt = DateTime.UtcNow, UpdateByUserId = user })
+        .Where(x => x.UserId == user && x.OrganizationId == organization && !x.IsDeleted).ExecuteCommandAsync();
+    /// <summary>跨组织定向邀请只接受精确账号搜索，不暴露平台账号目录。</summary>
+    public Task<List<User>> SharedParticipantsAsync(string name)
+    {
+        var normalized = (name ?? "").Trim().ToUpperInvariant();
+        return db.Queryable<User>().Where(x => !x.IsDeleted && x.Enabled && normalized != "" && x.NormalizedUserName == normalized)
+            .Select(x => new User { Id = x.Id, UserName = x.UserName, DisplayName = x.DisplayName }).Take(1).ToListAsync();
+    }
+    public Task<int> InsertRefreshAsync(RefreshToken token) => db.Insertable(token).ExecuteCommandAsync();
+    public Task<int> ConsumeRefreshAsync(long id, DateTime consumedAt) => db.Updateable<RefreshToken>()
+        .SetColumns(x => x.ConsumedAt == consumedAt).Where(x => x.Id == id && !x.IsDeleted && x.ConsumedAt == null).ExecuteCommandAsync();
 }
 
 /// <summary>

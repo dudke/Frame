@@ -33,14 +33,20 @@ public static class InfrastructureDataDefaults
             .GroupBy(x => x.Type).Select(x => x.Type).ToListAsync();
         foreach (var code in legacy.Append(BuiltInDictionaryType.NotificationCategory.Code()).Distinct())
         {
-            var row = new DictionaryType { Code = code, Name = code == BuiltInDictionaryType.NotificationCategory.Code() ? "通知类别" : code,
+            var row = new DictionaryType { Code = code, Category = code == "note_label" ? "个人空间" : code.StartsWith("couple_") ? "共享空间" : "公共", Name = code == BuiltInDictionaryType.NotificationCategory.Code() ? "通知类别" : code,
                 Remark = code == BuiltInDictionaryType.NotificationCategory.Code() ? "用于通知发送表单的类别下拉框；停用条目后不能用于新通知，历史通知保留。" : "由已有字典项迁移，可编辑中文名称和用途说明。", OrganizationId = organizationId };
             if (!typeCodes.Contains(row.Code)) await db.Insertable(row).ExecuteCommandAsync();
         }
+        // 已有便签专用字典归入个人空间 通知等通用字典保持公共分类
+        await db.Updateable<DictionaryType>().SetColumns(x => new DictionaryType { Category = "个人空间" })
+            .Where(x => x.OrganizationId == organizationId && x.Code == "note_label" && x.Category == "").ExecuteCommandAsync();
+        await db.Updateable<DictionaryType>().SetColumns(x => new DictionaryType { Category = "公共" })
+            .Where(x => x.OrganizationId == organizationId && x.Category == "").ExecuteCommandAsync();
         foreach (var (code, name, sort) in new[] { ("system", "系统消息", 10), ("business", "业务提醒", 20), ("todo", "待办提醒", 30) })
         {
             var row = new DictionaryItem { Code = code, Name = name, Type = BuiltInDictionaryType.NotificationCategory.Code(), OrganizationId = organizationId, Sort = sort };
             if (!itemCodes.Contains(row.Code)) await db.Insertable(row).ExecuteCommandAsync();
         }
+        await SystemDictionaryDefaults.SeedAsync(db, organizationId);
     }
 }

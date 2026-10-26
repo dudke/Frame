@@ -2,12 +2,20 @@
 # 前后端独立发布 仅用户执行此脚本时进行构建与容器更新
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory, Position = 0)]
-    [ValidateSet('backend', 'frontend')]
-    [string]$Target
+    [Parameter(Position = 0)]
+    [ValidateSet('all', 'backend', 'frontend')]
+    [string]$Target = 'all',
+    [switch]$Local,
+    [string]$Version,
+    [string]$Rollback
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
+if (!$Local) {
+    & (Join-Path $PSScriptRoot 'publish-cloud.ps1') -Target $Target -Version $Version -Rollback $Rollback
+    exit $LASTEXITCODE
+}
+if ($Target -eq 'all') { throw 'Local mode requires frontend or backend' }
 
 <#
 <summary>

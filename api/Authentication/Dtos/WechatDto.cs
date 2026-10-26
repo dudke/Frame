@@ -15,7 +15,7 @@ public sealed class WechatDto
     /// <summary>
     /// 进入的组织 后端仍验证成员资格
     /// </summary>
-    [Range(1, long.MaxValue)]
+    [Range(0, long.MaxValue)]
     public long OrganizationId { get; set; }
 }
 
@@ -35,7 +35,7 @@ public sealed class WechatPhoneLoginDto
     /// <summary>
     /// 目标组织 后端仍验证成员资格
     /// </summary>
-    [Range(1, long.MaxValue)] public long OrganizationId { get; set; }
+    [Range(0, long.MaxValue)] public long OrganizationId { get; set; }
 }
 
 /// <summary>

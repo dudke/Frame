@@ -14,7 +14,8 @@ namespace API.Authentication.Services;
 /// <param name="identity">账号仓储</param>
 /// <param name="unit">主库事务</param>
 /// <param name="rules">字段限制</param>
-public sealed class PersonalProfileService(CurrentUser current, IdentityRepository identity, DatabaseUnitOfWork unit, ValidationOptions rules)
+/// <param name="phones">手机号变更验证</param>
+public sealed class PersonalProfileService(CurrentUser current, IdentityRepository identity, DatabaseUnitOfWork unit, ValidationOptions rules, PhoneVerificationService phones, EmailVerificationService emails)
 {
     /// <summary>
     /// 按认证身份读取本人完整资料 不扩大身份摘要响应
@@ -45,7 +46,20 @@ public sealed class PersonalProfileService(CurrentUser current, IdentityReposito
         var result = await validator.ValidateAsync(input);
         if (!result.IsValid) throw new BusinessException(result.Errors[0].ErrorMessage);
         AvatarImages.Validate(input.AvatarData);
+        var previous = await identity.AccountAsync(current.Id) ?? throw new BusinessException("账号不可用");
+        if (input.Phone != previous.Phone)
+        {
+            if (input.Phone.Length == 0) throw new BusinessException("手机号不能直接清空 请验证新手机号");
+            await phones.VerifyAsync(input.PhoneChallengeId, input.PhoneCode, input.Phone, "profile-phone");
+            previous.PhoneVerified = true;
+        }
+        if (input.Email != previous.Email)
+        {
+            if (input.Email.Length == 0) throw new BusinessException("邮箱不能直接清空，请验证新邮箱");
+            await emails.VerifyAsync(input.EmailChallengeId, input.EmailCode, input.Email);
+        }
         if (await identity.SaveProfileAsync(current.Id, input) != 1) throw new BusinessException("账号不可用");
+        if (input.Phone != previous.Phone) { await identity.MarkPhoneVerifiedAsync(current.Id, input.Phone); await identity.ClearPhoneBindingsAsync(current.Id); }
         return true;
     }, "management:shared-accounts", catalog: true);
 }

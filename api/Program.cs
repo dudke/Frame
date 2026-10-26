@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using API.Common.Services;
 using API.Domains.Configuration.Services;
 using API.Domains.OrganizationManagement.Services;
@@ -35,6 +36,9 @@ internal static class Program
         Console.OutputEncoding = new UTF8Encoding(false);
         var schemaPlan = args.Contains("--schema-plan", StringComparer.OrdinalIgnoreCase);
         var migrationOnly = args.Contains("--migrate", StringComparer.OrdinalIgnoreCase);
+        var personalCommands = args.Where(x => x.StartsWith("--personal-data-", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (personalCommands.Length > 1 || personalCommands.Any(x => x is not ("--personal-data-plan" or "--personal-data-migrate" or "--personal-data-verify" or "--personal-data-restore"))
+            || personalCommands.Length > 0 && (migrationOnly || schemaPlan)) throw new ArgumentException("个人数据维护命令不能混用");
         #region 日志引导
         // 初始化引导日志 服务注册失败时也能输出异常
         Log.Logger = new LoggerConfiguration().WriteTo.Console().CreateBootstrapLogger();
@@ -44,7 +48,7 @@ internal static class Program
         {
             // migrate 参数是应用开关 不交给键值形式的配置参数解析器
             var builder = WebApplication.CreateBuilder(args.Where(x =>
-                !string.Equals(x, "--migrate", StringComparison.OrdinalIgnoreCase) && !string.Equals(x, "--schema-plan", StringComparison.OrdinalIgnoreCase)).ToArray());
+                !x.StartsWith("--personal-data-", StringComparison.OrdinalIgnoreCase) && !string.Equals(x, "--migrate", StringComparison.OrdinalIgnoreCase) && !string.Equals(x, "--schema-plan", StringComparison.OrdinalIgnoreCase)).ToArray());
             #region 服务注册
             builder.Services.Configure<RequestLocalizationOptions>(options =>
             {
@@ -114,6 +118,19 @@ internal static class Program
             var app = builder.Build();
             ApiMessages.Configure(app.Services.GetRequiredService<IHttpContextAccessor>());
             app.UseForwardedHeaders();
+            if (personalCommands.Length == 1)
+            {
+                using var scope = app.Services.CreateScope();
+                var maintenance = scope.ServiceProvider.GetRequiredService<API.Domains.Personal.Repositories.AccountingMigrationRepository>();
+                switch (personalCommands[0])
+                {
+                    case "--personal-data-plan": Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(await maintenance.PlanAsync())); break;
+                    case "--personal-data-verify": Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(await maintenance.VerifyAsync())); break;
+                    case "--personal-data-migrate": await maintenance.MigrateAsync(); break;
+                    case "--personal-data-restore": await maintenance.RestoreAsync(); break;
+                }
+                await app.DisposeAsync(); return;
+            }
             if (schemaPlan)
             {
                 using var scope = app.Services.CreateScope();
@@ -201,6 +218,7 @@ internal static class Program
             // 限流放在异常与状态码统一处理内部 拒绝请求也返回统一 JSON
             app.UseRateLimiter();
             app.MapControllers();
+            app.MapHub<ChatHub>("/hubs/chat", options => options.CloseOnAuthenticationExpiration = true).RequireRateLimiting("account-chat");
             app.MapHub<NotificationHub>("/hubs/notifications", options => options.CloseOnAuthenticationExpiration = true);
             // 存活检查供进程监控 就绪检查供流量调度 不公开数据库异常细节
             app.MapHealthChecks("/health/live", new HealthCheckOptions

@@ -1,7 +1,7 @@
 import { reactive, ref } from 'vue'
-import { request } from '@/api/common/client'
-import type { FrameworkSettings } from '@/api/common/admin'
-import { selectedOrganizationIds } from '@/api/common/management-context'
+import { request } from '@/api/Common/client'
+import type { FrameworkSettings } from '@/api/Common/admin'
+import { selectedOrganizationIds } from '@/api/Common/management-context'
 import { setOnlineTranslations } from '@/i18n'
 
 export const appearance = reactive({ systemName: 'Frame', welcomeMessage: '欢迎使用管理工作台' })

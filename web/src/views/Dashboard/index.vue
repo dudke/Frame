@@ -1,5 +1,5 @@
 <!-- 页面路由 /
-后端目录 api/Domains/dashboard
+后端目录 api/Domains/Dashboard
 数据表 sys_notification log_request_daily auth_presence_connection
 实体 UserNotification RequestDaily PresenceConnection
 -->
@@ -14,15 +14,17 @@ import { init, type ECharts } from 'echarts/core'
 import { BarChart, LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import { adminApi, type DashboardData } from '@/api/common/admin'
+import { adminApi, type DashboardData } from '@/api/Common/admin'
 import { useAuthStore } from '@/stores/auth'
-import AppIcon from '@/components/common/ui/AppIcon.vue'
-import SystemMonitor from '@/views/dashboard/shared/SystemMonitor.vue'
-import InfrastructureOverview from '@/views/dashboard/shared/InfrastructureOverview.vue'
-import AlertMonitor from '@/views/dashboard/shared/AlertMonitor.vue'
-import RecentMenus from '@/views/dashboard/shared/RecentMenus.vue'
-import PresenceOverview from '@/views/dashboard/shared/PresenceOverview.vue'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
+import SystemMonitor from '@/views/Dashboard/Shared/SystemMonitor.vue'
+import InfrastructureOverview from '@/views/Dashboard/Shared/InfrastructureOverview.vue'
+import AlertMonitor from '@/views/Dashboard/Shared/AlertMonitor.vue'
+import RecentMenus from '@/views/Dashboard/Shared/RecentMenus.vue'
+import PresenceOverview from '@/views/Dashboard/Shared/PresenceOverview.vue'
+import TodoOverview from './Shared/TodoOverview.vue'
 import { appearance } from '@/stores/appearance'
+const todos = ref<InstanceType<typeof TodoOverview>>()
 const recentMenus = ref<InstanceType<typeof RecentMenus>>()
 const presence = ref<InstanceType<typeof PresenceOverview>>()
 const sampledAt = ref('')
@@ -135,7 +137,7 @@ async function load() {
   }
 }
 // 刷新工作台各区域的统计数据
-function refreshAll() { void recentMenus.value?.refresh(); void presence.value?.refresh(); void infrastructure.value?.refresh(); void alerts.value?.refresh(); void system.value?.refresh(); void load() }
+function refreshAll() { void todos.value?.refresh(); void recentMenus.value?.refresh(); void presence.value?.refresh(); void infrastructure.value?.refresh(); void alerts.value?.refresh(); void system.value?.refresh(); void load() }
 watch(language, () => {
   if (chart) chart.setOption({ series: [{ name: t('接口访问') }, { name: t('失败请求') }] })
   if (loginChart)
@@ -154,7 +156,7 @@ onBeforeUnmount(() => {
   <section class="overview-dashboard workbench">
     <header class="dashboard-welcome">
       <div><h2>{{ t('你好，') }}{{ auth.profile?.user.displayName }}</h2><p>{{ appearance.welcomeMessage || t('查看系统运行、实时在线与接口访问情况') }}</p></div>
-      <div class="workbench-tools"><span v-if="sampledAt">{{ t('统计更新') }} {{ sampledAt }}</span><el-button class="action-refresh" type="info" :loading="loading" @click="refreshAll"><AppIcon name="refresh" :size="15" />{{ t('刷新统计') }}</el-button></div>
+      <div class="workbench-tools"><span v-if="sampledAt">{{ t('统计更新') }} {{ sampledAt }}</span><RefreshButton class="action-refresh" :loading="loading" @click="refreshAll" label="刷新统计" /></div>
     </header>
     <el-alert v-if="error" :title="t(error)" type="error" :closable="false" />
     <div class="dashboard-summary">
@@ -164,6 +166,7 @@ onBeforeUnmount(() => {
       <SystemMonitor ref="system" />
     </div>
     <RecentMenus ref="recentMenus" />
+    <TodoOverview ref="todos" />
     <PresenceOverview ref="presence" :clients="data?.clients || []" />
     <div class="dashboard-charts">
       <article class="content-card dashboard-chart"><div class="chart-heading"><strong>{{ t('接口访问趋势') }}</strong><span>{{ t('按 UTC 日期统计已识别组织的接口请求') }}</span></div><div ref="chartElement" class="chart-canvas" /></article>

@@ -148,15 +148,15 @@
     "en-US": "Shared plans"
   },
   "couple.navigation.profile": {
-    "zh-CN": "共享档案",
-    "en-US": "Shared profiles"
+    "zh-CN": "个人档案",
+    "en-US": "Personal profile"
   },
   "couple.refinement.38": {
     "zh-CN": "请选择有效的业务分类",
     "en-US": "Choose an enabled category."
   },
   "couple.refinement.39": {
-    "zh-CN": "共享档案使用账号头像",
-    "en-US": "Shared profiles use the account avatar."
+    "zh-CN": "个人档案使用账号头像",
+    "en-US": "Personal profiles use the account avatar"
   }
 }

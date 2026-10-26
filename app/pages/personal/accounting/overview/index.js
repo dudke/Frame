@@ -1,6 +1,6 @@
 // 页面路由 /personal/accounting/overview
-// 后端目录 api/Domains/personal/accounting/overview
-// 网页入口 web/src/views/personal/accounting/overview/index.vue
+// 后端目录 api/Domains/Personal/Accounting/Overview
+// 网页入口 web/src/views/Personal/Accounting/Overview/index.vue
 const pageState = require('../../../../services/page-state')
 const http = require('../../../../services/request')
 const session = require('../../../../services/session')

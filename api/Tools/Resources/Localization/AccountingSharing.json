@@ -1,0 +1,118 @@
+{
+  "accounting-sharing.1": {
+    "zh-CN": "邮箱不能直接清空，请验证新邮箱",
+    "en-US": "Verify a new email address instead of clearing the current one."
+  },
+  "accounting-sharing.2": {
+    "zh-CN": "邮箱验证码配置超出范围",
+    "en-US": "Email verification settings are outside the allowed range."
+  },
+  "accounting-sharing.3": {
+    "zh-CN": "组织编码已存在，请更换后提交",
+    "en-US": "This organization code already exists. Choose another code."
+  },
+  "accounting-sharing.4": {
+    "zh-CN": "申请账号已存在，请更换后提交",
+    "en-US": "This account name is already in use. Choose another name."
+  },
+  "accounting-sharing.5": {
+    "zh-CN": "账本不存在",
+    "en-US": "Ledger not found."
+  },
+  "accounting-sharing.6": {
+    "zh-CN": "共享空间不可用",
+    "en-US": "The shared space is unavailable."
+  },
+  "accounting-sharing.7": {
+    "zh-CN": "无权访问账本",
+    "en-US": "You do not have access to this ledger."
+  },
+  "accounting-sharing.8": {
+    "zh-CN": "受邀账号不存在或不可用",
+    "en-US": "The invitee account does not exist or is unavailable."
+  },
+  "accounting-sharing.9": {
+    "zh-CN": "不能邀请自己",
+    "en-US": "You cannot invite yourself."
+  },
+  "accounting-sharing.10": {
+    "zh-CN": "该用户已加入或正在等待确认",
+    "en-US": "This user is already a member or has a pending invitation."
+  },
+  "accounting-sharing.11": {
+    "zh-CN": "邀请不存在",
+    "en-US": "Invitation not found."
+  },
+  "accounting-sharing.12": {
+    "zh-CN": "邀请已处理",
+    "en-US": "This invitation has already been processed."
+  },
+  "accounting-sharing.13": {
+    "zh-CN": "共享空间不存在",
+    "en-US": "Shared space not found."
+  },
+  "accounting-sharing.14": {
+    "zh-CN": "创建人需保留共同记录，不能退出或移除自己",
+    "en-US": "The owner retains shared records and cannot leave or remove themselves."
+  },
+  "accounting-sharing.15": {
+    "zh-CN": "成员不存在",
+    "en-US": "Member not found."
+  },
+  "accounting-sharing.16": {
+    "zh-CN": "此账户存在跨账户转账，请先建立独立共享账本，避免共享其他私人账户的信息",
+    "en-US": "This account has transfers to other accounts. Create a separate shared ledger to protect private account data."
+  },
+  "accounting-sharing.17": {
+    "zh-CN": "不同共享空间或个人与共享账本之间不能直接转账，请分别记录收支",
+    "en-US": "Transfers across shared spaces or between personal and shared ledgers require separate income and expense entries."
+  },
+  "accounting-sharing.18": {
+    "zh-CN": "不能将流水移出原共享空间",
+    "en-US": "Entries cannot be moved out of their original shared space."
+  },
+  "accounting-sharing.19": {
+    "zh-CN": "分类不可用",
+    "en-US": "Category unavailable."
+  },
+  "accounting-sharing.20": {
+    "zh-CN": "分类不属于此共享账本",
+    "en-US": "The category does not belong to this shared ledger."
+  },
+  "accounting-sharing.21": {
+    "zh-CN": "分类不能移出原个人或共享空间",
+    "en-US": "A category cannot be moved out of its original personal or shared space."
+  },
+  "accounting-sharing.22": {
+    "zh-CN": "共享账本须保留共同记录，请使用退出共享功能",
+    "en-US": "Shared ledger records must be retained. Use Leave instead."
+  },
+  "accounting-sharing.23": {
+    "zh-CN": "记账请求标识已用于不再可访问的共享记录",
+    "en-US": "This request identifier belongs to a shared entry you can no longer access."
+  },
+  "accounting-sharing.24": {
+    "zh-CN": "账本名称重复或不存在，请核对后导入",
+    "en-US": "The ledger name is ambiguous or missing. Check the import."
+  },
+  "accounting-sharing.25": {
+    "zh-CN": "记账数据待迁移至平台库，请管理员备份后授权迁移；原数据仍保留",
+    "en-US": "Accounting data requires migration to the platform database. Ask an administrator to back up and authorize migration. Source data is retained."
+  },
+  "accounting-sharing.26": {
+    "zh-CN": "记账迁移存在主键冲突，请人工核对来源，不自动覆盖",
+    "en-US": "Accounting migration has a primary key conflict. Reconcile source data; records will not be overwritten."
+  },
+  "accounting-sharing.27": {
+    "zh-CN": "记账个人默认配置来自多个组织，请先明确合并规则",
+    "en-US": "Personal accounting defaults come from multiple organizations. Define a reconciliation rule before migration."
+  },
+  "accounting-sharing.28": {
+    "zh-CN": "同一账号的币种配置来自多个组织，请先明确合并规则",
+    "en-US": "Currency settings for this account come from multiple organizations. Reconcile before migration."
+  },
+  "accounting-sharing.29": {
+    "zh-CN": "来源账本有重复请求标识，请核对后迁移",
+    "en-US": "Source ledgers contain duplicate request identifiers. Reconcile before migration."
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "personal-ownership.missing-id": {
+    "zh-CN": "历史数据缺少有效主键，请核对后迁移",
+    "en-US": "Historical data has no valid primary key. Review it before migration."
+  },
+  "personal-ownership.unready-source": {
+    "zh-CN": "存在尚未就绪的组织数据库，请先核对迁移范围",
+    "en-US": "Some organization databases are not ready. Review the migration scope first."
+  },
+  "personal-ownership.maintenance": {
+    "zh-CN": "个人空间正在维护，请稍后重试",
+    "en-US": "Personal space is under maintenance. Please try again later."
+  },
+  "personal-ownership.pending": {
+    "zh-CN": "共享空间历史内容待迁移，请管理员核对后授权迁移",
+    "en-US": "Shared history requires an explicitly authorized migration after review."
+  },
+  "personal-ownership.switches": {
+    "zh-CN": "请先备份并显式开启个人数据维护和迁移开关",
+    "en-US": "Back up the data and explicitly enable personal data maintenance and migration first."
+  },
+  "personal-ownership.source-changed": {
+    "zh-CN": "历史迁移来源已变化，请核对后迁移",
+    "en-US": "The migration source has changed. Review it before migrating."
+  },
+  "personal-ownership.target-changed": {
+    "zh-CN": "迁移目标已变化，不能恢复或覆盖",
+    "en-US": "The migration target has changed and cannot be restored or overwritten automatically."
+  },
+  "personal-ownership.state": {
+    "zh-CN": "迁移状态无效",
+    "en-US": "Invalid migration state."
+  },
+  "personal-ownership.owner": {
+    "zh-CN": "历史数据缺少有效账号归属，请核对后迁移",
+    "en-US": "Historical data has no valid account owner. Review it before migrating."
+  },
+  "personal-ownership.relations": {
+    "zh-CN": "历史数据关联不完整或账号归属冲突，请核对后迁移",
+    "en-US": "Historical references are incomplete or account ownership conflicts. Review them before migrating."
+  },
+  "personal-ownership.category": {
+    "zh-CN": "不同来源的个人或空间分类编码冲突，请人工选择映射",
+    "en-US": "Personal or space category codes conflict across sources. Choose the mapping manually."
+  },
+  "personal-ownership.files": {
+    "zh-CN": "历史附件缺失或大小不一致，请核对后迁移",
+    "en-US": "A historical attachment is missing or its size differs. Review it before migrating."
+  },
+  "personal-ownership.file-digest": {
+    "zh-CN": "历史附件摘要已变化，请人工核对",
+    "en-US": "Historical attachment digests have changed. Manual review is required."
+  },
+  "personal-ownership.receipt": {
+    "zh-CN": "迁移收据缺少关联清单，请先核对",
+    "en-US": "The migration receipt is missing its reference manifest. Review it first."
+  },
+  "personal-ownership.dependent": {
+    "zh-CN": "迁移副本已被后续数据引用，不能自动撤回",
+    "en-US": "Later data references migrated copies. They cannot be withdrawn automatically."
+  },
+  "personal-ownership.relationship": {
+    "zh-CN": "同一账号来自多个组织的有效共享关系冲突，请人工选择",
+    "en-US": "An account has conflicting active shared relationships from different organizations. Choose manually."
+  },
+  "personal-ownership.request": {
+    "zh-CN": "共享历史存在重复请求标识，请人工核对",
+    "en-US": "Shared history contains duplicate request identifiers. Manual review is required."
+  },
+  "personal-ownership.shared-relations": {
+    "zh-CN": "共享历史关联或参与者归属不一致，请人工核对",
+    "en-US": "Shared historical references or participant ownership are inconsistent. Manual review is required."
+  },
+  "personal-ownership.organization": {
+    "zh-CN": "历史数据来源组织与记录归属不一致，请核对后迁移",
+    "en-US": "The source organization differs from the recorded origin. Review it before migrating."
+  },
+  "personal-ownership.system-dictionary": {
+    "zh-CN": "系统字典来源冲突，请人工选择平台值并保留来源快照",
+    "en-US": "System dictionary sources conflict. Explicitly select platform values and retain the source snapshot."
+  },
+  "personal-ownership.new-history": {
+    "zh-CN": "共享历史出现新的未迁移内容，请人工核对",
+    "en-US": "New unmigrated shared history was found. Manual review is required."
+  },
+  "personal-ownership.dictionary-code": {
+    "zh-CN": "字典类型或编码无效",
+    "en-US": "Invalid dictionary type or code."
+  },
+  "personal-ownership.account": {
+    "zh-CN": "请选择有效账号",
+    "en-US": "Select a valid account."
+  },
+  "personal-ownership.selection-changed": {
+    "zh-CN": "迁移默认配置选择已变化，请人工核对既有收据",
+    "en-US": "Default configuration selections changed. Review the existing migration receipts."
+  },
+  "personal-ownership.profile-selection": {
+    "zh-CN": "默认配置来源需要人工选择：{0}，可选来源：{1}",
+    "en-US": "Choose a default configuration source for {0}. Available sources: {1}."
+  },
+  "personal-ownership.currency-selection": {
+    "zh-CN": "币种配置来源需要人工选择：{0}/{1}，可选来源：{2}",
+    "en-US": "Choose a currency configuration source for {0}/{1}. Available sources: {2}."
+  }
+}

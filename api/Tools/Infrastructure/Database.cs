@@ -22,8 +22,12 @@ namespace API.Infrastructure;
 /// </summary>
 /// <param name="configuration">数据库配置</param>
 /// <param name="http">请求级诊断上下文</param>
-public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAccessor http)
+/// <param name="logger">结构同步锁冲突日志</param>
+public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAccessor http, ILogger<DatabaseFactory>? logger = null)
 {
+    // 这些类型在平台和组织库分别保存各自范围的数据，通用组织仓储仍保持组织连接。
+    public static readonly Type[] CatalogSupplementalTypes = [typeof(API.Domains.Configuration.Entities.DictionaryType), typeof(API.Domains.Configuration.Entities.DictionaryItem),
+        typeof(OperationLog), typeof(BusinessAuditLog), typeof(API.Domains.Dashboard.Entities.RequestDaily)];
     /// <summary>
     /// 主库名称
     /// </summary>
@@ -34,9 +38,12 @@ public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAc
     /// </summary>
     /// <param name="type">实体类型</param>
     /// <returns>是否属于主库</returns>
-    public static bool IsCatalog(Type type) => typeof(CoupleContent).IsAssignableFrom(type) || typeof(CoupleInteractionContent).IsAssignableFrom(type) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleInteraction) || type == typeof(CoupleRelationship) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleRecord) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleFile) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleDelivery) || IsShared(type) || type == typeof(RequestSubmission) || type == typeof(User) || type == typeof(Organization)
+    public static bool IsAccounting(Type type) => type == typeof(PersonalAccount) || type == typeof(AccountingEntry) || type == typeof(AccountingAttachment)
+        || type == typeof(AccountingCategory) || type == typeof(AccountingBudget) || type == typeof(AccountingCurrency) || type == typeof(AccountingTemplate) || type == typeof(AccountingProfile)
+        || type == typeof(AccountingLedgerSpace) || type == typeof(AccountingLedgerMember) || type == typeof(AccountingMigration);
+    public static bool IsCatalog(Type type) => typeof(AccountFeatureEntity).IsAssignableFrom(type) || type == typeof(PersonalDictionaryItem) || type == typeof(PersonalRole) || type == typeof(PersonalUserRole) || type == typeof(PersonalRoleMenu) || type == typeof(PersonalReadGrant) || type == typeof(PersonalNote) || type == typeof(PersonalNotebook) || type == typeof(PersonalNoteHistory) || type == typeof(NoteAttachment) || IsAccounting(type) || typeof(CoupleContent).IsAssignableFrom(type) || typeof(CoupleInteractionContent).IsAssignableFrom(type) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleInteraction) || type == typeof(CoupleRelationship) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleRecord) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleFile) || type == typeof(API.Domains.Personal.Couple.Entities.CoupleDelivery) || IsShared(type) || type == typeof(RequestSubmission) || type == typeof(User) || type == typeof(Organization)
         || type == typeof(OrganizationMember) || type == typeof(AuthSession) || type == typeof(RefreshToken) || type == typeof(LoginLog)
-        || type == typeof(ExceptionLog) || type == typeof(PresenceConnection) || type == typeof(WechatBinding);
+        || type == typeof(API.Domains.Platform.Entities.OrganizationApplication) || type == typeof(API.Domains.Configuration.Entities.RegistrationPolicy) || type == typeof(API.Authentication.Entities.EmailChallenge) || type == typeof(API.Authentication.Entities.PhoneChallenge) || type == typeof(API.Authentication.Entities.SmsDispatch) || type == typeof(ExceptionLog) || type == typeof(PresenceConnection) || type == typeof(WechatBinding);
     /// <summary>
     /// 是否跨组织共享的账号或配置实体
     /// </summary>
@@ -133,32 +140,69 @@ public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAc
     /// <returns>同步任务</returns>
     public async Task SynchronizeAsync(string database, bool catalog)
     {
-        using var db = Create(database, false);
         var entities = typeof(BaseEntity).Assembly.GetTypes().Where(type => type.IsClass && !type.IsAbstract
             && type.IsSubclassOf(typeof(BaseEntity)) && type.GetCustomAttribute<SugarTable>() is not null && IsCatalog(type) == catalog).ToArray();
-        await db.Ado.BeginTranAsync();
-        try
+        var synchronized = catalog ? entities.Concat(CatalogSupplementalTypes).Distinct().ToArray() : entities;
+        const int maxAttempts = 5;
+        for (var attempt = 1; attempt <= maxAttempts; attempt++)
         {
-            await LockSchemaAsync(db);
-            db.CodeFirst.InitTables(entities);
-            if (!catalog)
-                await db.Updateable<AccountingEntry>().SetColumns(x => x.BaseAmount == x.Amount)
-                    .Where(x => x.Currency == "CNY" && x.BaseAmount == 0 && x.Amount > 0).ExecuteCommandAsync();
-            if (catalog)
+            // 每次重试使用新连接和完整事务，不复用 PostgreSQL 已中止的事务。
+            using var db = Create(database, false);
+            await db.Ado.BeginTranAsync();
+            try
             {
-                await LockTransactionAsync(db, "personal-couple-v1");
-                await CoupleContentStore.Migrate(db);
-                await CoupleInteractionContentStore.Migrate(db);
-                // 移除已取消的组织管理员列 避免旧非空字段阻止新成员写入 不删除业务记录
-                var table = typeof(OrganizationMember).GetCustomAttribute<SugarTable>()!.TableName;
-                var column = db.DbMaintenance.GetColumnInfosByTableName(table, false)
-                    .FirstOrDefault(x => x.DbColumnName.Equals("is_organization_administrator", StringComparison.OrdinalIgnoreCase));
-                if (column is not null) db.DbMaintenance.DropColumn(table, column.DbColumnName);
+                await LockSchemaAsync(db);
+                if (catalog) await LockTransactionAsync(db, "personal-couple-v1");
+                await LockExistingSchemaTablesAsync(db, synchronized);
+                db.CodeFirst.InitTables(synchronized);
+                if (catalog)
+                {
+                    await AccountFeatureSchema.SynchronizeIndexes(db);
+                    await SystemDictionaryDefaults.SeedAsync(db, 0);
+                    await CoupleDictionaryDefaults.SeedAsync(db, 0);
+                    // 移除已取消的组织管理员列，不删除业务记录。
+                    var table = typeof(OrganizationMember).GetCustomAttribute<SugarTable>()!.TableName;
+                    var column = db.DbMaintenance.GetColumnInfosByTableName(table, false)
+                        .FirstOrDefault(x => x.DbColumnName.Equals("is_organization_administrator", StringComparison.OrdinalIgnoreCase));
+                    if (column is not null) db.DbMaintenance.DropColumn(table, column.DbColumnName);
+                }
+                await db.Ado.CommitTranAsync();
+                return;
             }
-            await db.Ado.CommitTranAsync();
+            catch (Exception error)
+            {
+                await db.Ado.RollbackTranAsync();
+                if (!IsSchemaLockConflict(error)) throw;
+                if (attempt == maxAttempts)
+                    throw new InvalidOperationException($"数据库 {database} 的结构同步持续遇到锁冲突，请停止仍在访问该库的旧应用实例后重试；本次同步事务已回滚。", error);
+                logger?.LogWarning("数据库 {Database} 结构同步遇到锁冲突，事务已回滚，准备第 {Attempt}/{MaxAttempts} 次尝试", database, attempt + 1, maxAttempts);
+                await Task.Delay(200 * (1 << (attempt - 1)) + Random.Shared.Next(100));
+            }
         }
-        catch { await db.Ado.RollbackTranAsync(); throw; }
     }
+
+    /// <summary>先用 NOWAIT 取得本轮全部既有表的结构锁，避免持有部分 DDL 锁后与业务联查形成死锁。</summary>
+    private static async Task LockExistingSchemaTablesAsync(SqlSugarClient db, Type[] entities)
+    {
+        var existing = db.DbMaintenance.GetTableInfoList(false).Select(table => table.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var tables = entities.Select(type => db.EntityMaintenance.GetEntityInfo(type).DbTableName)
+            .Where(existing.Contains).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.Ordinal)
+            .Select(name => "\"" + name.Replace("\"", "\"\"") + "\"").ToArray();
+        if (tables.Length > 0)
+            await db.Ado.ExecuteCommandAsync("LOCK TABLE " + string.Join(", ", tables) + " IN ACCESS EXCLUSIVE MODE NOWAIT");
+    }
+
+    /// <summary>CodeFirst 会丢失内部异常，兼容其保留在消息中的 PostgreSQL SQLSTATE；其他建表错误不重试。</summary>
+    private static bool IsSchemaLockConflict(Exception error)
+    {
+        for (Exception? current = error; current is not null; current = current.InnerException)
+        {
+            if (current is PostgresException postgres && postgres.SqlState is "40P01" or "55P03") return true;
+            if (current.Message.Contains("40P01:", StringComparison.Ordinal) || current.Message.Contains("55P03:", StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+
 }
 /// <summary>
 /// 请求内复用连接 主库与登录组织库明确分离 禁止缺失组织时回退主库
@@ -264,6 +308,7 @@ public sealed class DatabaseSchemaSynchronizer(DatabaseFactory factory, ILogger<
             using var db = factory.Create(database); var isCatalog = database == factory.CatalogName;
             var entities = typeof(BaseEntity).Assembly.GetTypes().Where(type => type.IsClass && !type.IsAbstract && type.IsSubclassOf(typeof(BaseEntity))
                 && type.GetCustomAttribute<SugarTable>() is not null && DatabaseFactory.IsCatalog(type) == isCatalog);
+            if(isCatalog)entities=entities.Concat(DatabaseFactory.CatalogSupplementalTypes).Distinct();
             var tables = db.DbMaintenance.GetTableInfoList(false).Select(x => x.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var type in entities)
             {

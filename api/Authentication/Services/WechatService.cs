@@ -23,8 +23,9 @@ namespace API.Authentication.Services;
 /// <param name="unit">主库事务</param>
 /// <param name="phones">微信手机号验证</param>
 /// <param name="protection">首次绑定短期证明保护</param>
+/// <param name="publicRegistration">微信用户注册演示组织</param>
 public sealed partial class WechatService(IConfiguration configuration, IHttpClientFactory clients, WechatRepository repository,
-    IdentityRepository identity, AuthService auth, CurrentUser current, DatabaseUnitOfWork unit, WechatPhoneService phones, IDataProtectionProvider protection)
+    IdentityRepository identity, AuthService auth, CurrentUser current, DatabaseUnitOfWork unit, WechatPhoneService phones, IDataProtectionProvider protection, PublicRegistrationService publicRegistration)
 {
     /// <summary>
     /// 是否配置了微信登录 不回传密钥
@@ -79,7 +80,7 @@ public sealed partial class WechatService(IConfiguration configuration, IHttpCli
                 var binding = await repository.FindAsync(hash);
                 if (binding is null || binding.IsDeleted) return new { requiresBinding = true };
                 var user = await identity.AccountAsync(binding.UserId) ?? throw new BusinessException("账号不可用", HttpStatusCode.Unauthorized);
-                return await auth.LoginVerifiedAsync(user, input.OrganizationId, ClientTypes.MiniProgram, "微信登录");
+                return await auth.LoginVerifiedAsync(user, await auth.MiniOrganizationAsync(user, input.OrganizationId), ClientTypes.MiniProgram, "微信登录");
             }, catalog: true);
         }
         catch (BusinessException failure)

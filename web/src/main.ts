@@ -3,9 +3,16 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import {
   ElAlert,
+  ElAvatar,
+  ElBadge,
+  ElCard,
+  ElDrawer,
+  ElImageViewer,
   ElAutoResizer,
   ElButton,
   ElCascader,
+  ElBreadcrumb,
+  ElBreadcrumbItem,
   ElCheckbox,
   ElCheckboxGroup,
   ElConfigProvider,
@@ -32,27 +39,37 @@ import {
   ElTabs,
   ElTabPane,
   ElTag,
+  ElTooltip,
   ElTreeV2,
   ElDatePicker,
 } from 'element-plus'
 import 'element-plus/dist/index.css'
 import './styles.css'
+import RefreshButton from '@/components/Common/Ui/RefreshButton.vue'
 import App from '@/App.vue'
 import router from './router'
 import { useAuthStore } from './stores/auth'
-import { resizableTable } from '@/components/common/table'
+import { resizableTable } from '@/components/Common/table'
 
 const app = createApp(App)
 const pinia = createPinia()
 app.use(pinia)
 app.use(router)
 app.directive('resizable-columns', resizableTable)
+app.component('RefreshButton', RefreshButton)
 // 只注册实际使用的组件 避免把整套组件库打进产物
 for (const component of [
   ElAlert,
+  ElAvatar,
+  ElBadge,
+  ElCard,
+  ElDrawer,
+  ElImageViewer,
   ElAutoResizer,
   ElButton,
   ElCascader,
+  ElBreadcrumb,
+  ElBreadcrumbItem,
   ElCheckbox,
   ElCheckboxGroup,
   ElConfigProvider,
@@ -78,6 +95,7 @@ for (const component of [
   ElTabs,
   ElTabPane,
   ElTag,
+  ElTooltip,
   ElTreeV2,
   ElDatePicker,
 ]) {

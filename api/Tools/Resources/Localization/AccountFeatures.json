@@ -1,0 +1,614 @@
+{
+  "account-features.209b5de8642abe04": {
+    "zh-CN": "白棋获胜",
+    "en-US": "White wins"
+  },
+  "account-features.01098136f749df4d": {
+    "zh-CN": "白棋落子",
+    "en-US": "White to play"
+  },
+  "account-features.bc556508071c097a": {
+    "zh-CN": "包含个人待办、在线聊天和小游戏；已有账号需在此显式授权，新账号默认授权不在登录时恢复撤权。",
+    "en-US": "Includes todos, chat and games. Grant existing accounts access here. Signing in never restores revoked permissions."
+  },
+  "account-features.71ef3f727b039321": {
+    "zh-CN": "标记已读",
+    "en-US": "Mark as read"
+  },
+  "account-features.9ee8edaeab64afe0": {
+    "zh-CN": "不能添加自己",
+    "en-US": "You cannot add yourself"
+  },
+  "account-features.2986c7ee979bb677": {
+    "zh-CN": "步数",
+    "en-US": "Moves"
+  },
+  "account-features.799381e8016afe1e": {
+    "zh-CN": "菜单访问记录失败",
+    "en-US": "Could not record the menu visit"
+  },
+  "account-features.72ca9db555f256f5": {
+    "zh-CN": "操作过于频繁，请稍后重试",
+    "en-US": "Too many requests. Try again later."
+  },
+  "account-features.78ba5cde86a0df4b": {
+    "zh-CN": "查看与已读提醒",
+    "en-US": "View and read reminders"
+  },
+  "account-features.d531102af19f054d": {
+    "zh-CN": "查询参数无效",
+    "en-US": "Invalid query parameters"
+  },
+  "account-features.003c5bcaeaa90feb": {
+    "zh-CN": "查找账号",
+    "en-US": "Find account"
+  },
+  "account-features.5b86c816b83e8cc4": {
+    "zh-CN": "处理申请",
+    "en-US": "Handle requests"
+  },
+  "account-features.750be8047cd135b7": {
+    "zh-CN": "待办操作无效",
+    "en-US": "Invalid task action"
+  },
+  "account-features.2b2cdd0779254816": {
+    "zh-CN": "待办清单",
+    "en-US": "Task lists"
+  },
+  "account-features.99a12911654393a6": {
+    "zh-CN": "待办详情",
+    "en-US": "Task details"
+  },
+  "account-features.ca009cfa8eca167e": {
+    "zh-CN": "待办状态已改变",
+    "en-US": "The task status changed"
+  },
+  "account-features.42080f0fd41019b5": {
+    "zh-CN": "待办字段无效",
+    "en-US": "Invalid task fields"
+  },
+  "account-features.999a459c3f3f2d16": {
+    "zh-CN": "待处理",
+    "en-US": "Pending"
+  },
+  "account-features.aa9e366f68d3d097": {
+    "zh-CN": "低",
+    "en-US": "Low"
+  },
+  "account-features.43de956fa5fcd8d7": {
+    "zh-CN": "点击开始游戏",
+    "en-US": "Select Start game"
+  },
+  "account-features.bf22c3d201ebcca4": {
+    "zh-CN": "点击棋盘后使用方向键",
+    "en-US": "Click the board, then use arrow keys"
+  },
+  "account-features.2ab97098c3f1ab6c": {
+    "zh-CN": "对局已结束，请刷新记录",
+    "en-US": "The game has ended. Refresh your records."
+  },
+  "account-features.ee863bc53d121692": {
+    "zh-CN": "发出的申请",
+    "en-US": "Outgoing request"
+  },
+  "account-features.edecf0ae6e5144f9": {
+    "zh-CN": "发送",
+    "en-US": "Send"
+  },
+  "account-features.ac77953a1e064ed6": {
+    "zh-CN": "发送失败",
+    "en-US": "Failed to send"
+  },
+  "account-features.008814832cf7026a": {
+    "zh-CN": "发送消息",
+    "en-US": "Send messages"
+  },
+  "account-features.9eacfc58bf9f05cf": {
+    "zh-CN": "发送中",
+    "en-US": "Sending"
+  },
+  "account-features.fd351bc95e9337e4": {
+    "zh-CN": "发消息",
+    "en-US": "Send message"
+  },
+  "account-features.8e57dad890898ded": {
+    "zh-CN": "方向键移动，相同数字合并；每个方块一次移动最多合并一次。获得 2048 后可以继续。",
+    "en-US": "Use arrow keys to move and merge equal tiles. Each tile merges once per move. You may continue after reaching 2048."
+  },
+  "account-features.89e35e662a1e8efb": {
+    "zh-CN": "分数",
+    "en-US": "Score"
+  },
+  "account-features.b1c27820fec23edb": {
+    "zh-CN": "高",
+    "en-US": "High"
+  },
+  "account-features.3924572e0ea091e3": {
+    "zh-CN": "个人待办",
+    "en-US": "Personal todos"
+  },
+  "account-features.3e05069e788adaed": {
+    "zh-CN": "个人提醒",
+    "en-US": "Personal reminders"
+  },
+  "account-features.6693d45a1fad9a75": {
+    "zh-CN": "个人娱乐记录，由客户端上报，不作为可信竞技成绩",
+    "en-US": "Personal entertainment records reported by the client; not verified competitive scores."
+  },
+  "account-features.ee9a71d9628c420f": {
+    "zh-CN": "个人最佳",
+    "en-US": "Personal best"
+  },
+  "account-features.dba5f77331467041": {
+    "zh-CN": "个人最佳（最少步数）",
+    "en-US": "Personal best (fewest moves)"
+  },
+  "account-features.1f7f0db90f932dfa": {
+    "zh-CN": "关键词",
+    "en-US": "Keyword"
+  },
+  "account-features.5292ab1a36c56a6b": {
+    "zh-CN": "归档",
+    "en-US": "Archive"
+  },
+  "account-features.ff5e348852284dee": {
+    "zh-CN": "归档与取消归档",
+    "en-US": "Archive and unarchive"
+  },
+  "account-features.acbeab5f911b1f81": {
+    "zh-CN": "和棋",
+    "en-US": "Draw"
+  },
+  "account-features.aaeff84beab75eb4": {
+    "zh-CN": "黑棋获胜",
+    "en-US": "Black wins"
+  },
+  "account-features.8acf36fec20ef68f": {
+    "zh-CN": "黑棋落子",
+    "en-US": "Black to play"
+  },
+  "account-features.4b9ab26b09ff0b3d": {
+    "zh-CN": "记录已更新，请刷新后重试",
+    "en-US": "The record changed. Refresh and try again."
+  },
+  "account-features.a897aeb6cf428bb5": {
+    "zh-CN": "继续游戏",
+    "en-US": "Keep playing"
+  },
+  "account-features.5bf3f2d2f4f7ad09": {
+    "zh-CN": "加载更早消息",
+    "en-US": "Load older messages"
+  },
+  "account-features.bb7ef73495dd8a74": {
+    "zh-CN": "结果",
+    "en-US": "Result"
+  },
+  "account-features.6f49362cdbe9bf08": {
+    "zh-CN": "结束并保存成绩",
+    "en-US": "Finish and save result"
+  },
+  "account-features.d74c80361d169c63": {
+    "zh-CN": "结束当前对局并重新开始？",
+    "en-US": "End the current game and start again?"
+  },
+  "account-features.15f26621cdce9655": {
+    "zh-CN": "截止时间",
+    "en-US": "Due time"
+  },
+  "account-features.d5f5a7a010731feb": {
+    "zh-CN": "今天",
+    "en-US": "Today"
+  },
+  "account-features.dc9591e56d502b43": {
+    "zh-CN": "进行中",
+    "en-US": "Open"
+  },
+  "account-features.136de7a8c46fc803": {
+    "zh-CN": "拒绝",
+    "en-US": "Reject"
+  },
+  "account-features.6a9906c79f26c0ba": {
+    "zh-CN": "开始时间",
+    "en-US": "Started at"
+  },
+  "account-features.76fdc50a9a0f9f55": {
+    "zh-CN": "开始游戏",
+    "en-US": "Start game"
+  },
+  "account-features.afa0b8527f2fb3d7": {
+    "zh-CN": "开始与提交对局",
+    "en-US": "Start and submit games"
+  },
+  "account-features.d34d86d2efd67600": {
+    "zh-CN": "快速新增",
+    "en-US": "Quick add"
+  },
+  "account-features.41c32abbc577dc3e": {
+    "zh-CN": "历史详情",
+    "en-US": "History details"
+  },
+  "account-features.3303b56982a00fd1": {
+    "zh-CN": "联系人",
+    "en-US": "Contacts"
+  },
+  "account-features.506a5edc0e1be8d0": {
+    "zh-CN": "联系人关系不可用",
+    "en-US": "The contact relationship is unavailable"
+  },
+  "account-features.cfee02493433f18e": {
+    "zh-CN": "联系人申请",
+    "en-US": "Contact requests"
+  },
+  "account-features.c03ebc6d54fab4cd": {
+    "zh-CN": "聊天连接中断，自动重连中",
+    "en-US": "Chat disconnected. Reconnecting automatically."
+  },
+  "account-features.5e2a947290d10e89": {
+    "zh-CN": "屏蔽",
+    "en-US": "Block"
+  },
+  "account-features.c26fa737570400ae": {
+    "zh-CN": "屏蔽与取消屏蔽",
+    "en-US": "Block and unblock"
+  },
+  "account-features.f8f41d438910d292": {
+    "zh-CN": "清单内的任务将保留，请选择移入位置",
+    "en-US": "Tasks will be kept. Choose where to move them."
+  },
+  "account-features.9c26b2379e5044d0": {
+    "zh-CN": "请选择会话",
+    "en-US": "Select a conversation"
+  },
+  "account-features.328d004e5464bc5a": {
+    "zh-CN": "请选择任务移入的清单或未分类",
+    "en-US": "Choose a target list or Unlisted"
+  },
+  "account-features.be235f67fed22f01": {
+    "zh-CN": "取消归档",
+    "en-US": "Unarchive"
+  },
+  "account-features.e2c889593d3758ce": {
+    "zh-CN": "取消屏蔽",
+    "en-US": "Unblock"
+  },
+  "account-features.c92179b74af61689": {
+    "zh-CN": "取消置顶",
+    "en-US": "Unpin"
+  },
+  "account-features.a3ea3c17b401bd2f": {
+    "zh-CN": "确认删除",
+    "en-US": "Confirm deletion"
+  },
+  "account-features.cbbb1c63c6b8ffc7": {
+    "zh-CN": "确认删除此待办？",
+    "en-US": "Delete this task?"
+  },
+  "account-features.a9238567cebf5bf5": {
+    "zh-CN": "确认删除此记录？",
+    "en-US": "Delete this record?"
+  },
+  "account-features.00ad30d32bab7a47": {
+    "zh-CN": "筛选时区",
+    "en-US": "Filter time zone"
+  },
+  "account-features.833059285da49d23": {
+    "zh-CN": "删除清单",
+    "en-US": "Delete list"
+  },
+  "account-features.e300e76daed1cba5": {
+    "zh-CN": "申请不存在或无权访问",
+    "en-US": "Request not found or access denied"
+  },
+  "account-features.5d2ea6b8e3615c11": {
+    "zh-CN": "申请联系人",
+    "en-US": "Send contact request"
+  },
+  "account-features.9a41b32987b88b22": {
+    "zh-CN": "申请已处理",
+    "en-US": "The request has already been handled"
+  },
+  "account-features.943874ecb6bd8f61": {
+    "zh-CN": "胜利",
+    "en-US": "You won"
+  },
+  "account-features.326edce35e08cc2b": {
+    "zh-CN": "收到的申请",
+    "en-US": "Incoming request"
+  },
+  "account-features.1db84a9ac72878c6": {
+    "zh-CN": "输入完整账号",
+    "en-US": "Enter the exact account name"
+  },
+  "account-features.34a939fed59ed150": {
+    "zh-CN": "输入文本或 Unicode 表情，Ctrl+Enter 发送",
+    "en-US": "Type text or Unicode emoji. Press Ctrl+Enter to send."
+  },
+  "account-features.b6fbd927ac98d5fb": {
+    "zh-CN": "所属清单",
+    "en-US": "Task list"
+  },
+  "account-features.ddb6bc234a7f37b4": {
+    "zh-CN": "提交标识无效",
+    "en-US": "Invalid request ID"
+  },
+  "account-features.515d5a3590c951bd": {
+    "zh-CN": "提交标识已用于其他操作",
+    "en-US": "The request ID was used for another operation"
+  },
+  "account-features.f56c6c82203b33f6": {
+    "zh-CN": "提示",
+    "en-US": "Notice"
+  },
+  "account-features.062df903ef588b63": {
+    "zh-CN": "提醒不可用",
+    "en-US": "Reminder unavailable"
+  },
+  "account-features.98b552661af4ee50": {
+    "zh-CN": "提醒时间",
+    "en-US": "Reminder time"
+  },
+  "account-features.21e0f7881052eede": {
+    "zh-CN": "添加一件待办事项",
+    "en-US": "Add a task"
+  },
+  "account-features.71eaeec2b07312be": {
+    "zh-CN": "添加子任务",
+    "en-US": "Add subtask"
+  },
+  "account-features.aafb486450313813": {
+    "zh-CN": "同设备本地双人，自由规则：黑先，轮流落子，任意方向连续五子获胜，满盘无胜者为和棋；不设禁手。",
+    "en-US": "Two players on this device. Black moves first, then players alternate. Five in a row wins. A full board without a winner is a draw. No forbidden moves."
+  },
+  "account-features.905819e2e3a059a0": {
+    "zh-CN": "同意",
+    "en-US": "Accept"
+  },
+  "account-features.dbc0fe120d31d61a": {
+    "zh-CN": "退出游戏",
+    "en-US": "Leave game"
+  },
+  "account-features.a34e5573a3b5a672": {
+    "zh-CN": "退出游戏？当前对局将保留，之后可以继续。",
+    "en-US": "Leave the game? Your current game will be saved for later."
+  },
+  "account-features.c0b3fbff51ccc40b": {
+    "zh-CN": "完成",
+    "en-US": "Complete"
+  },
+  "account-features.3bc417b7d0761901": {
+    "zh-CN": "完成记录",
+    "en-US": "Completion history"
+  },
+  "account-features.54b89f901274588b": {
+    "zh-CN": "未分类",
+    "en-US": "Unlisted"
+  },
+  "account-features.04e4c36eea822878": {
+    "zh-CN": "文本长度无效",
+    "en-US": "Invalid text length"
+  },
+  "account-features.4680304c84eaadc5": {
+    "zh-CN": "我的待办",
+    "en-US": "My tasks"
+  },
+  "account-features.a05e8d4d76eabd3a": {
+    "zh-CN": "我的记录",
+    "en-US": "My records"
+  },
+  "account-features.242f22d88e44548b": {
+    "zh-CN": "我的屏蔽",
+    "en-US": "My blocked accounts"
+  },
+  "account-features.797c0c6bb3618e32": {
+    "zh-CN": "我的消息",
+    "en-US": "My messages"
+  },
+  "account-features.484d55613910eb8c": {
+    "zh-CN": "无",
+    "en-US": "None"
+  },
+  "account-features.f2d7894766595a95": {
+    "zh-CN": "无截止时间",
+    "en-US": "No due time"
+  },
+  "account-features.9502524e282507b9": {
+    "zh-CN": "五子棋",
+    "en-US": "Gomoku"
+  },
+  "account-features.eca12fc1009b7a2d": {
+    "zh-CN": "五子棋棋盘",
+    "en-US": "Gomoku board"
+  },
+  "account-features.5f8a8eced8828571": {
+    "zh-CN": "详细新增",
+    "en-US": "Add details"
+  },
+  "account-features.b33db03a9fd1de93": {
+    "zh-CN": "消息保存失败，请重试",
+    "en-US": "Could not save the message. Try again."
+  },
+  "account-features.60583ee48d3c8c63": {
+    "zh-CN": "消息游标无效",
+    "en-US": "Invalid message cursor"
+  },
+  "account-features.52afc06a6fdc90bc": {
+    "zh-CN": "小游戏",
+    "en-US": "Games"
+  },
+  "account-features.f8ef14428ca701bc": {
+    "zh-CN": "新增待办",
+    "en-US": "New task"
+  },
+  "account-features.29bc6aa4024c1818": {
+    "zh-CN": "新增清单",
+    "en-US": "New list"
+  },
+  "account-features.0a53e50488476833": {
+    "zh-CN": "移除联系人",
+    "en-US": "Remove contacts"
+  },
+  "account-features.efdd1a47e4beb2f9": {
+    "zh-CN": "已读",
+    "en-US": "Read"
+  },
+  "account-features.9f6e58f5dae1ac39": {
+    "zh-CN": "已读消息无效",
+    "en-US": "Invalid read message"
+  },
+  "account-features.82395d423099a07a": {
+    "zh-CN": "已归档",
+    "en-US": "Archived"
+  },
+  "account-features.52051c06525ab119": {
+    "zh-CN": "已获得 2048，可以继续挑战。",
+    "en-US": "You reached 2048. You can keep playing."
+  },
+  "account-features.fd4cd54a44d767cc": {
+    "zh-CN": "已结束游玩",
+    "en-US": "Ended early"
+  },
+  "account-features.f098218a3032a625": {
+    "zh-CN": "已拒绝",
+    "en-US": "Rejected"
+  },
+  "account-features.b66705ba0b8ea9d7": {
+    "zh-CN": "已屏蔽",
+    "en-US": "Blocked"
+  },
+  "account-features.5961a7938f9180c9": {
+    "zh-CN": "已同意",
+    "en-US": "Accepted"
+  },
+  "account-features.1e14dbdfd844fc66": {
+    "zh-CN": "已完成胜负对局",
+    "en-US": "Finished decisive games"
+  },
+  "account-features.91886970a92afe33": {
+    "zh-CN": "已有待处理的联系人申请",
+    "en-US": "A contact request is already pending"
+  },
+  "account-features.145219e726b87790": {
+    "zh-CN": "隐藏",
+    "en-US": "Hide"
+  },
+  "account-features.3548a61e79848960": {
+    "zh-CN": "用时（秒）",
+    "en-US": "Duration (seconds)"
+  },
+  "account-features.565d64601d4d174f": {
+    "zh-CN": "优先级",
+    "en-US": "Priority"
+  },
+  "account-features.847c5f681ce955a0": {
+    "zh-CN": "游戏",
+    "en-US": "Game"
+  },
+  "account-features.39d0ce4eaac956c7": {
+    "zh-CN": "游戏成绩字段无效",
+    "en-US": "Invalid game result fields"
+  },
+  "account-features.c4234bca247b3519": {
+    "zh-CN": "游戏存档无效",
+    "en-US": "Invalid saved game"
+  },
+  "account-features.20ae1929b55b2ce1": {
+    "zh-CN": "游戏大厅",
+    "en-US": "Game lobby"
+  },
+  "account-features.93b4941ebd14ca3c": {
+    "zh-CN": "游戏规则版本无效",
+    "en-US": "Invalid rules version"
+  },
+  "account-features.9113fed68dd53ff9": {
+    "zh-CN": "游戏结束",
+    "en-US": "Game over"
+  },
+  "account-features.7caf86fa87d0d199": {
+    "zh-CN": "游戏进度不能倒退",
+    "en-US": "Game progress cannot move backwards"
+  },
+  "account-features.8790829e90a3a16e": {
+    "zh-CN": "游戏类型无效",
+    "en-US": "Invalid game type"
+  },
+  "account-features.da7ecec544ada103": {
+    "zh-CN": "逾期",
+    "en-US": "Overdue"
+  },
+  "account-features.3042267810100eeb": {
+    "zh-CN": "在线聊天",
+    "en-US": "Chat"
+  },
+  "account-features.e5bf582f5e57125c": {
+    "zh-CN": "暂无待办",
+    "en-US": "No tasks"
+  },
+  "account-features.9040ac45b40c4839": {
+    "zh-CN": "暂无会话，请从联系人开始聊天",
+    "en-US": "No conversations. Start a chat from Contacts."
+  },
+  "account-features.9f3207ace9c7cf8a": {
+    "zh-CN": "暂无联系人",
+    "en-US": "No contacts"
+  },
+  "account-features.1c5ebfa2ee1d6234": {
+    "zh-CN": "暂无申请",
+    "en-US": "No requests"
+  },
+  "account-features.0f0d8276fbeed845": {
+    "zh-CN": "暂无提醒",
+    "en-US": "No reminders"
+  },
+  "account-features.e495f1d75b01fb1e": {
+    "zh-CN": "暂无游戏记录",
+    "en-US": "No game records"
+  },
+  "account-features.eb208ac864f540ae": {
+    "zh-CN": "账号功能授权",
+    "en-US": "Account feature permissions"
+  },
+  "account-features.501c6da3b6fa883f": {
+    "zh-CN": "置顶与隐藏",
+    "en-US": "Pin and hide"
+  },
+  "account-features.a567bdaa11367f26": {
+    "zh-CN": "中",
+    "en-US": "Medium"
+  },
+  "account-features.b8784c8dd5636ff2": {
+    "zh-CN": "重试",
+    "en-US": "Retry"
+  },
+  "account-features.917e75040547cc9f": {
+    "zh-CN": "重试保存",
+    "en-US": "Retry save"
+  },
+  "account-features.9f24062367f05167": {
+    "zh-CN": "重新打开",
+    "en-US": "Reopen"
+  },
+  "account-features.f831120aa82eac69": {
+    "zh-CN": "重新加载存档",
+    "en-US": "Reload saved game"
+  },
+  "account-features.cc92cb4b8980dc15": {
+    "zh-CN": "重新开始",
+    "en-US": "Restart"
+  },
+  "account-features.4629b76e023ab320": {
+    "zh-CN": "子任务",
+    "en-US": "Subtasks"
+  },
+  "account-features.aaaf16fa434b8057": {
+    "zh-CN": "子任务无效",
+    "en-US": "Invalid subtask"
+  },
+  "account-features.7077c74097b615e6": {
+    "zh-CN": "最近七天",
+    "en-US": "Next seven days"
+  },
+  "account-features.964b9dfa89c2a496": {
+    "zh-CN": "最近游玩",
+    "en-US": "Recently played"
+  }
+}

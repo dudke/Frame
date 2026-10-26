@@ -102,14 +102,32 @@ public sealed class NotificationHub(PresenceRepository presence) : Hub
     {
         var organization = Context.GetHttpContext()!.RequestServices.GetRequiredService<OrganizationContext>();
         if (!long.TryParse(Context.User?.FindFirstValue(ClaimTypes.NameIdentifier), out var user)) throw new HubException("无效身份");
-        await Groups.AddToGroupAsync(Context.ConnectionId, Group(organization.RequiredId, user));
         if (!long.TryParse(Context.User?.FindFirstValue("sid"), out var sessionId)) throw new HubException("无效会话");
         await Groups.AddToGroupAsync(Context.ConnectionId, SessionGroup(sessionId));
+        if (organization.Id == null) { await base.OnConnectedAsync(); return; }
+        await Groups.AddToGroupAsync(Context.ConnectionId, Group(organization.RequiredId, user));
         var http = Context.GetHttpContext();
         await presence.ConnectAsync(Context.ConnectionId, sessionId, user, organization.RequiredId,
             RequestClient.Ip(http), RequestClient.UserAgent(http));
+        var webSessions = await presence.WebSessionIdsAsync(organization.RequiredId, user);
+        if (webSessions.Length > 0)
+            await Clients.Groups(webSessions.Select(SessionGroup).ToArray()).SendAsync("miniProgramPresenceChanged");
         await base.OnConnectedAsync();
     }
+    /// <summary>
+    /// 仅查询本人登录组织的小程序在线状态 不接受客户端身份参数
+    /// </summary>
+    /// <returns>在线状态及真实登录时间</returns>
+    public async Task<object> MiniProgramPresence()
+    {
+        if (!long.TryParse(Context.User?.FindFirstValue("sid"), out var sessionId)
+            || !await presence.HeartbeatAsync(Context.ConnectionId, sessionId)) { Context.Abort(); throw new HubException("无效会话"); }
+        var organization = Context.GetHttpContext()!.RequestServices.GetRequiredService<OrganizationContext>();
+        var user = long.Parse(Context.User!.FindFirstValue(ClaimTypes.NameIdentifier)!);
+        var loginAt = await presence.MiniProgramLoginAsync(organization.RequiredId, user);
+        return new { online = loginAt != null, loginAt };
+    }
+
     /// <summary>
     /// 只续期当前已认证的服务器连接 不接受客户端用户或组织参数
     /// </summary>

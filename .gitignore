@@ -10,6 +10,7 @@ api/publish/
 *.pdb
 *.nupkg
 TestResults/
+.validation/
 coverage/
 *.coverage*
 

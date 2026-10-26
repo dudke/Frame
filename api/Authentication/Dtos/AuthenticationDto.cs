@@ -11,7 +11,7 @@ public sealed class LoginDto
     /// </summary>
     public string ClientType { get; set; } = "web";
     /// <summary>
-    /// 登录页预加载组织选项 与账号密码一起提交
+    /// 账号密码验证后选择的组织 小程序未指定时由服务端确定
     /// </summary>
     public long? OrganizationId { get; set; }
 
@@ -32,33 +32,6 @@ public sealed class LoginDto
 /// <param name="Name">组织名称</param>
 /// <param name="Code">组织编码</param>
 public sealed record LoginOrganizationOption(long Id, string Name, string Code);
-
-/// <summary>
-/// 注册新账号并创建组织 不接受管理员标记或数据库连接
-/// </summary>
-public sealed class RegisterDto
-{
-    /// <summary>
-    /// 组织名称
-    /// </summary>
-    public string OrganizationName { get; set; } = "";
-    /// <summary>
-    /// 组织编码 小写字母开头 后接小写字母数字或下划线
-    /// </summary>
-    public string OrganizationCode { get; set; } = "";
-    /// <summary>
-    /// 全局唯一登录账号
-    /// </summary>
-    public string UserName { get; set; } = "";
-    /// <summary>
-    /// 显示名称
-    /// </summary>
-    public string DisplayName { get; set; } = "";
-    /// <summary>
-    /// 登录密码
-    /// </summary>
-    public string Password { get; set; } = "";
-}
 
 /// <summary>
 /// 刷新令牌入参
@@ -89,12 +62,20 @@ public sealed record TokenDto(string AccessToken, string RefreshToken, DateTime 
 /// <param name="OrganizationId">登录时选定组织</param>
 /// <param name="IsAdministrator">管理员标记</param>
 /// <param name="Menus">有权访问的菜单平面集合 根据上级标识构建树</param>
-public sealed record ProfileDto(ProfileUserDto User, string[] Roles, string[] Permissions, NavigationMenuDto[] Menus, long OrganizationId, bool IsAdministrator)
+public sealed record ProfileDto(ProfileUserDto User, string[] Roles, string[] Permissions, NavigationMenuDto[] Menus, long? OrganizationId, bool IsAdministrator)
 {
     /// <summary>
     /// 可在其他受管组织打开的管理页面 不作为当前组织动作权限
     /// </summary>
     public string[] ManagementResources { get; init; } = [];
+    /// <summary>
+    /// 小程序切换组织开关
+    /// </summary>
+    public bool AllowAppOrganizationSelection { get; init; }
+    /// <summary>
+    /// 首次设置网页登录账号密码的提示标记
+    /// </summary>
+    public bool RequiresCredentials { get; init; }
     /// <summary>
     /// 同次身份加载取得的可选组织及对应权限
     /// </summary>
@@ -141,6 +122,17 @@ public sealed record ProfileUserDto(long Id, string UserName, string DisplayName
 public sealed class PersonalProfileDto
 {
     /// <summary>
+    /// 手机号变更验证码请求标识
+    /// </summary>
+    public string EmailChallengeId { get; set; } = "";
+    public string EmailCode { get; set; } = "";
+    public string PhoneChallengeId { get; set; } = "";
+    /// <summary>
+    /// 手机号变更验证码 仅用于写入验证
+    /// </summary>
+    public string PhoneCode { get; set; } = "";
+
+    /// <summary>
     /// 显示名称
     /// </summary>
     public string DisplayName { get; set; } = "";
@@ -161,3 +153,74 @@ public sealed class PersonalProfileDto
     /// </summary>
     public string AvatarData { get; set; } = "";
 }
+
+/// <summary>
+/// 绑定手机号和用途的验证码发送请求
+/// </summary>
+public sealed class PhoneCodeInput
+{
+    /// <summary>
+    /// 待验证手机号
+    /// </summary>
+    public string Phone { get; set; } = "";
+    /// <summary>
+    /// demo-register organization-application 或 profile-phone
+    /// </summary>
+    public string Purpose { get; set; } = "";
+}
+/// <summary>
+/// 演示组织公开用户注册
+/// </summary>
+public sealed class DemoRegisterInput
+{
+    /// <summary>
+    /// 全局唯一账号
+    /// </summary>
+    public string UserName { get; set; } = "";
+    /// <summary>
+    /// 显示名称
+    /// </summary>
+    public string DisplayName { get; set; } = "";
+    /// <summary>
+    /// 注册密码
+    /// </summary>
+    public string Password { get; set; } = "";
+    /// <summary>
+    /// 已验证手机号
+    /// </summary>
+    public string Phone { get; set; } = "";
+    /// <summary>
+    /// 验证码请求标识
+    /// </summary>
+    public string ChallengeId { get; set; } = "";
+    /// <summary>
+    /// 手机验证码
+    /// </summary>
+    public string Code { get; set; } = "";
+}
+/// <summary>
+/// 小程序本人切换组织
+/// </summary>
+public sealed class SwitchOrganizationInput
+{
+    /// <summary>
+    /// 本人有有效成员资格的目标组织
+    /// </summary>
+    public long OrganizationId { get; set; }
+}
+/// <summary>
+/// 微信注册账号首次设置网页登录凭据
+/// </summary>
+public sealed class SetCredentialsInput
+{
+    /// <summary>
+    /// 用户选择的全局唯一账号
+    /// </summary>
+    public string UserName { get; set; } = "";
+    /// <summary>
+    /// 用户选择的新密码
+    /// </summary>
+    public string Password { get; set; } = "";
+}
+
+public sealed class EmailCodeInput { public string Email { get; set; } = ""; }

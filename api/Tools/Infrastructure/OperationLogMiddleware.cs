@@ -30,6 +30,7 @@ public sealed class OperationLogMiddleware(RequestDelegate next, ILogger<Operati
         // 在业务请求执行前保存路由信息 避免异常处理改变当前终结点
         var startedAt = DateTime.UtcNow;
         var watch = Stopwatch.StartNew();
+        context.Items["RequestStopwatch"] = watch;
         var traceId = Activity.Current?.Id ?? context.TraceIdentifier;
         int? failureStatus = null;
         var requestBody = context.Request.Body;
@@ -74,7 +75,10 @@ public sealed class OperationLogMiddleware(RequestDelegate next, ILogger<Operati
         try
         {
             var requestOrganization = context.RequestServices.GetRequiredService<OrganizationContext>();
-            if (requestOrganization.Id is not long org || requestOrganization.DatabaseName is not { Length: > 0 } database) return;
+            var personal = context.Request.Path.StartsWithSegments("/api/games") || context.Request.Path.StartsWithSegments("/api/personal") || context.Request.Path.StartsWithSegments("/api/auth") || requestOrganization.Id == null;
+            var org = personal ? null : requestOrganization.Id;
+            var database = personal ? context.RequestServices.GetRequiredService<DatabaseFactory>().CatalogName : requestOrganization.DatabaseName;
+            if (string.IsNullOrEmpty(database)) return;
             var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier)
                 ?? context.User.FindFirstValue("sub") ?? context.Items["AuditUserId"]?.ToString();
             var userName = context.User.Identity?.Name ?? context.Items["AuditUserName"]?.ToString() ?? "anonymous";

@@ -1,5 +1,6 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+COPY Directory.Build.props ./
 COPY api/API.csproj api/
 RUN dotnet restore api/API.csproj
 COPY api/ api/

@@ -129,7 +129,7 @@ public static class StorageCopy
 /// <param name="environment">应用运行环境及内容根目录</param>
 /// <param name="configuration">应用配置</param>
 /// <param name="limits">框架容量及查询限制</param>
-public sealed class LocalFileStorage(StorageKeys keys, IWebHostEnvironment environment, IConfiguration configuration, FrameworkOptions limits) : IFileStorage
+public sealed class LocalFileStorage(StorageKeys keys, IWebHostEnvironment environment, IConfiguration configuration, FrameworkOptions limits, API.Domains.Personal.Repositories.PersonalFileBoundaryRepository personalFiles) : IFileStorage
 {
     /// <summary>
     /// 从部署配置解析的文件存储绝对根目录
@@ -140,7 +140,18 @@ public sealed class LocalFileStorage(StorageKeys keys, IWebHostEnvironment envir
     /// </summary>
     /// <param name="key">业务键或组织文件键</param>
     /// <returns>处理后的字符串</returns>
-    private string Resolve(string key) => Path.Combine(Root, keys.Validate(key).Replace('/', Path.DirectorySeparatorChar));
+    private string Resolve(string key)
+    {
+        var safeKey = keys.Validate(key);
+        if (personalFiles.Contains(safeKey)) throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
+        var path = Root;
+        foreach (var part in new[] { "" }.Concat(safeKey.Split('/')))
+        {
+            path = Path.Combine(path,part);
+            if ((File.Exists(path) || Directory.Exists(path)) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0) throw new BusinessException("不支持链接目录");
+        }
+        return path;
+    }
     /// <summary>
     /// 写入组织本地目录 失败时清理未完成文件
     /// </summary>

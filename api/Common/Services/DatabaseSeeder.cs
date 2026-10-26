@@ -50,6 +50,9 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
                 await db.Insertable(definition).ExecuteCommandAsync();
                 menus.Add(definition);
             }
+            var accountsPage = menus.FirstOrDefault(x => x.Code == "accounting-accounts" && !x.IsDeleted);
+            if (accountsPage != null && menus.All(x => x.Code != "accounting-accounts:share"))
+                await db.Insertable(new Menu { Code = "accounting-accounts:share", Name = "共享账本", Kind = "button", ParentId = accountsPage.Id, PermissionCode = "accounting-accounts:share", OrganizationId = organizationId }).ExecuteCommandAsync();
             await SynchronizeNoteMenusAsync(db, organizationId, menus);
             await SynchronizeCoupleMenusAsync(db, organizationId, menus);
             // 下线私密备注 不改变其他菜单和按钮授权 保留历史记录
@@ -86,6 +89,13 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             }
             await db.Updateable<Menu>().SetColumns(x => x.Sort == 999)
                 .Where(x => !x.IsDeleted && x.OrganizationId == organizationId && x.Code == "positions").ExecuteCommandAsync();
+            // 同步内置标题并保留菜单标识及原授权
+            foreach (var page in menus.Where(x => !x.IsDeleted && (x.Code == "couple-question" || x.Code == "couple-profile")))
+            {
+                var title = page.Code == "couple-question" ? "自由问答" : "个人档案";
+                if (page.Name is "情侣问答" or "共享档案" or "本人共享档案")
+                    await db.Updateable<Menu>().SetColumns(x => new Menu { Name = title }).Where(x => x.Id == page.Id).ExecuteCommandAsync();
+            }
             // 同步内置页面路径 保留菜单主键和角色授权
             var pageCodes = CreateMenus(organizationId).Where(x => x.Kind == "menu").Select(x => x.Code).ToHashSet();
             foreach (var menu in menus.Where(x => !x.IsDeleted && x.Kind == "menu" && pageCodes.Contains(x.Code)))
@@ -180,10 +190,10 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
     private static string OriginalPagePath(string code) => code.StartsWith("couple-", StringComparison.Ordinal) ? "/personal/couple/" + code[7..] : "/" + (code switch
     {
         "couple" or "notes" or "notebooks" or "note-history" or "accounting" or "accounting-overview" or "accounting-accounts" or "accounting-categories" or "accounting-templates" or "accounting-currencies" => "personal",
-        "organizations" or "code-generator" => "platform",
+        "organization-applications" or "organizations" or "code-generator" => "platform",
         "departments" or "positions" => "organization",
         "audit-logs" or "exception-logs" or "login-logs" or "operation-logs" or "job-logs" => "logs",
-        "system-config" or "language-resources" or "dictionary" or "mail" or "rabbitmq" or "redis" or "scheduled-jobs" => "configuration",
+        "service-files" or "system-config" or "language-resources" or "dictionary" or "mail" or "rabbitmq" or "redis" or "scheduled-jobs" => "configuration",
         _ => "system"
     }) + "/" + (code switch
     {
@@ -224,12 +234,13 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             groups[code] = directory;
         }
         foreach (var (code, name, group) in new[] { ("users", "用户维护", "system"), ("roles", "角色维护", "system"), ("menus", "菜单维护", "system"), ("code-generator", "代码生成器", "platform"),
-            ("organizations", "组织维护", "platform"), ("positions", "岗位维护", "organization"), ("departments", "部门维护", "organization"), ("sessions", "登录会话管理", "system"), ("login-logs", "上线记录", "logs"), ("operation-logs", "操作审计", "logs"), ("notes", "每日便签", "personal"), ("accounting", "个人记账", "personal") })
+            ("organization-applications", "组织申请记录", "platform"), ("organizations", "组织维护", "platform"), ("positions", "岗位维护", "organization"), ("departments", "部门维护", "organization"), ("sessions", "登录会话管理", "system"), ("login-logs", "上线记录", "logs"), ("operation-logs", "操作审计", "logs"), ("notes", "每日便签", "personal"), ("accounting", "个人记账", "personal") })
         {
             var page = new Menu { Name = name, Code = code, Kind = "menu", ParentId = groups[group].Id, Path = PagePath(code),
                 PermissionCode = code + ":read", OrganizationId = organizationId, Sort = code == "positions" ? 999 : 0 };
             result.Add(page);
             if (group == "logs") continue;
+            if (code == "organization-applications") { result.Add(new Menu { Name = "审核组织申请", Code = code + ":review", PermissionCode = code + ":review", Kind = "button", ParentId = page.Id, OrganizationId = organizationId }); continue; }
             if (code == "code-generator") { foreach (var (action, label) in new[] { ("create", "生成代码"), ("delete", "删除") }) result.Add(new Menu { Name = label, Code = code + ":" + action, PermissionCode = code + ":" + action, Kind = "button", ParentId = page.Id, OrganizationId = organizationId }); continue; }
             var actions = new List<(string, string)> { ("create", "新增"), ("update", "修改"), ("delete", "删除"), ("import", "导入"), ("export", "导出") };
             if (code == "organizations") actions.RemoveAll(x => x.Item1 == "import" || x.Item1 == "delete");
@@ -268,6 +279,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             if (code == "accounting-currencies")
                 foreach (var (action, label) in new[] { ("create", "新增"), ("update", "编辑") })
                     result.Add(new Menu { Code = code + ":" + action, Name = label, Kind = "button", ParentId = page.Id, PermissionCode = code + ":" + action, OrganizationId = organizationId });
+            if (code == "accounting-accounts") result.Add(new Menu { Name = "共享账本", Code = code + ":share", Kind = "button", ParentId = page.Id, PermissionCode = code + ":share", OrganizationId = organizationId });
             if (code is "accounting-accounts" or "accounting-categories" or "accounting-templates")
                 foreach (var (action, label) in new[] { ("create", "新增"), ("update", "编辑"), ("delete", "删除") })
                     result.Add(new Menu { Code = code + ":" + action, Name = label, Kind = "button", ParentId = page.Id, PermissionCode = code + ":" + action, OrganizationId = organizationId });
@@ -277,11 +289,12 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
         var couple = new Menu { Code = "couple", Name = "空间概览", Kind = "menu", ParentId = coupleGroup.Id,
             Path = PagePath("couple"), PermissionCode = "couple:read", OrganizationId = organizationId };
         result.Add(couple);
-        foreach (var (section, title) in new[] { ("calendar", "共同日历"), ("anniversary", "纪念日"), ("birthday", "生日"), ("event", "日程安排"), ("period", "生理周期"), ("wish", "共同心愿"), ("gift", "惊喜与礼物计划"), ("capsule", "时间胶囊"), ("question", "情侣问答"), ("checklist", "共同清单"), ("album", "回忆册"), ("profile", "本人共享档案"), ("reminders", "提醒中心") })
+        foreach (var (section, title) in new[] { ("calendar", "共同日历"), ("anniversary", "纪念日"), ("birthday", "生日"), ("event", "日程安排"), ("period", "生理周期"), ("wish", "共同心愿"), ("gift", "惊喜与礼物计划"), ("capsule", "时间胶囊"), ("question", "自由问答"), ("checklist", "共同清单"), ("album", "回忆册"), ("profile", "个人档案"), ("reminders", "提醒中心") })
             result.Add(new Menu { Code = "couple-" + section, Name = title, Kind = "menu", ParentId = coupleGroup.Id, Path = PagePath("couple-" + section), PermissionCode = "couple:read", OrganizationId = organizationId });
         foreach (var (action, label) in new[] { ("create", "新增"), ("update", "编辑与分享"), ("delete", "删除"), ("invite", "邀请与接受"), ("unbind", "解除绑定"), ("respond", "互动与清单协作"), ("export", "打印回忆册") })
             result.Add(new Menu { Code = "couple:" + action, Name = label, Kind = "button", ParentId = couple.Id,
                 PermissionCode = "couple:" + action, OrganizationId = organizationId });
+        AccountFeatureMenus.Add(result, organizationId);
         foreach (var page in result.Where(x => x.Kind == "menu"))
             page.Component = PageComponent(page.Path);
         return result;

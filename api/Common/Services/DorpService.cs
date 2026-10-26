@@ -22,7 +22,7 @@ namespace API.Common.Services;
 /// <param name="personalAccess">当前组织成员选项</param>
 public sealed class DorpService(DorpRepository repository, CurrentUser current, SystemInfrastructureService dictionaries, API.Domains.Personal.Repositories.AccountingRepository accounting,
     API.Domains.Personal.Repositories.NotesRepository notes, API.Domains.Personal.Services.PersonalReadService reader,
-    API.Domains.Personal.Repositories.PersonalAccessRepository personalAccess)
+    API.Domains.Personal.Repositories.PersonalAccessRepository personalAccess, API.Domains.Personal.Repositories.PersonalDictionaryRepository personalDictionaries)
 {
     /// <summary>
     /// 一次获取多个已注册来源 每个来源仍独立校验权限并限制分页
@@ -126,10 +126,13 @@ public sealed class DorpService(DorpRepository repository, CurrentUser current, 
                 if (input.Consumer == "notes" || !await current.CanAsync("dictionary:read"))
                     await current.RequireAsync("notes:" + (input.Action ?? "read"));
             }
+            if (resource == "dictionary:note_label") return await personalDictionaries.OptionsAsync("note_label", reader.UserId, input);
+            if (resource.StartsWith("dictionary:couple_", StringComparison.Ordinal) || resource.StartsWith("dictionary:personal_", StringComparison.Ordinal))
+            { await API.Domains.Personal.Services.PersonalDictionaryService.RequireOptionsAsync(current,resource[11..]); return await personalDictionaries.OptionsAsync(resource[11..], current.Id, input); }
             return await dictionaries.DictionaryOptionsAsync(resource[11..], input);
         }
-        if (resource == "enum-http-status-code") return EnumList<HttpStatusCode>(input);
-        if (resource == "enum-data-scope") return EnumList<DataScope>(input);
+        if (resource == "enum-http-status-code") return await dictionaries.DictionaryOptionsAsync("sys_http_status_code", input);
+        if (resource == "enum-data-scope") return await dictionaries.DictionaryOptionsAsync("sys_data_scope", input);
         input.Keyword ??= "";
         if (input.Keyword.Length > current.Options.MaxFilterLength || (input.Code?.Length ?? 0) > current.Options.MaxFilterLength)
             throw new BusinessException("下拉查询内容过长或无效");

@@ -1,0 +1,12 @@
+{
+  "服务文件维护": "Server files",
+  "请选择一个组织维护服务文件": "Select one organization to manage server files",
+  "当前组织存储文件，可逐层浏览和下载，目录大小包含所有子层文件": "Browse and download files for the selected organization. Directory sizes include files in all subdirectories.",
+  "当前层空间": "Directory size",
+  "返回上级": "Parent directory",
+  "下载当前目录": "Download directory",
+  "搜索文件名称或类型": "Search file name or type",
+  "目录": "Directory",
+  "公共": "Common",
+  "全部分类": "All categories"
+}

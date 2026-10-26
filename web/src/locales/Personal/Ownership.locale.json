@@ -1,0 +1,18 @@
+{
+  "个人空间授权": "Personal space permissions",
+  "此授权归平台账号，组织角色和组织切换不改变授权。查看他人还须同时授予对应按钮。": "These permissions belong to the platform account and are independent of organization roles and switching. Viewing another account also requires its corresponding button permission.",
+  "菜单按钮权限": "Menu and button permissions",
+  "保存权限": "Save permissions",
+  "请输入完整登录账号": "Enter the full login name",
+  "授予只读访问": "Grant read-only access",
+  "进入个人空间": "Enter personal space",
+  "退出当前组织": "Leave current organization",
+  "退出组织后保留账号和个人数据，重新加入需要组织授权。": "Your account and personal data will remain. Rejoining requires authorization from the organization.",
+  "新增标签": "New tag",
+  "请输入标签名称": "Enter a tag name",
+  "解除共享后，原参与者均可只读历史，停止新增与修改，历史记录和审计继续保留。": "Ending sharing makes the history read-only for all original participants. New entries and changes stop, and history and audits remain.",
+  "只读历史": "Read-only history",
+  "使用当前账号申请组织，审核通过后加入新组织，个人数据无需搬迁。": "Apply using your current account. Approval adds you to the new organization without moving personal data.",
+  "提交申请": "Submit application",
+  "选择账号": "Select account"
+}

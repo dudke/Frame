@@ -1,121 +1,131 @@
+import { accountFeatures } from '@/modules/account-features'
 // 页面路由 登录状态与访问权限守卫
 import { language, t } from '@/i18n'
 import { appearance } from '@/stores/appearance'
 import { watch, type Component } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
-import { hasSession, ApiError } from '@/api/common/client'
+import { hasSession, ApiError } from '@/api/Common/client'
 import { useAuthStore } from '@/stores/auth'
 import { moduleByResource, generatedRoutes } from '@/modules/navigation'
 import { recordMenuVisit } from '@/modules/menu-visits'
-import { canOpen, coupleRouteResource } from '@/modules/navigation'
+import { canOpen, coupleRouteResource, accountHome } from '@/modules/navigation'
 
 const generatedPages = import.meta.glob<{ default: Component }>('../views/**/*.vue')
+const accountFeaturePages = Object.fromEntries(Object.entries(generatedPages).map(([path,page])=>[path.toLowerCase(),page]))
+function accountFeaturePage(path: string) {
+  const page = accountFeaturePages['../views' + path + '/index.vue']
+  if (!page) throw new Error('Missing account page: ' + path)
+  return page
+}
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     {
       path: '/login',
       name: 'login',
-      component: () => import('@/views/login/index.vue'),
+      component: () => import('@/views/Login/index.vue'),
       meta: { public: true, title: '登录' },
     },
     {
       path: '/',
       component: () => import('@/layouts/AdminLayout.vue'),
       children: [
+        ...accountFeatures.map(feature=>({path:feature.path.slice(1),name:feature.resource,component:accountFeaturePage(feature.path),meta:{resource:feature.resource}})),
         { path: '', redirect: '/dashboard' },
-        {path:'personal/couple/home',name:'couple',component:()=>import('@/views/personal/couple/home/index.vue'),meta:{resource:'couple'}},
-        {path:'personal/couple/calendar',name:'couple-calendar',component:()=>import('@/views/personal/couple/calendar/index.vue'),meta:{resource:'couple-calendar'}},
-        {path:'personal/couple/period',name:'couple-period',component:()=>import('@/views/personal/couple/period/index.vue'),meta:{resource:'couple-period'}},
-        {path:'personal/couple/plans',name:'couple-plans',component:()=>import('@/views/personal/couple/plans/index.vue'),meta:{resource:'couple-plans'}},
-        {path:'personal/couple/capsule',name:'couple-capsule',component:()=>import('@/views/personal/couple/capsule/index.vue'),meta:{resource:'couple-capsule'}},
-        {path:'personal/couple/question',name:'couple-question',component:()=>import('@/views/personal/couple/question/index.vue'),meta:{resource:'couple-question'}},
-        {path:'personal/couple/album',name:'couple-album',component:()=>import('@/views/personal/couple/album/index.vue'),meta:{resource:'couple-album'}},
-        {path:'personal/couple/profile',name:'couple-profile',component:()=>import('@/views/personal/couple/profile/index.vue'),meta:{resource:'couple-profile'}},
-        {path:'personal/couple/reminders',name:'couple-reminders',component:()=>import('@/views/personal/couple/reminders/index.vue'),meta:{resource:'couple-reminders'}},
-        {path:'personal/accounting/entries',name:'accounting',component:()=>import('@/views/personal/accounting/entries/index.vue'),meta:{resource:'accounting'}},
-        {path:'personal/accounting/overview',name:'accounting-overview',component:()=>import('@/views/personal/accounting/overview/index.vue'),meta:{resource:'accounting-overview'}},
-        {path:'personal/accounting/accounts',name:'accounting-accounts',component:()=>import('@/views/personal/accounting/accounts/index.vue'),meta:{resource:'accounting-accounts'}},
-        {path:'personal/accounting/categories',name:'accounting-categories',component:()=>import('@/views/personal/accounting/categories/index.vue'),meta:{resource:'accounting-categories'}},
-        {path:'personal/accounting/templates',name:'accounting-templates',component:()=>import('@/views/personal/accounting/templates/index.vue'),meta:{resource:'accounting-templates'}},
-        {path:'personal/accounting/currencies',name:'accounting-currencies',component:()=>import('@/views/personal/accounting/currencies/index.vue'),meta:{resource:'accounting-currencies'}},
-        {path:'personal/notes/entries',name:'notes',component:()=>import('@/views/personal/notes/entries/index.vue'),meta:{resource:'notes'}},
-        {path:'personal/notes/notebooks',name:'notebooks',component:()=>import('@/views/personal/notes/notebooks/index.vue'),meta:{resource:'notebooks'}},
-        { path: 'personal/notes/history', name: 'note-history', component: () => import('@/views/personal/notes/history/index.vue'), meta: { resource: 'note-history' } },
-        { path: 'configuration/system-config', name: 'system-config', component: () => import('@/views/configuration/system-config/index.vue'), meta: { resource: 'system-config' } },
-        { path: 'configuration/language-resources', name: 'language-resources', component: () => import('@/views/configuration/language-resources/index.vue'), meta: { resource: 'language-resources' } },
-        { path: 'configuration/dictionary', name: 'dictionary', component: () => import('@/views/configuration/dictionary/index.vue'), meta: { resource: 'dictionary' } },
-        { path: 'logs/audit-logs', name: 'audit-logs', component: () => import('@/views/logs/audit-logs/index.vue'), meta: { resource: 'audit-logs' } },
-        { path: 'logs/exception-logs', name: 'exception-logs', component: () => import('@/views/logs/exception-logs/index.vue'), meta: { resource: 'exception-logs' } },
-        { path: 'configuration/mail', name: 'mail', component: () => import('@/views/configuration/mail/index.vue'), meta: { resource: 'mail' } },
-        { path: 'configuration/rabbitmq', name: 'rabbitmq', component: () => import('@/views/configuration/rabbitmq/index.vue'), meta: { resource: 'rabbitmq' } },
-        { path: 'configuration/redis', name: 'redis', component: () => import('@/views/configuration/redis/index.vue'), meta: { resource: 'redis' } },
-        { path: 'configuration/scheduled-jobs', name: 'scheduled-jobs', component: () => import('@/views/configuration/scheduled-jobs/index.vue'), meta: { resource: 'scheduled-jobs' } },
-        { path: 'logs/job-logs', name: 'job-logs', component: () => import('@/views/logs/job-logs/index.vue'), meta: { resource: 'job-logs' } },
+        {path:'personal/couple/home',name:'couple',component:()=>import('@/views/Personal/Couple/Home/index.vue'),meta:{resource:'couple'}},
+        {path:'personal/couple/calendar',name:'couple-calendar',component:()=>import('@/views/Personal/Couple/Calendar/index.vue'),meta:{resource:'couple-calendar'}},
+        {path:'personal/couple/period',name:'couple-period',component:()=>import('@/views/Personal/Couple/Period/index.vue'),meta:{resource:'couple-period'}},
+        {path:'personal/couple/plans',name:'couple-plans',component:()=>import('@/views/Personal/Couple/Plans/index.vue'),meta:{resource:'couple-plans'}},
+        {path:'personal/couple/capsule',name:'couple-capsule',component:()=>import('@/views/Personal/Couple/Capsule/index.vue'),meta:{resource:'couple-capsule'}},
+        {path:'personal/couple/question',name:'couple-question',component:()=>import('@/views/Personal/Couple/Question/index.vue'),meta:{resource:'couple-question'}},
+        {path:'personal/couple/album',name:'couple-album',component:()=>import('@/views/Personal/Couple/Album/index.vue'),meta:{resource:'couple-album'}},
+        {path:'personal/couple/profile',name:'couple-profile',component:()=>import('@/views/Personal/Couple/Profile/index.vue'),meta:{resource:'couple-profile'}},
+        {path:'personal/couple/reminders',name:'couple-reminders',component:()=>import('@/views/Personal/Couple/Reminders/index.vue'),meta:{resource:'couple-reminders'}},
+        {path:'personal/accounting/entries',name:'accounting',component:()=>import('@/views/Personal/Accounting/Entries/index.vue'),meta:{resource:'accounting'}},
+        {path:'personal/accounting/overview',name:'accounting-overview',component:()=>import('@/views/Personal/Accounting/Overview/index.vue'),meta:{resource:'accounting-overview'}},
+        {path:'personal/accounting/accounts',name:'accounting-accounts',component:()=>import('@/views/Personal/Accounting/Accounts/index.vue'),meta:{resource:'accounting-accounts'}},
+        {path:'personal/accounting/categories',name:'accounting-categories',component:()=>import('@/views/Personal/Accounting/Categories/index.vue'),meta:{resource:'accounting-categories'}},
+        {path:'personal/accounting/templates',name:'accounting-templates',component:()=>import('@/views/Personal/Accounting/Templates/index.vue'),meta:{resource:'accounting-templates'}},
+        {path:'personal/accounting/currencies',name:'accounting-currencies',component:()=>import('@/views/Personal/Accounting/Currencies/index.vue'),meta:{resource:'accounting-currencies'}},
+        {path:'personal/notes/entries',name:'notes',component:()=>import('@/views/Personal/Notes/Entries/index.vue'),meta:{resource:'notes'}},
+        {path:'personal/notes/notebooks',name:'notebooks',component:()=>import('@/views/Personal/Notes/Notebooks/index.vue'),meta:{resource:'notebooks'}},
+        { path: 'personal/notes/history', name: 'note-history', component: () => import('@/views/Personal/Notes/History/index.vue'), meta: { resource: 'note-history' } },
+        { path: 'configuration/system-config', name: 'system-config', component: () => import('@/views/Configuration/System-config/index.vue'), meta: { resource: 'system-config' } },
+        { path: 'configuration/language-resources', name: 'language-resources', component: () => import('@/views/Configuration/Language-resources/index.vue'), meta: { resource: 'language-resources' } },
+        { path: 'platform/organization-applications', name: 'organization-applications', component: () => import('@/views/Platform/Organization-applications/index.vue'), meta: { resource: 'organization-applications' } },
+        { path: 'configuration/service-files', name: 'service-files', component: () => import('@/views/Configuration/Service-files/index.vue'), meta: { resource: 'service-files' } },
+        { path: 'configuration/dictionary', name: 'dictionary', component: () => import('@/views/Configuration/Dictionary/index.vue'), meta: { resource: 'dictionary' } },
+        { path: 'logs/audit-logs', name: 'audit-logs', component: () => import('@/views/Logs/Audit-logs/index.vue'), meta: { resource: 'audit-logs' } },
+        { path: 'logs/exception-logs', name: 'exception-logs', component: () => import('@/views/Logs/Exception-logs/index.vue'), meta: { resource: 'exception-logs' } },
+        { path: 'configuration/mail', name: 'mail', component: () => import('@/views/Configuration/Mail/index.vue'), meta: { resource: 'mail' } },
+        { path: 'configuration/rabbitmq', name: 'rabbitmq', component: () => import('@/views/Configuration/Rabbitmq/index.vue'), meta: { resource: 'rabbitmq' } },
+        { path: 'configuration/redis', name: 'redis', component: () => import('@/views/Configuration/Redis/index.vue'), meta: { resource: 'redis' } },
+        { path: 'configuration/scheduled-jobs', name: 'scheduled-jobs', component: () => import('@/views/Configuration/Scheduled-jobs/index.vue'), meta: { resource: 'scheduled-jobs' } },
+        { path: 'logs/job-logs', name: 'job-logs', component: () => import('@/views/Logs/Job-logs/index.vue'), meta: { resource: 'job-logs' } },
         {
           path: 'dashboard',
           name: 'overview',
-          component: () => import('@/views/dashboard/index.vue'),
+          component: () => import('@/views/Dashboard/index.vue'),
           meta: { title: '工作台' },
         },
         {
           path: 'system/users',
           name: 'users',
-          component: () => import('@/views/system/users/index.vue'),
+          component: () => import('@/views/System/Users/index.vue'),
           meta: { resource: 'users' },
         },
         {
           path: 'system/roles',
           name: 'roles',
-          component: () => import('@/views/system/roles/index.vue'),
+          component: () => import('@/views/System/Roles/index.vue'),
           meta: { resource: 'roles' },
         },
         {
           path: 'system/menus',
           name: 'menus',
-          component: () => import('@/views/system/menus/index.vue'),
+          component: () => import('@/views/System/Menus/index.vue'),
           meta: { resource: 'menus' },
         },
         {
           path: 'platform/organizations',
           name: 'organizations',
-          component: () => import('@/views/platform/organizations/index.vue'),
+          component: () => import('@/views/Platform/Organizations/index.vue'),
           meta: { resource: 'organizations' },
         },
         {
           path: 'organization/positions',
           name: 'positions',
-          component: () => import('@/views/organization/positions/index.vue'),
+          component: () => import('@/views/Organization/Positions/index.vue'),
           meta: { resource: 'positions' },
         },
         {
           path: 'logs/login-logs',
           name: 'login-logs',
-          component: () => import('@/views/logs/login-logs/index.vue'),
+          component: () => import('@/views/Logs/Login-logs/index.vue'),
           meta: { resource: 'login-logs' },
         },
         {
           path: 'logs/operation-logs',
           name: 'operation-logs',
-          component: () => import('@/views/logs/operation-logs/index.vue'),
+          component: () => import('@/views/Logs/Operation-logs/index.vue'),
           meta: { resource: 'operation-logs' },
         },
         {
           path: 'platform/code-generator',
           name: 'code-generator',
-          component: () => import('@/views/platform/code-generator/index.vue'),
+          component: () => import('@/views/Platform/Code-generator/index.vue'),
           meta: { resource: 'code-generator' },
         },
         {
           path: 'organization/departments',
           name: 'departments',
-          component: () => import('@/views/organization/departments/index.vue'),
+          component: () => import('@/views/Organization/Departments/index.vue'),
           meta: { resource: 'departments' },
         },
         {
           path: 'system/sessions',
           name: 'sessions',
-          component: () => import('@/views/system/sessions/index.vue'),
+          component: () => import('@/views/System/Sessions/index.vue'),
           meta: { resource: 'sessions' },
         },
         ...generatedRoutes.map((item) => ({
@@ -160,6 +170,7 @@ router.beforeEach(async (to) => {
         return { path: '/unavailable', query: { redirect: to.fullPath } }
     }
   }
+  if (auth.profile && !auth.profile.organizationId && (to.path === '/dashboard' || to.path === '/' || to.path === '/login')) return accountHome(auth.profile)
   if (to.path === '/login' && auth.profile) return '/dashboard'
   if (to.name === 'code-generator' && !auth.profile?.isAdministrator) return '/403'
   if (to.meta.resource) {

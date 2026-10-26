@@ -1,0 +1,106 @@
+{
+  "registration.1": {
+    "zh-CN": "验证码发送过于频繁 请稍后重试",
+    "en-US": "Verification codes are being requested too frequently. Try again later."
+  },
+  "registration.2": {
+    "zh-CN": "验证码用途无效",
+    "en-US": "Invalid verification purpose"
+  },
+  "registration.3": {
+    "zh-CN": "验证码无效或已过期 请重新获取",
+    "en-US": "Invalid or expired code. Request a new code."
+  },
+  "registration.4": {
+    "zh-CN": "短信供应商尚未配置",
+    "en-US": "The SMS provider has not been configured"
+  },
+  "registration.5": {
+    "zh-CN": "演示组织暂不可用",
+    "en-US": "The demo organization is unavailable"
+  },
+  "registration.6": {
+    "zh-CN": "手机号已注册 请直接登录或绑定已有账号",
+    "en-US": "This phone is registered. Sign in or bind the existing account."
+  },
+  "registration.7": {
+    "zh-CN": "小程序注册尚未开放",
+    "en-US": "Mini program registration is disabled"
+  },
+  "registration.8": {
+    "zh-CN": "账号或显示名称格式无效",
+    "en-US": "Invalid account or display name"
+  },
+  "registration.9": {
+    "zh-CN": "当前账号未开放小程序组织选择",
+    "en-US": "Organization selection is disabled for this account"
+  },
+  "registration.10": {
+    "zh-CN": "没有该组织的登录资格",
+    "en-US": "You cannot sign in to this organization"
+  },
+  "registration.11": {
+    "zh-CN": "登录账号格式无效",
+    "en-US": "Invalid account name"
+  },
+  "registration.12": {
+    "zh-CN": "该账号已设置登录凭据",
+    "en-US": "This account already has login credentials"
+  },
+  "registration.13": {
+    "zh-CN": "手机号不能直接清空 请验证新手机号",
+    "en-US": "Verify a new phone number before replacing the existing one"
+  },
+  "registration.14": {
+    "zh-CN": "仅平台管理员可操作",
+    "en-US": "Only platform administrators may perform this operation"
+  },
+  "registration.15": {
+    "zh-CN": "请输入有效的网站网址",
+    "en-US": "Enter a valid website URL"
+  },
+  "registration.16": {
+    "zh-CN": "该组织或账号已有申请记录",
+    "en-US": "An application already exists for this organization or account"
+  },
+  "registration.17": {
+    "zh-CN": "申请正在处理中",
+    "en-US": "The application is being processed"
+  },
+  "registration.18": {
+    "zh-CN": "申请不存在",
+    "en-US": "Application does not exist"
+  },
+  "registration.19": {
+    "zh-CN": "组织申请尚未开放",
+    "en-US": "Organization applications are disabled"
+  },
+  "registration.20": {
+    "zh-CN": "组织或申请账号格式无效",
+    "en-US": "Invalid organization or account details"
+  },
+  "registration.21": {
+    "zh-CN": "组织编码或申请账号已存在",
+    "en-US": "The organization code or account already exists"
+  },
+  "registration.22": {
+    "zh-CN": "申请已驳回",
+    "en-US": "The application was rejected"
+  },
+  "registration.23": {
+    "zh-CN": "已通过或正在创建的申请不能驳回",
+    "en-US": "An approved or processing application cannot be rejected"
+  },
+  "registration.24": {
+    "zh-CN": "请先配置注册通知中的网站网址",
+    "en-US": "Configure the website URL for registration notices first"
+  },
+  "registration.25": {
+    "zh-CN": "系统字典由代码维护 不能删除",
+    "en-US": "System dictionaries are maintained in code and cannot be deleted"
+  },
+  "registration.26": {
+    "zh-CN": "系统字典条目不能删除",
+    "en-US": "System dictionary items cannot be deleted"
+  }
+}

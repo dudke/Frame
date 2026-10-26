@@ -1,6 +1,6 @@
 <!-- 访问受限、页面不存在及连接中断状态页面。 -->
 <script setup lang="ts">
-import AppIcon from '@/components/common/ui/AppIcon.vue'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { t } from '@/i18n'
 
 import { computed } from 'vue'

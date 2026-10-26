@@ -57,7 +57,7 @@ public sealed class InfrastructurePermissionService(DatabaseFactory factory)
             {
                 ("system-config:read", "读取系统配置"), ("system-config:update", "维护系统配置"), ("system-config:delete", "删除系统配置"),
                 ("language-resources:read", "读取语言资源"), ("language-resources:update", "维护语言资源"), ("language-resources:delete", "删除语言覆盖"),
-                ("dictionary:read", "读取字典"), ("dictionary:update", "维护字典"), ("dictionary:delete", "删除字典"),
+                ("organization-applications:review", "审核组织申请"), ("service-files:download", "下载服务文件"), ("dictionary:read", "读取字典"), ("dictionary:update", "维护字典"), ("dictionary:delete", "删除字典"),
                 ("notifications:send", "发送站内通知"),
                 ("audit-logs:read", "读取业务审计"), ("exception-logs:read", "读取异常日志"),
                 ("scheduled-jobs:read", "读取定时任务"), ("scheduled-jobs:trigger", "触发定时任务"),
@@ -73,7 +73,7 @@ public sealed class InfrastructurePermissionService(DatabaseFactory factory)
                     existing.Add(button);
                 }
             foreach (var (code, name, directory) in new[] { ("mail", "邮件维护", "configuration-functions"), ("redis", "Redis维护", "configuration-functions"), ("rabbitmq", "RabbitMQ维护", "configuration-functions"),
-                ("system-config", "系统配置", "configuration-functions"), ("language-resources", "语言资源维护", "configuration-functions"), ("dictionary", "业务字典", "configuration-functions"),
+                ("organization-applications", "组织申请记录", "platform"), ("service-files", "服务文件维护", "configuration-functions"), ("system-config", "系统配置", "configuration-functions"), ("language-resources", "语言资源维护", "configuration-functions"), ("dictionary", "业务字典", "configuration-functions"),
                 ("scheduled-jobs", "定时任务维护", "configuration-functions"), ("job-logs", "任务运行日志", "logs"),
                 ("audit-logs", "审计日志", "logs"), ("exception-logs", "异常日志", "logs") })
                 if (existing.All(x => x.Code != code))

@@ -1,12 +1,14 @@
-import { coupleSections, coupleGroups, coupleGroup, couplePath } from '@/views/personal/couple/shared/sections'
+import { accountFeatures } from './account-features'
+import { coupleSections, coupleGroups, coupleGroup, couplePath } from '@/views/Personal/Couple/Shared/sections'
 // 页面导航目录 模块发现 菜单分组及访问权限 不包含业务字段配置
 // 导航元数据与业务字段配置分离 业务配置由各页面维护
-import type { Module } from '@/components/common/resource/resource'
+import type { Module } from '@/components/Common/Resource/resource'
 export type NavigationModule = Pick<
   Module,
   'resource' | 'title' | 'group' | 'readonly' | 'generated' | 'adminOnly'
 > & { parent?: string }
 const builtin: NavigationModule[] = [
+  ...accountFeatures,
   ...coupleSections.map(item=>({resource:item.resource,title:item.title,group:'个人空间',parent:'共享空间'})),
   { resource: 'accounting-overview', title: '收支概览', group: '个人空间', parent: '个人记账' },
   { resource: 'accounting', title: '记账流水', group: '个人空间', parent: '个人记账' },
@@ -19,6 +21,8 @@ const builtin: NavigationModule[] = [
   { resource: 'note-history', title: '历史记录', group: '个人空间', parent: '个人便签' },
   { resource: 'system-config', title: '系统配置', group: '配置与功能' },
   { resource: 'language-resources', title: '语言资源维护', group: '配置与功能' },
+  { resource: 'organization-applications', title: '组织申请记录', group: '平台管理', readonly: true, adminOnly: true },
+  { resource: 'service-files', title: '服务文件维护', group: '配置与功能' },
   { resource: 'dictionary', title: '业务字典', group: '配置与功能' },
   { resource: 'audit-logs', title: '审计日志', group: '日志审计', readonly: true },
   { resource: 'exception-logs', title: '异常日志', group: '日志审计', readonly: true },
@@ -91,6 +95,7 @@ const groupPaths: Record<string,string> = {
 }
 // 按菜单所属模块取得页面路径
 export function modulePath(resource: string) {
+  const feature=accountFeatures.find(item=>item.resource===resource);if(feature)return feature.path
   const shared=coupleSections.find(item=>item.resource===resource)
   if(shared)return couplePath(shared.section)
   const notePaths: Record<string,string> = {notes:'entries',notebooks:'notebooks','note-history':'history'}
@@ -105,7 +110,7 @@ export function modulePath(resource: string) {
 export const moduleByResource = (resource: string) =>
   modules.find((item) => item.resource === resource)
 
-import type { Profile } from '@/api/common/admin'
+import type { Profile } from '@/api/Common/admin'
 
 // 业务页必须同时具备接口查询权限和菜单授权 日志使用独立查询权限
 export function canOpen(module: NavigationModule, profile: Profile | null) {
@@ -126,6 +131,14 @@ export function canOpen(module: NavigationModule, profile: Profile | null) {
 }
 
 // 按已授权菜单构造导航层级
+export function accountHome(profile: Profile | null) {
+  return profile?.menus.find(menu => {
+    if (!menu.path.startsWith('/personal/') && !menu.path.startsWith('/games/')) return false
+    const module = moduleByResource(menu.code)
+    return !!module && canOpen(module, profile)
+  })?.path || '/403'
+}
+
 export function navigation(profile: Profile | null) {
   const visible = modules
       .filter((module) => module.resource !== 'job-logs' && canOpen(module, profile))

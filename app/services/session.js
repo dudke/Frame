@@ -8,7 +8,7 @@ const definitions = [
 ]
 function can(code) { const profile = getApp().globalData.profile; return !!profile && (profile.permissions || []).indexOf(code) >= 0 }
 function modules() { return definitions.map(item => Object.assign({}, item, { available: !item.unavailable && item.resources.some(resource => can(resource + ':read')) })) }
-function key() { const profile = getApp().globalData.profile; return profile ? 'frame.preferences.' + profile.user.id + '.' + profile.organizationId : '' }
+function key() { const profile = getApp().globalData.profile; return profile ? 'frame.preferences.' + profile.user.id : '' }
 function preferences() { const id = key(); if (!preferenceCache.has(id)) preferenceCache.set(id, Object.assign({ autoLoad: true, enabled: [], last: '' }, id ? wx.getStorageSync(id) : {})); return Object.assign({}, preferenceCache.get(id)) }
 function savePreferences(value) { const id = key(); if (id) { const next = Object.assign(preferences(), value); preferenceCache.set(id, next); wx.setStorage({ key: id, data: next, fail: () => wx.showToast({ title: '偏好设置未保存，请重试', icon: 'none' }) }) } }
 function loadProfile() {

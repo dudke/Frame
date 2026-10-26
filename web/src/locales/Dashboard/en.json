@@ -71,5 +71,9 @@
   "出站流量": "Outbound traffic",
   "进出流量（MB）": "Inbound and outbound traffic (MB)",
   "实线入站 · 虚线出站 · UTC 日累计": "Solid: inbound · dashed: outbound · daily UTC totals",
-  "零值显示在基线，缺失采样留空；入站为服务器读取的请求正文，出站为服务器写出的响应正文": "Zeros appear on the baseline; missing samples stay blank. Inbound measures request bodies read by the server; outbound measures response bodies written by the server."
+  "零值显示在基线，缺失采样留空；入站为服务器读取的请求正文，出站为服务器写出的响应正文": "Zeros appear on the baseline; missing samples stay blank. Inbound measures request bodies read by the server; outbound measures response bodies written by the server.",
+  "小程序在线": "Mini program online",
+  "小程序不在线": "Mini program offline",
+  "小程序上线了": "The mini program is now online",
+  "登录时间": "Login time"
 }

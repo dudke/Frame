@@ -1,0 +1,1 @@
+<view class="tab-bar"><view wx:for="{{tabs}}" wx:key="path" class="tab-item {{selected===index?'selected':''}}" data-index="{{index}}" bindtap="select"><view class="tab-icon">{{item.icon}}</view><view>{{item.text}}</view><view class="tab-indicator"/></view></view>

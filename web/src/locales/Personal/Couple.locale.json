@@ -12,7 +12,7 @@
   "生日": "Birthdays",
   "经期关怀": "Period care",
   "共同心愿": "Wishes",
-  "本人共享档案": "My shared profile",
+  "个人档案": "Personal profile",
   "私密备注": "Private notes",
   "本人填写并共享的资料": "Information I choose to share",
   "可记录口味 忌口 过敏 衣服鞋码 喜好和礼物线索 私下备注请使用私密备注页": "Record tastes, dietary restrictions, allergies, sizes, preferences and gift ideas. Use Private notes for notes only you can see.",
@@ -119,6 +119,5 @@
   "已读": "Read",
   "暂无记录": "No records",
   "操作确认": "Confirm action",
-  "共同计划": "Shared plans",
-  "共享档案": "Shared profiles"
+  "共同计划": "Shared plans"
 }

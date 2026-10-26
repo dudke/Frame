@@ -26,9 +26,6 @@ namespace API.Authentication.Services;
 /// 认证服务 Identity 管理密码与锁定 会话控制 JWT 和令牌轮换
 /// </summary>
 /// <param name="manager">Identity 用户管理器</param>
-/// <param name="sessions">会话仓储</param>
-/// <param name="tokens">刷新令牌仓储</param>
-/// <param name="logs">登录日志仓储</param>
 /// <param name="identity">认证查询仓储</param>
 /// <param name="unit">事务边界</param>
 /// <param name="configuration">认证配置</param>
@@ -40,11 +37,83 @@ namespace API.Authentication.Services;
 /// <param name="refreshValidator">刷新参数验证器</param>
 /// <param name="hub">会话状态推送</param>
 /// <param name="logger">推送失败日志</param>
-public sealed class AuthService(UserManager<User> manager, IRepository<AuthSession> sessions, IRepository<RefreshToken> tokens, IRepository<LoginLog> logs,
+/// <param name="rules">统一账号字符规则</param>
+public sealed class AuthService(UserManager<User> manager,
     IdentityRepository identity, DatabaseUnitOfWork unit, IConfiguration configuration,
     IHttpContextAccessor http, CurrentUser current, OrganizationContext organization, FrameworkOptions options, IValidator<LoginDto> loginValidator, IValidator<RefreshDto> refreshValidator,
-    IHubContext<NotificationHub> hub, ILogger<AuthService> logger)
+    IHubContext<NotificationHub> hub, ILogger<AuthService> logger, ValidationOptions rules)
 {
+    /// <summary>
+    /// 小程序默认登录本人有效组织 不返回匿名组织目录
+    /// </summary>
+    /// <param name="user">已验证账号</param>
+    /// <param name="requested">用户主动切换的组织</param>
+    /// <returns>可登录组织标识</returns>
+    internal async Task<long> MiniOrganizationAsync(User user, long requested = 0)
+    {
+        var rows = await identity.LoginOrganizationsAsync(configuration["Bootstrap:DefaultOrganizationCode"] ?? "demo", user);
+        var id = requested > 0 ? requested : rows.FirstOrDefault()?.Id ?? 0;
+        if (requested > 0 && !user.AllowAppOrganizationSelection && rows.FirstOrDefault()?.Id != requested) throw new BusinessException("当前账号未开放小程序组织选择");
+        if (id == 0 && requested == 0 && rows.Count == 0) return 0;
+        if (!rows.Any(row => row.Id == id)) throw new BusinessException("没有该组织的登录资格");
+        return id;
+    }
+    /// <summary>
+    /// 本人有权限切换小程序组织后签发新的组织会话
+    /// </summary>
+    /// <param name="id">目标组织</param>
+    /// <returns>新组织会话</returns>
+    public async Task<TokenDto> SwitchOrganizationAsync(long id)
+    {
+        var user = await current.UserAsync();
+        var client = ClientTypes.From(http.HttpContext!);
+        if (client == ClientTypes.MiniProgram)
+        {
+            if (!user.AllowAppOrganizationSelection) throw new BusinessException("当前账号未开放小程序组织选择");
+            if (id != 0) await MiniOrganizationAsync(user, id);
+        }
+        if (id < 0) throw new BusinessException("组织无效");
+        return await LoginVerifiedAsync(user, id, client, "切换组织");
+    }
+    /// <summary>本人退出组织只撤销成员和该组织会话，返回独立账号会话。</summary>
+    public async Task<TokenDto> LeaveOrganizationAsync(long id)
+    {
+        if (id <= 0) throw new BusinessException("组织无效");
+        var user = await current.UserAsync();
+        await unit.ExecuteAsync(async () =>
+        {
+            await unit.LockAsync("user:" + user.Id);
+            await identity.LeaveOrganizationAsync(user.Id, id);
+            await identity.RevokeOrganizationSessionsAsync(user.Id, id);
+            return true;
+        }, "management:shared-accounts", catalog: true);
+        return await LoginVerifiedAsync(user, 0, ClientTypes.From(http.HttpContext!), "退出组织");
+    }
+    /// <summary>
+    /// 微信新注册用户首次设置全局账号与密码 成功后撤销旧会话
+    /// </summary>
+    /// <param name="input">新账号密码</param>
+    /// <returns>保存任务</returns>
+    public async Task SetCredentialsAsync(SetCredentialsInput input)
+    {
+        var name = input.UserName.Trim();
+        if (name.Length == 0 || name.Length > rules.UserNameMaxLength || !rules.IsUserNameAllowed(name)) throw new BusinessException("登录账号格式无效");
+        ValidatePassword(input.Password, options);
+        await unit.ExecuteAsync(async () => {
+            await unit.LockAsync("user:" + current.Id);
+            var user = await identity.AccountAsync(current.Id) ?? throw new BusinessException("账号不可用");
+            if (!user.RequiresCredentials) throw new BusinessException("该账号已设置登录凭据");
+            var old = await identity.FindUserAsync(manager.NormalizeName(name)!);
+            if (old is not null && old.Id != user.Id || old is null && await identity.UserNameReservedAsync(manager.NormalizeName(name)!)) throw new BusinessException("登录账号已存在");
+            foreach (var rule in manager.PasswordValidators) Ensure(await rule.ValidateAsync(manager, user, input.Password));
+            user.UserName = name; user.NormalizedUserName = manager.NormalizeName(name)!; user.PasswordHash = manager.PasswordHasher.HashPassword(user, input.Password);
+            user.RequiresCredentials = false; user.SecurityStamp = Guid.NewGuid().ToString("N");
+            await identity.SaveAccountAsync(user, false);
+            await identity.RenameMembershipsAsync(user.Id, name);
+            await identity.RevokeSessionsAsync(user.Id);
+            return true;
+        }, catalog: true);
+    }
     #region 登录与退出
     /// <summary>
     /// 校验登录 写入登录日志 并签发独立会话
@@ -54,7 +123,11 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
     public async Task<TokenDto> LoginAsync(LoginDto input)
     {
         var user = await AuthenticateAsync(input);
-        if (input.OrganizationId is not long id) throw new BusinessException("请选择有效的所属组织");
+        var available = await identity.LoginOrganizationsAsync(configuration["Bootstrap:DefaultOrganizationCode"] ?? "demo", user);
+        var id = input.OrganizationId ?? (available.Count == 0 ? 0 : input.ClientType == ClientTypes.MiniProgram ? available.FirstOrDefault()?.Id : available.Count == 1 ? (long?)available[0].Id : null)
+            ?? throw new BusinessException("请选择有效的所属组织");
+        if (input.ClientType == ClientTypes.MiniProgram && input.OrganizationId is not null && !user.AllowAppOrganizationSelection && available.FirstOrDefault()?.Id != id)
+            throw new BusinessException("当前账号未开放小程序组织选择");
         try { return await LoginVerifiedAsync(user, id, input.ClientType); }
         catch (BusinessException failure)
         {
@@ -80,21 +153,25 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
             await unit.LockAsync("user:" + user.Id);
             user = await identity.AccountAsync(user.Id) ?? throw new BusinessException("账号不可用", HttpStatusCode.Unauthorized);
             if (!user.Enabled || user.SecurityStamp != stamp || user.LockoutEnd > DateTime.UtcNow) throw new BusinessException("账号或组织不可用", HttpStatusCode.Unauthorized);
-            var selected = await identity.LoginOrganizationAsync(user, id) ?? throw new BusinessException("请选择有效的所属组织");
-            organization.Establish(id, user.IsAdministrator, selected.DatabaseName);
+            if (id == 0) organization.EstablishAccount(user.IsAdministrator);
+            else
+            {
+                var selected = await identity.LoginOrganizationAsync(user, id) ?? throw new BusinessException("请选择有效的所属组织");
+                organization.Establish(id, user.IsAdministrator, selected.DatabaseName);
+            }
             http.HttpContext!.Items["AuditUserId"] = user.Id;
             http.HttpContext.Items["AuditUserName"] = user.UserName;
-            var loginLog = new LoginLog { ClientType = clientType, LoginMethod = loginMethod, UserId = user.Id, UserName = user.UserName, OrganizationId = id,
+            var loginLog = new LoginLog { ClientType = clientType, LoginMethod = loginMethod, UserId = user.Id, UserName = user.UserName, OrganizationId = id == 0 ? null : id,
                 CreatedByUserId = user.Id, ClientIp = RequestClient.Ip(http.HttpContext), UserAgent = RequestClient.UserAgent(http.HttpContext), TraceId = http.HttpContext?.TraceIdentifier ?? "", IsSuccess = true, Reason = "登录成功" };
             if (!user.AllowMultipleSessions)
             {
                 revoked = await identity.ActiveSessionIdsAsync(user.Id, clientType: clientType);
                 await identity.RevokeSessionsAsync(user.Id, clientType);
             }
-            var session = new AuthSession { ClientType = clientType, UserId = user.Id, OrganizationId = id, ExpiresAt = DateTime.UtcNow.AddDays(configuration.GetValue<int>("Jwt:RefreshDays")) };
-            await sessions.InsertAsync(session);
+            var session = new AuthSession { ClientType = clientType, UserId = user.Id, OrganizationId = id == 0 ? null : id, ExpiresAt = DateTime.UtcNow.AddDays(configuration.GetValue<int>("Jwt:RefreshDays")) };
+            await identity.InsertSessionAsync(session);
             loginLog.SessionId = session.Id;
-            await logs.InsertAsync(loginLog);
+            await identity.WriteLoginAsync(loginLog);
             return await IssueAsync(user, session);
         }, catalog: true);
         await NotifyRevokedAsync(revoked);
@@ -104,8 +181,8 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
     /// 预加载可选组织 不验证账号密码 不签发令牌
     /// </summary>
     /// <returns>允许登录的组织</returns>
-    public Task<List<LoginOrganizationOption>> LoginOrganizationsAsync()
-        => identity.LoginOrganizationsAsync(configuration["Bootstrap:DefaultOrganizationCode"] ?? "demo");
+    public async Task<List<LoginOrganizationOption>> LoginOrganizationsAsync(LoginDto input)
+        => await identity.LoginOrganizationsAsync(configuration["Bootstrap:DefaultOrganizationCode"] ?? "demo", await AuthenticateAsync(input));
     /// <summary>
     /// 统一验证账号密码 并发失败计数在事务中串行更新
     /// </summary>
@@ -162,10 +239,15 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
             var session = await identity.SessionAsync(found.SessionId);
             if (token is null || session is null || session.ExpiresAt <= DateTime.UtcNow || token.ExpiresAt <= DateTime.UtcNow) return (TokenDto?)null;
             var account = await identity.AccountAsync(session.UserId);
-            if (account is null || !account.Enabled || session.OrganizationId is not long org || !await identity.CanLoginAsync(account, org)) return null;
-            var selected = await identity.OrganizationAsync(org);
-            if (selected is null) return null;
-            organization.Establish(org, account.IsAdministrator, selected.DatabaseName);
+            if (account is null || !account.Enabled) return null;
+            if (session.OrganizationId is long org)
+            {
+                if (!await identity.CanLoginAsync(account, org)) return null;
+                var selected = await identity.OrganizationAsync(org);
+                if (selected is null) return null;
+                organization.Establish(org, account.IsAdministrator, selected.DatabaseName);
+            }
+            else organization.EstablishAccount(account.IsAdministrator);
             if (token.ConsumedAt.HasValue)
             {
                 // 必须提交撤销后再返回错误 不能抛异常导致事务回滚
@@ -181,7 +263,7 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
             http.HttpContext!.Items["AuditUserId"] = user.Id;
             http.HttpContext.Items["AuditUserName"] = user.UserName;
             token.ConsumedAt = DateTime.UtcNow;
-            await tokens.UpdateAsync(token);
+            if (await identity.ConsumeRefreshAsync(token.Id, token.ConsumedAt.Value) != 1) return null;
             return await IssueAsync(user, session);
         }, "session:" + found.SessionId, catalog: true);
         return result ?? throw new BusinessException("刷新令牌失效或已使用 请重新登录", HttpStatusCode.Unauthorized);
@@ -286,13 +368,13 @@ public sealed class AuthService(UserManager<User> manager, IRepository<AuthSessi
         var claims = new[]
         {
             new Claim(JwtRegisteredClaimNames.Sub, user.Id.ToString()), new Claim(ClaimTypes.Name, user.UserName),
-            new Claim(ClientTypes.Claim, session.ClientType), new Claim("org", session.OrganizationId!.Value.ToString()), new Claim("sid", session.Id.ToString()), new Claim("stamp", user.SecurityStamp),
+            new Claim(ClientTypes.Claim, session.ClientType), new Claim("org", (session.OrganizationId ?? 0).ToString()), new Claim("sid", session.Id.ToString()), new Claim("stamp", user.SecurityStamp),
             new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N"))
         };
         var credentials = new SigningCredentials(new SymmetricSecurityKey(Encoding.UTF8.GetBytes(configuration["Jwt:SigningKey"]!)), SecurityAlgorithms.HmacSha256);
         var jwt = new JwtSecurityToken(configuration["Jwt:Issuer"], configuration["Jwt:Audience"], claims, now, expires, credentials);
         var refresh = Convert.ToBase64String(RandomNumberGenerator.GetBytes(48));
-        await tokens.InsertAsync(new RefreshToken { OrganizationId = session.OrganizationId, SessionId = session.Id, TokenHash = Hash(refresh), ExpiresAt = session.ExpiresAt });
+        await identity.InsertRefreshAsync(new RefreshToken { OrganizationId = session.OrganizationId, SessionId = session.Id, TokenHash = Hash(refresh), ExpiresAt = session.ExpiresAt });
         return new(new JwtSecurityTokenHandler().WriteToken(jwt), refresh, expires, new ProfileUserDto(user.Id, user.UserName, user.DisplayName));
     }
     /// <summary>

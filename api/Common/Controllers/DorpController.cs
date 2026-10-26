@@ -33,16 +33,16 @@ public sealed class DorpController(DorpService service) : ControllerBase
     /// <param name="input">关键字及编码</param>
     /// <returns>状态码和枚举名称</returns>
     [HttpGet("enum-http-status-code")]
-    public ApiResponse<DorpOption[]> HttpStatusCodes([FromQuery] DorpQuery input)
-        => ApiResponse<DorpOption[]>.Create(HttpContext, service.EnumList<HttpStatusCode>(input));
+    public async Task<ApiResponse<DorpOption[]>> HttpStatusCodes([FromQuery] DorpQuery input)
+        => ApiResponse<DorpOption[]>.Create(HttpContext, await service.ListAsync("enum-http-status-code", input));
     /// <summary>
     /// 角色数据范围枚举 供表单及查询共用
     /// </summary>
     /// <param name="input">搜索及回显</param>
     /// <returns>范围名称及数值编码</returns>
     [HttpGet("enum-data-scope")]
-    public ApiResponse<DorpOption[]> DataScopes([FromQuery] DorpQuery input)
-        => ApiResponse<DorpOption[]>.Create(HttpContext, service.EnumList<DataScope>(input));
+    public async Task<ApiResponse<DorpOption[]>> DataScopes([FromQuery] DorpQuery input)
+        => ApiResponse<DorpOption[]>.Create(HttpContext, await service.ListAsync("enum-data-scope", input));
     #endregion
 
     /// <summary>

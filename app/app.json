@@ -37,7 +37,8 @@
         "pagePath": "pages/mine/index",
         "text": "我的"
       }
-    ]
+    ],
+    "custom": true
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",
