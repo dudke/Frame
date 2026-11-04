@@ -74,4 +74,7 @@ public sealed record ConfigInput([Required, StringLength(100)] string Name, [Req
 /// <param name="OrganizationApplicationsEnabled">组织申请</param>
 /// <param name="MiniProgramRegistrationEnabled">微信手机号注册</param>
 /// <param name="PublicWebUrl">网站登录地址</param>
+/// <param name="EmailCodeLifetimeSeconds">邮箱验证码有效期秒数。</param>
+/// <param name="EmailResendSeconds">邮箱验证码重发间隔秒数。</param>
+/// <param name="EmailMaxAttempts">邮箱验证码最大验证次数。</param>
 public sealed record RegistrationPolicyInput(bool DemoRegistrationEnabled, bool OrganizationApplicationsEnabled, bool MiniProgramRegistrationEnabled, [Required, StringLength(500)] string PublicWebUrl, [Range(60,1800)] int EmailCodeLifetimeSeconds = 300, [Range(30,600)] int EmailResendSeconds = 60, [Range(1,10)] int EmailMaxAttempts = 5);

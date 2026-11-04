@@ -12,11 +12,11 @@ namespace API.Domains.Configuration.Entities;
 public sealed class UserNotification : BaseEntity
 {
     /// <summary>
-    /// 由通知类别业务字典维护，历史消息默认归入系统消息。
+    /// 由通知类别业务字典维护 历史消息默认归入系统消息
     /// </summary>
     [SugarColumn(Length = 100, DefaultValue = "'system'")] public string Category { get; set; } = "system";
     /// <summary>
-    /// 发送时的类别名称，字典修改或删除后历史消息仍可读。
+    /// 发送时的类别名称 字典修改或删除后历史消息仍可读
     /// </summary>
     [SugarColumn(Length = 100, DefaultValue = "''")] public string CategoryName { get; set; } = "";
     /// <summary>

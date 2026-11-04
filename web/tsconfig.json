@@ -1,5 +1,7 @@
 {
+  // 根配置只组织子项目，自身不包含待检查源码。
   "files": [],
+  // 分别引用 Node/Vite 配置与浏览器/Vue 配置。
   "references": [
     {
       "path": "./tsconfig.node.json"

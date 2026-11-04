@@ -6,8 +6,9 @@ DTO ManagedJobInput
 -->
 <!-- 任务维护 统一字段查询 Cron 配置 立即执行及任务日志入口 -->
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { ref, reactive, onMounted, watch } from 'vue'
-import { integrations as api, type Job } from '@/api/Configuration/Shared/integrations'
+import { integrations as api, type Job, type InternalJob } from '@/api/Configuration/Shared/integrations'
 import { useIntegrationPage } from '@/components/Common/Resource/useIntegrationPage'
 import JobRunList from '@/views/Configuration/Scheduled-jobs/Shared/JobRunList.vue'
 import { useRoute } from 'vue-router'
@@ -21,6 +22,8 @@ import { jobFields } from '@/views/Configuration/Scheduled-jobs/Shared/query-fie
 const filters=ref<FieldFilter[]>([])
 const auth=useAuthStore(),{busy,error,run,confirm,date}=useIntegrationPage()
 const rows=ref<Job[]>([]),page=ref(1),size=ref(20),total=ref(0)
+const internalJobs=ref<InternalJob[]>([]), internalStarted=ref(false)
+async function loadInternal(){const result=await api.internalJobs();internalJobs.value=result.items;internalStarted.value=result.schedulerStarted}
 const visible=ref(false),editing=ref<string>(),logId=ref<string>()
 const route=useRoute()
 const activeTab=ref(auth.can('job-logs:read') && (route.query.tab==='logs' || !auth.can('scheduled-jobs:read'))?'logs':'config')
@@ -50,6 +53,7 @@ function searchFields(value:FieldFilter[]){filters.value=value;page.value=1;void
 // 校验输入并保存当前记录
 async function save(){if(!form.name.trim()||!form.code.trim()||!form.cron.trim())throw new Error(t('请填写任务编码、名称和Cron'));JSON.parse(form.payload);await api.saveJob(form,editing.value);visible.value=false;await load()}
 watch(()=>selectedOrganizationIds.value.join(','),()=>{logId.value=undefined;visible.value=false;rows.value=[];if(auth.can('scheduled-jobs:read'))void run(load)})
+watch(activeTab,value=>{if(value==='internal')void run(loadInternal)})
 watch(()=>route.query.tab,value=>{if(value==='logs'&&auth.can('job-logs:read'))activeTab.value='logs'})
 onMounted(()=>{if(auth.can('scheduled-jobs:read'))run(load)})
 </script>
@@ -57,12 +61,23 @@ onMounted(()=>{if(auth.can('scheduled-jobs:read'))run(load)})
   <section class="resource-page integration-page page-list-layout">
     <header class="jobs-page-heading"><h2>{{t('定时任务维护')}}</h2><p>{{t('配置执行计划、立即执行任务并查看运行日志')}}</p></header>
     <el-alert v-if="error" :title="error" type="error" :closable="false"/>
-    <el-tabs v-model="activeTab"><el-tab-pane v-if="auth.can('scheduled-jobs:read')" :label="t('任务配置')" name="config"/><el-tab-pane v-if="auth.can('job-logs:read')" :label="t('任务运行日志')" name="logs"/></el-tabs>
-    <el-button class="action-view" v-if="activeTab==='logs' && logId" @click="logId=undefined">{{t('查看全部任务日志')}}</el-button>
+    <el-tabs v-model="activeTab"><el-tab-pane v-if="auth.can('scheduled-jobs:read')" name="config"><template #label><span class="tab-label"><AppIcon name="settings" :size="16"/>{{t('任务配置')}}</span></template></el-tab-pane><el-tab-pane v-if="auth.can('scheduled-jobs:read')" name="internal"><template #label><span class="tab-label"><AppIcon name="settings" :size="16"/>内置任务</span></template></el-tab-pane><el-tab-pane v-if="auth.can('job-logs:read')" name="logs"><template #label><span class="tab-label"><AppIcon name="logs" :size="16"/>{{t('任务运行日志')}}</span></template></el-tab-pane></el-tabs>
+    <el-button class="action-history" v-if="activeTab==='logs' && logId" @click="logId=undefined"><AppIcon name="logs" :size="16" />{{t('查看全部任务日志')}}</el-button>
     <JobRunList v-if="activeTab==='logs' && auth.can('job-logs:read')" :job-id="logId" />
+    <template v-if="activeTab==='internal'">
+      <el-alert title="内置任务由系统配置，显示当前服务实例的 Quartz 调度状态。GitHub 的下次时间是检查时间，不代表一定发起请求。" type="info" :closable="false" show-icon />
+      <div class="internal-toolbar"><span>调度器：{{ internalStarted ? '运行中' : '未运行' }}</span><el-button :loading="busy" @click="run(loadInternal)">刷新</el-button></div>
+      <div class="paged-table"><el-table height="100%" :data="internalJobs" v-loading="busy" border>
+        <el-table-column prop="title" label="任务名称" min-width="180" /><el-table-column prop="name" label="任务编码" min-width="160" />
+        <el-table-column prop="interval" label="执行计划" min-width="280" />
+        <el-table-column label="状态" width="110"><template #default="{row}"><el-tag :type="internalStarted && row.state === 'Normal' ? 'success' : 'info'">{{ row.state === 'Normal' ? (internalStarted ? '运行中' : '未运行') : row.state }}</el-tag></template></el-table-column>
+        <el-table-column label="上次触发" min-width="175"><template #default="{row}">{{ row.previousFireAt ? date(row.previousFireAt) : '—' }}</template></el-table-column>
+        <el-table-column label="下次触发" min-width="175"><template #default="{row}">{{ row.nextFireAt ? date(row.nextFireAt) : '—' }}</template></el-table-column>
+      </el-table></div>
+    </template>
     <template v-if="activeTab==='config'">
     <FieldQuery :fields="jobFields.slice(0,3)" :available-fields="jobFields" preference-key="query:scheduled-jobs" @search="searchFields">
-      <template #after-query><el-button class="action-create" v-if="auth.can('scheduled-jobs:update')" type="success" :disabled="busy" @click="edit()">{{t('新增')}}</el-button></template>
+      <template #after-query><el-button class="action-create" v-if="auth.can('scheduled-jobs:update')" type="success" :disabled="busy" @click="edit()"><AppIcon name="plus" :size="16" />{{t('新增')}}</el-button></template>
       <template #actions><RefreshButton class="action-refresh" :loading="busy" @click="run(load)" label="刷新" /></template>
     </FieldQuery>
     <div class="paged-table"><el-table height="100%" :data="rows" v-loading="busy" border>
@@ -74,10 +89,10 @@ onMounted(()=>{if(auth.can('scheduled-jobs:read'))run(load)})
       <el-table-column :label="t('状态')" width="90"><template #default="{row}"><el-tag :type="row.enabled?'success':'info'">{{t(row.enabled?'启用':'停用')}}</el-tag></template></el-table-column>
       <el-table-column :label="t('创建时间')" width="190"><template #default="{row}">{{date(row.createdAt)}}</template></el-table-column>
       <el-table-column :label="t('操作')" width="290" fixed="right"><template #default="{row}">
-        <el-button class="action-edit" v-if="auth.can('scheduled-jobs:update')" link type="primary" :disabled="busy" @click="edit(row)">{{t('编辑')}}</el-button>
-        <el-button v-if="auth.can('scheduled-jobs:trigger')" link type="success" :disabled="busy" @click="run(async()=>{await confirm('确定立即执行此任务吗？');await api.triggerJob(row.id)},'任务已提交，请查看运行日志')">{{t('立即执行')}}</el-button>
-        <el-button v-if="auth.can('job-logs:read')" link type="primary" @click="logId=row.id;activeTab='logs'">{{t('运行日志')}}</el-button>
-        <el-button class="action-delete" v-if="auth.can('scheduled-jobs:delete')" link type="danger" :disabled="busy" @click="run(async()=>{await confirm('确定删除此任务吗？');await api.deleteJob(row.id);await load()})">{{t('删除')}}</el-button>
+        <el-button class="action-edit" v-if="auth.can('scheduled-jobs:update')" link type="primary" :disabled="busy" @click="edit(row)"><AppIcon name="edit" :size="16" />{{t('编辑')}}</el-button>
+        <el-button v-if="auth.can('scheduled-jobs:trigger')" link type="success" :disabled="busy" @click="run(async()=>{await confirm('确定立即执行此任务吗？');await api.triggerJob(row.id)},'任务已提交，请查看运行日志')"><AppIcon name="arrow" :size="16" />{{t('立即执行')}}</el-button>
+        <el-button class="action-history" v-if="auth.can('job-logs:read')" link type="primary" @click="logId=row.id;activeTab='logs'"><AppIcon name="logs" :size="16" />{{t('运行日志')}}</el-button>
+        <el-button class="action-delete" v-if="auth.can('scheduled-jobs:delete')" link type="danger" :disabled="busy" @click="run(async()=>{await confirm('确定删除此任务吗？');await api.deleteJob(row.id);await load()})"><AppIcon name="delete" :size="16" />{{t('删除')}}</el-button>
       </template></el-table-column>
     </el-table></div>
     <el-pagination v-model:current-page="page" v-model:page-size="size" :total="total" :page-sizes="[20,50,100]" layout="total,sizes,prev,pager,next,jumper" @change="run(load)"/>
@@ -95,10 +110,10 @@ onMounted(()=>{if(auth.can('scheduled-jobs:read'))run(load)})
       <el-alert :title="t('Cron包含秒，例如0 0 2 * * ?表示每天02:00执行')" type="info" :closable="false"/>
       <p v-if="form.task==='email'" class="integration-log">{{t('邮件参数')}}: {"to":"receiver@example.com","subject":"主题","body":"正文","html":false}</p>
       <p v-if="form.task==='webhook'" class="integration-log">Webhook: {"endpoint":"order","payload":{"event":"scheduled"}}</p>
-      <template #footer><el-button :disabled="busy" @click="visible=false">{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="busy" @click="run(save,'任务已保存')">{{t('保存')}}</el-button></template>
+      <template #footer><el-button class="action-close" :disabled="busy" @click="visible=false"><AppIcon name="close" :size="16" />{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="busy" @click="run(save,'任务已保存')"><AppIcon name="check" :size="16" />{{t('保存')}}</el-button></template>
     </el-dialog>
   </section>
 </template>
 <style scoped>
-.jobs-page-heading{flex-shrink:0;margin:0 0 14px}.jobs-page-heading h2{font-size:23px;margin:0 0 7px}.jobs-page-heading p{font-size:13px;color:var(--text-muted);margin:0;line-height:1.7}
+.internal-toolbar{display:flex;justify-content:space-between;align-items:center;margin:12px 0;color:var(--el-text-color-secondary);font-size:13px}.jobs-page-heading{flex-shrink:0;margin:0 0 14px}.jobs-page-heading h2{font-size:23px;margin:0 0 7px}.jobs-page-heading p{font-size:13px;color:var(--text-muted);margin:0;line-height:1.7}
 </style>

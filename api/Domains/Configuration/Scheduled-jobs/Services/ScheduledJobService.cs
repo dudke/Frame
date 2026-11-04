@@ -18,6 +18,31 @@ public sealed class ScheduledJobService(IConfiguration configuration, IServicePr
     /// <returns>操作处理结果</returns>
     public object List() => new { enabled = configuration.GetValue<bool>("Infrastructure:Scheduler:Enabled"),
         jobs = configuration.GetSection("Infrastructure:Scheduler:Jobs").Get<ScheduleDefinition[]>() ?? [] };
+    /// <summary>读取本实例内置任务的实际调度状态。</summary>
+    public async Task<object> InternalAsync(CancellationToken cancellationToken)
+    {
+        var scheduler = await services.GetRequiredService<ISchedulerFactory>().GetScheduler(cancellationToken);
+        var definitions = new[]
+        {
+            ("news-github", "GitHub 每日热点采集", "每 5 分钟检查，距上次成功采集满 24 小时后请求"),
+            ("news-chatgpt", "ChatGPT 资讯采集", "每分钟检查并采集"),
+            ("news-summary", "资讯中文标题生成", "每分钟处理待生成标题"),
+            ("presence-monitor", "在线状态巡检", "每 5 秒"),
+            ("chat-monitor", "聊天连接巡检", "每 3 秒"),
+            ("schedule-sync", "任务配置同步", "每 30 秒；仅在启用可维护任务调度时运行")
+        };
+        var rows = new List<object>();
+        foreach (var (name, title, interval) in definitions)
+        {
+            var key = new JobKey(name, "internal");
+            var exists = await scheduler.CheckExists(key, cancellationToken);
+            var triggers = exists ? await scheduler.GetTriggersOfJob(key, cancellationToken) : [];
+            var trigger = triggers.FirstOrDefault();
+            var state = trigger is null ? "未启用" : (await scheduler.GetTriggerState(trigger.Key, cancellationToken)).ToString();
+            rows.Add(new { name, title, interval, state, nextFireAt = trigger?.GetNextFireTimeUtc(), previousFireAt = trigger?.GetPreviousFireTimeUtc() });
+        }
+        return new { schedulerStarted = scheduler.IsStarted && !scheduler.InStandbyMode && !scheduler.IsShutdown, items = rows };
+    }
     /// <summary>
     /// 校验调度开关及任务存在性后提交单次执行
     /// </summary>

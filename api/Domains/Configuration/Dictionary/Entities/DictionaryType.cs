@@ -4,7 +4,7 @@ using SqlSugar;
 namespace API.Domains.Configuration.Entities;
 
 /// <summary>
-/// 组织业务字典类型 保存中文名称、用途与启用状态
+/// 组织业务字典类型 保存中文名称 用途与启用状态
 /// </summary>
 [SugarTable("sys_dictionary_type")]
 [SugarIndex("ux_sys_dictionary_type_code", nameof(Code), OrderByType.Asc, true)]

@@ -230,7 +230,7 @@ async function save() {
       :max-rows="auth.settings?.maxTreeNodes || 10000"
     />
     <template #footer
-      ><el-button :disabled="saving || !!pendingFields.size" @click="visible = false"
+      ><el-button class="action-close" :disabled="saving || !!pendingFields.size" @click="visible = false"
         ><AppIcon name="close" :size="16" />{{ t('取消') }}</el-button
       ><el-button class="action-save" type="primary" :loading="saving" :disabled="!!pendingFields.size" @click="save"
         ><AppIcon name="check" :size="16" />{{ t('保存') }}</el-button

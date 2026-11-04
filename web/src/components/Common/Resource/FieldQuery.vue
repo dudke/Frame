@@ -359,16 +359,16 @@ function reset() {
           />
         </div>
         <el-button class="action-create" v-if="index === conditions.length - 1 && conditions.length < Math.min(available.length,auth.settings?.maxFilterCount || 100)" circle :title="t('添加查询条件')" :aria-label="t('添加查询条件')" @click="addCondition"><AppIcon name="plus" :size="16" /></el-button>
-        <el-button v-if="index >= (defaultCount || 3)" text circle :aria-label="t('移除查询条件')" @click="removeCondition(index)">×</el-button>
+        <el-button v-if="index >= (defaultCount || 3)" text circle :aria-label="t('移除查询条件')" @click="removeCondition(index)"><AppIcon name="arrow" :size="16" />×</el-button>
       </div>
     </div>
     <div class="query-actions">
-      
+
       <el-button class="action-query" type="primary" native-type="submit"
         ><AppIcon name="search" :size="16" />{{ t('查询') }}</el-button
       >
       <slot name="after-query" />
-      <el-button class="action-reset" @click="reset"><AppIcon name="refresh" :size="16" />{{ t('重置') }}</el-button>
+      <el-button class="action-reset" @click="reset"><AppIcon name="reset" :size="16" />{{ t('重置') }}</el-button>
       <slot name="actions" />
     </div>
   </form>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -30,14 +31,14 @@ onBeforeUnmount(()=>{generation++;clear()})
     <p v-if="current.kind==='gift'">{{t(current.revealed?'已揭晓':'未揭晓')}} · {{t('揭晓时间')}} {{current.content.revealAtUtc?new Date(current.content.revealAtUtc).toLocaleString():t('手动揭晓')}}</p>
     <p v-if="current.kind==='event'">{{t(current.content.allDay?'全天':'定时日程')}} · {{t(current.content.requireConfirmation?'需要对方确认':'无需确认')}}</p>
     <p class="notes">{{current.content.notes}}</p><a v-if="current.content.link" :href="current.content.link" target="_blank" rel="noopener noreferrer">{{t('链接')}}</a>
-    <div class="pictures"><div v-for="photo in pictures" :key="photo.id"><el-image :src="photo.url" :preview-src-list="pictures.map(item=>item.url)" preview-teleported fit="contain" style="width:220px;height:180px"/><el-button v-if="current.mine&&!current.readOnly&&auth.can('couple:update')&&(current.kind!=='capsule'||current.lifecycle==='draft')" class="action-delete" type="danger" link :disabled="busy" @click="removeFile(photo.id)">{{t('删除')}}</el-button></div></div>
+    <div class="pictures"><div v-for="photo in pictures" :key="photo.id"><el-image :src="photo.url" :preview-src-list="pictures.map(item=>item.url)" preview-teleported fit="contain" style="width:220px;height:180px"/><el-button v-if="current.mine&&!current.readOnly&&auth.can('couple:update')&&(current.kind!=='capsule'||current.lifecycle==='draft')" class="action-delete" type="danger" link :disabled="busy" @click="removeFile(photo.id)"><AppIcon name="delete" :size="16" />{{t('删除')}}</el-button></div></div>
     <CoupleInteractions v-if="['event','question','checklist'].includes(current.kind)" :key="current.id+':'+current.revision" :record="current"/>
     <CoupleMemories v-if="current.kind==='album'" :from="current.content.date" :until="current.content.endDate" :album-id="current.id" readonly/>
   </template>
   <div v-if="current.mine&&!current.readOnly&&auth.can('couple:update')" class="lifecycle-actions">
-    <el-button v-if="current.kind==='capsule'&& current.lifecycle==='draft'" class="action-save" type="primary" :disabled="busy" @click="lifecycle('seal')">{{t('封存')}}</el-button>
-    <el-button v-if="current.kind==='capsule'&& current.lifecycle==='sealed'&& current.content.unlockAtUtc&&Date.parse(current.content.unlockAtUtc)>Date.now()" type="danger" :disabled="busy" @click="lifecycle('withdraw')">{{t('撤回')}}</el-button>
-    <el-button v-if="current.kind==='gift'&&!current.revealed" class="action-save" type="primary" :disabled="busy" @click="lifecycle('reveal')">{{t('手动揭晓')}}</el-button>
+    <el-button v-if="current.kind==='capsule'&& current.lifecycle==='draft'" class="action-save" type="primary" :disabled="busy" @click="lifecycle('seal')"><AppIcon name="arrow" :size="16" />{{t('封存')}}</el-button>
+    <el-button v-if="current.kind==='capsule'&& current.lifecycle==='sealed'&& current.content.unlockAtUtc&&Date.parse(current.content.unlockAtUtc)>Date.now()" type="danger" :disabled="busy" @click="lifecycle('withdraw')"><AppIcon name="arrow" :size="16" />{{t('撤回')}}</el-button>
+    <el-button v-if="current.kind==='gift'&&!current.revealed" class="action-save" type="primary" :disabled="busy" @click="lifecycle('reveal')"><AppIcon name="arrow" :size="16" />{{t('手动揭晓')}}</el-button>
   </div>
 </section></template>
 <style scoped>.notes{white-space:pre-wrap;overflow-wrap:anywhere}.pictures{display:flex;gap:12px;flex-wrap:wrap}.pictures img{max-width:100%;max-height:300px}.pictures>div{max-width:280px}.lifecycle-actions{margin-top:20px}.entry-detail :deep(.el-tag){margin:4px}</style>

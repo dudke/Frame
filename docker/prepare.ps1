@@ -10,7 +10,7 @@ foreach ($relative in @('api/.secrets', 'api/storage', 'api/logs')) {
 }
 if (!(Test-Path -LiteralPath (Join-Path $PSScriptRoot '.env'))) {
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot '.env.example') -Destination (Join-Path $PSScriptRoot '.env')
-    Write-Host 'Created .env Fill the local credentials before deployment'
+    Write-Host '已创建 .env，请在发布前填写本地连接凭据'
 }
 $envPath = Join-Path $PSScriptRoot '.env'
 $envContent = [IO.File]::ReadAllText($envPath)
@@ -32,10 +32,10 @@ if ($envContent -notmatch "(?m)^FRAME_JWT_SIGNING_KEY='[^']{32,}'\r?$") {
         try { $random.GetBytes($bytes) } finally { $random.Dispose() }
         $jwtKey = [Convert]::ToBase64String($bytes)
     }
-    if ([Text.Encoding]::UTF8.GetByteCount($jwtKey) -lt 32) { throw 'Existing JWT signing key is too short' }
+    if ([Text.Encoding]::UTF8.GetByteCount($jwtKey) -lt 32) { throw '现有 JWT 签名密钥过短' }
     $line = "FRAME_JWT_SIGNING_KEY='" + $jwtKey.Replace("'", "\'") + "'"
     if ($envContent -match '(?m)^FRAME_JWT_SIGNING_KEY=.*$') { $envContent = [regex]::Replace($envContent, '(?m)^FRAME_JWT_SIGNING_KEY=.*$', [Text.RegularExpressions.MatchEvaluator]{param($match) $line}) }
     else { $envContent += [Environment]::NewLine + $line + [Environment]::NewLine }
     [IO.File]::WriteAllText($envPath, $envContent, [Text.UTF8Encoding]::new($false))
 }
-Write-Host 'Persistent directories and deployment credentials ready'
+Write-Host '持久化目录和发布凭据已准备就绪'

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { watch, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
@@ -13,14 +14,14 @@ import { t } from '@/i18n'
 const auth = useAuthStore(),
   router = useRouter()
 watch(
-  () => [auth.profile?.user.id, auth.can('chat-messages:read')] as const,
-  ([id, allowed]) => {
-    if (id && allowed)
+  [() => auth.profile?.user.id,()=>auth.can('chat-messages:read'),()=>auth.can('chat-contacts:read')],
+  ([id, messages, contacts]) => {
+    if (id && (messages || contacts))
       void startChat(
         String(id),
         () => window.dispatchEvent(new Event('frame:session-expired')),
         () => {
-          void auth.loadProfile().catch(() => {})
+          void auth.loadProfile(true).catch(() => {})
         },
       )
     else void stopChat()
@@ -42,11 +43,11 @@ onBeforeUnmount(() => {
     :value="chatUnread"
     :hidden="!chatUnread"
     :max="99"
-    ><el-button
+    ><el-tooltip :content="t(chatConnected?'我的消息':'聊天连接中断，自动重连中')" placement="bottom"><el-button class="icon-button"
       text
+      :aria-label="t('我的消息')"
       :title="t(chatConnected ? '在线聊天' : '聊天连接中断，自动重连中')"
       @click="router.push('/personal/chat/messages')"
-      >{{ t('我的消息') }}</el-button
-    ></el-badge
+      ><AppIcon name="chat-messages" :size="20" /></el-button></el-tooltip></el-badge
   >
 </template>

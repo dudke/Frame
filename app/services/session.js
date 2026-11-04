@@ -4,9 +4,12 @@ let loadingProfile
 const definitions = [
   { id: 'accounting', name: '个人记账', description: '收支有迹 生活有数', icon: '¥', resources: ['accounting', 'accounting-overview', 'accounting-accounts', 'accounting-categories', 'accounting-currencies', 'accounting-templates'] },
   { id: 'notes', name: '每日便签', description: '留住灵感 整理日常', icon: '✎', resources: ['notes', 'notebooks', 'note-history'] },
-  { id: 'couple', name: '共享空间', description: '正在准备 敬请期待', icon: '∞', resources: [], unavailable: true },
+  { id: 'todos', name: '个人待办', description: '安排今天 记住重要的事', icon: '✓', resources: ['todos-tasks', 'todos-lists', 'todos-history'] },
+  { id: 'chat', name: '在线聊天', description: '与朋友保持联系', icon: '☏', resources: ['chat-messages', 'chat-contacts'] },
+  { id: 'couple', name: '共享空间', description: '一起记录生活的点滴', icon: '∞', resources: require('./couple-sections').map(item => item.code) },
+  { id: 'games', name: '小游戏', description: '休息一下 来玩一局', icon: '◈', resources: ['games-lobby', 'games-twenty-forty-eight', 'games-gomoku', 'games-records'] },
 ]
-function can(code) { const profile = getApp().globalData.profile; return !!profile && (profile.permissions || []).indexOf(code) >= 0 }
+function can(code) { const profile = getApp().globalData.profile; return !!profile && (!!profile.isAdministrator || (profile.permissions || []).indexOf(code) >= 0) }
 function modules() { return definitions.map(item => Object.assign({}, item, { available: !item.unavailable && item.resources.some(resource => can(resource + ':read')) })) }
 function key() { const profile = getApp().globalData.profile; return profile ? 'frame.preferences.' + profile.user.id : '' }
 function preferences() { const id = key(); if (!preferenceCache.has(id)) preferenceCache.set(id, Object.assign({ autoLoad: true, enabled: [], last: '' }, id ? wx.getStorageSync(id) : {})); return Object.assign({}, preferenceCache.get(id)) }

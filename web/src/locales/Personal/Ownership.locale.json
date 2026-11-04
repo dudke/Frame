@@ -1,10 +1,7 @@
 {
-  "个人空间授权": "Personal space permissions",
-  "此授权归平台账号，组织角色和组织切换不改变授权。查看他人还须同时授予对应按钮。": "These permissions belong to the platform account and are independent of organization roles and switching. Viewing another account also requires its corresponding button permission.",
   "菜单按钮权限": "Menu and button permissions",
   "保存权限": "Save permissions",
   "请输入完整登录账号": "Enter the full login name",
-  "授予只读访问": "Grant read-only access",
   "进入个人空间": "Enter personal space",
   "退出当前组织": "Leave current organization",
   "退出组织后保留账号和个人数据，重新加入需要组织授权。": "Your account and personal data will remain. Rejoining requires authorization from the organization.",

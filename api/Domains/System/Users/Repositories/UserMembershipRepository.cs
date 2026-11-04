@@ -41,7 +41,7 @@ public sealed class UserMembershipRepository(DatabaseConnections connections)
     /// <param name="userId">已授权用户</param>
     /// <param name="organizationId">已授权组织</param>
     /// <returns>组织关系</returns>
-    public Task<OrganizationMember?> FindAsync(long userId, long organizationId) => connections.Catalog.Queryable<OrganizationMember>()
+    public async Task<OrganizationMember?> FindAsync(long userId, long organizationId) => await connections.Catalog.Queryable<OrganizationMember>()
         .Where(x => x.UserId == userId && x.OrganizationId == organizationId).FirstAsync();
     /// <summary>
     /// 判断账号是否仍归属其他未删除组织 停用的组织或成员关系仍然保留

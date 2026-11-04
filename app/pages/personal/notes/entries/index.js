@@ -1,6 +1,3 @@
-// 页面路由 /personal/notes/entries
-// 后端目录 api/Domains/Personal/Notes/Entries
-// 网页入口 web/src/views/Personal/Notes/Entries/index.vue
 const pageState = require('../../../../services/page-state')
 const pageMode = require('../../../../services/page-mode')
 const editor = require('../shared/editor')

@@ -1,0 +1,1 @@
+<view class="back-row"><button class="back-button" bindtap="back" aria-label="{{label}}"><text class="back-arrow">←</text>{{label}}</button></view>

@@ -16,6 +16,8 @@
 页面路由 /personal/couple/plans
 -->
 <script setup lang="ts">
+import { createUuid } from '@/api/Common/uuid'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -32,7 +34,7 @@ const props=defineProps<{section:string}>()
 const tab=computed(()=>props.section)
 const pageTitle=computed(()=>coupleSections.find(item=>item.section===props.section)?.title||'共享空间')
 const auth=useAuthStore(),home=ref<CoupleHome|null>(null),loading=ref(false),error=ref(''),busy=ref(false)
-const invitations=ref(false),selectedUser=ref(''),togetherDate=ref(''),requestId=ref(crypto.randomUUID()),users=ref<{id:string;name:string;userName:string}[]>([])
+const invitations=ref(false),selectedUser=ref(''),togetherDate=ref(''),requestId=ref(createUuid()),users=ref<{id:string;name:string;userName:string}[]>([])
 const sections=coupleSections.filter(item=>!['home','calendar','reminders'].includes(item.section)).map(item=>({kind:item.section,title:item.title}))
 const upcoming=ref<CoupleRecord[]>([]),wishes=ref<CoupleRecord[]>([]),todayRecords=ref<CoupleRecord[]>([])
 const participants=computed(()=>home.value?.pair?[{id:home.value.pair.firstUserId,name:home.value.pair.firstName,avatar:home.value.pair.firstAvatar},{id:home.value.pair.secondUserId,name:home.value.pair.secondName,avatar:home.value.pair.secondAvatar}]:[{id:home.value?.userId||'',name:home.value?.selfName||'',avatar:home.value?.selfAvatar||''}])
@@ -57,7 +59,7 @@ async function load(){const current=++generation;home.value=null;upcoming.value=
 // 用户选项使用邀请业务权限与现有账号目录
 async function searchUsers(keyword:string){try{users.value=await coupleApi.users(keyword)}catch(e){ElMessage.error(String(e))}}
 // 表单重开生成新键 同次失败重试复用原键
-async function openInvitation(){invitations.value=true;requestId.value=crypto.randomUUID();await searchUsers('')}
+async function openInvitation(){invitations.value=true;requestId.value=createUuid();await searchUsers('')}
 // 关系变更明确二次确认 解绑立即清空页面内容
 async function relationship(id:string,action:string){if(busy.value)return;try{await ElMessageBox.confirm(t(action==='unbind'?'解除绑定后双方立即失去对方私人数据访问权限 历史共同数据不向新伴侣开放 是否继续':'确认此邀请操作'),t('操作确认'),{type:'warning',confirmButtonText:t('确定'),cancelButtonText:t('取消')});busy.value=true;await coupleApi.relation(id,action);await load()}catch(e){if(e!=='cancel'&&e!=='close')ElMessage.error(String(e))}finally{busy.value=false}}
 // 邀请失败保留请求键 防止重复提交
@@ -78,13 +80,13 @@ onBeforeUnmount(()=>{generation++;window.removeEventListener('frame:profile-upda
       <div v-if="tab==='home'" class="home-grid">
         <el-card class="relationship"><h2>{{home.pair?t('在一起第 {0} 天',[togetherDays]):t('一个人也可以先记录美好')}}</h2>
           <p v-if="home.pair">{{home.pair.firstName}} ♥ {{home.pair.secondName}} · {{home.pair.togetherDate}}</p>
-          <el-button v-if="home.pair&&auth.can('couple:update')" class="action-edit" link @click="changeTogether">{{t('编辑在一起日期')}}</el-button>
+          <el-button v-if="home.pair&&auth.can('couple:update')" class="action-edit" link @click="changeTogether"><AppIcon name="edit" :size="16" />{{t('编辑在一起日期')}}</el-button>
           <div class="profiles"><div v-for="person in participants" :key="person.id"><AvatarPreview :src="person.avatar" :name="person.name" :size="72"/><strong>{{person.name}}</strong><small>{{t(person.id===home.userId?'本人':'伴侣')}}</small></div></div>
-          <el-button v-if="!home.pair&&auth.can('couple:invite')" class="action-create" type="primary" :disabled="busy" @click="openInvitation">{{t('邀请伴侣')}}</el-button>
-          <el-button v-if="home.pair&&auth.can('couple:unbind')" type="danger" :loading="busy" @click="relationship(home!.pair!.id,'unbind')">{{t('解除绑定')}}</el-button>
+          <el-button v-if="!home.pair&&auth.can('couple:invite')" class="action-create" type="primary" :disabled="busy" @click="openInvitation"><AppIcon name="arrow" :size="16" />{{t('邀请伴侣')}}</el-button>
+          <el-button v-if="home.pair&&auth.can('couple:unbind')" type="danger" :loading="busy" @click="relationship(home!.pair!.id,'unbind')"><AppIcon name="arrow" :size="16" />{{t('解除绑定')}}</el-button>
           <div v-for="invitation in home.invites" :key="invitation.id" class="invitation"><p>{{t('待处理邀请')}} · {{invitation.firstName}} → {{invitation.secondName}} · {{t('有效期至')}} {{new Date(invitation.expiresAt).toLocaleString()}}</p>
-            <el-button v-if="invitation.secondUserId===home.userId&&auth.can('couple:invite')" class="action-save" type="primary" :loading="busy" @click="relationship(invitation.id,'accept')">{{t('接受')}}</el-button>
-            <el-button v-if="auth.can('couple:invite')" :disabled="busy" @click="relationship(invitation.id,'revoke')">{{t('撤销或拒绝')}}</el-button>
+            <el-button v-if="invitation.secondUserId===home.userId&&auth.can('couple:invite')" class="action-save" type="primary" :loading="busy" @click="relationship(invitation.id,'accept')"><AppIcon name="check" :size="16" />{{t('接受')}}</el-button>
+            <el-button class="action-delete" v-if="auth.can('couple:invite')" :disabled="busy" @click="relationship(invitation.id,'revoke')"><AppIcon name="delete" :size="16" />{{t('撤销或拒绝')}}</el-button>
           </div>
         </el-card>
         <el-card class="summary-card"><h3>{{t('最近纪念日和生日')}}</h3><el-empty v-if="!upcoming.length" :description="t('暂无记录')"/><div v-for="row in upcoming" :key="row.id" class="summary-row milestone-row"><div class="date-badge"><strong>{{row.nextDate.slice(8)}}</strong><small>{{row.nextDate.slice(5,7)}} {{t('月')}}</small></div><div class="summary-copy"><strong>{{row.content.title}}</strong><small>{{row.nextDate}}</small></div><span class="countdown-badge">{{t('剩余 {0} 天',[row.remainingDays])}}</span></div></el-card>
@@ -98,7 +100,7 @@ onBeforeUnmount(()=>{generation++;window.removeEventListener('frame:profile-upda
     <el-dialog v-model="invitations" :title="t('邀请伴侣')" width="min(480px, 94vw)" :close-on-click-modal="!busy" :show-close="!busy">
       <el-form label-position="top"><el-form-item :label="t('现有用户')"><el-select v-model="selectedUser" filterable remote :remote-method="searchUsers"><el-option v-for="user in users" :key="user.id" :value="user.id" :label="user.name+' · '+user.userName"/></el-select></el-form-item><el-form-item :label="t('在一起日期')"><el-date-picker v-model="togetherDate" type="date" value-format="YYYY-MM-DD" /></el-form-item></el-form>
       <p>{{t('邀请七天有效 需要对方明确接受 个人记录不会自动公开')}}</p>
-      <template #footer><el-button class="action-save" type="primary" :loading="busy" :disabled="!selectedUser||!togetherDate" @click="invite">{{t('发送邀请')}}</el-button></template>
+      <template #footer><el-button class="action-send" type="primary" :loading="busy" :disabled="!selectedUser||!togetherDate" @click="invite"><AppIcon name="mail" :size="16" />{{t('发送邀请')}}</el-button></template>
     </el-dialog>
   </section>
 </template>

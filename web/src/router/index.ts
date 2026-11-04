@@ -1,3 +1,5 @@
+import {ElMessage} from 'element-plus'
+import {canOpenWorkspaceTab,rememberWorkspaceTab,workspaceTabLimit,workspaceTabs} from '@/modules/workspace-tabs'
 import { accountFeatures } from '@/modules/account-features'
 // 页面路由 登录状态与访问权限守卫
 import { language, t } from '@/i18n'
@@ -32,6 +34,8 @@ const router = createRouter({
       children: [
         ...accountFeatures.map(feature=>({path:feature.path.slice(1),name:feature.resource,component:accountFeaturePage(feature.path),meta:{resource:feature.resource}})),
         { path: '', redirect: '/dashboard' },
+        {path:'personal/news/github',name:'news-github',component:()=>import('@/views/Personal/News/index.vue'),meta:{resource:'news-github'}},
+        {path:'personal/news/chatgpt',name:'news-chatgpt',component:()=>import('@/views/Personal/News/index.vue'),meta:{resource:'news-chatgpt'}},
         {path:'personal/couple/home',name:'couple',component:()=>import('@/views/Personal/Couple/Home/index.vue'),meta:{resource:'couple'}},
         {path:'personal/couple/calendar',name:'couple-calendar',component:()=>import('@/views/Personal/Couple/Calendar/index.vue'),meta:{resource:'couple-calendar'}},
         {path:'personal/couple/period',name:'couple-period',component:()=>import('@/views/Personal/Couple/Period/index.vue'),meta:{resource:'couple-period'}},
@@ -155,7 +159,7 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach(async (to) => {
+router.beforeEach(async (to,from) => {
   const auth = useAuthStore()
   if (!to.meta.public && !hasSession()) return { path: '/login', query: { redirect: to.fullPath } }
   if (hasSession()) {
@@ -180,8 +184,10 @@ router.beforeEach(async (to) => {
     if (!module) return '/404'
     if (!canOpen(module, auth.profile)) return '/403'
   }
+  if(!canOpenWorkspaceTab(to,auth.profile)){if(from.meta.public||!from.name)return workspaceTabs.value[workspaceTabs.value.length-1]!.fullPath;ElMessage.warning(t('最多打开 {0} 个菜单，请先关闭已有页签',[workspaceTabLimit]));return false}
 })
 router.afterEach((to,from,failure) => {
+  if(!failure)rememberWorkspaceTab(to,useAuthStore().profile)
   const resource=coupleRouteResource(to.path,to.query.tab,useAuthStore().profile)||String(to.meta.resource)
   const previous=coupleRouteResource(from.path,from.query.tab,useAuthStore().profile)||String(from.meta.resource)
   if(!failure && (to.path!==from.path||resource!==previous) && to.meta.resource)recordMenuVisit(resource)

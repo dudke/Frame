@@ -4,18 +4,55 @@ using API.Domains.Personal.Chat.Entities;
 using API.Domains.Personal.Chat.Dtos;
 using API.Tools.Common;
 namespace API.Domains.Personal.Chat.Services;
+/// <summary>聊天业务服务</summary>
+/// <param name="repository">数据仓储。</param>
+/// <param name="push">聊天通知服务。</param>
 public sealed class ChatService(ChatRepository repository, ChatPushService push)
 {
     private AccountFeatureRepository Store => repository.Store;
-    // 第一版所有关系和消息变更共用短平台事务锁，避免申请/屏蔽/发送的交错越过关系边界。
+    // 第一版所有关系和消息变更共用短平台事务锁 避免申请/屏蔽/发送的交错越过关系边界
     private Task<T> Write<T>(Func<Task<T>> action) => Store.Transaction("chat-v1:write", action);
+    /// <summary>聊天：搜索可联系的用户。</summary>
+    /// <param name="name">名称。</param>
+    /// <returns>操作结果。</returns>
     public Task<object[]> Find(string name) => repository.Find(name);
+    /// <summary>聊天：分页读取联系人。</summary>
+    /// <param name="page">页码。</param>
+    /// <param name="size">每页条数。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> Contacts(int page, int size) => repository.Contacts(page, size);
+    /// <summary>聊天：分页筛选联系人。</summary>
+    /// <param name="page">页码。</param>
+    /// <param name="size">每页条数。</param>
+    /// <param name="tab">联系人列表分类。</param>
+    /// <param name="filters">筛选条件。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> ContactPage(int page,int size,string tab,string? filters)=>repository.ContactPage(page,size,tab,filters);
+    /// <summary>聊天：分页读取聊天会话。</summary>
+    /// <param name="page">页码。</param>
+    /// <param name="size">每页条数。</param>
+    /// <param name="keyword">搜索关键字。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> Conversations(int page, int size, string? keyword = null) => repository.Conversations(page, size, keyword);
+    /// <summary>聊天：按消息游标读取会话历史。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="before">向前分页的消息序号。</param>
+    /// <param name="after">向后分页的消息序号。</param>
+    /// <param name="size">每页条数。</param>
+    /// <param name="filters">筛选条件。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> Messages(long id, long before, long after, int size, string? filters = null) => repository.Messages(id, before, after, size, filters);
+    /// <summary>聊天：读取未读消息总数。</summary>
+    /// <returns>操作结果。</returns>
     public Task<object> Unread() => repository.UnreadTotal();
-    public Task<long> Apply(ChatContactInput input) => Write(async () => await Store.Command(input.ClientRequestId, "chat-contacts:apply", input, async () =>
+    /// <summary>读取账号级待处理联系人提醒。</summary>
+    public Task<ContactNotificationsView> ContactNotifications()=>repository.ContactNotifications();
+    /// <summary>聊天：提交联系人申请。</summary>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
+    public async Task<long> Apply(ChatContactInput input)
+    {
+        var savedId=await Write(async () => await Store.Command(input.ClientRequestId, "chat-contacts:apply", input, async () =>
     {
         var target = input.TargetUserId; if (target == Store.Actor) throw new BusinessException("不能添加自己");
         await repository.Account(target);
@@ -29,7 +66,16 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
         else { row.OwnerUserId = Store.Actor; row.RecipientId = target; row.Status = "pending"; row.IsDeleted = false; await Store.Save(row); }
         return row.Id;
     }));
-    public Task<long> Handle(long id, ChatHandleInput input) => Write(async () => await Store.Command(input.ClientRequestId, "chat-contacts:handle:" + id, input, async () =>
+        await push.ContactsChanged(savedId);
+        return savedId;
+    }
+    /// <summary>聊天：处理联系人申请。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
+    public async Task<long> Handle(long id, ChatHandleInput input)
+    {
+        var savedId=await Write(async () => await Store.Command(input.ClientRequestId, "chat-contacts:handle:" + id, input, async () =>
     {
         var row = await Store.Db.Queryable<ChatContactRequest>().Where(x => x.Id == id && x.RecipientId == Store.Actor && !x.IsDeleted).FirstAsync() ?? throw new BusinessException("申请不存在或无权访问");
         AccountFeatureRepository.Check(row, input.Version);
@@ -44,12 +90,22 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
         }
         row.Status = input.Accept ? "accepted" : "rejected"; await Store.Save(row); return id;
     }));
+        await push.ContactsChanged(savedId);
+        return savedId;
+    }
+    /// <summary>聊天：移除成员或联系人。</summary>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public Task<long> Remove(ChatContactInput input) => Write(async () => await Store.Command(input.ClientRequestId, "chat-contacts:remove", input, async () =>
     {
         var low = Math.Min(Store.Actor, input.TargetUserId); var high = Math.Max(Store.Actor, input.TargetUserId);
         var row = await Store.Db.Queryable<ChatContact>().Where(x => x.LowUserId == low && x.HighUserId == high && !x.IsDeleted && x.Active).FirstAsync() ?? throw new BusinessException("联系人关系不可用");
         AccountFeatureRepository.Check(row, input.Version); row.Active = false; row.IsDeleted = true; await Store.Save(row); return row.Id;
     }));
+    /// <summary>聊天：更新联系人屏蔽状态。</summary>
+    /// <param name="input">请求数据。</param>
+    /// <param name="blocked">是否已屏蔽。</param>
+    /// <returns>操作结果。</returns>
     public Task<long> Block(ChatContactInput input, bool blocked) => Write(async () => await Store.Command(input.ClientRequestId, "chat-contacts:block:" + blocked, input, async () =>
     {
         if (input.TargetUserId == Store.Actor) throw new BusinessException("不能添加自己");
@@ -59,6 +115,9 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
         else { AccountFeatureRepository.Check(row, input.Version); row.IsDeleted = !blocked; await Store.Save(row); }
         return row.Id;
     }));
+    /// <summary>聊天：打开与联系人的会话。</summary>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public Task<long> Open(ChatContactInput input) => Write(async () => await Store.Command(input.ClientRequestId, "chat-messages:open", input, async () =>
     {
         await repository.RequireContact(input.TargetUserId);
@@ -72,7 +131,11 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
         else { var (_, member) = await repository.Participant(conversation.Id); member.Hidden = false; await Store.Save(member); }
         return conversation.Id;
     }));
-    public async Task<ChatMessage> Send(long id, ChatSendInput input)
+    /// <summary>聊天：发送消息并通知会话参与者。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
+    public async Task<ChatMessageView> Send(long id, ChatSendInput input)
     {
         var messageId = await Write(async () =>
         {
@@ -100,8 +163,12 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
         var saved = await Store.Get<ChatMessage>(messageId);
         saved.Attachment=await Store.Own<ChatAttachment>().Where(x=>x.MessageId==saved.Id).FirstAsync();
         await push.Changed(id);
-        return saved;
+        return ChatMessageView.From(saved);
     }
+    /// <summary>聊天：标记消息或提醒为已读。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public Task<long> Read(long id, ChatReadInput input) => Write(async () =>
     {
         var (_, member) = await repository.Participant(id);
@@ -109,6 +176,10 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
         if (message.Sequence > member.ReadSequence) { member.ReadSequence = message.Sequence; await Store.Save(member); }
         return member.ReadSequence;
     });
+    /// <summary>聊天：保存会话置顶与隐藏偏好。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public Task<long> Preferences(long id, ChatPreferenceInput input) => Write(async () => await Store.Command(input.ClientRequestId, "chat-messages:preferences:" + id, input, async () =>
     {
         var (_, member) = await repository.Participant(id); AccountFeatureRepository.Check(member, input.Version);

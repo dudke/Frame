@@ -11,6 +11,8 @@ namespace API.Domains.Configuration.ServiceFiles.Repositories;
 /// <param name="environment">应用内容根目录</param>
 /// <param name="configuration">存储部署配置</param>
 /// <param name="organization">授权组织上下文</param>
+/// <param name="connections">数据库连接集合。</param>
+/// <param name="factory">数据库连接工厂。</param>
 public sealed class ServiceFilesRepository(IWebHostEnvironment environment, IConfiguration configuration, OrganizationContext organization, API.Infrastructure.DatabaseConnections connections, API.Infrastructure.DatabaseFactory factory)
 {
     private HashSet<string>? personalKeys;
@@ -25,7 +27,7 @@ public sealed class ServiceFilesRepository(IWebHostEnvironment environment, ICon
             if (db.DbMaintenance.IsAnyTable("personal_couple_file", false)) keys.UnionWith(db.Queryable<API.Domains.Personal.Couple.Entities.CoupleFile>().Select(x => x.StorageKey).ToList());
         }
         Read(connections.Catalog);
-        // 未迁移和已软删除记录的旧文件也不能被组织目录权限读取。
+        // 未迁移和已软删除记录的旧文件也不能被组织目录权限读取
         var organizations = connections.Catalog.Queryable<API.Domains.Platform.Entities.Organization>().Where(x => x.IsReady).ToList();
         foreach (var org in organizations.Where(x => organization.IsAdministrator || x.Id == organization.Id))
         { using var db = factory.Create(org.DatabaseName); Read(db); }

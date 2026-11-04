@@ -1,0 +1,66 @@
+<page-back/>
+<view class="page">
+<view class="title">完成记录</view>
+<view wx:if="{{error}}" class="error">{{error}}</view>
+<block wx:if="{{editor}}">
+<view class="card">
+<view class="label">标题</view>
+<input class="field" value="{{form.title}}" data-field="title" bindinput="input" maxlength="200"/>
+<view class="label">备注</view>
+<textarea class="field" value="{{form.notes}}" data-field="notes" bindinput="input" maxlength="4000"/>
+<view class="label">清单</view>
+<picker range="{{lists}}" range-key="name" value="{{listIndex}}" bindchange="list">
+<view class="field">{{lists[listIndex].name}}</view>
+</picker>
+<view class="label">优先级</view>
+<picker range="{{['无','低','中','高']}}" value="{{form.priority}}" bindchange="priority">
+<view class="field">{{form.priority}}</view>
+</picker>
+<block wx:for="{{[{id:'dueAt',name:'截止时间'},{id:'remindAt',name:'提醒时间'}]}}" wx:key="id">
+<view class="label">{{item.name}}</view>
+<picker mode="date" data-field="{{item.id}}" bindchange="date">
+<view class="field">{{form[item.id] || '选择日期'}}</view>
+</picker>
+<picker mode="time" data-field="{{item.id}}" bindchange="time">
+<view class="field">{{form[item.id + 'Time'] || '09:00'}}</view>
+</picker>
+<button class="small" data-field="{{item.id}}" bindtap="clearDate">清除</button>
+</block>
+<view class="label">子任务</view>
+<view wx:for="{{form.children}}" wx:key="index" class="row">
+<switch checked="{{item.completed}}" data-index="{{index}}" bindchange="childDone"/>
+<input class="field grow" value="{{item.title}}" data-index="{{index}}" bindinput="child"/>
+<button class="small danger" data-index="{{index}}" bindtap="removeChild">移除</button>
+</view>
+<button class="small" bindtap="addChild">添加子任务</button>
+<view class="actions">
+<button bindtap="cancel" disabled="{{saving}}">取消</button>
+<button class="primary" bindtap="save" loading="{{saving}}" disabled="{{saving}}">保存</button>
+</view>
+</view>
+</block>
+<block wx:else>
+<view class="actions">
+<button class="small" bindtap="load" loading="{{loading}}" aria-label="刷新完成记录">刷新</button>
+<button wx:if="{{permissions.create}}" class="primary small" bindtap="edit">新增</button>
+</view>
+<view class="card" wx:for="{{rows}}" wx:key="id">
+<view class="name">{{item.title || item.name}}</view>
+<view class="body">{{item.notes}}</view>
+<view class="muted">{{item.status === 'completed' ? '已完成' : item.status === 'open' ? '待完成' : item.status}} {{item.dueAt}} {{item.createdAt}} {{actionNames[item.action] || item.action}}</view>
+<button class="small" data-id="{{item.id}}" bindtap="view">查看快照</button>
+</view>
+<view wx:if="{{!rows.length && !loading}}" class="empty">暂无记录</view>
+<view class="actions">
+<button bindtap="prev" disabled="{{page <= 1 || loading}}">上一页</button>
+<text>{{page}} · 共 {{total}} 条</text>
+<button bindtap="next" disabled="{{page * 20 >= total || loading}}">下一页</button>
+</view>
+</block>
+<view wx:if="{{detail}}" class="card">
+<view class="name">{{detail.history.title}}</view>
+<view class="body">{{detail.history.notes}}</view>
+<view wx:for="{{detail.children}}" wx:key="id">{{item.completed ? '✓' : '○'}} {{item.title}}</view>
+<button bindtap="close">关闭快照</button>
+</view>
+</view>

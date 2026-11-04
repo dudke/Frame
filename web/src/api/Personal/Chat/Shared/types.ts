@@ -34,7 +34,7 @@ export interface Conversation {
   id: string
   member: ChatMember
   user: ChatUser | null
-  last: ChatMessage | null
+  last: Pick<ChatMessage, 'body' | 'createdAt'> | null
   unread: number
 }
 export interface Contact {

@@ -10,8 +10,9 @@ namespace API.Domains.Personal.Entities;
 [SugarTable("personal_accounting_category", TableDescription = "个人记账分类")]
 public sealed class AccountingCategory : BaseEntity
 {
-    /// <summary>共享分类随空间授权，私有分类按账号授权。</summary>
+    /// <summary>共享分类随空间授权 私有分类按账号授权</summary>
     [SugarColumn(IsNullable = true)] public long? SharedSpaceId { get; set; }
+    /// <summary>来源分类标识。</summary>
     [SugarColumn(IsNullable = true)] public long? SourceCategoryId { get; set; }
     /// <summary>
     /// 上级分类 只允许两级分类

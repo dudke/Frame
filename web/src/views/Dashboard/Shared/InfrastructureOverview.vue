@@ -2,14 +2,13 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { request } from '@/api/Common/client'
-import { integrations } from '@/api/Configuration/Shared/integrations'
 import { useAuthStore } from '@/stores/auth'
 import { t } from '@/i18n'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { selectedOrganizationIds } from '@/api/Common/management-context'
 interface Snapshot {
   mail: {configured:boolean;enabled:boolean;sentToday:number;failedToday:number;drafts:number}|null
-  redis: {configured:boolean;enabled:boolean;database:number|null;ssl:boolean;fallback:string}|null
+  redis: {configured:boolean;enabled:boolean;connected:boolean;database:number|null;ssl:boolean;fallback:string;milliseconds:number|null}|null
   jobs: {enabled:boolean;total:number;active:number;running:number;successToday:number;failedToday:number}|null
   updatedAt:string
 }
@@ -19,14 +18,14 @@ const probing=ref(false), latency=ref<number>(), connectionError=ref('')
 async function load(){
   if(busy.value)return
   busy.value=true;error.value=''
-  try{data.value=await request<Snapshot>('/dashboard/infrastructure');latency.value=undefined;connectionError.value=''}
+  try{data.value=await request<Snapshot>('/dashboard/infrastructure');latency.value=data.value.redis?.milliseconds??undefined;connectionError.value=data.value.redis?.enabled&&!data.value.redis.connected?t('连接失败'):''}
   catch(cause){error.value=cause instanceof Error?cause.message:t('状态读取失败')}
   finally{busy.value=false}
 }
 // 请求基础设施健康检查并保留错误状态
 async function probe(){
   probing.value=true;connectionError.value='';latency.value=undefined
-  try{latency.value=(await integrations.testRedis()).milliseconds}
+  try{const state=await request<{enabled:boolean;connected:boolean;database:number|null;ssl:boolean;milliseconds:number|null}>('/redis/status');if(data.value?.redis)Object.assign(data.value.redis,state);latency.value=state.milliseconds??undefined;if(state.enabled&&!state.connected)connectionError.value=t('连接失败')}
   catch(cause){connectionError.value=cause instanceof Error?cause.message:t('连接失败')}
   finally{probing.value=false}
 }
@@ -46,11 +45,11 @@ onMounted(load)
         <footer><span>{{t('这里显示已保存的邮件设置，能否连接请到邮件页面测试')}}</span><router-link to="/configuration/mail">{{t('邮件维护')}} →</router-link></footer>
       </article>
       <article v-if="data.redis" class="service-card redis-card">
-        <div class="service-heading"><span class="service-mark">R</span><div><h4>Redis</h4><span>{{t('缓存服务')}}</span></div>
+        <div class="service-heading"><span class="service-mark">R</span><div><h4>Redis</h4><span>{{t('应用缓存')}}</span></div>
           <el-tag :type="connectionError?'danger':latency!==undefined?'success':data.redis.enabled?'primary':'info'">{{t(connectionError?'连接失败':latency!==undefined?'连接正常':data.redis.enabled?'待检测':'使用默认缓存')}}</el-tag></div>
-        <div class="service-metrics"><div><strong class="text-value">{{data.redis.enabled?'Redis':data.redis.fallback==='Redis'?'Redis':t('内存')}}</strong><span>{{t('缓存模式')}}</span></div><div><strong>{{data.redis.database??'—'}}</strong><span>{{t('组织数据库编号')}}</span></div><div><strong>{{latency===undefined?'—':latency.toFixed(1)}}<small v-if="latency!==undefined"> ms</small></strong><span>{{t('连接延迟')}}</span></div></div>
+        <div class="service-metrics"><div><strong class="text-value">{{data.redis.enabled?'Redis':t('内存')}}</strong><span>{{t('缓存模式')}}</span></div><div><strong>{{data.redis.database??'—'}}</strong><span>{{t('数据库编号')}}</span></div><div><strong>{{latency===undefined?'—':latency.toFixed(0)}}<small v-if="latency!==undefined"> ms</small></strong><span>{{t('连接延迟')}}</span></div></div>
         <p v-if="connectionError" class="connection-error">{{connectionError}}</p>
-        <footer><el-button v-if="auth.can('redis:test') && data.redis.enabled && selectedOrganizationIds.length===1" text type="primary" :loading="probing" @click="probe">{{t('检测连接')}}</el-button><span v-else>{{t(selectedOrganizationIds.length>1?'多组织汇总':data.redis.ssl?'TLS 已启用':'按保存配置运行')}}</span><router-link to="/configuration/redis">{{t('Redis维护')}} →</router-link></footer>
+        <footer><el-button v-if="auth.can('redis:read') && data.redis.enabled && selectedOrganizationIds.length===1" text type="primary" :loading="probing" @click="probe"><AppIcon name="arrow" :size="16" />{{t('检测连接')}}</el-button><span v-else>{{t(data.redis.ssl?'TLS 已启用':'应用默认缓存')}}</span><router-link to="/configuration/redis">{{t('Redis维护')}} →</router-link></footer>
       </article>
       <article v-if="data.jobs" class="service-card job-card">
         <div class="service-heading"><span class="service-mark">Q</span><div><h4>{{t('定时任务')}}</h4><span>Quartz · Cron</span></div>

@@ -5,8 +5,16 @@ using API.Domains.Personal.Repositories;
 using API.Tools.Common;
 namespace API.Domains.Personal.Services;
 
+/// <summary>个人字典业务服务</summary>
+/// <param name="current">当前用户。</param>
+/// <param name="repository">数据仓储。</param>
+/// <param name="unit">数据库工作单元。</param>
+/// <param name="migration">记账迁移仓储。</param>
 public sealed class PersonalDictionaryService(CurrentUser current, PersonalDictionaryRepository repository, DatabaseUnitOfWork unit, AccountingMigrationRepository migration)
 {
+    /// <summary>个人字典：读取并校验个人字典选项。</summary>
+    /// <param name="actor">当前操作者。</param>
+    /// <param name="type">类型。</param>
     public static async Task RequireOptionsAsync(CurrentUser actor,string type)
     {
         string[] codes=type.StartsWith("couple_",StringComparison.Ordinal)?["couple:read"]
@@ -15,6 +23,10 @@ public sealed class PersonalDictionaryService(CurrentUser current, PersonalDicti
         foreach(var code in codes)if(await actor.CanAsync(code))return;
         throw new BusinessException("没有该操作的权限",HttpStatusCode.Forbidden);
     }
+    /// <summary>个人字典：保存数据。</summary>
+    /// <param name="type">类型。</param>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public Task<bool> SaveAsync(string type, PersonalDictionaryInput input) => unit.ExecuteAsync(async () =>
     {
         await migration.EnsureReadyAsync();

@@ -87,7 +87,7 @@ function editable(row: Record<string, unknown>, field: Field) {
               />
             </td>
             <td>
-              <el-button link type="danger" :disabled="disabled" @click="rows.splice(index, 1)"
+              <el-button class="action-delete" link type="danger" :disabled="disabled" @click="rows.splice(index, 1)"
                 ><AppIcon name="delete" :size="16" />{{ t('移除明细') }}</el-button
               >
             </td>

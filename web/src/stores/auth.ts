@@ -1,5 +1,4 @@
 // 登录资料 组织上下文及权限状态管理
-import { t } from '@/i18n'
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { authApi, type Profile } from '@/api/Common/admin'
@@ -16,20 +15,32 @@ export const useAuthStore = defineStore('auth', () => {
   const permissionSet = computed(() => new Set(profile.value?.permissions || []))
   let initializing: Promise<void> | null = null
   let version = 0
+  let profileRequest: { version: number; promise: Promise<Profile | null> } | null = null
   const can = (permission: string) =>
     !!profile.value?.isAdministrator || (isPersonalPermission(permission) ? permissionSet.value.has(permission) : managementContext.value ? managementContext.value.permissions.includes(permission) : permissionSet.value.has(permission))
 
   // 读取当前用户身份菜单和权限
-  async function loadProfile() {
+  function loadProfile(force = false): Promise<Profile | null> {
+    if (force) version++
     const current = version
-    const result = await authApi.profile()
-    if (current === version && hasSession()) {
+    if (profileRequest?.version === current) return profileRequest.promise
+    // 只合并同一会话的在途读取，完成后不缓存权限响应。
+    const promise = authApi.profile().then((result) => {
+      if (current !== version || !hasSession()) return null
+      // /me 仅传输一份当前组织权限，在本地补齐管理筛选所需的结构。
+      for (const organization of result.organizations) {
+        if (organization.id === result.organizationId)
+          organization.permissions = result.permissions
+      }
       synchronizePersonalActor(result.user.id)
       profile.value = result
       setLoginOrganization(result.organizationId || '')
       return result
-    }
-    return null
+    }).finally(() => {
+      if (profileRequest?.promise === promise) profileRequest = null
+    })
+    profileRequest = { version: current, promise }
+    return promise
   }
   // 初始化当前页面的数据和权限范围
   async function initialize() {
@@ -45,7 +56,7 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = true
     try {
       setSession(await authApi.login(userName.trim(), password, organizationId))
-      await loadProfile()
+      await loadProfile(true)
     } catch (error) {
       clear()
       throw error

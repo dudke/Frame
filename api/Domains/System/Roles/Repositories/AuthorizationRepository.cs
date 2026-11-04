@@ -15,7 +15,8 @@ namespace API.Domains.SystemManagement.Repositories;
 /// <param name="connections">主库与组织库边界</param>
 /// <param name="http">审计执行者</param>
 /// <param name="organization">登录组织</param>
-public sealed class AuthorizationRepository(DatabaseConnections connections, IHttpContextAccessor http, OrganizationContext organization)
+/// <param name="factory">用于校验个人空间账号有效角色的连接工厂。</param>
+public sealed class AuthorizationRepository(DatabaseConnections connections, IHttpContextAccessor http, OrganizationContext organization, DatabaseFactory factory)
 {
     /// <summary>
     /// 当前请求使用的组织数据库连接
@@ -56,6 +57,37 @@ public sealed class AuthorizationRepository(DatabaseConnections connections, IHt
         var query = tenant.Queryable<Menu>().Where(x => !x.IsDeleted && x.Enabled && x.OrganizationId == id);
         if (!organization.IsAdministrator) query = query.Where(x => SqlFunc.Subqueryable<RoleMenu>().Where(link => !link.IsDeleted && link.OrganizationId == id && roleIds.Contains(link.RoleId) && link.MenuId == x.Id).Any());
         return query.OrderBy(x => x.Sort).ToListAsync();
+    }
+    /// <summary>个人空间和后台任务复用普通角色菜单；仅读取启用账号的有效组织成员关系与角色，不跨请求缓存。</summary>
+    /// <param name="userId">目标账号。</param>
+    /// <param name="administrator">已经验证的管理员状态。</param>
+    /// <param name="organizationId">指定会话组织，零或空表示个人空间。</param>
+    public async Task<List<Menu>> AccountMenusAsync(long userId,bool administrator=false,long? organizationId=null)
+    {
+        var definitions=DatabaseSeeder.CreateMenus(0).ToList();
+        var roots=definitions.Where(x=>x.Code is "personal" or "games").Select(x=>x.Id).ToHashSet();
+        var previous=-1;
+        while(previous!=roots.Count){previous=roots.Count;foreach(var row in definitions.Where(x=>x.ParentId!=null && roots.Contains(x.ParentId.Value)))roots.Add(row.Id);}
+        definitions=definitions.Where(x=>roots.Contains(x.Id)).ToList();
+        if(administrator)return definitions;
+        var selectedOrganization=organizationId.GetValueOrDefault();
+        var organizations=await connections.Catalog.Queryable<Organization>().Where(x=>!x.IsDeleted && x.Enabled && x.IsReady &&
+            SqlFunc.Subqueryable<OrganizationMember>().Where(m=>!m.IsDeleted && m.Enabled && m.UserId==userId && m.OrganizationId==x.Id).Any())
+            .WhereIF(selectedOrganization>0,x=>x.Id==selectedOrganization).Select(x=>new{x.Id,x.DatabaseName}).ToListAsync();
+        var granted=new HashSet<string>(StringComparer.Ordinal);
+        foreach(var org in organizations)
+        {
+            using var db=factory.Create(org.DatabaseName);
+            var codes=await db.Queryable<Menu>().InnerJoin<RoleMenu>((m,link)=>m.Id==link.MenuId)
+                .InnerJoin<Role>((m,link,role)=>role.Id==link.RoleId).InnerJoin<UserRole>((m,link,role,assigned)=>assigned.RoleId==role.Id)
+                .Where((m,link,role,assigned)=>!m.IsDeleted && m.Enabled && m.OrganizationId==org.Id && !link.IsDeleted && link.OrganizationId==org.Id
+                    && !role.IsDeleted && role.Enabled && role.OrganizationId==org.Id && !assigned.IsDeleted && assigned.OrganizationId==org.Id && assigned.UserId==userId)
+                .Select((m,link,role,assigned)=>new{m.Code,m.PermissionCode}).Distinct().ToListAsync();
+            granted.UnionWith(codes.Where(item=>AccountFeatureMenus.IsPermission(item.PermissionCode)).Select(item=>item.Code));
+        }
+        var selected=definitions.Where(x=>x.PermissionCode.Length>0 && granted.Contains(x.Code)).ToList();
+        foreach(var item in selected.ToArray())for(var parent=item.ParentId;parent!=null;){var node=definitions.FirstOrDefault(x=>x.Id==parent);if(node==null)break;if(node.Kind=="directory" && selected.All(x=>x.Id!=node.Id))selected.Add(node);parent=node.ParentId;}
+        return selected;
     }
     /// <summary>
     /// 单次查询哪些角色授予目标资源动作 避免逐角色读取菜单

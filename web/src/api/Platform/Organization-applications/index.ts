@@ -1,5 +1,5 @@
 import { request } from '@/api/Common/client'
-import type { FieldDefinition, Page, Query, Row } from '@/api/Common/admin'
+import type { FieldDefinition, Page, Query } from '@/api/Common/admin'
 const endpoint = '/platform/organization-applications'
 export const applicationsApi = {
   fields: () => request<FieldDefinition[]>(endpoint + '/fields', { loginOrganization: true }),

@@ -17,7 +17,7 @@ using SqlSugar;
 namespace API.Domains.Personal.Repositories;
 
 /// <summary>
-/// 平台库记账仓储，按账号或有效共享空间成员关系限定访问。
+/// 平台库记账仓储 按账号或有效共享空间成员关系限定访问
 /// </summary>
 /// <param name="connections">组织连接</param>
 /// <param name="current">当前身份</param>
@@ -51,9 +51,20 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
                 .Where(m => m.SpaceId == e.SharedSpaceId && m.UserId == owner && (m.Status == "active" || m.Status == "ended") && !m.IsDeleted && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && !s.IsDeleted).Any()).Any())).Any()).WhereIF(!includeDeleted, x => !x.IsDeleted);
         return Db.Queryable<T>().Where(x => x.CreatedByUserId == owner).WhereIF(!includeDeleted, x => !x.IsDeleted);
     }
+    /// <summary>记账：查询当前可见分类。</summary>
+    /// <param name="includeDeleted">是否包含已删除记录。</param>
+    /// <returns>操作结果。</returns>
     public ISugarQueryable<AccountingCategory> VisibleCategories(bool includeDeleted = false) => Owned<AccountingCategory>(includeDeleted);
-    public Task<List<long>> ReadOnlySpacesAsync() => Db.Queryable<AccountingLedgerSpace>().Where(x => !x.IsDeleted && x.EndedAt != null
-        && SqlFunc.Subqueryable<AccountingLedgerMember>().Where(m => m.SpaceId == x.Id && m.UserId == current.Id && !m.IsDeleted && m.Status == "ended").Any()).Select(x => x.Id).ToListAsync();
+    /// <summary>记账：读取只读共享空间。</summary>
+    /// <param name="spaces">共享空间标识集合。</param>
+    /// <returns>操作结果。</returns>
+    public Task<List<long>> ReadOnlySpacesAsync(long[]? spaces = null) => Db.Queryable<AccountingLedgerSpace>().Where(x => !x.IsDeleted && x.EndedAt != null
+        && SqlFunc.Subqueryable<AccountingLedgerMember>().Where(m => m.SpaceId == x.Id && m.UserId == current.Id && !m.IsDeleted && m.Status == "ended").Any())
+        .WhereIF(spaces != null, x => spaces!.Contains(x.Id)).Select(x => x.Id).ToListAsync();
+    /// <summary>记账：复制记账分类。</summary>
+    /// <param name="categoryId">分类标识。</param>
+    /// <param name="space">共享空间标识。</param>
+    /// <returns>操作结果。</returns>
     public async Task<long> CopyCategoryAsync(long categoryId, long space)
     {
         if (!await Db.Queryable<AccountingLedgerSpace>().Where(x => x.Id == space && !x.IsDeleted && x.EndedAt == null).AnyAsync() || !await Db.Queryable<AccountingLedgerMember>().Where(x => x.SpaceId == space && x.UserId == current.Id && !x.IsDeleted && x.Status == "active").AnyAsync()) throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
@@ -67,14 +78,25 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
             CreatedByUserId = current.Id, UpdateByUserId = current.Id, UpdatedAt = DateTime.UtcNow };
         await Db.Insertable(row).ExecuteCommandAsync(); return row.Id;
     }
+    /// <summary>记账：读取幂等请求记录。</summary>
+    /// <param name="key">存储键。</param>
+    /// <returns>操作结果。</returns>
     public async Task<AccountingEntry?> RequestAsync(string key)
     {
         var row = await Db.Queryable<AccountingEntry>().Where(x => x.CreatedByUserId == current.Id && x.ClientRequestId == key).FirstAsync();
         if (row != null && !await Owned<AccountingEntry>(true).Where(x => x.Id == row.Id).AnyAsync()) throw new BusinessException("记账请求标识已用于不再可访问的共享记录", HttpStatusCode.Conflict);
         return BaseRepository<AccountingEntry>.NormalizeUtc(row);
     }
+    /// <summary>记账：读取共享空间成员标识。</summary>
+    /// <param name="spaces">共享空间标识集合。</param>
+    /// <returns>操作结果。</returns>
     public Task<List<long>> MemberIdsAsync(long[] spaces) => Db.Queryable<AccountingLedgerMember>().Where(x => spaces.Contains(x.SpaceId) && x.Status == "active" && !x.IsDeleted).Select(x => x.UserId).ToListAsync();
-    public Task<List<API.Domains.SystemManagement.Entities.User>> NamesAsync(long[] ids) => Db.Queryable<API.Domains.SystemManagement.Entities.User>().Where(x => ids.Contains(x.Id)).Select(x => new API.Domains.SystemManagement.Entities.User { Id = x.Id, DisplayName = x.DisplayName }).ToListAsync();
+    /// <summary>记账：读取账户名称映射。</summary>
+    /// <param name="ids">标识列表。</param>
+    /// <returns>操作结果。</returns>
+    public Task<List<API.Domains.SystemManagement.Entities.User>> NamesAsync(long[] ids) => ids.Length == 0
+        ? Task.FromResult(new List<API.Domains.SystemManagement.Entities.User>())
+        : Db.Queryable<API.Domains.SystemManagement.Entities.User>().Where(x => ids.Contains(x.Id)).Select(x => new API.Domains.SystemManagement.Entities.User { Id = x.Id, DisplayName = x.DisplayName }).ToListAsync();
     /// <summary>
     /// 构造列表与导出相同筛选
     /// </summary>
@@ -114,6 +136,8 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
         await EnsureWritableAsync(row);
         return await Db.Insertable(row).ExecuteCommandAsync();
     }
+    /// <summary>记账：校验记录的写入权限。</summary>
+    /// <param name="row">数据记录。</param>
     public async Task EnsureWritableAsync(BaseEntity row)
     {
         var space = row switch { PersonalAccount account => account.SharedSpaceId, AccountingEntry entry => entry.SharedSpaceId, AccountingCategory category => category.SharedSpaceId, _ => null };

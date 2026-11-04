@@ -65,6 +65,8 @@ internal static class Program
                 .ReadFrom.Configuration(FileLogConfiguration.Create(builder.Configuration, builder.Environment.ContentRootPath))
                 .ReadFrom.Services(services).Enrich.FromLogContext());
             // 控制器参数校验失败时返回统一响应 并保持 HTTP 400 状态
+            builder.Services.AddSingleton<API.Domains.Personal.News.NewsFeedService>();
+            builder.Services.AddSingleton<API.Domains.Personal.News.NewsSummaryService>();
             builder.Services.AddControllers(options => { options.Filters.Add<PermissionFilter>(); options.Filters.Add<SubmissionGuardFilter>(); }).ConfigureApiBehaviorOptions(options =>
             {
                 options.InvalidModelStateResponseFactory = context =>
@@ -169,9 +171,10 @@ internal static class Program
             });
             // 先匹配控制器路由 操作日志才能识别业务模块和方法
             app.UseRouting();
-            // 压缩数据查询响应 认证令牌和文件下载保持原传输方式
+            // 身份资料也压缩；登录及刷新令牌响应和文件下载保持原传输方式。
             app.UseWhen(context => context.Request.Path.StartsWithSegments("/api")
-                && !context.Request.Path.StartsWithSegments("/api/auth") && !context.Request.Path.StartsWithSegments("/api/files"),
+                && (!context.Request.Path.StartsWithSegments("/api/auth") || HttpMethods.IsGet(context.Request.Method))
+                && !context.Request.Path.StartsWithSegments("/api/files"),
                 branch => branch.UseResponseCompression());
             // 仅放行明确配置的前端来源 允许登录接口及带 Authorization 的预检
             app.UseCors("admin");
@@ -190,8 +193,7 @@ internal static class Program
                     }));
             });
             // 验证令牌签名 用户状态和数据库会话 身份会供后续授权及审计使用
-            if (app.Environment.IsDevelopment() && app.Configuration.GetValue<bool>("Diagnostics:RequestMetrics"))
-                app.Use(RequestMetrics.InvokeAsync);
+            app.Use(RequestMetrics.InvokeAsync);
             app.UseAuthentication();
             app.Use(async (context, next) =>
             {

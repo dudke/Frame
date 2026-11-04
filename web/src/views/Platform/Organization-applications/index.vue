@@ -4,6 +4,7 @@
 DTO OrganizationApplicationInput OrganizationApplicationReview
 -->
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { h, ref } from 'vue'
 import { ElButton, ElMessage } from 'element-plus'
 import { t } from '@/i18n'
@@ -21,8 +22,8 @@ const module: Module = { resource:'organization-applications',description:'组�
 function open(row:Row, accepted:boolean) { target.value=row; approve.value=accepted; note.value=''; error.value=''; visible.value=true }
 const state=useResourceList(module,{requests:{fields:applicationsApi.fields,page:applicationsApi.page},format:(value,column)=>['status','smsStatus'].includes(column.key)?t(column.key==='smsStatus' && value==='pending'?'待发送':statuses[String(value)]||String(value)):undefined,
   actions:row=>!auth.profile?.isAdministrator||row.status==='rejected'?[]:[
-    h(ElButton,{link:true,type:'primary',onClick:()=>open(row,true)},()=>t(row.status==='approved'?'重试通知':row.status==='failed'||row.status==='processing'?'重试创建':'通过')),
-    ...(row.status==='pending'||row.status==='failed'?[h(ElButton,{link:true,type:'danger',onClick:()=>open(row,false)},()=>t('驳回'))]:[])]})
+    h(ElButton,{link:true,type:'primary',onClick:()=>open(row,true)},()=>[h(AppIcon,{name:'settings',size:15}),t(row.status==='approved'?'重试通知':row.status==='failed'||row.status==='processing'?'重试创建':'通过')]),
+    ...(row.status==='pending'||row.status==='failed'?[h(ElButton,{link:true,type:'danger',onClick:()=>open(row,false)},()=>[h(AppIcon,{name:'settings',size:15}),t('驳回')])]:[])]})
 async function submit(){if(!target.value||submitting.value)return;submitting.value=true;error.value='';try{const result=await applicationsApi.review(target.value.id,approve.value,note.value);visible.value=false;ElMessage.success(t(result.smsStatus==='simulated'?'审核已完成，成功短信已模拟发送':'审核已保存'));await state.saved()}catch(cause){error.value=cause instanceof Error?cause.message:t('审核失败')}finally{submitting.value=false}}
 </script>
-<template><ResourceList :state="state"><template #before-create><el-alert :title="t('仅平台管理员可见。审核通过后创建组织账号；模拟短信不代表实际送达。')" type="info" :closable="false"/></template></ResourceList><el-dialog v-model="visible" :title="t(approve?'通过组织申请':'驳回组织申请')" width="520px" :close-on-click-modal="false"><el-alert v-if="error" :title="error" type="error" :closable="false"/><p>{{target?.organizationName}} · {{target?.userName}} · {{target?.phone}}</p><el-input v-model="note" type="textarea" maxlength="500" :placeholder="t('审核说明')"/><template #footer><el-button :disabled="submitting" @click="visible=false">{{t('取消')}}</el-button><el-button type="primary" :loading="submitting" @click="submit">{{t('确认')}}</el-button></template></el-dialog></template>
+<template><ResourceList :state="state"><template #before-create><el-alert :title="t('仅平台管理员可见。审核通过后创建组织账号；模拟短信不代表实际送达。')" type="info" :closable="false"/></template></ResourceList><el-dialog v-model="visible" :title="t(approve?'通过组织申请':'驳回组织申请')" width="520px" :close-on-click-modal="false"><el-alert v-if="error" :title="error" type="error" :closable="false"/><p>{{target?.organizationName}} · {{target?.userName}} · {{target?.phone}}</p><el-input v-model="note" type="textarea" maxlength="500" :placeholder="t('审核说明')"/><template #footer><el-button class="action-close" :disabled="submitting" @click="visible=false"><AppIcon name="close" :size="16" />{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="submitting" @click="submit"><AppIcon name="check" :size="16" />{{t('确认')}}</el-button></template></el-dialog></template>

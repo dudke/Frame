@@ -1,5 +1,6 @@
 <!-- 按编码绑定的远程下拉及名称回显。 -->
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 // 统一远程下拉 名称展示 编码绑定 分页搜索并精确回显已选值
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { optionsApi } from '@/api/Common/options'
@@ -21,6 +22,7 @@ const error = ref('')
 const more = ref(false), page = ref(1), keyword = ref('')
 let abort: AbortController | null = null
 let echoAbort: AbortController | null = null
+let pendingKeyword: string | null = null
 const valueOf = (row: Option) => props.valueMode === 'id' ? row.id : row.code
 // 选中标签直接根据当前数据计算 避免组件缓存临时加载文案
 const selectedName = computed(() => {
@@ -40,10 +42,12 @@ const options = computed<Option[]>(() => {
 })
 // 应用查询条件并加载匹配数据
 async function search(value = '', append = false) {
+  if (loading.value && (append || pendingKeyword === value)) return
   abort?.abort()
   const current = new AbortController()
   abort = current
   loading.value = true
+  pendingKeyword = value
   error.value = ''
   try {
     const nextPage = append ? page.value + 1 : 1
@@ -58,15 +62,24 @@ async function search(value = '', append = false) {
     if (!current.signal.aborted)
       error.value = cause instanceof Error ? cause.message : t('选项读取失败')
   } finally {
-    if (abort === current) loading.value = false
+    if (abort === current) {
+      loading.value = false
+      pendingKeyword = null
+    }
   }
 }
 watch(
   () => [props.resource, props.organizationId, props.refreshKey, props.loginOrganization, props.consumer, props.action, props.valueMode],
   () => {
+    abort?.abort()
+    loading.value = false
+    pendingKeyword = null
     rows.value = []
     chosen.value = null
-    void search()
+    keyword.value = ''
+    page.value = 1
+    more.value = false
+    error.value = ''
   },
   { immediate: true },
 )
@@ -114,6 +127,7 @@ onBeforeUnmount(() => {
       remote
       :clearable="clearable !== false"
       :remote-method="(value: string) => search(value)"
+      @visible-change="(visible: boolean) => { if (visible && !loading) void search(keyword) }"
       :loading="loading || echoLoading"
       :placeholder="t(placeholder || '搜索名称或编码')"
     >
@@ -127,7 +141,7 @@ onBeforeUnmount(() => {
         ><span>{{ row.name }}</span
         ><span v-if="showCode !== false && row.id && !(resource === 'note-notebooks' && row.code === '0')" class="option-code">{{ row.code }}</span></el-option
       >
-      <template #footer v-if="more"><el-button text :loading="loading" @click="search(keyword, true)">{{ t('加载更多') }}</el-button></template>
+      <template #footer v-if="more"><el-button class="action-reset" text :loading="loading" @click="search(keyword, true)"><AppIcon name="refresh" :size="16" />{{ t('加载更多') }}</el-button></template>
     </el-select>
     <p v-if="error" class="field-error">{{ t(error) }}</p>
   </div>

@@ -25,6 +25,7 @@ let echoVersion = 0
 const loading = ref(false)
 const error = ref('')
 let abort: AbortController | null = null
+let pendingKeyword: string | null = null
 const canRead = computed(() =>
   managementPermission(`${props.resource}:read`, auth.can, !!auth.profile?.isAdministrator),
 )
@@ -46,6 +47,7 @@ const menuTree = computed(() => buildTree(options.value))
 // 应用查询条件并加载匹配数据
 async function search(keyword = '') {
   if (!canRead.value) return
+  if (loading.value && pendingKeyword === keyword) return
   if (props.resource === 'organizations' && organizationOptions.value.length) {
     rows.value = organizationOptions.value.filter(item=>item.name.includes(keyword)).map(item=>({id:item.id,name:item.name,enabled:true}))
     return
@@ -54,6 +56,7 @@ async function search(keyword = '') {
   const current = new AbortController()
   abort = current
   loading.value = true
+  pendingKeyword = keyword
   error.value = ''
   try {
     const response = await adminApi.page(
@@ -90,14 +93,22 @@ async function search(keyword = '') {
     if (!current.signal.aborted)
       error.value = cause instanceof Error ? cause.message : t('选项读取失败')
   } finally {
-    if (abort === current) loading.value = false
+    if (abort === current) {
+      loading.value = false
+      pendingKeyword = null
+    }
   }
 }
 watch(
   () => [props.resource, canRead.value],
   () => {
+    abort?.abort()
+    loading.value = false
+    pendingKeyword = null
     rows.value = []
-    void search()
+    error.value = ''
+    // 已选名称独立回显，菜单树和候选记录在展开时读取。
+    if (props.resource === 'organizations' && organizationOptions.value.length) void search()
   },
   { immediate: true },
 )
@@ -136,7 +147,7 @@ onBeforeUnmount(() => {
 <template>
   <el-cascader v-if="canRead && resource === 'menus'" v-model="model"
     :options="menuTree" :props="{ value: 'id', label: 'label', children: 'children', emitPath: false, checkStrictly: true }"
-    :disabled="disabled || loading" clearable filterable :show-all-levels="true"
+    :disabled="disabled" clearable filterable :show-all-levels="true"
     :placeholder="t(loading ? '加载中' : '上级菜单')"
     @visible-change="(visible: boolean) => { if (visible && !rows.length && !loading) void search() }"
     style="width:100%" />
@@ -148,6 +159,7 @@ onBeforeUnmount(() => {
     filterable
     remote
     :remote-method="search"
+    @visible-change="(visible: boolean) => { if (visible && !loading) void search() }"
     :loading="loading"
     :placeholder="t('搜索名称')"
     style="width: 100%"

@@ -26,7 +26,7 @@ public sealed record NotificationInput([Range(1, long.MaxValue)] long UserId, [R
 public sealed class NotificationsController(NotificationService service) : ControllerBase
 {
     /// <summary>
-    /// 当前组织本人全部通知标记为已读。
+    /// 当前组织本人全部通知标记为已读
     /// </summary>
     [HttpPut("read-all"), AuthenticatedOnly]
     public async Task<ApiResponse<object>> ReadAll()
@@ -35,13 +35,13 @@ public sealed class NotificationsController(NotificationService service) : Contr
         return ApiResponse<object>.Create(HttpContext, null);
     }
     /// <summary>
-    /// 读取当前用户全部未读通知数量。
+    /// 读取当前用户全部未读通知数量
     /// </summary>
     [HttpGet("unread-count"), AuthenticatedOnly]
     public async Task<ApiResponse<int>> Unread() => ApiResponse<int>.Create(HttpContext, await service.UnreadAsync());
 
     /// <summary>
-    /// 按名称或账号搜索当前组织收件人。
+    /// 按名称或账号搜索当前组织收件人
     /// </summary>
     [HttpGet("recipients"), Permission("notifications:send")]
     public async Task<ApiResponse<object>> Recipients([FromQuery, StringLength(100)] string keyword = "")
@@ -52,8 +52,8 @@ public sealed class NotificationsController(NotificationService service) : Contr
     /// <param name="before">分页游标 查询该主键之前的通知</param>
     /// <returns>符合当前组织与筛选范围的记录集合</returns>
     [HttpGet, AuthenticatedOnly]
-    public async Task<ApiResponse<List<UserNotification>>> List(long? before = null)
-        => ApiResponse<List<UserNotification>>.Create(HttpContext, await service.ListAsync(before));
+    public async Task<ApiResponse<List<API.Domains.Configuration.Dtos.NotificationItemDto>>> List(long? before = null)
+        => ApiResponse<List<API.Domains.Configuration.Dtos.NotificationItemDto>>.Create(HttpContext, await service.ListAsync(before));
     /// <summary>
     /// 将当前用户可访问的通知标记为已读
     /// </summary>

@@ -15,7 +15,6 @@ import { referenceNames as resolveReferenceNames } from '@/components/Common/Res
 import { useManagementScope } from '@/components/Common/Resource/useManagementScope'
 import { adminApi } from '@/api/Common/admin'
 import type { Module } from '@/components/Common/Resource/resource'
-import { identity, enabled, commonColumns } from '@/components/Common/Resource/resource'
 
 import ResourceList from '@/components/Common/Resource/ResourceList.vue'
 import { useResourceList } from '@/components/Common/Resource/useResourceList'

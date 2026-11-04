@@ -82,7 +82,7 @@ public sealed class MailAdminController(MailAdminService service, IFileStorage s
     /// <param name="code">连接配置编码</param>
     [HttpPost("test"), ResourceAction("configure")] public async Task<ApiResponse<object>> Test(CancellationToken ct, string? code = null) { await service.TestAsync(ct, code); return ApiResponse<object>.Create(HttpContext, new { success = true }); }
     /// <summary>
-    /// 获取已测试的组织邮件配置
+    /// 获取组织邮件配置及测试状态
     /// </summary>
     /// <returns>配置列表</returns>
     [HttpGet("accounts"), ResourceAction("read")] public async Task<ApiResponse<object>> Accounts() => ApiResponse<object>.Create(HttpContext, await service.AccountsAsync());
@@ -100,7 +100,7 @@ public sealed class MailAdminController(MailAdminService service, IFileStorage s
     /// <param name="search">兼容的关键词筛选</param>
     /// <param name="filters">统一字段查询条件 JSON</param>
     /// <returns>包含分页记录 总数及请求链路标识的统一响应</returns>
-    [HttpGet("drafts"), ResourceAction("read")] public async Task<ApiResponse<PageResponse<MailMessageRecord>>> Drafts(int page = 1, int pageSize = 20, string? search = null, string? filters = null) => ApiResponse<PageResponse<MailMessageRecord>>.Create(HttpContext, await service.DraftsAsync(page, pageSize, search, filters));
+    [HttpGet("drafts"), ResourceAction("read")] public async Task<ApiResponse<PageResponse<MailDraftSummary>>> Drafts(int page = 1, int pageSize = 20, string? search = null, string? filters = null) => ApiResponse<PageResponse<MailDraftSummary>>.Create(HttpContext, await service.DraftsAsync(page, pageSize, search, filters));
     /// <summary>
     /// 分页查询每次发送记录 支持公共字段查询
     /// </summary>
@@ -123,7 +123,7 @@ public sealed class MailAdminController(MailAdminService service, IFileStorage s
     /// <param name="input">经参数校验的业务输入</param>
     /// <param name="id">记录主键</param>
     /// <returns>包含业务结果和请求链路标识的统一响应</returns>
-    [HttpPost("drafts"), ResourceAction("write")] public async Task<ApiResponse<MailMessageRecord>> SaveDraft(MailDraftInput input, long? id = null) => ApiResponse<MailMessageRecord>.Create(HttpContext, await service.SaveDraftAsync(id, input));
+    [HttpPost("drafts"), ResourceAction("write")] public async Task<ApiResponse<MailDraftSavedDto>> SaveDraft(MailDraftInput input, long? id = null) => ApiResponse<MailDraftSavedDto>.Create(HttpContext, await service.SaveDraftAsync(id, input));
     /// <summary>
     /// 软删除可编辑草稿
     /// </summary>

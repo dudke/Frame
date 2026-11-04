@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { createUuid } from '@/api/Common/uuid'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { h, ref } from 'vue'
 import { ElButton } from 'element-plus'
 import { t } from '@/i18n'
@@ -19,7 +21,7 @@ const lists = ref<TodoList[]>([]),
   selected = ref<TodoTask>(),
   children = ref<TodoChild[]>([]),
   quickTitle = ref(''),
-  quickRequest = ref(crypto.randomUUID())
+  quickRequest = ref(createUuid())
 const reminderOpen = ref(false),
   reminders = ref<TodoReminder[]>([]),
   reminderPage = ref(1),
@@ -98,7 +100,7 @@ const state = useResourceList(module, {
   actionWidth: 245,
   actions: (row) => [
     ...(auth.can('todos-tasks:update')
-      ? [h(ElButton, { link: true, type: 'primary', onClick: () => detail(row) }, () => t('编辑'))]
+      ? [h(ElButton, { link: true, type: 'primary', onClick: () => detail(row) }, () => [h(AppIcon,{name:'edit',size:15}),t('编辑')])]
       : []),
     ...['complete', 'reopen', 'archive', 'unarchive', 'delete']
       .filter(
@@ -124,7 +126,7 @@ const state = useResourceList(module, {
             onClick: () => action(row, a),
           },
           () =>
-            t(
+            [h(AppIcon,{name:'delete',size:15}),t(
               (
                 {
                   complete: '完成',
@@ -134,7 +136,7 @@ const state = useResourceList(module, {
                   delete: '删除',
                 } as Record<string, string>
               )[a]!,
-            ),
+            )],
         ),
       ),
   ],
@@ -143,7 +145,7 @@ async function load() {
   await state.load()
 }
 function renewRequest() {
-  quickRequest.value = crypto.randomUUID()
+  quickRequest.value = createUuid()
 }
 async function detail(row: Row) {
   await run(
@@ -192,7 +194,7 @@ async function action(row: Row, operation: string) {
     }
   }
   await run(async () => {
-    await tasksApi.action(row as unknown as TodoTask, operation, crypto.randomUUID())
+    await tasksApi.action(row as unknown as TodoTask, operation, createUuid())
     await load()
   })
 }
@@ -219,10 +221,10 @@ async function readReminder(id: string) {
 <template>
   <ResourceList :state="state">
     <template #after-query
-      ><el-button v-if="auth.can('todos-tasks:create')" type="success" @click="create">{{
+      ><el-button class="action-create" v-if="auth.can('todos-tasks:create')" type="success" @click="create"><AppIcon name="plus" :size="16" />{{
         t('新增')
       }}</el-button
-      ><el-button v-if="auth.can('todos-tasks:reminders')" @click="loadReminders">{{
+      ><el-button v-if="auth.can('todos-tasks:reminders')" @click="loadReminders"><AppIcon name="arrow" :size="16" />{{
         t('待办提醒')
       }}</el-button></template
     >
@@ -236,12 +238,12 @@ async function readReminder(id: string) {
           clearable
           @input="renewRequest"
           @keyup.enter="quickAdd"
-        /><el-button
+        /><el-button class="action-create"
           type="primary"
           :loading="busy"
           :disabled="!quickTitle.trim()"
           @click="quickAdd"
-          >{{ t('快速新增') }}</el-button
+          ><AppIcon name="plus" :size="16" />{{ t('快速新增') }}</el-button
         >
       </div></template
     >
@@ -269,7 +271,7 @@ async function readReminder(id: string) {
         {{ row.title }}
         <p>{{ new Date(row.deliveredAt).toLocaleString() }}</p>
       </div>
-      <el-button :disabled="!!row.readAt || busy" @click="readReminder(row.id)">{{
+      <el-button :disabled="!!row.readAt || busy" @click="readReminder(row.id)"><AppIcon name="arrow" :size="16" />{{
         t(row.readAt ? '已读' : '标记已读')
       }}</el-button>
     </article>

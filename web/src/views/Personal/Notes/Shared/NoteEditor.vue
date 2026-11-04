@@ -109,7 +109,7 @@ defineExpose({ dirty, close })
     <fieldset class="note-editor-fieldset" :disabled="busy" :inert="busy" @drop="drop" @dragover.prevent @paste.capture="paste">
       <div class="note-book-field"><span>{{t('所属便签本')}}</span><DorpSelect v-model="draft.notebookId" resource="note-notebooks" consumer="notes" :action="initial?'update':'create'" :disabled="!!initial&&!auth.can('notes:move')" /></div>
       <input v-model="draft.title" class="note-title-input" :placeholder="t('给这份想法起个名字（可选）')" :aria-label="t('便签标题')" maxlength="200" />
-      <div class="note-mode-bar"><el-radio-group :model-value="mode" size="small" @update:model-value="changeMode($event as 'rich'|'markdown')"><el-radio-button value="rich">{{t('富文本')}}</el-radio-button><el-radio-button value="markdown">Markdown</el-radio-button></el-radio-group><span>{{t('正文不设字数上限')}}</span><el-button class="action-import" text size="small" @click="mdInput?.click()">{{t('导入 Markdown')}}</el-button></div>
+      <div class="note-mode-bar"><el-radio-group :model-value="mode" size="small" @update:model-value="changeMode($event as 'rich'|'markdown')"><el-radio-button value="rich">{{t('富文本')}}</el-radio-button><el-radio-button value="markdown">Markdown</el-radio-button></el-radio-group><span>{{t('正文不设字数上限')}}</span><el-button class="action-import" text size="small" @click="mdInput?.click()"><AppIcon name="upload" :size="16" />{{t('导入 Markdown')}}</el-button></div>
       <template v-if="mode === 'rich' && editor">
         <div class="note-format-bar">
           <button :class="{active:editor.isActive('bold')}" :aria-label="t('粗体')" @click="editor.chain().focus().toggleBold().run()"><b>B</b></button>
@@ -128,12 +128,12 @@ defineExpose({ dirty, close })
       </template>
       <div v-else class="note-markdown-split"><textarea v-model="markdown" :aria-label="t('Markdown 正文')" :placeholder="t('从一个想法开始，不用急着写完……')" /><div class="note-markdown-preview"><span>{{t('即时预览')}}</span><NoteBody :content="markdown" /></div></div>
       <NoteTagSelect v-model="draft.tags" :labels="tagNames" :action="initial?'update':'create'" />
-      <div class="note-upload-bar"><el-button class="action-create" size="small" @click="fileInput?.click()"><AppIcon name="upload" :size="14" />{{t('添加文件 / 图片')}}</el-button><el-button size="small" @click="camera?.click()">{{t('拍照')}}</el-button><span>{{t('支持拖放、粘贴图片')}} · {{t('单文件上限')}} {{fileSize(maxUploadBytes)}}</span><el-checkbox v-model="draft.isPinned">{{t('置顶')}}</el-checkbox></div>
+      <div class="note-upload-bar"><el-button class="action-create" size="small" @click="fileInput?.click()"><AppIcon name="plus" :size="14" />{{t('添加文件 / 图片')}}</el-button><el-button size="small" @click="camera?.click()"><AppIcon name="arrow" :size="16" />{{t('拍照')}}</el-button><span>{{t('支持拖放、粘贴图片')}} · {{t('单文件上限')}} {{fileSize(maxUploadBytes)}}</span><el-checkbox v-model="draft.isPinned">{{t('置顶')}}</el-checkbox></div>
       <div class="note-pending-files"><div v-for="file in draft.attachments" :key="file.id"><button class="file-label" @click="previewFile=file">{{file.fileName}} · {{fileSize(file.length)}}</button><button :aria-label="t('移除附件')" @click="draft.attachments=draft.attachments.filter(item=>item.id!==file.id)">×</button></div><div v-for="(file,index) in files" :key="index"><span>{{file.name}} · {{fileSize(file.size)}}</span><button :aria-label="t('移除附件')" @click="files.splice(index,1)">×</button></div></div>
       <input ref="fileInput" type="file" multiple hidden @change="pick" /><input ref="camera" type="file" accept="image/*" capture="environment" hidden @change="pick" /><input ref="mdInput" type="file" accept=".md,.markdown,text/markdown" hidden @change="importMarkdown" />
     </fieldset>
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
-    <template #footer><div class="note-editor-footer"><span>{{t('仅本人可见')}}</span><div><el-button :disabled="busy" @click="close()">{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="busy" @click="save">{{t('保存便签')}}</el-button></div></div></template>
+    <template #footer><div class="note-editor-footer"><span>{{t('仅本人可见')}}</span><div><el-button class="action-close" :disabled="busy" @click="close()"><AppIcon name="close" :size="16" />{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="busy" @click="save"><AppIcon name="check" :size="16" />{{t('保存便签')}}</el-button></div></div></template>
   </el-dialog>
   <NoteAttachmentPreview v-model="previewFile" />
 </template>

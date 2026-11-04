@@ -1,3 +1,4 @@
+import { createUuid } from '@/api/Common/uuid'
 import { ref, onMounted, onBeforeUnmount, watch } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import { ElMessageBox } from "element-plus";
@@ -19,7 +20,7 @@ export function useGameSession(game: GameKind, initial: () => number[]) {
   let disposed = false,
     timer: ReturnType<typeof setInterval> | undefined,
     pending: { id: string; body: unknown; finish: boolean } | undefined,
-    startKey = crypto.randomUUID(),
+    startKey = createUuid(),
     startingBoard: GameBoard | undefined;
   const valid = () => !disposed && String(auth.profile?.user.id || "") === actor;
   function assign(row: GameSession) {
@@ -57,13 +58,13 @@ export function useGameSession(game: GameKind, initial: () => number[]) {
     if (busy.value || pending) return;
     busy.value = true;
     error.value = "";
-    startingBoard ??= { game, rulesVersion: 1, cells: initial() };
+    startingBoard ??= { game, rulesVersion: 1, cells: initial(), ...(game === "gomoku" ? {steps: []} : {}) };
     try {
       const row = await sessionsApi.start(game, startingBoard, startKey);
       if (valid()) {
         seconds.value = 0;
         assign(row);
-        startKey = crypto.randomUUID();
+        startKey = createUuid();
         startingBoard = undefined;
       }
     } catch (cause) {
@@ -101,7 +102,7 @@ export function useGameSession(game: GameKind, initial: () => number[]) {
     pending = {
       id: session.value.id,
       body: {
-        clientRequestId: crypto.randomUUID(),
+        clientRequestId: createUuid(),
         version: session.value.version,
         board: JSON.stringify(next),
         score: nextScore,

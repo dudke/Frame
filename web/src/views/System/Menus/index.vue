@@ -187,7 +187,7 @@ const state: ReturnType<typeof useResourceList> = useResourceList(module, {
         />
         <div class="tree-panel-heading">
           {{ t('菜单层级')
-          }}<el-button type="primary" link @click="selectNode(null)">{{ t('根节点') }}</el-button>
+          }}<el-button type="primary" link @click="selectNode(null)"><AppIcon name="arrow" :size="16" />{{ t('根节点') }}</el-button>
         </div>
         <el-tree-v2
           ref="menuTree"
@@ -207,7 +207,7 @@ const state: ReturnType<typeof useResourceList> = useResourceList(module, {
         type="success"
         plain
         @click="createSibling"
-        >{{ t('添加同级') }}</el-button
+        ><AppIcon name="plus" :size="16" />{{ t('添加同级') }}</el-button
       ></template
     ><template #context
       ><div class="table-toolbar">

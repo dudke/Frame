@@ -40,7 +40,6 @@ public sealed class PublicRegistrationRepository(DatabaseFactory factory, IConfi
             user.IsAdministrator = false; user.OrganizationId = null;
             await db.Insertable(user).ExecuteCommandAsync();
             await db.Insertable(new OrganizationMember { UserId = user.Id, UserName = user.UserName, OrganizationId = org.Id, CreatedByUserId = user.Id }).ExecuteCommandAsync();
-            await API.Domains.Personal.Repositories.PersonalAuthorizationRepository.AssignBasicAsync(db, user.Id);
             await db.Ado.CommitTranAsync();
             return org.Id;
         }

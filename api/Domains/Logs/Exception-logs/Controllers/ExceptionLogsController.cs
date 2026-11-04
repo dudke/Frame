@@ -34,10 +34,13 @@ public sealed class ExceptionLogsController(InfrastructureLogService service) : 
     /// <summary>
     /// 确认异常告警 确认后不再计入工作台待确认数量
     /// </summary>
-    /// <param name="id">异常标识</param>
     /// <returns>确认结果</returns>
+    /// <param name="input">请求数据。</param>
     [HttpPost("acknowledge"), ResourceAction("acknowledge")]
     public async Task<ApiResponse<object>> AcknowledgeBatch(API.Domains.Logs.Dtos.ExceptionAcknowledgeInput input)=>ApiResponse<object>.Create(HttpContext,await service.AcknowledgeBatchAsync(input.Ids));
+    /// <summary>异常日志：确认异常已处理。</summary>
+    /// <param name="id">标识。</param>
+    /// <returns>操作结果。</returns>
     [HttpPost("{id:long}/acknowledge"), ResourceAction("acknowledge")]
     public async Task<ApiResponse<ExceptionLog>> Acknowledge(long id)
         => ApiResponse<ExceptionLog>.Create(HttpContext, await service.AcknowledgeAsync(id));

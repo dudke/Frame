@@ -8,6 +8,7 @@ namespace API.Domains.Platform.Entities;
 [SugarTable("org_application")]
 public sealed class OrganizationApplication : BaseEntity
 {
+    /// <summary>是否使用已有账号申请。</summary>
     [SugarColumn(ColumnDescription = "已有账号", DefaultValue = "false")] public bool ExistingAccount { get; set; }
     /// <summary>
     /// 审核时保存的初始密码密文 不通过列表或字段接口公开

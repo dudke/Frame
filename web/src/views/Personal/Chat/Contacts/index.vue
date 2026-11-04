@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { h, ref, reactive, onBeforeUnmount, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter,useRoute } from 'vue-router'
 import { ElAvatar, ElButton, ElTag, ElMessage, ElMessageBox } from 'element-plus'
 import { t } from '@/i18n'
 import { request } from '@/api/Common/client'
@@ -11,12 +12,13 @@ import type { Module } from '@/components/Common/Resource/resource'
 import { accountRequests } from '@/views/Personal/Shared/accountResource'
 import { contactsApi } from '@/api/Personal/Chat/Contacts'
 import { messagesApi } from '@/api/Personal/Chat/Messages'
-import { onChatChanged } from '@/api/Personal/Chat/Shared/realtime'
+import { onChatChanged,syncChat,contactRequestTotal } from '@/api/Personal/Chat/Shared/realtime'
 import type { ChatUser } from '@/api/Personal/Chat/Shared/types'
 import { useAuthStore } from '@/stores/auth'
+const route=useRoute()
 const auth = useAuthStore(),
   router = useRouter(),
-  tab = ref('contacts'),
+  tab = ref(route.query.tab==='requests'?'requests':'contacts'),
   adding = ref(false),
   name = ref(''),
   found = ref<ChatUser[]>([])
@@ -35,6 +37,12 @@ const module = reactive<Module>({
     { key: 'createdAt', label: '创建时间', format: 'date', width: 190 },
   ],
 })
+const blocksVisible=ref(false)
+const preferences=reactive({showAvatars:true,confirmRemoval:true})
+const preferenceKey=()=> 'frame.contacts.settings.'+String(auth.profile?.user.id||'')
+try{Object.assign(preferences,JSON.parse(localStorage.getItem(preferenceKey())||'{}'))}catch{/* 存储不可用时使用默认设置 */}
+watch(preferences,()=>{try{localStorage.setItem(preferenceKey(),JSON.stringify(preferences))}catch{/* 不影响当前设置 */}})
+watch(()=>auth.profile?.user.id,()=>{blocksVisible.value=false;tab.value='contacts';Object.assign(preferences,{showAvatars:true,confirmRemoval:true});try{Object.assign(preferences,JSON.parse(localStorage.getItem(preferenceKey())||'{}'))}catch{}})
 const baseColumns = [...module.columns]
 const requests = accountRequests('/personal/chat/contacts', '/personal/chat/contacts/page')
 const labels: Record<string, string> = {
@@ -46,6 +54,7 @@ const labels: Record<string, string> = {
 }
 const state = useResourceList(module, {
   organizationScope: false,
+  canRow: action=>action!=='detail'||tab.value!=='settings',
   maxPageSize: 100,
   requests: {
     ...requests,
@@ -59,7 +68,7 @@ const state = useResourceList(module, {
       })),
     page: async (q, signal) => {
       const params = new URLSearchParams({
-        tab: tab.value,
+        tab: tab.value === 'settings' ? 'blocks' : tab.value,
         page: String(q.page),
         pageSize: String(q.pageSize),
       })
@@ -70,10 +79,10 @@ const state = useResourceList(module, {
   cell: (row, col) =>
     col.key === 'name'
       ? h('div', { class: 'contact-identity' }, [
-          h(ElAvatar, { size: 36, src: String(row.avatarData || '') }, () =>
-            String(row.name || '?').slice(0, 1),
-          ),
-          h('strong', String(row.name || '')),
+          preferences.showAvatars || tab.value === 'settings' ? h(ElAvatar, { size: 36, src: String(row.avatarData || '') }, () =>
+            String(row.userName || row.name || '?').slice(0, 1),
+          ) : null,
+          h('strong', String(tab.value === 'settings' ? row.userName : row.name || '')),
         ])
       : col.key === 'status'
         ? h(
@@ -100,7 +109,7 @@ const state = useResourceList(module, {
       click: () => void,
     ) =>
       h(ElButton, { link: true, type, disabled: !!state.busy.value, onClick: click }, () =>
-        t(label),
+        [h(AppIcon,{name:({'发消息':'mail','移除':'delete','屏蔽':'permissions','同意':'check','拒绝':'close','取消屏蔽':'logout'} as Record<string,string>)[label]||'settings',size:15}),t(label)],
       )
     if (tab.value === 'contacts') {
       if (auth.can('chat-messages:send') && !row.blocked)
@@ -121,17 +130,18 @@ const state = useResourceList(module, {
     ) {
       buttons.push(button('同意', 'success', () => handle(row, true)))
       buttons.push(button('拒绝', 'danger', () => handle(row, false)))
-    } else if (tab.value === 'blocks' && auth.can('chat-contacts:block'))
+    } else if (tab.value === 'settings' && auth.can('chat-contacts:block'))
       buttons.push(
         button('取消屏蔽', 'warning', () =>
-          act('unblock', String(row.targetUserId), Number(row.blockVersion)),
+          unblock(row),
         ),
       )
     return buttons
   },
 })
+watch(()=>route.query.tab,value=>{if(value==='requests')tab.value='requests'})
 watch(tab, () => {
-  module.columns = tab.value === 'requests'
+  module.columns = tab.value === 'settings' ? [{key:'name',label:'账号',width:320}] : tab.value === 'requests'
     ? [...baseColumns.slice(0,3),{key:'incoming',label:'申请方向',width:130},...baseColumns.slice(3)]
     : [...baseColumns]
   state.search([])
@@ -153,16 +163,21 @@ async function act(action: string, id: string, version = 0) {
 }
 async function remove(row: Row) {
   try {
-    await ElMessageBox.confirm(t('确认移除此联系人？'), t('提示'), { type: 'warning' })
+    if(preferences.confirmRemoval) await ElMessageBox.confirm(t('确认移除此联系人？'), t('提示'), { type: 'warning' })
   } catch {
     return
   }
   await act('remove', String(row.targetUserId), Number(row.version))
 }
+async function unblock(row:Row){
+  try{await ElMessageBox.confirm(t('确认将此账号移出屏蔽列表？'),t('取消屏蔽'),{type:'warning',confirmButtonText:t('确认移出'),cancelButtonText:t('取消')})}catch{return}
+  await act('unblock',String(row.targetUserId),Number(row.blockVersion))
+}
 async function handle(row: Row, accept: boolean) {
   await state.run('handle', async () => {
     await contactsApi.handle(row.id, Number(row.version), accept)
     await state.load()
+    await syncChat(true).catch(()=>{})
   })
 }
 async function open(row: Row) {
@@ -184,12 +199,19 @@ onBeforeUnmount(stop)
 <template>
   <section class="contacts-workspace">
     <el-tabs v-model="tab" class="contact-tabs"
-      ><el-tab-pane :label="t('联系人')" name="contacts" /><el-tab-pane
-        :label="t('联系人申请')"
-        name="requests" /><el-tab-pane :label="t('我的屏蔽')" name="blocks" /></el-tabs
-    ><ResourceList :state="state"
+      ><el-tab-pane name="contacts" ><template #label><span class="tab-label"><AppIcon name="menus" :size="16"/>{{t('联系人')}}</span></template></el-tab-pane><el-tab-pane
+
+        name="requests" ><template #label><span class="tab-label"><AppIcon name="plus" :size="16"/>{{t('联系人申请')}}<el-badge v-if="contactRequestTotal" :value="contactRequestTotal" :max="99" /></span></template></el-tab-pane><el-tab-pane name="settings" ><template #label><span class="tab-label"><AppIcon name="settings" :size="16"/>{{t('设置')}}</span></template></el-tab-pane></el-tabs
+    >
+    <div v-if="tab==='settings'" class="contact-settings content-card">
+      <h3>{{t('联系人设置')}}</h3>
+      <div class="setting-row"><div><strong>{{t('显示联系人头像')}}</strong><p>{{t('在联系人列表中显示头像，方便识别账号。')}}</p></div><el-switch v-model="preferences.showAvatars" :aria-label="t('显示联系人头像')" /></div>
+      <div class="setting-row"><div><strong>{{t('移除联系人前确认')}}</strong><p>{{t('避免误操作移除联系人；取消屏蔽始终需要确认。')}}</p></div><el-switch v-model="preferences.confirmRemoval" :aria-label="t('移除联系人前确认')" /></div>
+      <el-button class="blocked-entry action-reset" type="warning" plain @click="blocksVisible=!blocksVisible"><AppIcon name="close" :size="16" />{{t(blocksVisible?'收起屏蔽列表':'屏蔽账号')}}<span> →</span></el-button>
+    </div>
+    <ResourceList v-if="tab!=='settings'||blocksVisible" :state="state"
       ><template #after-query
-        ><el-button v-if="auth.can('chat-contacts:apply')" type="success" @click="add">{{
+        ><el-button class="action-create" v-if="tab!=='settings' && auth.can('chat-contacts:apply')" type="success" @click="add"><AppIcon name="plus" :size="16" />{{
           t('添加联系人')
         }}</el-button></template
       ></ResourceList
@@ -208,7 +230,7 @@ onBeforeUnmount(stop)
         clearable
         @keyup.enter="find"
         ><template #append
-          ><el-button :disabled="!name.trim() || !!state.busy.value" @click="find">{{
+          ><el-button class="action-query" :disabled="!name.trim() || !!state.busy.value" @click="find"><AppIcon name="search" :size="16" />{{
             t('查找账号')
           }}</el-button></template
         ></el-input
@@ -221,7 +243,7 @@ onBeforeUnmount(stop)
           <strong>{{ user.name }}</strong
           ><small>{{ user.userName }}</small>
         </div>
-        <el-button type="success" :disabled="!!state.busy.value" @click="act('apply', user.id)">{{
+        <el-button class="action-create" type="success" :disabled="!!state.busy.value" @click="act('apply', user.id)"><AppIcon name="plus" :size="16" />{{
           t('申请联系人')
         }}</el-button>
       </div>
@@ -230,6 +252,8 @@ onBeforeUnmount(stop)
   </section>
 </template>
 <style scoped>
+.contact-settings{padding:24px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 0;border-bottom:1px solid var(--el-border-color-lighter)}.setting-row p{font-size:13px;color:var(--el-text-color-secondary);margin:8px 0}.blocked-entry{margin-top:24px}
+
 .contacts-workspace {
   height: 100%;
   min-height: 0;

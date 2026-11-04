@@ -3,12 +3,12 @@ using SkiaSharp;
 namespace API.Tools.Common;
 
 /// <summary>
-/// 图片元数据校验与工作簿缩略图，不依赖商业授权组件。
+/// 图片元数据校验与工作簿缩略图 不依赖商业授权组件
 /// </summary>
 public static class ImageFiles
 {
     /// <summary>
-    /// 只读取图片头，超大或无效的聊天图片仍按普通附件处理。
+    /// 只读取图片头 超大或无效的聊天图片仍按普通附件处理
     /// </summary>
     public static bool CanPreview(string path, CancellationToken token = default)
     {
@@ -21,7 +21,7 @@ public static class ImageFiles
     }
 
     /// <summary>
-    /// 保留首帧、EXIF 方向及透明留白，生成固定 224×176 的 PNG。
+    /// 保留首帧 EXIF 方向及透明留白 生成固定 224×176 的 PNG
     /// </summary>
     public static byte[] WorkbookThumbnail(byte[] bytes)
     {
@@ -30,7 +30,7 @@ public static class ImageFiles
         var info = codec.Info;
         if (info.Width <= 0 || info.Height <= 0) throw new BusinessException("记账录入内容无效");
         if ((long)info.Width * info.Height > 64000000) throw new BusinessException("图片尺寸过大");
-        // JPEG 等格式在解码时缩小；其他格式仍受总像素上限保护。
+        // JPEG 等格式在解码时缩小 其他格式仍受总像素上限保护
         var size = codec.GetScaledDimensions(Math.Min(1f, Math.Min(320f / info.Width, 240f / info.Height)));
         var decodedInfo = new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
         using var bitmap = new SKBitmap(decodedInfo);

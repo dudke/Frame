@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { h, ref } from 'vue'
-import { ElButton } from 'element-plus'
 import { t } from '@/i18n'
 import ResourceList from '@/components/Common/Resource/ResourceList.vue'
 import { useResourceList } from '@/components/Common/Resource/useResourceList'

@@ -20,6 +20,9 @@ public sealed class ScheduledJobDefinitionsController(ScheduledJobService servic
     /// <returns>包含业务结果和请求链路标识的统一响应</returns>
     [HttpGet, ResourceAction("read")]
     public ApiResponse<object> List() => ApiResponse<object>.Create(HttpContext, service.List());
+    /// <summary>读取本实例的内置 Quartz 任务。</summary>
+    [HttpGet("internal"), ResourceAction("read")]
+    public async Task<ApiResponse<object>> Internal(CancellationToken cancellationToken) => ApiResponse<object>.Create(HttpContext, await service.InternalAsync(cancellationToken));
     /// <summary>
     /// 按配置任务名称触发一次执行
     /// </summary>

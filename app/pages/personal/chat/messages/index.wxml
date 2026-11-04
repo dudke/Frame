@@ -1,0 +1,37 @@
+<page-back/>
+<view class="page">
+<view class="title">我的消息</view>
+<view wx:if="{{error || sendError}}" class="error">{{sendError || error}}</view>
+<button class="small" bindtap="load" loading="{{loading}}" aria-label="刷新消息">刷新</button>
+<block wx:if="{{!conversation}}">
+<input class="field" placeholder="搜索会话" value="{{keyword}}" data-field="keyword" bindinput="input" bindconfirm="search"/>
+<view wx:for="{{rows}}" wx:key="id" class="card" data-id="{{item.id}}" bindtap="open">
+<view class="name">{{item.user.name || item.user.userName || '会话'}} <text wx:if="{{item.unread}}">· {{item.unread}} 未读</text>
+</view>
+<view class="preview">{{item.last.body || item.last.attachment.fileName}}</view>
+<view wx:if="{{canPreferences}}" class="actions">
+<button class="small" data-id="{{item.id}}" data-action="pin" catchtap="preferences">{{item.member.pinned ? '取消置顶' : '置顶'}}</button>
+<button class="small" data-id="{{item.id}}" data-action="hide" catchtap="preferences">隐藏</button>
+</view>
+</view>
+<view wx:if="{{!rows.length}}" class="empty">暂无会话，请到联系人发起聊天</view>
+<view class="actions">
+<button bindtap="prev" disabled="{{page <= 1}}">上一页</button>
+<button bindtap="next" disabled="{{page * 20 >= total}}">下一页</button>
+</view>
+</block>
+<block wx:else>
+<button class="small" bindtap="back">返回会话列表</button>
+<button wx:if="{{hasMore}}" class="small" bindtap="older">加载更早消息</button>
+<view wx:for="{{messages}}" wx:key="id" class="card">
+<view class="muted">{{item.mine ? '我' : '对方'}} · {{item.createdAt}}</view>
+<view class="body">{{item.body}}</view>
+<button wx:if="{{item.attachment}}" class="small" data-id="{{item.attachment.id}}" data-name="{{item.attachment.fileName}}" bindtap="attachment">{{item.attachment.fileName}}</button>
+</view>
+<view wx:if="{{canSend}}" class="card">
+<textarea class="field" placeholder="写点什么…" maxlength="4000" value="{{body}}" data-field="body" bindinput="input"/>
+<button class="small" bindtap="sendFile" disabled="{{saving || loading}}">{{filePending ? '重试发送附件' : '发送附件'}}</button>
+<button class="primary" bindtap="send" loading="{{saving}}" disabled="{{saving}}">发送</button>
+</view>
+</block>
+</view>

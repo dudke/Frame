@@ -129,6 +129,7 @@ public static class StorageCopy
 /// <param name="environment">应用运行环境及内容根目录</param>
 /// <param name="configuration">应用配置</param>
 /// <param name="limits">框架容量及查询限制</param>
+/// <param name="personalFiles">个人文件边界仓储。</param>
 public sealed class LocalFileStorage(StorageKeys keys, IWebHostEnvironment environment, IConfiguration configuration, FrameworkOptions limits, API.Domains.Personal.Repositories.PersonalFileBoundaryRepository personalFiles) : IFileStorage
 {
     /// <summary>

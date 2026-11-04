@@ -10,7 +10,9 @@ namespace API.Domains.SystemManagement.Dtos;
 /// </summary>
 public sealed class UserDto : BaseDto
 {
+    /// <summary>邮箱验证请求标识。</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? EmailChallengeId { get; set; }
+    /// <summary>邮箱验证码。</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? EmailCode { get; set; }
     /// <summary>
     /// 允许小程序选择本人有效组织

@@ -25,7 +25,6 @@ import DorpSelect from '@/components/Common/Resource/DorpSelect.vue'
 import AvatarPicker from '@/components/Common/Files/AvatarPicker.vue'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import PasswordDialog from '@/components/Common/Authorization/PasswordDialog.vue'
-import PersonalAccessDialog from '@/views/Personal/Shared/PersonalAccessDialog.vue'
 import AssignmentDialog from '@/components/Common/Authorization/AssignmentDialog.vue'
 import UserOrganizations from '@/views/System/Users/Shared/UserOrganizations.vue'
 const auth = useAuthStore()
@@ -54,7 +53,6 @@ const module = {
     {key:'membershipEnabled',label:'成员启用状态',format:'status'},...commonColumns.filter(x=>x.key!=='enabled')],
   assignments:[{kind:'roles',label:'分配角色',resource:'roles',permission:'users:assign-roles'}],
 } satisfies Module
-const personalAccessVisible = ref(false)
 const passwordVisible = ref(false), assignmentVisible = ref(false), existingVisible = ref(false)
 const existingSaving = ref(false), existingError = ref('')
 const record = ref<Row|null>(null)
@@ -94,13 +92,12 @@ const state: ReturnType<typeof useResourceList> = useResourceList(module,{
   initialize:scope.initialize,canPermission:scope.canPermission,
   can:action=>scope.can(action) && (action!=='reset-password' || !!auth.profile?.isAdministrator),
   defaults:()=>({organizationIds:[selectedOrganizationIds.value[0] || auth.profile?.organizationId].filter(Boolean)}),
-  requests:{save:saveUser},actionWidth:300,
+  requests:{save:saveUser},actionWidth:440,
   cell:(row,column)=>column.key==='displayName'?h('span',{class:'table-user'},[h('span',{class:'mini-avatar'},String(row.displayName || '?').slice(0,1)),h('span',String(row.displayName || '—'))]):undefined,
   actions:row=>[
-    ...(auth.can("organizations:update")?[h(ElButton,{link:true,onClick:()=>{record.value=row;personalAccessVisible.value=true}},()=>t("账号功能授权"))]:[]),
-    ...(scope.canPermission('users:assign-roles')?[h(ElButton,{link:true,class:'action-edit',onClick:()=>{if(row.queryOrganizationId)rowOrganizations.set(row.id,String(row.queryOrganizationId));record.value=row;assignmentVisible.value=true}},()=>t('分配角色'))]:[]),
-    ...(auth.profile?.isAdministrator && scope.canPermission('users:delete') && row.id!==auth.profile?.user.id?[h(ElButton,{link:true,class:'action-delete',disabled:!!state.busy.value,onClick:()=>removeMembership(row)},()=>t('移出组织'))]:[]),
-    ...(state.can('reset-password')?[h(ElButton,{link:true,class:'action-edit',onClick:()=>{if(row.queryOrganizationId)rowOrganizations.set(row.id,String(row.queryOrganizationId));record.value=row;passwordVisible.value=true}},()=>t('重置密码'))]:[]),
+    ...(scope.canPermission('users:assign-roles')?[h(ElButton,{link:true,class:'action-edit',onClick:()=>{if(row.queryOrganizationId)rowOrganizations.set(row.id,String(row.queryOrganizationId));record.value=row;assignmentVisible.value=true}},()=>[h(AppIcon,{name:'roles',size:15}),t('分配角色')])]:[]),
+    ...(auth.profile?.isAdministrator && scope.canPermission('users:delete') && row.id!==auth.profile?.user.id?[h(ElButton,{link:true,class:'action-delete',disabled:!!state.busy.value,onClick:()=>removeMembership(row)},()=>[h(AppIcon,{name:'logout',size:15}),t('移出组织')])]:[]),
+    ...(state.can('reset-password')?[h(ElButton,{link:true,class:'action-import',onClick:()=>{if(row.queryOrganizationId)rowOrganizations.set(row.id,String(row.queryOrganizationId));record.value=row;passwordVisible.value=true}},()=>[h(AppIcon,{name:'key',size:15}),t('重置密码')])]:[]),
   ],
 })
 // 已有账号通过独立入口加入组织 不重新设置其姓名或密码
@@ -118,7 +115,7 @@ async function addExisting(){
 <template>
   <ResourceList :scope="scope" :state="state">
     <template #detail-header="{record:detail}"><AvatarPreview v-if="detail?.avatarData" :src="String(detail.avatarData)" :name="String(detail.displayName||'')" :size="72"/></template>
-    <template #after-query><el-tooltip :content="t('分配账号级个人功能菜单、按钮及明确的只读数据授权')"><el-button v-if="auth.can('organizations:update')" :disabled="!!state.busy.value" @click="record=null;personalAccessVisible=true">{{t('账号功能授权')}}</el-button></el-tooltip><el-button v-if="scope.can('create')" class="action-associate" :disabled="!!state.busy.value" @click="openExisting">{{t('添加已有用户')}}</el-button></template>
+    <template #after-query><el-button v-if="scope.can('create')" class="action-create" :disabled="!!state.busy.value" @click="openExisting"><AppIcon name="plus" :size="16" />{{t('添加已有用户')}}</el-button></template>
     <template #field-email="{form,saving,editing}"><el-input :model-value="String(form.email || '')" @update:model-value="form.email=$event" maxlength="254"/><EmailCodeField v-if="String(form.email || '') !== (editing ? String(state.editRecord.value?.email || '') : '')" :model-value="{ challengeId: String(form.emailChallengeId || ''), code: String(form.emailCode || '') }" @update:model-value="form.emailChallengeId=$event.challengeId;form.emailCode=$event.code" :email="String(form.email || '')" :disabled="saving"/></template>
     <template #field-phone="{form,saving,editing}"><el-input :model-value="String(form.phone || '')" @update:model-value="form.phone=$event" maxlength="32"/><PhoneCodeField v-if="String(form.phone || '') !== (editing ? String(state.editRecord.value?.phone || '') : '')" :model-value="{ challengeId: String(form.phoneChallengeId || ''), code: String(form.phoneCode || '') }" @update:model-value="form.phoneChallengeId=$event.challengeId;form.phoneCode=$event.code" :phone="String(form.phone || '')" purpose="profile-phone" :disabled="saving"/></template>
     <template #field-avatarData="{form,saving,setPending}"><AvatarPicker :model-value="String(form.avatarData || '')" @update:model-value="form.avatarData=$event || ''" :name="String(form.displayName || '')" :disabled="saving" @busy="setPending" /></template>
@@ -129,10 +126,9 @@ async function addExisting(){
   <el-dialog v-model="existingVisible" :title="t('添加已有用户')" width="min(520px, 95vw)" :show-close="!existingSaving" :close-on-click-modal="false" :close-on-press-escape="!existingSaving" draggable>
     <el-alert :title="t('把已注册的平台账号加入所选组织，沿用原账号登录；个人数据仍归该账号。')" type="info" :closable="false" show-icon style="margin-bottom:16px"/><el-alert v-if="existingError" :title="existingError" type="error" :closable="false"/>
     <el-form label-width="100px" :disabled="existingSaving" @submit.prevent="addExisting"><el-form-item :label="t('登录账号')" required><el-input v-model="existing.userName" maxlength="100" :placeholder="t('填写已存在的共享账号')"/></el-form-item><el-form-item :label="t('所属组织')" required><UserOrganizations v-model="existing.organizationIds" :disabled="existingSaving"/></el-form-item></el-form>
-    <template #footer><el-button :disabled="existingSaving" @click="existingVisible=false">{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="existingSaving" @click="addExisting">{{t('保存')}}</el-button></template>
+    <template #footer><el-button class="action-close" :disabled="existingSaving" @click="existingVisible=false"><AppIcon name="close" :size="16" />{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="existingSaving" @click="addExisting"><AppIcon name="check" :size="16" />{{t('保存')}}</el-button></template>
   </el-dialog>
   <AssignmentDialog v-model="assignmentVisible" :module="module" :record="record" :assignment="assignment" :load-options="()=>adminApi.options('users',record!.id,'roles')" :load-relations="()=>adminApi.relations('users',record!.id,'roles')" :save-relations="ids=>adminApi.assign('users',record!.id,'roles',ids)" @saved="state.saved" />
-  <PersonalAccessDialog v-model="personalAccessVisible" :user-id="record?.id" :name="String(record?.displayName || record?.userName || '')" />
   <PasswordDialog v-model="passwordVisible" :user-id="record?.id" :user-name="String(record?.displayName || '')" :reset="password=>adminApi.resetPassword(record!.id,password)" @saved="state.saved" />
 </template>
 

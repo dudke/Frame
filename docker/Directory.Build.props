@@ -1,0 +1,7 @@
+<Project>
+  <ItemGroup>
+    <!-- NoDrive 已包含当前 SqlSugar.dll；SystemCommon 8.5.0 重复携带旧版同名程序集，
+         并引入未使用的 SQL Server 驱动及专有 SNI 许可。API 显式导入此文件以裁剪该冗余分支。 -->
+    <PrunePackageReference Include="SystemCommon" Version="8.5.0" />
+  </ItemGroup>
+</Project>

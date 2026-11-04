@@ -116,9 +116,9 @@ async function save() {
       </p>
     </el-form>
     <template #footer
-      ><el-button :disabled="saving" @click="visible = false"
+      ><el-button class="action-close" :disabled="saving" @click="visible = false"
         ><AppIcon name="close" :size="16" />{{ t('取消') }}</el-button
-      ><el-button type="primary" :loading="saving" @click="save"
+      ><el-button class="action-edit" type="primary" :loading="saving" @click="save"
         ><AppIcon name="edit" :size="16" />{{ t('确认修改') }}</el-button
       ></template
     >

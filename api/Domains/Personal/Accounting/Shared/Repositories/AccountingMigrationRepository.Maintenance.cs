@@ -9,7 +9,7 @@ using System.Text.Json;
 using System.Linq.Expressions;
 namespace API.Domains.Personal.Repositories;
 
-/// <summary>仅由显式维护命令调用；不修改来源，不在普通请求中核对或修复数据。</summary>
+/// <summary>仅由显式维护命令调用 不修改来源 不在普通请求中核对或修复数据</summary>
 public sealed partial class AccountingMigrationRepository
 {
     private static readonly Type[] MigratedTypes = [typeof(PersonalAccount), typeof(AccountingCategory), typeof(AccountingEntry), typeof(AccountingAttachment),
@@ -21,6 +21,8 @@ public sealed partial class AccountingMigrationRepository
         if (!configuration.GetValue("PersonalData:Maintenance", false) || !configuration.GetValue("Accounting:EnablePlatformMigration", false))
             throw new BusinessException("请先备份并显式开启个人数据维护和迁移开关", HttpStatusCode.Conflict);
     }
+    /// <summary>记账数据迁移：生成迁移计划。</summary>
+    /// <returns>操作结果。</returns>
     public async Task<object> PlanAsync()
     {
         using var db = factory.Create(factory.CatalogName);
@@ -60,11 +62,13 @@ public sealed partial class AccountingMigrationRepository
         if(!properties.Any(p=>p.Name==nameof(BaseEntity.Id)))throw new BusinessException("历史数据缺少有效主键，请核对后迁移",HttpStatusCode.Conflict);
         var parameter=Expression.Parameter(typeof(T),"row");
         var projection=Expression.Lambda<Func<T,T>>(Expression.MemberInit(Expression.New(typeof(T)),properties.Select(p=>Expression.Bind(p,Expression.Property(parameter,p)))),parameter);
-        // 通过实体投影保留 IsJson 列的 ORM 映射，同时兼容旧表缺少新增列的情况。
+        // 通过实体投影保留 IsJson 列的 ORM 映射 同时兼容旧表缺少新增列的情况
         var rows = await source.Queryable<T>().OrderBy(x=>x.Id).Select(projection).ToListAsync();
         foreach (var row in rows) API.Common.Repositories.BaseRepository<T>.NormalizeUtc(row);
         return rows;
     }
+    /// <summary>记账数据迁移：核对迁移记录数量、摘要及文件清单。</summary>
+    /// <returns>操作结果。</returns>
     public async Task<object> VerifyAsync()
     {
         using var db = factory.Create(factory.CatalogName);
@@ -104,6 +108,7 @@ public sealed partial class AccountingMigrationRepository
         }
         return reports;
     }
+    /// <summary>记账数据迁移：从快照恢复迁移数据。</summary>
     public async Task RestoreAsync()
     {
         RequireMaintenance();
@@ -162,7 +167,7 @@ public sealed partial class AccountingMigrationRepository
             var rows = await TargetRows<T>(db, receipt);
             if (rows.Count != (receipt.TargetCount >= 0 ? receipt.TargetCount : receipt.SourceCount) || receipt.TargetDigest.Length == 0 || !MatchesTargetSnapshot(rows, receipt))
                 throw new BusinessException("迁移目标已变化，不能恢复或覆盖", HttpStatusCode.Conflict);
-            // 撤回副本不物理删除；来源及审计收据保留。重新迁移须先确认来源和撤回副本均未变化。
+            // 撤回副本不物理删除 来源及审计收据保留 重新迁移须先确认来源和撤回副本均未变化
             if (receipt.Operation == "typing" && receipt.SourceCount > 0)
             {
                 var original = JsonSerializer.Deserialize<T[]>(receipt.SourceSnapshotJson) ?? [];

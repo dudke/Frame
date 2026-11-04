@@ -19,7 +19,9 @@ namespace API.Domains.Personal.Couple.Entities;
 [SugarIndex("ux_couple_delivery_key", nameof(DeliveryKey), OrderByType.Asc, true)]
 public sealed class CoupleDelivery : BaseEntity
 {
+    /// <summary>投递内容。</summary>
     [SugarColumn(ColumnDataType = "text", DefaultValue = "''")] public string Content { get; set; } = "";
+    /// <summary>已读时间。</summary>
     [SugarColumn(IsNullable = true, ColumnDataType = "timestamp with time zone")] public DateTime? ReadAt { get; set; }
     /// <summary>
     /// 消息已入组织库 失败重试继续使用账本的雪花标识

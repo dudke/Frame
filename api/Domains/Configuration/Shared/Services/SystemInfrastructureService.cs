@@ -4,6 +4,7 @@ using API.Authentication.Services;
 using API.Common.Repositories;
 using API.Common.Services;
 using API.Domains.Configuration.Entities;
+using API.Domains.Configuration.Dtos;
 using API.Domains.Configuration.Repositories;
 using API.Domains.Logs.Entities;
 using API.Tools.Common;
@@ -20,7 +21,11 @@ namespace API.Domains.Configuration.Services;
 /// <param name="http">当前 HTTP 请求访问器</param>
 /// <param name="unit">组织事务边界</param>
 /// <param name="revisions">运行资源版本</param>
-public sealed partial class SystemInfrastructureService(InfrastructureRepository repository, CurrentUser current, IHttpContextAccessor http, DatabaseUnitOfWork unit, RuntimeSettingsRepository revisions, API.Domains.Personal.Repositories.PersonalDictionaryRepository personalDictionaries, API.Domains.Personal.Services.PersonalReadService personalReader)
+/// <param name="personalDictionaries">个人字典服务。</param>
+/// <param name="personalReader">个人资源读取服务。</param>
+/// <param name="reads">组织业务读取缓存。</param>
+/// <param name="organization">当前组织上下文。</param>
+public sealed partial class SystemInfrastructureService(InfrastructureRepository repository, CurrentUser current, IHttpContextAccessor http, DatabaseUnitOfWork unit, RuntimeSettingsRepository revisions, API.Domains.Personal.Repositories.PersonalDictionaryRepository personalDictionaries, API.Domains.Personal.Services.PersonalReadService personalReader, API.Infrastructure.ReadCache reads, OrganizationContext organization)
 {
     // 同一组织的参数与字典写入串行化 防止删除类型与新增条目竞争 审计同事务提交
     /// <summary>
@@ -58,7 +63,16 @@ public sealed partial class SystemInfrastructureService(InfrastructureRepository
     /// <summary>
     /// 类型名称与用途 供字典维护使用
     /// </summary>
-    public async Task<List<DictionaryType>> DictionaryDefinitionsAsync() => (await repository.DictionaryDefinitionsAsync()).Where(x => x.Code != "note_label" && !InfrastructureRepository.IsPlatformDictionary(x.Code)).Concat(await repository.PlatformDefinitionsAsync()).ToList();
+    public async Task<List<DictionaryDefinitionDto>> DictionaryDefinitionsAsync()
+    {
+        var version = await repository.DictionaryVersionAsync(false);
+        var platformVersion = await repository.DictionaryVersionAsync(true);
+        return await reads.GetAsync($"dictionary-definitions:{organization.DatabaseName}:{organization.RequiredId}",
+            new { version, platformVersion }, TimeSpan.FromMinutes(10), async () =>
+                (await repository.DictionaryDefinitionsAsync()).Where(x => x.Code != "note_label" && !InfrastructureRepository.IsPlatformDictionary(x.Code))
+                    .Concat(await repository.PlatformDefinitionsAsync())
+                    .Select(x => new DictionaryDefinitionDto(x.Code, x.Name, x.Remark, x.Category, x.Enabled, x.IsSystem)).ToList());
+    }
     /// <summary>
     /// 保存类型中文名称及业务用途
     /// </summary>
@@ -109,7 +123,13 @@ public sealed partial class SystemInfrastructureService(InfrastructureRepository
             await API.Domains.Personal.Services.PersonalDictionaryService.RequireOptionsAsync(current,type);
             return await personalDictionaries.OptionsAsync(Code(type), current.Id, input);
         }
-        return await repository.DictionaryOptionsAsync(Code(type), input);
+        type = Code(type);
+        if ((input.Keyword?.Length ?? 0) > 100 || (input.Code?.Length ?? 0) > 100)
+            throw new BusinessException("下拉查询内容过长或无效");
+        var version = await repository.DictionaryVersionAsync(InfrastructureRepository.IsPlatformDictionary(type));
+        return await reads.GetAsync($"dictionary-options:{organization.DatabaseName}:{organization.RequiredId}",
+            new { type, version, input.Page, input.PageSize, input.Keyword, input.Code, Ids = input.Ids.Order().ToArray() },
+            TimeSpan.FromMinutes(10), () => repository.DictionaryOptionsAsync(type, input));
     }
     /// <summary>
     /// 仅暴露已接入界面的非敏感配置 不返回任意自定义参数
@@ -121,7 +141,8 @@ public sealed partial class SystemInfrastructureService(InfrastructureRepository
         var welcomeMessage = values.GetValueOrDefault("ui:welcome-message");
         var popup = values.GetValueOrDefault("notifications:popup-enabled");
         return new { SystemName = string.IsNullOrWhiteSpace(systemName) ? "Frame" : systemName,
-            WelcomeMessage = welcomeMessage ?? "欢迎使用管理工作台", NotificationPopupEnabled = popup != "false", Settings = current.Options };
+            WelcomeMessage = welcomeMessage ?? "欢迎使用管理工作台", NotificationPopupEnabled = popup != "false",
+            Settings = API.Authentication.Dtos.FrameworkSettingsDto.From(current.Options) };
     }
     /// <summary>
     /// 软删除配置并记录业务审计
@@ -168,7 +189,14 @@ public sealed partial class SystemInfrastructureService(InfrastructureRepository
     /// <param name="type">字典类型编码</param>
     /// <param name="includeDisabled">是否包含停用条目</param>
     /// <returns>符合当前组织与筛选范围的记录集合</returns>
-    public Task<List<DictionaryItem>> DictionaryAsync(string type, bool includeDisabled = false) => repository.DictionaryAsync(Code(type), includeDisabled);
+    public async Task<List<DictionaryItemDto>> DictionaryAsync(string type, bool includeDisabled = false)
+    {
+        type = Code(type);
+        var version = await repository.DictionaryVersionAsync(InfrastructureRepository.IsPlatformDictionary(type));
+        return await reads.GetAsync($"dictionary-items:{organization.DatabaseName}:{organization.RequiredId}",
+            new { type, includeDisabled, version }, TimeSpan.FromMinutes(10), async () => (await repository.DictionaryAsync(type, includeDisabled))
+                .Select(x => new DictionaryItemDto(x.Type, x.Code, x.Name, x.Sort, x.Enabled, x.Remark, x.IsSystem)).ToList());
+    }
     /// <summary>
     /// 按类型与编码保存组织字典条目
     /// </summary>

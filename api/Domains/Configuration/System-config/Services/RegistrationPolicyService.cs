@@ -27,6 +27,9 @@ public sealed class RegistrationPolicyService(RegistrationPolicyRepository repos
     /// <param name="mini">微信注册</param>
     /// <param name="url">网站网址</param>
     /// <returns>保存任务</returns>
+    /// <param name="emailLifetime">邮箱验证码有效期秒数。</param>
+    /// <param name="emailResend">邮箱验证码重发间隔秒数。</param>
+    /// <param name="emailAttempts">邮箱验证码最大验证次数。</param>
     public async Task SaveAsync(bool demo, bool applications, bool mini, string url, int emailLifetime = 300, int emailResend = 60, int emailAttempts = 5)
     {
         if (!current.IsAdministrator) throw new BusinessException("仅平台管理员可操作", HttpStatusCode.Forbidden);

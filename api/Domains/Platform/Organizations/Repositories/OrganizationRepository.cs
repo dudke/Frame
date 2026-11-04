@@ -88,13 +88,15 @@ public sealed class OrganizationRepository(DatabaseConnections connections, Data
         long? createdOid = null;
         try
         {
+            // 主库可能与维护库同为 postgres 独立连接已持有 organization: 会话锁
+            // 主库事务必须使用不同锁名 避免等待本次创建操作自身释放锁
             return await unit.ExecuteAsync(async () =>
             {
                 await catalog.Insertable(org).ExecuteCommandAsync();
                 if (owner is not null)
                 {
                     if (!await catalog.Queryable<User>().Where(x => x.Id == owner.Id).AnyAsync())
-                        { await catalog.Insertable(owner).ExecuteCommandAsync(); await API.Domains.Personal.Repositories.PersonalAuthorizationRepository.AssignBasicAsync(catalog, owner.Id); }
+                        { await catalog.Insertable(owner).ExecuteCommandAsync(); }
                     await catalog.Insertable(new OrganizationMember
                     {
                         UserId = owner.Id, UserName = owner.UserName, OrganizationId = org.Id,
@@ -126,7 +128,7 @@ public sealed class OrganizationRepository(DatabaseConnections connections, Data
                 org.IsReady = true;
                 await catalog.Updateable(org).ExecuteCommandAsync();
                 return org;
-            }, "organization:" + database, catalog: true);
+            }, "organization-catalog:" + database, catalog: true);
         }
         catch
         {

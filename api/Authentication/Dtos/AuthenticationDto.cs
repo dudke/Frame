@@ -1,6 +1,18 @@
 // 页面路由 /login
 namespace API.Authentication.Dtos;
 
+/// <summary>客户端实际使用的运行限制，不返回服务端解压及登录锁定等内部参数。</summary>
+public sealed record FrameworkSettingsDto(int MaxPageSize, int MaxImportRows, int MaxExportRows, int MaxUploadBytes,
+    int MaxTreeNodes, int MaxFilterValues, int MaxFilterLength, int ImportTimeoutSeconds,
+    int PasswordMinLength, int PasswordMaxLength, int DashboardDays, int MaxFilterCount)
+{
+    /// <summary>从当前请求已经应用的配置投影，不改变后端验证规则。</summary>
+    public static FrameworkSettingsDto From(API.Tools.Common.FrameworkOptions value) => new(value.MaxPageSize,
+        value.MaxImportRows, value.MaxExportRows, value.MaxUploadBytes, value.MaxTreeNodes, value.MaxFilterValues,
+        value.MaxFilterLength, value.ImportTimeoutSeconds, value.PasswordMinLength, value.PasswordMaxLength,
+        value.DashboardDays, value.MaxFilterCount);
+}
+
 /// <summary>
 /// 账号密码登录入参
 /// </summary>
@@ -57,12 +69,11 @@ public sealed record TokenDto(string AccessToken, string RefreshToken, DateTime 
 /// 当前用户权限与导航信息
 /// </summary>
 /// <param name="User">用户公开信息</param>
-/// <param name="Roles">角色编码集合</param>
 /// <param name="Permissions">接口与按钮权限编码集合</param>
 /// <param name="OrganizationId">登录时选定组织</param>
 /// <param name="IsAdministrator">管理员标记</param>
 /// <param name="Menus">有权访问的菜单平面集合 根据上级标识构建树</param>
-public sealed record ProfileDto(ProfileUserDto User, string[] Roles, string[] Permissions, NavigationMenuDto[] Menus, long? OrganizationId, bool IsAdministrator)
+public sealed record ProfileDto(ProfileUserDto User, string[] Permissions, NavigationMenuDto[] Menus, long? OrganizationId, bool IsAdministrator)
 {
     /// <summary>
     /// 可在其他受管组织打开的管理页面 不作为当前组织动作权限
@@ -77,7 +88,7 @@ public sealed record ProfileDto(ProfileUserDto User, string[] Roles, string[] Pe
     /// </summary>
     public bool RequiresCredentials { get; init; }
     /// <summary>
-    /// 同次身份加载取得的可选组织及对应权限
+    /// 可选组织及对应权限；当前组织复用顶层 Permissions，不重复传输。
     /// </summary>
     public List<API.Domains.OrganizationManagement.Services.ManagedOrganizationDto> Organizations { get; init; } = [];
 }
@@ -125,7 +136,9 @@ public sealed class PersonalProfileDto
     /// 手机号变更验证码请求标识
     /// </summary>
     public string EmailChallengeId { get; set; } = "";
+    /// <summary>邮箱验证码。</summary>
     public string EmailCode { get; set; } = "";
+    /// <summary>手机验证请求标识。</summary>
     public string PhoneChallengeId { get; set; } = "";
     /// <summary>
     /// 手机号变更验证码 仅用于写入验证
@@ -223,4 +236,6 @@ public sealed class SetCredentialsInput
     public string Password { get; set; } = "";
 }
 
-public sealed class EmailCodeInput { public string Email { get; set; } = ""; }
+/// <summary>邮箱验证码发送请求</summary>
+public sealed class EmailCodeInput { /// <summary>电子邮箱。</summary>
+public string Email { get; set; } = ""; }

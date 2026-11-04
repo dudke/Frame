@@ -1,13 +1,13 @@
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { useAuthStore } from '@/stores/auth'
-// 账号切换使在途响应失效；组织切换保持账号数据。
-export function useAccountWork() {
+// 账号或显式读取范围切换使在途响应失效；组织切换保持账号数据。
+export function useAccountWork(scope?:()=>unknown) {
   const auth = useAuthStore(),
     busy = ref(false),
     error = ref('')
   let generation = 0
   const stop = watch(
-    () => auth.profile?.user.id,
+    [() => auth.profile?.user.id,()=>scope?.()],
     () => {
       generation++
       error.value = ''

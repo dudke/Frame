@@ -1,0 +1,39 @@
+<page-back/>
+<view class="page">
+<view class="title">联系人</view>
+<view wx:if="{{error}}" class="error">{{error}}</view>
+<view wx:if="{{permissions.apply}}" class="card">
+<input class="field" placeholder="输入账号查找好友" value="{{keyword}}" bindinput="input" bindconfirm="find"/>
+<button class="small" bindtap="find">查找</button>
+<view wx:for="{{found}}" wx:key="id">{{item.name || item.userName}}<button class="small" data-action="apply" data-user="{{item.id}}" bindtap="act">申请添加</button>
+</view>
+</view>
+<view class="chips">
+<view wx:for="{{tabs}}" wx:key="*this" class="chip {{tab === item ? 'active' : ''}}" data-tab="{{item}}" bindtap="tab">{{item === 'contacts' ? '好友' : item === 'requests' ? '申请' : '屏蔽'}}</view>
+</view>
+<button class="small" bindtap="load" aria-label="刷新联系人" loading="{{loading}}">刷新</button>
+<view class="card" wx:for="{{rows}}" wx:key="id">
+<view class="name">{{item.name || item.userName}}</view>
+<view class="actions">
+<block wx:if="{{tab === 'contacts'}}">
+<button wx:if="{{permissions.send}}" class="small primary" data-user="{{item.targetUserId}}" bindtap="chat">聊天</button>
+<button wx:if="{{permissions.remove}}" class="small danger" data-user="{{item.targetUserId}}" data-version="{{item.version}}" data-action="remove" bindtap="act">移除</button>
+<button wx:if="{{permissions.block}}" class="small" data-user="{{item.targetUserId}}" data-version="{{item.blockVersion}}" data-action="{{item.blocked ? 'unblock' : 'block'}}" bindtap="act">{{item.blocked ? '取消屏蔽' : '屏蔽'}}</button>
+</block>
+<block wx:if="{{tab === 'requests'}}">
+<text>{{item.status}}</text>
+<block wx:if="{{item.incoming && item.status === 'pending' && permissions.handle}}">
+<button class="small" data-action="handle" data-id="{{item.id}}" data-version="{{item.version}}" data-accept="yes" bindtap="act">接受</button>
+<button class="small" data-action="handle" data-id="{{item.id}}" data-version="{{item.version}}" data-accept="no" bindtap="act">拒绝</button>
+</block>
+</block>
+<button wx:if="{{tab === 'blocks' && permissions.block}}" class="small" data-user="{{item.targetUserId}}" data-version="{{item.version}}" data-action="unblock" bindtap="act">取消屏蔽</button>
+</view>
+</view>
+<view wx:if="{{!rows.length && !loading}}" class="empty">暂无记录</view>
+<view class="actions">
+<button bindtap="prev" disabled="{{page <= 1}}">上一页</button>
+<text>{{page}} · {{total}} 条</text>
+<button bindtap="next" disabled="{{page * 20 >= total}}">下一页</button>
+</view>
+</view>

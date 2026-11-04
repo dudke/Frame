@@ -2,7 +2,7 @@ const config = require('../config')
 let tokens = null
 let refreshing = null
 let revision = 0
-let development
+let environment
 const pendingReads = new Map()
 function restore() { tokens = wx.getStorageSync('frame.session') || null }
 function setTokens(value) {
@@ -20,15 +20,21 @@ function expire() {
   getApp().globalData.profile = null
   wx.reLaunch({ url: '/pages/login/index' })
 }
-function isDevelopment() { if (development === undefined) development = wx.getAccountInfoSync().miniProgram.envVersion === 'develop'; return development }
-function apiBaseUrl() { return (config.apiBaseUrl || (isDevelopment() ? config.developmentApiBaseUrl : '') || '').replace(/\/$/, '') }
+function envVersion() { if (environment === undefined) environment = wx.getAccountInfoSync().miniProgram.envVersion; return environment }
+function apiBaseUrl() {
+  const version = envVersion()
+  // 体验版单独配置 正式版不回退地址
+  const address = version === 'trial' ? (config.trialApiBaseUrl || config.apiBaseUrl) : (config.apiBaseUrl || (version === 'develop' ? config.developmentApiBaseUrl : ''))
+  return (address || '').replace(/\/$/, '')
+}
 function raw(path, options = {}) {
   const baseUrl = apiBaseUrl()
-  if (!/^https:\/\//.test(baseUrl) && !(isDevelopment() && /^http:\/\//.test(baseUrl))) return Promise.reject(new Error('请先在 app/config.js 配置 HTTPS 接口地址'))
+  const allowHttp = envVersion() === 'develop' || (envVersion() === 'trial' && config.allowTrialHttp === true)
+  if (!/^https:\/\//.test(baseUrl) && !(allowHttp && /^http:\/\//.test(baseUrl))) return Promise.reject(new Error(envVersion() === 'trial' ? '请配置体验版接口地址；HTTP 联调需开启 allowTrialHttp 和手机调试模式' : '请先在 app/config.js 配置 HTTPS 接口地址'))
   return new Promise((resolve, reject) => wx.request({
     url: baseUrl + path, method: options.method || 'GET', data: options.data,
     header: options.header || {}, timeout: options.timeout || config.requestTimeout, responseType: options.responseType || 'text',
-    success: resolve, fail: () => reject(new Error('网络连接失败 请检查网络后重试')),
+    success: resolve, fail: failure => { const error = new Error('网络连接失败 请检查网络后重试'); error.detail = failure.errMsg || ''; reject(error) },
   }))
 }
 function unwrap(response) {
@@ -63,11 +69,15 @@ async function perform(path, options = {}) {
   }
   const version = revision
   const profile = getApp().globalData.profile
+  const organizationId = profile && profile.organizationId
   const header = Object.assign({ 'Accept-Language': 'zh-CN', 'X-Client-Type': 'mini-program' }, options.header)
   if (!options.public && tokens) header.Authorization = 'Bearer ' + tokens.accessToken
   if (profile && path.indexOf('/personal/') === 0) header['X-Organization-Id'] = String(profile.organizationId)
   const response = await raw(path, Object.assign({}, options, { header }))
   if (!options.public && version !== revision) throw new Error('登录状态已改变')
+  // 丢弃组织切换前的响应
+  const currentProfile = getApp().globalData.profile
+  if (!options.public && organizationId !== (currentProfile && currentProfile.organizationId)) throw new Error('组织已切换 请刷新后重试')
   if (response.statusCode === 401 && !options.public && !options.retried) {
     await refresh()
     return request(path, Object.assign({}, options, { retried: true }))
@@ -78,7 +88,7 @@ async function perform(path, options = {}) {
   if (!options.public && options.method && options.method !== 'GET') require('./page-state').changed(path)
   return result
 }
-// 只合并同时进行的相同 GET 请求 完成后立即清除 不复用旧权限响应
+// 仅合并在途相同 GET 请求 完成后清除
 function request(path, options = {}) {
   if ((options.method && options.method !== 'GET') || options.responseType === 'arraybuffer') return perform(path, options)
   const profile = getApp().globalData.profile
@@ -95,8 +105,8 @@ function bytes(text) {
   for (let index = 0; index < encoded.length; index += 1) output[index] = encoded.charCodeAt(index)
   return output
 }
-// 多附件与 PUT 均通过同一 multipart 提交 保留后端原子事务语义
-async function multipart(path, fields, files = [], method = 'POST') {
+// 附件与 PUT 统一提交 保持事务原子性
+async function multipart(path, fields, files = [], method = 'POST', fileField = 'files') {
   const boundary = 'Frame' + Date.now().toString(36) + Math.random().toString(36).slice(2)
   const chunks = []
   Object.keys(fields).forEach(key => {
@@ -106,7 +116,7 @@ async function multipart(path, fields, files = [], method = 'POST') {
   for (const file of files) {
     const buffer = await new Promise((resolve, reject) => wx.getFileSystemManager().readFile({ filePath: file.path, success: result => resolve(result.data), fail: () => reject(new Error('附件读取失败 请重新选择')) }))
     const name = file.name.replace(/["\r\n]/g, '_')
-    chunks.push(bytes('--' + boundary + '\r\nContent-Disposition: form-data; name="files"; filename="' + name + '"\r\nContent-Type: application/octet-stream\r\n\r\n'), new Uint8Array(buffer), bytes('\r\n'))
+    chunks.push(bytes('--' + boundary + '\r\nContent-Disposition: form-data; name="' + fileField + '"; filename="' + name + '"\r\nContent-Type: application/octet-stream\r\n\r\n'), new Uint8Array(buffer), bytes('\r\n'))
   }
   chunks.push(bytes('--' + boundary + '--\r\n'))
   const body = new Uint8Array(chunks.reduce((total, chunk) => total + chunk.length, 0))

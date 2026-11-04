@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { h, ref } from 'vue'
+import PersonalViewer from '@/views/Personal/Shared/PersonalViewer.vue'
+import {personalOwnerHeaders,personalOwners} from '@/api/Personal/Shared/personal-access'
+import GomokuReplay from '@/views/Games/Gomoku/Shared/GomokuReplay.vue'
+import type { GameBoard } from '@/api/Games/Shared'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { ElButton } from 'element-plus'
 import { t } from '@/i18n'
 import ResourceList from '@/components/Common/Resource/ResourceList.vue'
 import { useResourceList } from '@/components/Common/Resource/useResourceList'
 import type { Module } from '@/components/Common/Resource/resource'
-import type { Row } from '@/api/Common/admin'
 import { accountRequests } from '@/views/Personal/Shared/accountResource'
 
 import { useRoute } from 'vue-router'
@@ -21,13 +25,14 @@ const gameFilter = () =>
     : []
 const module: Module = {
   resource: 'games-records',
-  title: '我的记录',
+  title: '游戏记录',
   description: '',
   group: '小游戏',
   readonly: true,
   fields: [],
   queryFields: [{ key: 'game' }, { key: 'result' }, { key: 'endedAt' }],
   columns: [
+    {key:'ownerName',label:'所属人',width:160},
     { key: 'game', label: '游戏', width: 150 },
     { key: 'result', label: '结果', width: 120 },
     { key: 'score', label: '分数', width: 110 },
@@ -37,7 +42,9 @@ const module: Module = {
     { key: 'endedAt', label: '结束时间', format: 'date', width: 190 },
   ],
 }
-const requests = accountRequests('/games/records')
+const replay=ref<{board:GameBoard;result:string;startedAt:string}>(),replayVisible=ref(false)
+async function openReplay(id:string){await state.run('replay',async()=>{const scope=personalOwners['games-records'].value, actor=auth.profile?.user.id, allowed=auth.can('games-records:view-others');const data=await recordsApi.replay(id);if(scope!==personalOwners['games-records'].value||actor!==auth.profile?.user.id||allowed!==auth.can('games-records:view-others'))return;replay.value={...data,board:JSON.parse(data.board) as GameBoard};replayVisible.value=true})}
+const requests = accountRequests('/games/records','/games/records',()=>personalOwnerHeaders('games-records'))
 const state = useResourceList(module, {
   organizationScope: false,
   maxPageSize: 100,
@@ -68,9 +75,10 @@ const state = useResourceList(module, {
       : col.key === 'result'
         ? t(gameResult(String(value)))
         : undefined,
-  actionWidth: 70,
-  actions: (row) =>
-    auth.can('games-records:delete')
+  actionWidth: 180,
+  actions: (row) => [
+    ...(row.game==='gomoku'?[h(ElButton,{link:true,type:'primary',onClick:()=>openReplay(row.id)},()=>[h(AppIcon,{name:'play',size:15}),t('回放棋谱')])]:[]),
+    ...(auth.can('games-records:delete') && String(row.ownerUserId)===String(auth.profile?.user.id)
       ? [
           h(
             ElButton,
@@ -90,14 +98,16 @@ const state = useResourceList(module, {
                 })
               },
             },
-            () => t('删除'),
+            () => [h(AppIcon,{name:'delete',size:15}),t('删除')],
           ),
         ]
-      : [],
+      : []),
+  ],
 })
+watch([personalOwners['games-records'],()=>auth.can('games-records:view-others')],()=>{state.rows.value=[];replayVisible.value=false;replay.value=undefined;void state.search(gameFilter())})
 watch(
   () => route.query.game,
   () => state.search(gameFilter()),
 )
 </script>
-<template><ResourceList :state="state" /></template>
+<template><ResourceList :state="state"><template #query-conditions><PersonalViewer resource="games-records" /></template></ResourceList><el-dialog v-model="replayVisible" :title="t('五子棋回放')" width="min(900px,96vw)" destroy-on-close><GomokuReplay v-if="replay" :board="replay.board" :result="replay.result" :started-at="replay.startedAt" /></el-dialog></template>

@@ -6,5 +6,5 @@ export const personalScopeIds = computed(() => {
   return user ? [String(user)] : []
 })
 export function isPersonalPermission(code: string) {
-  return /^(notes|notebooks|note-history|accounting|couple|todos|chat|games)(:|-)/.test(code)
+  return /^(notes|notebooks|note-history|accounting|couple|todos|chat|games|news)(:|-)/.test(code)
 }

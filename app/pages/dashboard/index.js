@@ -9,9 +9,19 @@ const sections = [
   ['notes','我的便签','收集日常的闪光','notes','entries','✎'],
   ['notes','便签本','按主题整理灵感','notebooks','notebooks','▤'],
   ['notes','历史记录','每一次修改都保留','note-history','history','↶'],
-].map(item => ({ module:item[0], name:item[1], description:item[2], code:item[3], path:item[0]+'/'+item[4], icon:item[5] }))
+  ['todos','我的待办','安排与完成','todos-tasks','tasks','✓'],
+  ['todos','待办清单','按清单整理任务','todos-lists','lists','≡'],
+  ['todos','完成记录','查看历史快照','todos-history','history','↶'],
+  ['chat','我的消息','继续与朋友聊天','chat-messages','messages','☏'],
+  ['chat','联系人','好友与申请','chat-contacts','contacts','♧'],
+  ['games','游戏大厅','最近游玩与成绩','games-lobby','lobby','◈'],
+  ['games','2048','滑动合并数字','games-twenty-forty-eight','twenty-forty-eight','2048'],
+  ['games','五子棋','双人同屏与好友联机','games-gomoku','gomoku','●'],
+  ['games','我的记录','每一局的足迹','games-records','records','↶'],
+].map(item => ({ module:item[0], name:item[1], description:item[2], code:item[3], path:(item[0] === 'games' ? 'games/' : 'personal/'+item[0]+'/')+item[4]+'/index', icon:item[5] }))
+sections.push(...require('../../services/couple-sections').map(item => ({ module: 'couple', name: item.name, description: '一起记录生活', code: item.code, path: item.path, icon: '∞' })))
 Page({
-  data: { modules: [], active: {}, sections: [], name: '', canCreate: false },
+  data: { modules: [], active: {}, sections: [], name: '', canCreate: false,refreshing:false,error:'' },
   onShow() {
     if(this.getTabBar&&this.getTabBar())this.getTabBar().setData({selected:0})
     if (!session.guard()) return
@@ -20,9 +30,16 @@ Page({
     if (!modules.length) { wx.reLaunch({ url: '/pages/modules/index' }); return }
     const active = modules.find(item => item.id === getApp().globalData.activeModule) || modules[0]
     session.activate(active.id)
-    this.setData({ modules, active, name: getApp().globalData.profile.user.displayName, canCreate: session.can((active.id === 'notes' ? 'notes' : 'accounting') + ':create'), sections: sections.filter(item => item.module === active.id && session.can(item.code + ':read')) })
+    this.setData({ modules, active, name: getApp().globalData.profile.user.displayName, canCreate: ['notes', 'accounting'].includes(active.id) && session.can((active.id === 'notes' ? 'notes' : 'accounting') + ':create'), sections: sections.filter(item => item.module === active.id && session.can(item.code + ':read')) })
   },
   switchModule(event) { session.activate(event.currentTarget.dataset.id); this.onShow() },
-  open(event) { wx.navigateTo({ url: '/pages/personal/' + event.currentTarget.dataset.path + '/index' }) },
+  async refresh(){
+    if(this.data.refreshing)return
+    this.setData({refreshing:true,error:''})
+    try{await session.loadProfile();this.onShow();wx.showToast({title:'空间已刷新',icon:'success'})}
+    catch(error){this.setData({error:error.message})}finally{this.setData({refreshing:false})}
+  },
+  chooseModules(){wx.navigateTo({url:'/pages/modules/index'})},
+  open(event) { wx.navigateTo({ url: '/pages/' + event.currentTarget.dataset.path }) },
   create() { wx.navigateTo({ url: '/pages/personal/' + this.data.active.id + '/entries/index?mode=editor' }) },
 })

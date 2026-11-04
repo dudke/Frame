@@ -13,7 +13,7 @@ const route = useRoute()
 import { useManagementScope } from '@/components/Common/Resource/useManagementScope'
 import type { Module } from '@/components/Common/Resource/resource'
 
-import { moduleLabels, operationLabels, statusLabels, logChoices, formatLogValue } from '@/views/Logs/Shared/log-labels'
+import { formatLogValue } from '@/views/Logs/Shared/log-labels'
 import ResourceList from '@/components/Common/Resource/ResourceList.vue'
 import { useResourceList } from '@/components/Common/Resource/useResourceList'
 const module = {

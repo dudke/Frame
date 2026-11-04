@@ -21,7 +21,6 @@ public static class InfrastructureExtensions
     {
         services.AddMemoryCache();
         services.AddSingleton<ChatConnections>();
-        services.AddHostedService<ChatConnectionMonitor>();
         services.AddDataProtection().SetApplicationName("Frame")
             .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(environment?.ContentRootPath ?? AppContext.BaseDirectory, ".secrets", "data-protection")));
         var section = configuration.GetSection("Infrastructure");
@@ -31,7 +30,6 @@ public static class InfrastructureExtensions
             options.KeepAliveInterval = TimeSpan.FromSeconds(15);
             options.ClientTimeoutInterval = TimeSpan.FromSeconds(30);
         });
-        services.AddHostedService<PresenceMonitor>();
         services.AddSingleton<OperationLogWriter>();
         services.AddHostedService(provider => provider.GetRequiredService<OperationLogWriter>());
         if (redisEnabled)
@@ -51,6 +49,9 @@ public static class InfrastructureExtensions
             services.AddScoped<IDistributedLock, PostgresDistributedLock>();
         }
         services.AddScoped<OrganizationCache>();
+        services.AddScoped<ReadCache>();
+        services.AddSingleton<RedisRuntimeStatus>();
+        services.AddHostedService(provider => provider.GetRequiredService<RedisRuntimeStatus>());
         services.AddHttpClient("wechat-identity", client => client.Timeout = TimeSpan.FromSeconds(15))
             .RemoveAllLoggers();
         services.AddSingleton<OrganizationRedisPool>();
@@ -67,13 +68,28 @@ public static class InfrastructureExtensions
         services.AddScoped<IEventBus, InProcessEventBus>();
         services.AddSingleton<ExceptionLogWriter>();
         services.AddScoped<IScheduledTask, HeartbeatTask>();
-        if (section.GetValue<bool>("Scheduler:Enabled"))
         {
-            var jobs = section.GetSection("Scheduler:Jobs").Get<ScheduleDefinition[]>() ?? [];
+            var enabled = section.GetValue<bool>("Scheduler:Enabled");
+            var jobs = enabled ? section.GetSection("Scheduler:Jobs").Get<ScheduleDefinition[]>() ?? [] : [];
             if (jobs.Any(x => x.Name is "couple-reminders" or "todo-reminders")) throw new InvalidOperationException("couple-reminders 是情侣提醒保留任务名称");
             if (jobs.Select(x => x.Name).Distinct(StringComparer.Ordinal).Count() != jobs.Length) throw new InvalidOperationException("定时任务名称不可重复");
             services.AddQuartz(options =>
             {
+                void Periodic<T>(string name, int seconds) where T : IJob
+                {
+                    var key = new JobKey(name, "internal");
+                    options.AddJob<T>(j => j.WithIdentity(key));
+                    options.AddTrigger(t => t.WithIdentity(name + "-trigger", "internal").ForJob(key).StartNow()
+                        .WithSimpleSchedule(schedule => schedule.WithIntervalInSeconds(seconds).RepeatForever().WithMisfireHandlingInstructionNextWithRemainingCount()));
+                }
+                Periodic<PresenceMonitor>("presence-monitor", 5);
+                Periodic<ChatConnectionMonitor>("chat-monitor", 3);
+                Periodic<NewsCollectionJob>("news-github", 300);
+                Periodic<NewsCollectionJob>("news-chatgpt", 60);
+                Periodic<NewsSummaryJob>("news-summary", 60);
+                if (enabled) Periodic<PersistentScheduleSync>("schedule-sync", 30);
+                if (enabled)
+                {
                 var todoKey = new JobKey("todo-reminders", "frame");
                 options.AddJob<TodoReminderJob>(j => j.WithIdentity(todoKey));
                 options.AddTrigger(t => t.WithIdentity("todo-reminders-trigger", "frame").ForJob(todoKey).StartAt(DateTimeOffset.UtcNow.AddMinutes(1)).WithSimpleSchedule(s => s.WithIntervalInMinutes(1).RepeatForever()));
@@ -82,6 +98,7 @@ public static class InfrastructureExtensions
                 options.AddTrigger(t => t.WithIdentity("couple-reminders-trigger", "frame").ForJob(coupleKey)
                     .StartAt(DateTimeOffset.UtcNow.AddMinutes(1))
                     .WithSimpleSchedule(s => s.WithIntervalInMinutes(1).RepeatForever().WithMisfireHandlingInstructionNextWithRemainingCount()));
+                }
                 foreach (var job in jobs)
                 {
                     if (string.IsNullOrWhiteSpace(job.Name) || string.IsNullOrWhiteSpace(job.Task) || !CronExpression.IsValidExpression(job.Cron))
@@ -93,7 +110,6 @@ public static class InfrastructureExtensions
                 }
             });
             services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
-            services.AddHostedService<PersistentScheduleSync>();
         }
         return services;
     }

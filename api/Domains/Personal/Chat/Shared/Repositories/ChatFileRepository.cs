@@ -3,7 +3,12 @@ using API.Domains.Personal.Repositories;
 using API.Infrastructure;
 using API.Tools.Common;
 namespace API.Domains.Personal.Chat.Repositories;
-// 聊天附件使用独立私有目录，下载始终校验会话参与关系。
+// 聊天附件使用独立私有目录 下载始终校验会话参与关系
+/// <summary>聊天附件数据访问</summary>
+/// <param name="chat">聊天数据仓储。</param>
+/// <param name="environment">宿主运行环境。</param>
+/// <param name="configuration">应用配置。</param>
+/// <param name="limits">运行限制配置。</param>
 public sealed class ChatFileRepository(ChatRepository chat,IWebHostEnvironment environment,IConfiguration configuration,FrameworkOptions limits)
 {
     private AccountFeatureRepository Store=>chat.Store;
@@ -15,6 +20,12 @@ public sealed class ChatFileRepository(ChatRepository chat,IWebHostEnvironment e
         if(File.Exists(path)&&File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))throw new BusinessException("文件标识无效");
         return path;
     }
+    /// <summary>聊天附件：保存已校验的上传附件。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="file">上传文件。</param>
+    /// <param name="requestId">幂等请求标识。</param>
+    /// <param name="token">取消令牌。</param>
+    /// <returns>操作结果。</returns>
     public async Task<ChatAttachment> Upload(long id,IFormFile file,string requestId,CancellationToken token){
         await chat.Participant(id);
         var (conversation,_)=await chat.Participant(id);
@@ -36,6 +47,10 @@ public sealed class ChatFileRepository(ChatRepository chat,IWebHostEnvironment e
             return await Store.Transaction("chat-v1:write",async()=>{await chat.Participant(id);await chat.RequireContact(conversation.LowUserId==Store.Actor?conversation.HighUserId:conversation.LowUserId);var row=new ChatAttachment{OwnerUserId=Store.Actor,ConversationId=id,RequestId=key,FileName=name,StorageKey=storage,Length=length,ContentType=type};await Store.Insert(row);return row;});
         }catch{File.Delete(path);throw;}
     }
+    /// <summary>聊天附件：读取有权访问的附件。</summary>
+    /// <param name="conversationId">会话标识。</param>
+    /// <param name="id">标识。</param>
+    /// <returns>操作结果。</returns>
     public async Task<(Stream Stream,ChatAttachment File)> Download(long conversationId,long id){
         await chat.Participant(conversationId);
         var row=await Store.Db.Queryable<ChatAttachment>().Where(x=>x.Id==id&&x.ConversationId==conversationId&&!x.IsDeleted).FirstAsync()??throw new BusinessException("文件不存在",HttpStatusCode.NotFound);

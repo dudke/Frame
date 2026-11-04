@@ -5,11 +5,22 @@ namespace API.Domains.Configuration.Repositories;
 
 public sealed partial class InfrastructureRepository
 {
+    /// <summary>平台基础数据：判断是否为平台字典。</summary>
+    /// <param name="code">业务编码。</param>
+    /// <returns>操作结果。</returns>
     public static bool IsPlatformDictionary(string code) => code.StartsWith("sys_", StringComparison.Ordinal) || code.StartsWith("personal_", StringComparison.Ordinal)
         || code.StartsWith("couple_", StringComparison.Ordinal) || code.StartsWith("generator_", StringComparison.Ordinal);
+    /// <summary>平台基础数据：读取平台字典类型。</summary>
+    /// <returns>操作结果。</returns>
     public Task<List<DictionaryType>> PlatformDefinitionsAsync() => connections.Catalog.Queryable<DictionaryType>().Where(x => !x.IsDeleted && x.OrganizationId == 0 && x.Code != "note_label").ToListAsync();
+    /// <summary>平台基础数据：读取平台字典项。</summary>
+    /// <param name="type">类型。</param>
+    /// <param name="includeDisabled">是否包含停用项。</param>
+    /// <returns>操作结果。</returns>
     public Task<List<DictionaryItem>> PlatformItemsAsync(string type, bool includeDisabled) => connections.Catalog.Queryable<DictionaryItem>().Where(x => x.OrganizationId == 0 && x.Type == type && !x.IsDeleted)
         .WhereIF(!includeDisabled, x => x.Enabled).OrderBy(x => x.Sort).OrderBy(x => x.Code).ToListAsync();
+    /// <summary>平台基础数据：保存平台字典类型。</summary>
+    /// <param name="input">请求数据。</param>
     public async Task SavePlatformDefinitionAsync(DictionaryType input)
     {
         var db = connections.Catalog;
@@ -19,6 +30,8 @@ public sealed partial class InfrastructureRepository
         await db.Updateable<DictionaryType>().SetColumns(x => new DictionaryType { Name = input.Name, Remark = input.Remark, Category = input.Category, Enabled = input.Enabled, UpdatedAt = DateTime.UtcNow, UpdateByUserId = input.CreatedByUserId })
             .Where(x => x.Id == row.Id).ExecuteCommandAsync();
     }
+    /// <summary>平台基础数据：保存平台字典项。</summary>
+    /// <param name="input">请求数据。</param>
     public async Task SavePlatformItemAsync(DictionaryItem input)
     {
         var db = connections.Catalog;
@@ -28,7 +41,14 @@ public sealed partial class InfrastructureRepository
         await db.Updateable<DictionaryItem>().SetColumns(x => new DictionaryItem { Name = input.Name, Remark = input.Remark, Sort = input.Sort, Enabled = input.Enabled, UpdatedAt = DateTime.UtcNow, UpdateByUserId = input.CreatedByUserId })
             .Where(x => x.Id == row.Id).ExecuteCommandAsync();
     }
+    /// <summary>平台基础数据：写入平台业务审计记录。</summary>
+    /// <param name="log">审计日志记录。</param>
+    /// <returns>操作结果。</returns>
     public Task<int> InsertPlatformAuditAsync(BusinessAuditLog log) => connections.Catalog.Insertable(log).ExecuteCommandAsync();
+    /// <summary>平台基础数据：删除平台字典记录。</summary>
+    /// <param name="type">类型。</param>
+    /// <param name="code">业务编码。</param>
+    /// <param name="actor">当前操作者。</param>
     public async Task DeletePlatformAsync(string type, string? code, long actor)
     {
         var db=connections.Catalog;

@@ -5,9 +5,12 @@ using API.Infrastructure;
 using SqlSugar;
 namespace API.Domains.Personal.Repositories;
 
-/// <summary>组织通用文件接口不得绕过个人或空间记录的授权入口，包含软删除及未迁移附件。</summary>
+/// <summary>组织通用文件接口不得绕过个人或空间记录的授权入口 包含软删除及未迁移附件</summary>
 public sealed class PersonalFileBoundaryRepository(DatabaseConnections connections, OrganizationContext organization)
 {
+    /// <summary>个人文件边界：判断文件键是否属于个人文件边界。</summary>
+    /// <param name="key">存储键。</param>
+    /// <returns>操作结果。</returns>
     public bool Contains(string key)
     {
         bool Referenced(SqlSugarClient db) =>

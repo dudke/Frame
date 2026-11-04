@@ -3,6 +3,12 @@ using System.ComponentModel.DataAnnotations;
 
 namespace API.Domains.Configuration.Dtos;
 
+/// <summary>草稿列表只返回摘要，正文及附件由详情接口读取。</summary>
+public sealed record MailDraftSummary(long Id, string To, string Subject, string Status, string Error, DateTime CreatedAt);
+
+/// <summary>保存结果不重复回传刚提交的正文与附件。</summary>
+public sealed record MailDraftSavedDto(long Id, DateTime? UpdatedAt);
+
 /// <summary>
 /// 邮件服务器配置输入 空密码表示保留现有凭据
 /// </summary>

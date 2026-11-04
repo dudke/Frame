@@ -277,8 +277,8 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     const combined=combine(results) as Record<string,unknown>
     if(url.pathname==='/dashboard/infrastructure'){
       combined.updatedAt=new Date().toISOString()
-      const redis=combined.redis as Record<string,unknown>|null
-      if(redis)redis.database=null
+      // 应用缓存是同一个连接，不能按组织累加数据库编号和延迟。
+      combined.redis=results.find(result=>result.redis)?.redis??null
     }
     return combined as T
   }

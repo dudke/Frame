@@ -16,6 +16,11 @@ namespace API.Domains.Configuration.Controllers;
 [ApiController, Authorize, Route("api/redis"), ResourcePermission("redis")]
 public sealed class RedisAdminController(RedisAdminService service) : ControllerBase
 {
+    /// <summary>应用全局缓存的只读连接状态，与组织维护页的手动写入测试分开。</summary>
+    [HttpGet("status"), ResourceAction("read")]
+    public async Task<ApiResponse<RedisRuntimeSnapshot>> Status([FromServices] RedisRuntimeStatus runtime, CancellationToken token)
+        => ApiResponse<RedisRuntimeSnapshot>.Create(HttpContext, await runtime.SnapshotAsync(token));
+
     /// <summary>
     /// 查询当前组织连接测试历史
     /// </summary>

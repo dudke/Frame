@@ -136,7 +136,7 @@ const {
               <td>
                 <el-button class="action-view" link type="success" @click="open(record)"
                   ><AppIcon name="search" :size="16" />{{ t('查看代码') }}</el-button
-                ><el-button class="action-delete" link type="danger" :disabled="loading || record.status==='running'" @click="remove(record)">{{t('删除')}}</el-button>
+                ><el-button class="action-delete" link type="danger" :disabled="loading || record.status==='running'" @click="remove(record)"><AppIcon name="delete" :size="16" />{{t('删除')}}</el-button>
               </td>
             </tr>
             <tr v-if="!records.length && !loading">

@@ -21,7 +21,7 @@ namespace API.Authentication.Services;
 /// <param name="organization">已验证组织边界</param>
 /// <param name="options">框架配置</param>
 /// <param name="access">组织管理授权服务</param>
-public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository identity, AuthorizationRepository authorization, OrganizationContext organization, FrameworkOptions options, OrganizationAccessService access, API.Domains.Personal.Repositories.PersonalAuthorizationRepository personalAuthorization)
+public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository identity, AuthorizationRepository authorization, OrganizationContext organization, FrameworkOptions options, OrganizationAccessService access)
 {
     /// <summary>
     /// 当前请求解析出的权限编码 避免同一请求重复计算
@@ -94,10 +94,8 @@ public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository id
     /// <returns>有效授权节点</returns>
     private async Task<List<Menu>> ReadMenusAsync()
     {
-        var personal = await personalAuthorization.MenusAsync(Id, IsAdministrator);
-        var definitions = API.Domains.Personal.Repositories.PersonalAuthorizationRepository.Definitions().Select(x => x.Code).ToHashSet();
-        var organizational = organization.Id == null ? new List<Menu>() : await authorization.MenusAsync((await RolesAsync()).Select(x => x.Id).ToArray());
-        return organizational.Where(x => !definitions.Contains(x.Code) && !API.Domains.Personal.Repositories.PersonalAuthorizationRepository.IsPersonalPermission(x.PermissionCode)).Concat(personal).ToList();
+        if(organization.Id==null)return await authorization.AccountMenusAsync(Id,IsAdministrator);
+        return await authorization.MenusAsync(IsAdministrator?[]:(await RolesAsync()).Select(x=>x.Id).ToArray());
     }
     /// <summary>
     /// 当前请求目标组织的成员关系
@@ -132,14 +130,17 @@ public sealed class CurrentUser(IHttpContextAccessor http, IdentityRepository id
     /// <returns>登录状态</returns>
     public async Task<ProfileDto> ProfileAsync()
     {
-        var roles = await RolesAsync();
         var menus = await MenusAsync();
-        var organizations = await access.OptionsAsync("global", menus.Select(x => x.PermissionCode).Where(x => x.Length > 0).Distinct().ToArray());
+        var organizations = await access.OptionsAsync("global", IsAdministrator ? [] : menus.Select(x => x.PermissionCode).Where(x => x.Length > 0).Distinct().ToArray());
+        // 当前组织的权限已在顶层返回，不在组织列表内重复传输。
+        organizations = organizations.Select(org => org.Id == organization.Id ? org with { Permissions = [] } : org).ToList();
         var account = await UserAsync();
-        return new(new ProfileUserDto(account.Id, account.UserName, account.DisplayName), roles.Select(x => x.Code).ToArray(),
-            menus.Where(x => x.PermissionCode.Length > 0 && (IsAdministrator || !x.PermissionCode.StartsWith("organizations:", StringComparison.Ordinal))).Select(x => x.PermissionCode).Distinct().ToArray(),
+        // 管理员由显式标记授权，不重复传输全部按钮权限；普通账号仍返回本请求实时授权。
+        return new(new ProfileUserDto(account.Id, account.UserName, account.DisplayName),
+            IsAdministrator ? [] : menus.Where(x => x.PermissionCode.Length > 0 && !x.PermissionCode.StartsWith("organizations:", StringComparison.Ordinal)).Select(x => x.PermissionCode).Distinct().ToArray(),
             menus.Where(x => x.Kind is "menu" or "directory").Select(x => new NavigationMenuDto(x.Id, x.ParentId, x.Name, x.Code, x.Path, x.Sort)).ToArray(), organization.Id, IsAdministrator) { Organizations = organizations, AllowAppOrganizationSelection = account.AllowAppOrganizationSelection, RequiresCredentials = account.RequiresCredentials,
                 ManagementResources = IsAdministrator ? OrganizationAccessService.Resources : OrganizationAccessService.Resources
-                    .Where(resource => organizations.Any(org => org.Permissions.Contains(resource + ":read"))).ToArray() };
+                    .Where(resource => organizations.Any(org => org.Permissions.Contains(resource + ":read"))
+                        || menus.Any(menu => menu.PermissionCode == resource + ":read")).ToArray() };
     }
 }

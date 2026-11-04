@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { ref, onMounted, computed, onBeforeUnmount } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { accountingApi } from '@/api/Personal/Accounting/accounting'
@@ -25,11 +26,11 @@ defineExpose({open})
 <template>
   <div v-if="!personalReadOnly('accounting')" class="sharing-panel">
     <el-alert v-if="error" :title="error" type="error" :closable="false"/>
-    <div v-for="invitation in (canShare ? invitations : [])" :key="invitation.id" class="invitation"><span>{{invitation.inviter}} {{t('邀请你共同编辑')}} <b>{{invitation.accountName}}</b></span><el-button type="primary" link :disabled="busy" @click="reply(invitation.id,true)">{{t('接受')}}</el-button><el-button link :disabled="busy" @click="reply(invitation.id,false)">{{t('拒绝')}}</el-button></div>
+    <div v-for="invitation in (canShare ? invitations : [])" :key="invitation.id" class="invitation"><span>{{invitation.inviter}} {{t('邀请你共同编辑')}} <b>{{invitation.accountName}}</b></span><el-button class="action-save" type="primary" link :disabled="busy" @click="reply(invitation.id,true)"><AppIcon name="check" :size="16" />{{t('接受')}}</el-button><el-button class="action-delete" link :disabled="busy" @click="reply(invitation.id,false)"><AppIcon name="delete" :size="16" />{{t('拒绝')}}</el-button></div>
     <el-dialog v-model="visible" :title="t('共享账本')+' · '+(account?.name||'')" width="580px" :close-on-click-modal="false" :show-close="!busy">
       <div v-loading="busy"><el-alert v-if="group?.endedAt" :title="t('只读历史')" type="info" :closable="false"/><el-alert v-if="error" :title="error" type="error" :closable="false"/>
-        <div v-if="owner&&canShare&&!group?.endedAt" class="invite-form"><el-input v-model="userName" :placeholder="t('输入受邀人的登录账号')" maxlength="100" :disabled="busy"/><el-button type="primary" :disabled="busy||!userName.trim()" @click="invite">{{t('发送邀请')}}</el-button></div>
-        <el-table :data="group?.members||[]"><el-table-column prop="name" :label="t('成员')"/><el-table-column :label="t('状态')"><template #default="{row}">{{t(row.userId===group?.ownerUserId?'创建人':row.status==='active'?'共同编辑':row.status==='pending'?'待接受':row.status==='rejected'?'已拒绝':'已退出')}}</template></el-table-column><el-table-column :label="t('操作')" width="100"><template #default="{row}"><el-button v-if="canShare&&!group?.endedAt&&(owner||row.userId===auth.profile?.user.id)&&['active','pending'].includes(row.status)" link type="danger" :disabled="busy" @click="remove(row.userId)">{{t(row.userId===auth.profile?.user.id?'退出':'移除')}}</el-button></template></el-table-column></el-table>
+        <div v-if="owner&&canShare&&!group?.endedAt" class="invite-form"><el-input v-model="userName" :placeholder="t('输入受邀人的登录账号')" maxlength="100" :disabled="busy"/><el-button class="action-send" type="primary" :disabled="busy||!userName.trim()" @click="invite"><AppIcon name="mail" :size="16" />{{t('发送邀请')}}</el-button></div>
+        <el-table :data="group?.members||[]"><el-table-column prop="name" :label="t('成员')"/><el-table-column :label="t('状态')"><template #default="{row}">{{t(row.userId===group?.ownerUserId?'创建人':row.status==='active'?'共同编辑':row.status==='pending'?'待接受':row.status==='rejected'?'已拒绝':'已退出')}}</template></el-table-column><el-table-column :label="t('操作')" width="100"><template #default="{row}"><el-button class="action-delete" v-if="canShare&&!group?.endedAt&&(owner||row.userId===auth.profile?.user.id)&&['active','pending'].includes(row.status)" link type="danger" :disabled="busy" @click="remove(row.userId)"><AppIcon name="delete" :size="16" />{{t(row.userId===auth.profile?.user.id?'退出':'移除')}}</el-button></template></el-table-column></el-table>
       </div>
     </el-dialog>
   </div>

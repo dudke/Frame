@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { createUuid } from '@/api/Common/uuid'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { h, ref } from 'vue'
 import { ElButton } from 'element-plus'
 import { t } from '@/i18n'
@@ -26,7 +28,7 @@ async function load() {
 }
 function edit(row?: TodoList) {
   form.value = row ? { ...row } : { id: '', name: '', sort: 0, version: 0 }
-  requestId.value = crypto.randomUUID()
+  requestId.value = createUuid()
   visible.value = true
 }
 async function save() {
@@ -53,7 +55,7 @@ async function remove() {
   })
 }
 function renewRequest() {
-  requestId.value = crypto.randomUUID()
+  requestId.value = createUuid()
 }
 const requests = accountRequests('/personal/todos/lists', '/personal/todos/lists/page')
 const module: Module = {
@@ -84,7 +86,7 @@ const state = useResourceList(module, {
           h(
             ElButton,
             { link: true, type: 'primary', onClick: () => edit(row as unknown as TodoList) },
-            () => t('编辑'),
+            () => [h(AppIcon,{name:'edit',size:15}),t('编辑')],
           ),
         ]
       : []),
@@ -101,7 +103,7 @@ const state = useResourceList(module, {
                 renewRequest()
               },
             },
-            () => t('删除'),
+            () => [h(AppIcon,{name:'delete',size:15}),t('删除')],
           ),
         ]
       : []),
@@ -111,7 +113,7 @@ const state = useResourceList(module, {
 <template>
   <ResourceList :state="state"
     ><template #after-query
-      ><el-button v-if="auth.can('todos-lists:create')" type="success" @click="edit()">{{
+      ><el-button class="action-create" v-if="auth.can('todos-lists:create')" type="success" @click="edit()"><AppIcon name="plus" :size="16" />{{
         t('新增清单')
       }}</el-button></template
     ><template #context
@@ -130,7 +132,7 @@ const state = useResourceList(module, {
       ><el-form-item :label="t('排序')"
         ><el-input-number v-model="form.sort" /></el-form-item></el-form
     ><template #footer
-      ><el-button :loading="busy" :disabled="!form.name.trim()" @click="save">{{
+      ><el-button class="action-save" :loading="busy" :disabled="!form.name.trim()" @click="save"><AppIcon name="check" :size="16" />{{
         t('保存')
       }}</el-button></template
     ></el-dialog
@@ -148,7 +150,7 @@ const state = useResourceList(module, {
         :value="row.id"
         :label="row.name" /></el-select
     ><template #footer
-      ><el-button type="danger" :loading="busy" @click="remove">{{
+      ><el-button class="action-delete" type="danger" :loading="busy" @click="remove"><AppIcon name="delete" :size="16" />{{
         t('确认删除')
       }}</el-button></template
     ></el-dialog

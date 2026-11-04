@@ -218,7 +218,7 @@ export function useResourceColumns(context: ColumnsContext) {
               ElButton,
               {
                 link: true,
-                type: danger ? 'danger' : 'primary',
+                type: danger ? 'danger' : icon === 'edit' ? 'warning' : 'primary',
                 disabled: !!busy.value,
                 onClick: action,
               },
@@ -231,7 +231,7 @@ export function useResourceColumns(context: ColumnsContext) {
               ],
             )
           return h('div', { class: 'row-actions' }, [
-            button('详情', () => detail(row), false, 'search'),
+            ...((options.canRow?.('detail',row) ?? true)?[button('详情', () => detail(row), false, 'search')]:[]),
             ...(!module.value!.readonly && can('update') && (options.canRow?.('update', row) ?? true)
               ? [button('编辑', () => edit(row), false, 'edit')]
               : []),

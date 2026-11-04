@@ -1,6 +1,3 @@
-// 页面路由 /personal/notes/history
-// 后端目录 api/Domains/Personal/Notes/History
-// 网页入口 web/src/views/Personal/Notes/History/index.vue
 const pageState = require('../../../../services/page-state')
 const http = require('../../../../services/request')
 const session = require('../../../../services/session')

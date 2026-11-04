@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { computed, ref } from 'vue'
+import GomokuResult from './Shared/GomokuResult.vue'
 import GomokuOnline from './Shared/GomokuOnline.vue'
 import { t } from '@/i18n'
 import { useRouter } from 'vue-router'
@@ -38,22 +40,22 @@ async function play(index: number) {
   if (!next) return
   const result =
     next.winner === 1 ? 'black' : next.winner === 2 ? 'white' : next.draw ? 'draw' : undefined
-  await save({ ...board.value, cells: next.cells }, score.value, moves.value + 1, result)
+  await save({ ...board.value, cells: next.cells, steps: board.value.steps ? [...board.value.steps, {index, seconds: seconds.value}] : null }, score.value, moves.value + 1, result)
 }
 </script>
 <template>
   <section class="game">
-    <el-button
+    <el-button class="action-history"
       v-if="auth.can('games-records:read')"
       @click="$router.push({ path: '/games/records', query: { game: 'gomoku' } })"
-      >{{ t('历史记录') }}</el-button
+      ><AppIcon name="logs" :size="16" />{{ t('历史记录') }}</el-button
     >
     <h2>{{ t('五子棋') }}</h2>
     <el-tabs v-model="mode"
-      ><el-tab-pane :label="t('本地双人')" name="local" /><el-tab-pane
-        :label="t('好友联机')"
+      ><el-tab-pane name="local" ><template #label><span class="tab-label"><AppIcon name="menus" :size="16"/>{{t('本地双人')}}</span></template></el-tab-pane><el-tab-pane
+
         name="online"
-    /></el-tabs>
+    ><template #label><span class="tab-label"><AppIcon name="menus" :size="16"/>{{t('好友联机')}}</span></template></el-tab-pane></el-tabs>
     <GomokuOnline v-if="mode === 'online'" />
     <template v-else>
       <p>
@@ -68,6 +70,7 @@ async function play(index: number) {
         type="info"
         :closable="false"
       /><el-alert v-if="error" :title="error" type="error" :closable="false" />
+      <GomokuResult v-if="finished" :title="victor===1?'黑棋获胜':victor===2?'白棋获胜':'和棋'" :winner="victor" :moves="moves" />
       <div class="toolbar">
         <span
           >{{
@@ -84,16 +87,16 @@ async function play(index: number) {
             )
           }}
           · {{ t('步数') }} {{ moves }} · {{ seconds }}s</span
-        ><el-button
+        ><el-button class="action-play"
           v-if="!session"
           :loading="busy"
           :disabled="!auth.can('games-gomoku:play')"
           @click="start"
-          >{{ t('开始游戏') }}</el-button
-        ><el-button v-else :loading="busy" @click="restart">{{ t('重新开始') }}</el-button
-        ><el-button @click="router.push('/games/lobby')">{{ t('退出游戏') }}</el-button
-        ><el-button v-if="error" @click="retry">{{ t('重试保存') }}</el-button
-        ><el-button v-if="error" @click="load">{{ t('重新加载存档') }}</el-button>
+          ><AppIcon name="play" :size="16" />{{ t('开始游戏') }}</el-button
+        ><el-button class="action-restart" v-else :loading="busy" @click="restart"><AppIcon name="restart" :size="16" />{{ t('重新开始') }}</el-button
+        ><el-button class="action-nav" @click="router.push('/games/lobby')"><AppIcon name="back" :size="16" />{{ t('退出游戏') }}</el-button
+        ><el-button class="action-save" v-if="error" @click="retry"><AppIcon name="check" :size="16" />{{ t('重试保存') }}</el-button
+        ><el-button class="action-reset" v-if="error" @click="load"><AppIcon name="refresh" :size="16" />{{ t('重新加载存档') }}</el-button>
       </div>
       <div class="board" :aria-label="t('五子棋棋盘')">
         <button
@@ -106,12 +109,7 @@ async function play(index: number) {
           <span v-if="cell" :class="cell === 1 ? 'black' : 'white'" />
         </button>
       </div>
-      <el-alert
-        v-if="finished"
-        :title="t(victor === 1 ? '黑棋获胜' : victor === 2 ? '白棋获胜' : '和棋')"
-        type="success"
-        :closable="false"
-      />
+
     </template>
   </section>
 </template>

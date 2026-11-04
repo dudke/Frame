@@ -1,0 +1,28 @@
+<page-back/>
+<view class="page">
+<view class="title">2048</view>
+<view class="muted">滑动棋盘或点击方向键合并数字</view>
+<view wx:if="{{error}}" class="error">{{error}}<button class="small" bindtap="retry">重试未保存操作</button>
+<button class="small" bindtap="load">刷新存档</button>
+</view>
+<view class="row between">
+<text>分数 {{score}}</text>
+<text>{{moves}} 步 · {{seconds}} 秒</text>
+</view>
+<view wx:if="{{finished}}" class="card">{{resultLabel || '本局已结束'}}</view>
+<view class="board2048" bindtouchstart="touchStart" bindtouchend="touchEnd">
+<view wx:for="{{tiles}}" wx:key="index" class="tile {{item.value ? 'filled' : ''}} {{item.value >= 128 ? 'high' : ''}}">{{item.value || ''}}</view>
+</view>
+<view class="actions">
+<button wx:for="{{['left','up','down','right']}}" wx:key="*this" data-direction="{{item}}" bindtap="move" disabled="{{busy || !canPlay}}">{{item === 'left' ? '←' : item === 'right' ? '→' : item === 'up' ? '↑' : '↓'}}</button>
+</view>
+<view wx:if="{{victory}}" class="card">已达到 2048！<view class="actions">
+<button bindtap="continueGame">继续挑战</button>
+<button bindtap="finish">记录胜利</button>
+</view>
+</view>
+<view class="actions">
+<button class="primary" bindtap="start" loading="{{busy}}" disabled="{{busy || !canPlay}}">{{hasSession ? '重新开始' : '开始游戏'}}</button>
+</view>
+<view class="muted" style="margin-top:24rpx">每一步保存到账号存档，可在 Web 端继续。</view>
+</view>

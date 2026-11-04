@@ -34,7 +34,7 @@ public sealed class OrganizationService(IRepository<Organization> repository, IV
     }
 
     /// <summary>
-    /// 组织目录永久保留，只能通过启用状态停用。
+    /// 组织目录永久保留 只能通过启用状态停用
     /// </summary>
     public override Task DeleteAsync(long id) => throw new BusinessException("组织不能删除，请停用组织", HttpStatusCode.MethodNotAllowed);
     /// <summary>

@@ -2,6 +2,7 @@
 页面路由 /personal/couple/reminders
 -->
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { h } from 'vue'
 import { ElButton } from 'element-plus'
 import { t } from '@/i18n'
@@ -18,7 +19,7 @@ const config:Module={resource:'couple-reminders',title:'提醒中心',descriptio
 const state:ReturnType<typeof useResourceList>=useResourceList(config,{can:action=>action==='read',requests:{
   fields:async()=>[],page:async q=>{const rows=await coupleApi.notices();return{items:rows.slice((q.page-1)*q.pageSize,q.page*q.pageSize).map(row=>({...row,read:t(row.readAt?'已读':'未读')})) as unknown as Row[],total:rows.length,page:q.page,pageSize:q.pageSize}},
   get:async id=>(await coupleApi.notices()).find(row=>row.id===id) as unknown as Row,
-},actions:row=>row.readAt?[]:[h(ElButton,{link:true,class:'action-save',onClick:()=>void state.run('read:'+row.id,async()=>{await coupleApi.read(row.id);await state.load()})},()=>t('标记已读'))],actionWidth:180})
+},actions:row=>row.readAt?[]:[h(ElButton,{link:true,class:'action-save',onClick:()=>void state.run('read:'+row.id,async()=>{await coupleApi.read(row.id);await state.load()})},()=>[h(AppIcon,{name:'settings',size:15}),t('标记已读')])],actionWidth:180})
 </script>
 <template><ResourceList :state="state" class="couple-reminder-list"><template #query-bar><div class="reminder-toolbar"><span>{{t('最近50条提醒')}}</span><RefreshButton @click="state.saved()" label="刷新" /></div></template><template #context>
   <el-alert v-if="!enabled" :title="t('调度未启用 提醒已保存但不会自动投递')" type="warning" :closable="false"/>

@@ -7,7 +7,7 @@
 import type { Module } from '@/components/Common/Resource/resource'
 import ResourceList from '@/components/Common/Resource/ResourceList.vue'
 import { useResourceList } from '@/components/Common/Resource/useResourceList'
-import { auditModuleLabels, auditActionLabels, logChoices, formatLogValue } from '@/views/Logs/Shared/log-labels'
+import { formatLogValue } from '@/views/Logs/Shared/log-labels'
 const module = {resource:'audit-logs', title:'审计日志', description:'查询业务变更、操作账号和链路', group:'日志审计', readonly:true,
  queryFields:[{key:'module'},{key:'action'},{key:'userName'},{key:'target'},{key:'traceId'},{key:'createdAt'}],
  fields:[{key:'module',label:'业务模块',type:'dorp',dorp:'dictionary:sys_audit_module'},

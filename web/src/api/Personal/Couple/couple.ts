@@ -1,3 +1,4 @@
+import { createUuid } from '@/api/Common/uuid'
 // 页面路由 /personal/couple/album
 // 页面路由 /personal/couple/calendar
 // 页面路由 /personal/couple/calendar
@@ -51,8 +52,8 @@ export const coupleApi={
   home:()=>request<CoupleHome>('/personal/couple',{headers:headers()}),
   users:(keyword:string)=>request<{id:string;name:string;userName:string}[]>('/personal/couple/users?keyword='+encodeURIComponent(keyword),{headers:headers()}),
   invite:(body:unknown)=>request('/personal/couple/invitations',{method:'POST',body,headers:headers()}),
-  together:(id:string,date:string)=>request('/personal/couple/relationships/'+id+'/date',{method:'PUT',body:{togetherDate:date,clientRequestId:crypto.randomUUID(),source:'web'},headers:headers()}),
-  relation:(id:string,action:string)=>request('/personal/couple/'+(action==='unbind'?'relationships/':'invitations/')+id+'/'+action,{method:'POST',body:action==='accept'?{source:'web',clientRequestId:crypto.randomUUID()}:undefined,headers:headers()}),
+  together:(id:string,date:string)=>request('/personal/couple/relationships/'+id+'/date',{method:'PUT',body:{togetherDate:date,clientRequestId:createUuid(),source:'web'},headers:headers()}),
+  relation:(id:string,action:string)=>request('/personal/couple/'+(action==='unbind'?'relationships/':'invitations/')+id+'/'+action,{method:'POST',body:action==='accept'?{source:'web',clientRequestId:createUuid()}:undefined,headers:headers()}),
   list:(kind:string,page=1,pageSize=20,keyword='',signal?:AbortSignal,filters:FieldFilter[]=[])=>request<CouplePage>('/personal/couple/records?'+new URLSearchParams({kind,page:String(page),pageSize:String(pageSize),keyword,filters:JSON.stringify(filters)}),{headers:headers(),signal}),
   detail:(id:string)=>request<CoupleRecord>('/personal/couple/records/'+id,{headers:headers()}),
   save:(kind:string,body:CoupleContent,id?:string)=>request<CoupleRecord>('/personal/couple/records/'+kind+(id?'/'+id:''),{method:id?'PUT':'POST',body,headers:headers()}),
@@ -73,5 +74,5 @@ export function newCoupleContent(kind:string):CoupleContent{return{
   title:'',date:'',endDate:'',category:'custom',notes:'',visibility:kind==='period'?'none':['gift','capsule','question'].includes(kind)?'shared':'private',annual:kind==='birthday',
   counter:'countdown',milestones:false,lunar:false,month:1,day:1,leapMonth:false,leapPolicy:'normal',shortPolicy:'last',
   flow:'medium',pain:0,mood:'',link:'',priority:2,status:'todo',reminder:false,aheadDays:[0],reminderTime:'09:00',
-  timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||'+8',remindBoth:false,source:'web',clientRequestId:crypto.randomUUID(),revision:0,
+  timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||'+8',remindBoth:false,source:'web',clientRequestId:createUuid(),revision:0,
 }}

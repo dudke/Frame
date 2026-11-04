@@ -6,9 +6,19 @@ using API.Tools.Common;
 using SqlSugar;
 namespace API.Domains.Personal.Repositories;
 
+/// <summary>个人字典数据访问</summary>
+/// <param name="connections">数据库连接集合。</param>
 public sealed class PersonalDictionaryRepository(DatabaseConnections connections)
 {
+    /// <summary>个人字典：检查用户能否维护共享空间字典。</summary>
+    /// <param name="space">共享空间标识。</param>
+    /// <param name="user">用户标识。</param>
+    /// <returns>操作结果。</returns>
     public Task<bool> CanMaintainSpaceAsync(long space, long user) => connections.Catalog.Queryable<CoupleRelationship>().Where(x => x.Id == space && !x.IsDeleted && x.Status == "active" && (x.FirstUserId == user || x.SecondUserId == user)).AnyAsync();
+    /// <summary>个人字典：保存数据。</summary>
+    /// <param name="type">类型。</param>
+    /// <param name="input">请求数据。</param>
+    /// <param name="user">用户标识。</param>
     public async Task SaveAsync(string type, API.Domains.Personal.Dtos.PersonalDictionaryInput input, long user)
     {
         var owner = input.SpaceId ?? user; var scope = input.SpaceId == null ? "account" : "space";
@@ -30,6 +40,11 @@ public sealed class PersonalDictionaryRepository(DatabaseConnections connections
             await db.Updateable<PersonalDictionaryItem>().SetColumns(x => new PersonalDictionaryItem { Name = input.Name.Trim(), Enabled = input.Enabled, Sort = input.Sort, UpdatedAt = DateTime.UtcNow, UpdateByUserId = user }).Where(x => x.Id == row.Id).ExecuteCommandAsync();
         }
     }
+    /// <summary>个人字典：查询个人字典项。</summary>
+    /// <param name="type">类型。</param>
+    /// <param name="user">用户标识。</param>
+    /// <param name="space">共享空间标识。</param>
+    /// <returns>操作结果。</returns>
     public async Task<List<PersonalDictionaryItem>> ItemsAsync(string type, long user, long? space = null)
     {
         var db = connections.Catalog;
@@ -37,6 +52,11 @@ public sealed class PersonalDictionaryRepository(DatabaseConnections connections
         var owner = space ?? user;
         return await db.Queryable<PersonalDictionaryItem>().Where(x => !x.IsDeleted && x.Type == type && x.Scope == scope && x.OwnerId == owner).OrderBy(x => x.Sort).ToListAsync();
     }
+    /// <summary>个人字典：读取字典下拉选项。</summary>
+    /// <param name="type">类型。</param>
+    /// <param name="user">用户标识。</param>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public async Task<DorpOption[]> OptionsAsync(string type, long user, DorpQuery input)
     {
         long? space = null;

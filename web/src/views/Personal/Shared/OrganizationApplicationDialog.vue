@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { reactive, ref, watch } from 'vue'
 import { request } from '@/api/Common/client'
 import { authApi } from '@/api/Common/admin'
@@ -23,6 +24,6 @@ async function submit(){
     <el-alert v-if="error" :title="error" type="error" :closable="false"/><el-alert v-if="success" :title="success" type="success" :closable="false"/>
     <el-form label-position="top" :disabled="busy" @submit.prevent="submit"><el-form-item :label="t('组织名称')" required><el-input v-model="form.organizationName" maxlength="100"/></el-form-item><el-form-item :label="t('组织编码')" required><el-input v-model="form.organizationCode" maxlength="100"/></el-form-item><el-form-item :label="t('手机号')" required><el-input v-model="form.phone" maxlength="32"/><PhoneCodeField v-model="proof" :phone="form.phone" purpose="organization-application" :disabled="busy"/></el-form-item></el-form>
     <el-table :data="rows" max-height="220"><el-table-column prop="organizationName" :label="t('组织名称')"/><el-table-column :label="t('状态')" width="110"><template #default="{row}">{{t(labels[row.status]||row.status)}}</template></el-table-column><el-table-column prop="reviewNote" :label="t('审核说明')"/></el-table>
-    <template #footer><RefreshButton :disabled="busy" @click="reload" label="刷新" /><el-button type="primary" :loading="busy" @click="submit">{{t('提交申请')}}</el-button></template>
+    <template #footer><RefreshButton :disabled="busy" @click="reload" label="刷新" /><el-button class="action-save" type="primary" :loading="busy" @click="submit"><AppIcon name="check" :size="16" />{{t('提交申请')}}</el-button></template>
   </el-dialog>
 </template>

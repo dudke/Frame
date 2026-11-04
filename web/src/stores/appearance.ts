@@ -10,10 +10,13 @@ let version = 0
 let resourceScope = ''
 let loginOrganizationId = ''
 interface RuntimeResources {
+  version: string
   appearance: { systemName: string; welcomeMessage: string; notificationPopupEnabled: boolean; settings: FrameworkSettings }
   translations: Record<string, Record<string, string>>
 }
 const pending = new Map<string, Promise<RuntimeResources>>()
+const translationSnapshots = new Map<string, Pick<RuntimeResources,'version'|'translations'>>()
+let resourceEpoch = 0
 // 更新登录组织用于后续运行资源读取
 export function setLoginOrganization(id: string) { loginOrganizationId = id }
 // 同组织的界面与通知配置消费者只共享在途请求 不保存授权结果
@@ -21,9 +24,15 @@ export function getRuntimeResources(organizationId = loginOrganizationId): Promi
   const key = organizationId || 'login'
   const existing = pending.get(key)
   if (existing) return existing
-  const task = request<RuntimeResources>('/system/runtime-resources', {
+  const cached = translationSnapshots.get(key), epoch = resourceEpoch
+  const path = '/system/runtime-resources' + (cached ? '?knownVersion=' + encodeURIComponent(cached.version) : '')
+  const task = request<Omit<RuntimeResources,'translations'> & {translations:RuntimeResources['translations']|null}>(path, {
     loginOrganization: !organizationId,
     headers: organizationId ? { 'X-Organization-Id': organizationId } : undefined,
+  }).then(result => {
+    const value: RuntimeResources = {...result,translations:result.translations??cached?.translations??{}}
+    if (epoch === resourceEpoch) translationSnapshots.set(key,{version:value.version,translations:value.translations})
+    return value
   }).finally(() => { if (pending.get(key) === task) pending.delete(key) })
   pending.set(key, task)
   return task
@@ -35,6 +44,8 @@ export function resetAppearance() {
   runtimeSettings.value = null
   loginOrganizationId = ''
   pending.clear()
+  translationSnapshots.clear()
+  resourceEpoch++
   setOnlineTranslations({})
   Object.assign(appearance, { systemName: 'Frame', welcomeMessage: '欢迎使用管理工作台' })
 }

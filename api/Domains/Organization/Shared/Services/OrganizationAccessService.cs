@@ -69,8 +69,7 @@ public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityR
             .Where((m, link, role, assigned) => !m.IsDeleted && m.Enabled && m.OrganizationId == org.Id
                 && !link.IsDeleted && link.OrganizationId == org.Id && !role.IsDeleted && role.Enabled && role.OrganizationId == org.Id
                 && !assigned.IsDeleted && assigned.OrganizationId == org.Id && assigned.UserId == userId)
-            .Select((m, link, role, assigned) => m.PermissionCode).Distinct().ToListAsync()).Where(x => !string.IsNullOrWhiteSpace(x)
-                && !API.Domains.Personal.Repositories.PersonalAuthorizationRepository.IsPersonalPermission(x)).ToArray();
+            .Select((m, link, role, assigned) => m.PermissionCode).Distinct().ToListAsync()).Where(x => !string.IsNullOrWhiteSpace(x)).ToArray();
     }
     /// <summary>
     /// 认证之后授权之前选择请求目标
@@ -84,7 +83,7 @@ public sealed class OrganizationAccessService(DatabaseFactory factory, IdentityR
         if (request.User.Identity?.IsAuthenticated != true) throw new BusinessException("请先登录", HttpStatusCode.Unauthorized);
         var segments = request.Request.Path.Value?.Split('/', StringSplitOptions.RemoveEmptyEntries) ?? [];
         var resource = segments.Length > 1 && segments[0] == "api" ? segments[1] : "";
-        // 个人和共享请求不允许顶部筛选改变其功能权限来源或数据上下文。
+        // 个人和共享请求不允许顶部筛选改变其功能权限来源或数据上下文
         if (resource is "personal" or "games") return;
         if (resource == "platform" && segments.Length > 2 && segments[2] == "organization-applications") resource = "organization-applications";
         if (resource == "configuration" && segments.Length > 2 && segments[2] == "service-files") resource = "service-files";

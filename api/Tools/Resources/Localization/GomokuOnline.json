@@ -170,5 +170,9 @@
   "gomoku-online.b53fe261dba51c5c": {
     "zh-CN": "个人娱乐记录，不用于竞技排名；本地对局由客户端上报，联机对局由服务器记录。",
     "en-US": "Personal entertainment records, not competitive rankings. Local results are client reported; online matches are recorded by the server."
+  },
+  "api.gomoku.replay.unsupported": {
+    "zh-CN": "该游戏不支持棋谱回放",
+    "en-US": "This game does not support move replays"
   }
 }

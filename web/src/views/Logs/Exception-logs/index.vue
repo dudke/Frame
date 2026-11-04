@@ -5,6 +5,7 @@
 -->
 <!-- 异常日志查询和确认操作沿用统一列表与组织数据范围 -->
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { computed, h, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton, ElMessage } from 'element-plus'
@@ -140,7 +141,7 @@ const state: ReturnType<typeof useResourceList> = useResourceList(module, {
               title: canAcknowledge(row) ? undefined : t('需要确认异常告警权限'),
               onClick: () => acknowledge(row),
             },
-            () => t('确认'),
+            () => [h(AppIcon,{name:'settings',size:15}),t('确认')],
           ),
         ],
 })
@@ -194,13 +195,13 @@ watch(
 <template>
   <ResourceList :state="state"
     ><template #after-query
-      ><el-button
+      ><el-button class="action-save"
         v-if="auth.can('exception-logs:acknowledge')"
         type="success"
         :disabled="!canConfirmSelected || !!state.busy.value"
         :loading="state.busy.value === 'acknowledge-selected'"
         @click="acknowledgeSelected"
-        >{{ t('批量确认')
+        ><AppIcon name="check" :size="16" />{{ t('批量确认')
         }}<span v-if="selectedPending.length">（{{ selectedPending.length }}）</span></el-button
       ></template
     >
@@ -213,7 +214,7 @@ watch(
           :disabled="!!state.busy.value || !canAcknowledge(record)"
           :title="canAcknowledge(record) ? undefined : t('需要确认异常告警权限')"
           @click="acknowledge(record)"
-          >{{ t('确认') }}</el-button
+          ><AppIcon name="check" :size="16" />{{ t('确认') }}</el-button
         >
       </div>
     </template>

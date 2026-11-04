@@ -17,13 +17,13 @@ namespace API.Domains.Configuration.Controllers;
 public sealed class DictionaryController(SystemInfrastructureService pageService) : ControllerBase
 {
     /// <summary>
-    /// 列出字典类型元数据。
+    /// 列出字典类型元数据
     /// </summary>
     [HttpGet("dictionary-definitions"), Permission("dictionary:read")]
-    public async Task<ApiResponse<List<DictionaryType>>> Definitions()
-        => ApiResponse<List<DictionaryType>>.Create(HttpContext, await pageService.DictionaryDefinitionsAsync());
+    public async Task<ApiResponse<List<DictionaryDefinitionDto>>> Definitions()
+        => ApiResponse<List<DictionaryDefinitionDto>>.Create(HttpContext, await pageService.DictionaryDefinitionsAsync());
     /// <summary>
-    /// 保存字典类型。
+    /// 保存字典类型
     /// </summary>
     /// <param name="code">连接配置编码</param>
     /// <param name="input">类型名称 启用状态与说明</param>
@@ -34,7 +34,7 @@ public sealed class DictionaryController(SystemInfrastructureService pageService
         return ApiResponse<object>.Create(HttpContext, null);
     }
     /// <summary>
-    /// 删除空字典类型。
+    /// 删除空字典类型
     /// </summary>
     /// <param name="code">连接配置编码</param>
     [HttpDelete("dictionary-definitions/{code}"), Permission("dictionary:delete")]
@@ -44,7 +44,7 @@ public sealed class DictionaryController(SystemInfrastructureService pageService
         return ApiResponse<object>.Create(HttpContext, null);
     }
     /// <summary>
-    /// 读取当前组织已有的业务字典类型。
+    /// 读取当前组织已有的业务字典类型
     /// </summary>
     [HttpGet("dictionary-types"), Permission("dictionary:read")]
     public async Task<ApiResponse<List<string>>> DictionaryTypes()
@@ -56,8 +56,8 @@ public sealed class DictionaryController(SystemInfrastructureService pageService
     /// <param name="includeDisabled">是否包含停用条目</param>
     /// <returns>符合当前组织与筛选范围的记录集合</returns>
     [HttpGet("dictionaries/{type}"), Permission("dictionary:read")]
-    public async Task<ApiResponse<List<DictionaryItem>>> Dictionary(string type, bool includeDisabled = false)
-        => ApiResponse<List<DictionaryItem>>.Create(HttpContext, await pageService.DictionaryAsync(type, includeDisabled));
+    public async Task<ApiResponse<List<DictionaryItemDto>>> Dictionary(string type, bool includeDisabled = false)
+        => ApiResponse<List<DictionaryItemDto>>.Create(HttpContext, await pageService.DictionaryAsync(type, includeDisabled));
     /// <summary>
     /// 保存指定类型及编码的字典项
     /// </summary>

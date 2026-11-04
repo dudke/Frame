@@ -15,7 +15,7 @@ using System.Linq.Expressions;
 namespace API.Domains.Personal.Repositories;
 
 /// <summary>
-/// 个人便签仓储 所有查询固定已授权账号，写入固定创建者本人。
+/// 个人便签仓储 所有查询固定已授权账号 写入固定创建者本人
 /// </summary>
 /// <param name="connections">组织数据库连接</param>
 /// <param name="current">当前身份</param>

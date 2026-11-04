@@ -19,6 +19,7 @@ namespace API.Domains.SystemManagement.Services;
 /// <param name="identity">精确撤销会话与刷新凭据</param>
 /// <param name="hub">会话状态推送</param>
 /// <param name="logger">通知失败日志</param>
+/// <param name="chatHub">聊天实时通知中心。</param>
 public sealed class SessionService(IRepository<AuthSession> sessions, CurrentUser current, DatabaseUnitOfWork unit,
     IdentityRepository identity, IHubContext<NotificationHub> hub, IHubContext<ChatHub> chatHub, ILogger<SessionService> logger)
 {

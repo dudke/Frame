@@ -17,8 +17,8 @@ namespace API.Infrastructure;
 /// </summary>
 /// <param name="factory">数据库连接工厂</param>
 /// <param name="schedulers">Quartz 调度器工厂</param>
-/// <param name="logger">结构化日志记录器</param>
-public sealed class PersistentScheduleSync(DatabaseFactory factory, ISchedulerFactory schedulers, ILogger<PersistentScheduleSync> logger) : BackgroundService
+[DisallowConcurrentExecution]
+public sealed class PersistentScheduleSync(DatabaseFactory factory, ISchedulerFactory schedulers) : IJob
 {
     /// <summary>
     /// 串行同步任务计划 避免重复注册
@@ -68,31 +68,22 @@ public sealed class PersistentScheduleSync(DatabaseFactory factory, ISchedulerFa
     /// <summary>
     /// 从有效组织数据库定期恢复任务 并移除已停用或删除的调度
     /// </summary>
-    /// <param name="stoppingToken">服务停止令牌</param>
+    /// <param name="context">Quartz 任务上下文。</param>
     /// <returns>异步操作完成任务</returns>
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    public async Task Execute(IJobExecutionContext context)
     {
-        while (!stoppingToken.IsCancellationRequested)
+        var scheduler = await schedulers.GetScheduler(context.CancellationToken);
+        using var catalog = factory.Create(factory.CatalogName);
+        var orgs = await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady).ToListAsync();
+        var active = new HashSet<JobKey>();
+        foreach (var org in orgs)
         {
-            try
-            {
-                var scheduler = await schedulers.GetScheduler(stoppingToken);
-                using var catalog = factory.Create(factory.CatalogName);
-                var orgs = await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.Enabled && x.IsReady).ToListAsync();
-                var active = new HashSet<JobKey>();
-                foreach (var org in orgs)
-                {
-                    using var db = factory.Create(org.DatabaseName);
-                    var rows = await db.Queryable<ManagedScheduledJob>().Where(x => !x.IsDeleted && x.OrganizationId == org.Id).ToListAsync();
-                    foreach (var row in rows) { await ApplyAsync(scheduler, row, org.Id); active.Add(Key(org.Id, row.Id)); }
-                }
-                foreach (var key in await scheduler.GetJobKeys(GroupMatcher<JobKey>.GroupEquals("managed"), stoppingToken))
-                    if (!active.Contains(key)) await scheduler.DeleteJob(key, stoppingToken);
-            }
-            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
-            catch (Exception error) { logger.LogWarning(error, "数据库任务调度同步失败，30秒后重试"); }
-            try { await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken); } catch (OperationCanceledException) { break; }
+            using var db = factory.Create(org.DatabaseName);
+            var rows = await db.Queryable<ManagedScheduledJob>().Where(x => !x.IsDeleted && x.OrganizationId == org.Id).ToListAsync();
+            foreach (var row in rows) { await ApplyAsync(scheduler, row, org.Id); active.Add(Key(org.Id, row.Id)); }
         }
+        foreach (var key in await scheduler.GetJobKeys(GroupMatcher<JobKey>.GroupEquals("managed"), context.CancellationToken))
+            if (!active.Contains(key)) await scheduler.DeleteJob(key, context.CancellationToken);
     }
 }
 
@@ -102,7 +93,7 @@ public sealed class PersistentScheduleSync(DatabaseFactory factory, ISchedulerFa
 /// <param name="factory">数据库连接工厂</param>
 /// <param name="services">当前依赖注入服务提供器</param>
 /// <param name="organization">已验证的当前组织上下文</param>
-/// <param name="logger">结构化日志记录器</param>
+/// <param name="logger">运行日志记录器</param>
 [DisallowConcurrentExecution]
 public sealed class PersistedScheduledJob(DatabaseFactory factory, IServiceProvider services, OrganizationContext organization,
     ILogger<PersistedScheduledJob> logger) : IJob

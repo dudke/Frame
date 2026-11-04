@@ -9,6 +9,9 @@ namespace API.Domains.Platform.Repositories;
 /// <param name="factory">主库工厂</param>
 public sealed class OrganizationApplicationsRepository(DatabaseFactory factory)
 {
+    /// <summary>组织申请：读取本人提交的申请。</summary>
+    /// <param name="user">用户标识。</param>
+    /// <returns>操作结果。</returns>
     public async Task<object> MineAsync(long user)
     {
         using var db = factory.Create(factory.CatalogName);

@@ -1,12 +1,15 @@
 // 通过转译或类型擦除在运行环境中执行的模块配置
 {
+  // 继承 Node.js 24 对应的语言与运行环境类型配置。
   "extends": "@tsconfig/node24/tsconfig.json",
+  // 此配置仅用于 Vite 的 Node.js 端配置文件。
   "include": ["vite.config.ts"],
   "compilerOptions": {
     // 多数工具使用转译处理类型而非运行时原生类型擦除
     // 使用打包工具的模块解析模式
     "module": "preserve",
     "moduleResolution": "bundler",
+    // 允许导入路径带 .ts 扩展名，配合 noEmit 交由工具处理。
     "allowImportingTsExtensions": true,
 
     // 类型检查阶段不输出编译文件

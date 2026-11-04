@@ -9,7 +9,7 @@ let ready = false
 let receivedAt = 0
 const separator = String.fromCharCode(30)
 
-// 使用现有认证 Hub 维持本人在线租约 后台关闭连接 不把有效令牌当作在线
+// 认证 Hub 维持在线租约 进入后台断开
 function close() {
   generation += 1
   connecting = false

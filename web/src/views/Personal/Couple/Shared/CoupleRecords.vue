@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { createUuid } from '@/api/Common/uuid'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { h, ref, watch, onBeforeUnmount } from 'vue'
 import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
 import { t } from '@/i18n'
@@ -65,8 +67,8 @@ const state:ReturnType<typeof useResourceList>=useResourceList(config,{
     get:async id=>await coupleApi.detail(id) as unknown as Row,
   },
   actions:row=>{const record=records.get(row.id);if(!record?.mine||record.readOnly)return[];return[
-    ...(auth.can('couple:update')&&(record.kind!=='capsule'||record.lifecycle==='draft')?[h(ElButton,{link:true,class:'action-edit',onClick:()=>edit(record)},()=>t('编辑'))]:[]),
-    ...(auth.can('couple:delete')?[h(ElButton,{link:true,type:'danger',class:'action-delete',onClick:()=>void remove(record)},()=>t('删除'))]:[])]},actionWidth:130,
+    ...(auth.can('couple:update')&&(record.kind!=='capsule'||record.lifecycle==='draft')?[h(ElButton,{link:true,class:'action-edit',onClick:()=>edit(record)},()=>[h(AppIcon,{name:'edit',size:15}),t('编辑')])]:[]),
+    ...(auth.can('couple:delete')?[h(ElButton,{link:true,type:'danger',class:'action-delete',onClick:()=>void remove(record)},()=>[h(AppIcon,{name:'delete',size:15}),t('删除')])]:[])]},actionWidth:130,
 })
 // 使用公共忙碌状态与同样的删除确认交互
 async function remove(record:CoupleRecord){await state.run('delete:'+record.id,async()=>{await ElMessageBox.confirm(t('确定删除“{0}”吗？',[record.content.title]),t('删除确认'),{type:'warning',confirmButtonText:t('删除'),cancelButtonText:t('取消')});await state.requests.remove(record.id);await state.saved()})}
@@ -85,7 +87,7 @@ async function save(){if(saving.value)return;saving.value=true;try{
   state.editVisible.value=false;await state.load();await refreshExtras();emit('changed');ElMessage.success(t('保存成功'))
 }catch(e){ElMessage.error(String(e))}finally{saving.value=false}}
 // 文件仅在保存后通过业务接口上传
-function selectFiles(event:Event){const files=(event.target as HTMLInputElement).files;uploadFiles.value=Array.from(files||[]).map(file=>({file,key:crypto.randomUUID()}))}
+function selectFiles(event:Event){const files=(event.target as HTMLInputElement).files;uploadFiles.value=Array.from(files||[]).map(file=>({file,key:createUuid()}))}
 // 私有附件使用带认证下载 不暴露存储键
 async function preview(row:CoupleRecord){clearPreviews();const version=previewVersion;for(const file of row.files){const blob=await coupleApi.file(file.id);if(version!==previewVersion)return;previews.value.push({id:file.id,url:URL.createObjectURL(blob)})}}
 // 关闭详情释放内存对象
@@ -161,11 +163,11 @@ const profileFields:{key:'taste'|'avoid'|'allergies'|'clothing'|'shoe'|'preferen
             <el-form-item :label="t('提前天数 含0为当天')"><el-select v-model="draft.aheadDays" multiple filterable allow-create><el-option v-for="option in dictionaryEntries.reminder_ahead||[]" :key="option.code" :value="Number(option.code)" :label="option.name"/></el-select></el-form-item>
             <el-form-item :label="t('提醒时间')"><el-time-select v-model="draft.reminderTime" start="00:00" step="00:15" end="23:45" /></el-form-item>
           </template>
-          <el-form-item v-if="['wish','capsule'].includes(kind)" :label="t('照片')"><div class="photo-picker"><input ref="fileInput" type="file" accept="image/png,image/jpeg" multiple hidden @change="selectFiles"/><el-button @click="fileInput?.click()">{{t('选择照片')}}</el-button><small>{{uploadFiles.map(item=>item.file.name).join('、')||t('尚未选择照片')}}</small></div></el-form-item>
+          <el-form-item v-if="['wish','capsule'].includes(kind)" :label="t('照片')"><div class="photo-picker"><input ref="fileInput" type="file" accept="image/png,image/jpeg" multiple hidden @change="selectFiles"/><el-button @click="fileInput?.click()"><AppIcon name="arrow" :size="16" />{{t('选择照片')}}</el-button><small>{{uploadFiles.map(item=>item.file.name).join('、')||t('尚未选择照片')}}</small></div></el-form-item>
           <CoupleMemories v-if="kind==='album'" class="wide" v-model:selected-ids="draft.selectedIds" :from="draft.date" :until="draft.endDate"/>
         </el-form>
         <el-alert v-if="savedRecord" :title="t('记录已保存 图片上传失败可直接重试保存')" type="info" :closable="false" />
-        <template #footer><el-button :disabled="saving" @click="state.editVisible.value=false">{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="saving" @click="draft.aheadDays=draft.aheadDays.map(Number);save()">{{t('保存')}}</el-button></template>
+        <template #footer><el-button class="action-close" :disabled="saving" @click="state.editVisible.value=false"><AppIcon name="close" :size="16" />{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="saving" @click="draft.aheadDays=draft.aheadDays.map(Number);save()"><AppIcon name="check" :size="16" />{{t('保存')}}</el-button></template>
       </el-dialog>
     </template>
     <template #detail-dialog>
@@ -178,7 +180,7 @@ const profileFields:{key:'taste'|'avoid'|'allergies'|'clothing'|'shoe'|'preferen
           <p v-if="detail.kind==='wish'">{{dictionaryLabel(kind+'_category',detail.content.category)}} · {{dictionaryLabel('status',detail.content.status)}} · {{t('优先级')}} {{dictionaryLabel('priority',String(detail.content.priority))}}</p>
           <template v-if="detail.kind==='profile'"><p v-for="field in profileFields" :key="field.key"><strong>{{t(field.label)}} </strong>{{detail.content[field.key]||'—'}}</p></template>
           <p class="notes">{{detail.content.notes}}</p><a v-if="detail.content.link" :href="detail.content.link" target="_blank" rel="noopener noreferrer">{{t('链接')}}</a>
-          <div v-if="kind!=='profile'" class="photos"><div v-for="photo in previews" :key="photo.id"><el-image :src="photo.url" :preview-src-list="previews.map(item=>item.url)" preview-teleported fit="contain" style="width:180px;height:150px"/><el-button v-if="detail.mine&&auth.can('couple:update')" type="danger" link @click="coupleApi.removeFile(photo.id).then(()=>{previews=previews.filter(p=>p.id!==photo.id);emit('changed')}).catch(e=>ElMessage.error(String(e)))">{{t('删除')}}</el-button></div></div>
+          <div v-if="kind!=='profile'" class="photos"><div v-for="photo in previews" :key="photo.id"><el-image :src="photo.url" :preview-src-list="previews.map(item=>item.url)" preview-teleported fit="contain" style="width:180px;height:150px"/><el-button class="action-delete" v-if="detail.mine&&auth.can('couple:update')" type="danger" link @click="coupleApi.removeFile(photo.id).then(()=>{previews=previews.filter(p=>p.id!==photo.id);emit('changed')}).catch(e=>ElMessage.error(String(e)))"><AppIcon name="delete" :size="16" />{{t('删除')}}</el-button></div></div>
         </template>
       </el-dialog>
     </template>

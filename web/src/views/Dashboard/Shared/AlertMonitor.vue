@@ -66,14 +66,14 @@ defineExpose({refresh})
       <div class="monitor-metrics">
         <button type="button" class="monitor-metric danger" :disabled="!entries.some(entry=>entry.data.errors)||navigating" @click="openLogs('/logs/exception-logs')"><span>{{t('今日异常')}}</span><strong>{{summary.errors}}</strong><small>{{t('待确认')}} {{summary.pending}}</small></button>
         <button type="button" class="monitor-metric amber" :disabled="!entries.some(entry=>entry.data.slow)||navigating" @click="openLogs('/logs/operation-logs')"><span>{{t('今日慢接口')}}</span><strong>{{summary.slow}}</strong><small>{{t('耗时阈值')}} ≥ {{threshold}} ms</small></button>
-        <button type="button" class="monitor-metric blue" :disabled="!entries.some(entry=>entry.data.slow)||navigating" @click="openLogs('/logs/operation-logs')"><span>{{t('慢接口占比')}}</span><strong>{{summary.total?(100*summary.slow/summary.total).toFixed(2):'0.00'}}<em>%</em></strong><small>{{t('今日日志请求')}} {{summary.total}}</small></button>
+        <button type="button" class="monitor-metric blue" :disabled="!entries.some(entry=>entry.data.slow)||navigating" @click="openLogs('/logs/operation-logs')"><span>{{t('慢接口占比')}}</span><strong>{{summary.total?(100*summary.slow/summary.total).toFixed(0):'0'}}<em>%</em></strong><small>{{t('今日日志请求')}} {{summary.total}}</small></button>
         <div class="monitor-metric"><span>{{t('监控范围')}}</span><strong>{{entries.length}}<em>{{t('组织')}}</em></strong><small>{{t('近 {0} 天趋势',[days])}}</small></div>
       </div>
       <div class="monitor-charts">
         <div class="content-card"><div class="chart-heading"><strong>{{t('异常与慢接口趋势')}}</strong><span>{{t('近 {0} 天',[days])}}</span></div><div ref="trendElement" class="monitor-canvas" /></div>
         <div class="content-card"><div class="chart-heading"><strong>{{t('慢接口排行')}}</strong><span>{{t('按慢调用次数排序')}}</span></div><div class="rank-rows"><button v-for="(row,index) in routes.slice(0,5)" :key="row.organizationName+row.path" type="button" :disabled="navigating" @click="openLogs('/logs/operation-logs')"><span class="rank-index">{{index+1}}</span><div class="rank-content"><span :title="row.path">{{entries.length>1?row.organizationName+' · ':''}}{{row.path}}</span><div class="rank-track"><i :style="{width:(100*row.count/Math.max(1,routes[0]?.count||1))+'%'}" /></div></div><strong>{{row.count}}</strong></button><el-empty v-if="!routes.length" :description="t('暂无数据')" :image-size="60" /></div></div>
       </div>
-      
+
 
     </template>
     <el-empty v-else-if="!loading && !error" :description="t('当前账号没有日志监控权限')" />

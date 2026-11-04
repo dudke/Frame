@@ -9,7 +9,6 @@ import { useResourceList } from '@/components/Common/Resource/useResourceList'
 import type { Module } from '@/components/Common/Resource/resource'
 import { accountingApi, type EntryContext } from '@/api/Personal/Accounting/accounting'
 import { canPersonal, personalOwners } from '@/api/Personal/Shared/personal-access'
-import { currencyNames, currencyMoney } from './currency'
 import { t } from '@/i18n'
 const can=(permission:string)=>canPersonal('accounting',permission)
 const context=ref<EntryContext>({accounts:[],categories:[],maxUploadMB:0})

@@ -180,7 +180,9 @@ public sealed class IntegrationAdminRepository(DatabaseConnections connections, 
     /// <param name="filters">统一字段查询条件 JSON</param>
     /// <typeparam name="T">业务实体或消息数据类型</typeparam>
     /// <returns>当前页记录 总数及分页信息</returns>
-    public async Task<PageResponse<T>> PageAsync<T>(int page, int pageSize, Expression<Func<T, bool>> predicate, string? filters = null) where T : BaseEntity, new()
+    /// <param name="projection">可选列表字段投影，在 SQL 中排除正文等详情列。</param>
+    public async Task<PageResponse<T>> PageAsync<T>(int page, int pageSize, Expression<Func<T, bool>> predicate, string? filters = null,
+        Expression<Func<T, T>>? projection = null) where T : BaseEntity, new()
     {
         if (page < 1 || pageSize < 1 || (long)page * pageSize > int.MaxValue) throw new BusinessException("分页参数无效");
         pageSize = Math.Min(pageSize, 100);
@@ -190,7 +192,8 @@ public sealed class IntegrationAdminRepository(DatabaseConnections connections, 
             .Where(predicate);
         var fieldPredicate = FieldCatalog.Predicate<T>(filters, options);
         if (fieldPredicate is not null) query = query.Where(fieldPredicate);
-        var rows = await query.OrderBy(x => x.CreatedAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc).ToPageListAsync(page, pageSize, total);
+        query = query.OrderBy(x => x.CreatedAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc);
+        var rows = await (projection is null ? query : query.Select(projection)).ToPageListAsync(page, pageSize, total);
         foreach (var row in rows) BaseRepository<T>.NormalizeUtc(row);
         return new PageResponse<T>(rows, total.Value, page, pageSize);
     }

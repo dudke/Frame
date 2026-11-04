@@ -46,7 +46,7 @@ public sealed class OrganizationContext
     /// 读取已验证组织 没有上下文时拒绝业务数据库访问
     /// </summary>
     public long RequiredId => Id ?? throw new BusinessException("请先选择组织并登录", HttpStatusCode.Unauthorized);
-    /// <summary>账号会话不建立组织库上下文，组织业务仍必须读取 RequiredId。</summary>
+    /// <summary>账号会话不建立组织库上下文 组织业务仍必须读取 RequiredId</summary>
     internal void EstablishAccount(bool administrator)
     {
         if (Id != null) throw new InvalidOperationException("请求中不能切换账号与组织上下文");

@@ -12,7 +12,7 @@ namespace API.Domains.Personal.Entities;
 [SugarIndex("ux_accounting_actor_request", nameof(CreatedByUserId), OrderByType.Asc, nameof(ClientRequestId), OrderByType.Asc, true)]
 public sealed class AccountingEntry : BaseEntity
 {
-    /// <summary>共享账本空间；一经共享不因退出而恢复为个人数据。</summary>
+    /// <summary>共享账本空间 一经共享不因退出而恢复为个人数据</summary>
     [SugarColumn(IsNullable = true)] public long? SharedSpaceId { get; set; }
     /// <summary>
     /// 收支类型 expense income transfer

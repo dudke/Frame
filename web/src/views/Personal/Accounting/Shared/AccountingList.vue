@@ -3,6 +3,7 @@
 页面路由 /personal/accounting/accounts
 -->
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { computed, h, ref, watch } from 'vue'
 import { ElButton, ElMessage } from 'element-plus'
 import ImportDialog from '@/components/Common/Resource/ImportDialog.vue'
@@ -53,7 +54,7 @@ const state=useResourceList(module,{
   beforeReload:async()=>{if(ledger&&organization.value)await names()},
   format:(value,column)=>column.key==='kind'?t(({expense:'支出',income:'收入',transfer:'转账'} as Record<string,string>)[String(value)]||String(value)):['amount','monthlyBudget','spent','openingBalance','balance'].includes(column.key)?new Intl.NumberFormat(language.value,{style:'currency',currency:'CNY'}).format(Number(value)):undefined,
   cell:ledger?(row,column)=>column.key==='amount'?h('span',currencyMoney(Number(row.amount),String(row.currency||'CNY'))):undefined:undefined,
-  actions:ledger?row=>!row.readOnly&&can('accounting:create')?[h(ElButton,{link:true,type:'success',class:'action-create',onClick:()=>{duplicate.value=true;state.editRecord.value=row;state.editVisible.value=true}},()=>t('再记一笔'))]:[]:row=>personalReadOnly('accounting')?[]:[h(ElButton,{link:true,type:'primary',onClick:()=>sharingPanel.value?.open({id:String(row.id),name:String(row.name)})},()=>t('共享成员'))],
+  actions:ledger?row=>!row.readOnly&&can('accounting:create')?[h(ElButton,{link:true,type:'success',class:'action-create',onClick:()=>{duplicate.value=true;state.editRecord.value=row;state.editVisible.value=true}},()=>[h(AppIcon,{name:'settings',size:15}),t('再记一笔')])]:[]:row=>personalReadOnly('accounting')?[]:[h(ElButton,{link:true,type:'primary',onClick:()=>sharingPanel.value?.open({id:String(row.id),name:String(row.name)})},()=>[h(AppIcon,{name:'settings',size:15}),t('共享成员')])],
   actionWidth:90
 })
 const selectedEntry=computed(()=>state.editRecord.value as unknown as Entry|null)

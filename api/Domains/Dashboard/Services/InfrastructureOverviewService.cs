@@ -11,7 +11,8 @@ namespace API.Domains.Dashboard.Services;
 /// <param name="repository">组织数据访问仓储</param>
 /// <param name="current">当前认证用户</param>
 /// <param name="config">应用配置</param>
-public sealed class InfrastructureOverviewService(IntegrationAdminRepository repository, CurrentUser current, IConfiguration config)
+/// <param name="runtime">应用 Redis 实际连接状态</param>
+public sealed class InfrastructureOverviewService(IntegrationAdminRepository repository, CurrentUser current, IConfiguration config, API.Infrastructure.RedisRuntimeStatus runtime)
 {
     /// <summary>
     /// 按当前组织权限汇总邮件 Redis 和任务状态 供工作台展示
@@ -28,10 +29,10 @@ public sealed class InfrastructureOverviewService(IntegrationAdminRepository rep
         object? redis = null;
         if (canRedis)
         {
-            var connection = await repository.DefaultRedisAsync();
-            redis = new { configured = connection is not null, enabled = connection?.Enabled ?? false,
-                database = connection?.Database, ssl = connection?.Ssl ?? false,
-                fallback = config.GetValue<bool>("Infrastructure:Redis:Enabled") ? "Redis" : "Memory" };
+            var state = await runtime.SnapshotAsync();
+            redis = new { configured = state.Enabled, enabled = state.Enabled, state.Connected,
+                state.Database, state.Ssl, state.Milliseconds, source = "application",
+                fallback = state.Enabled ? "Redis" : "Memory" };
         }
         object? jobs = canJobs ? new { enabled = config.GetValue<bool>("Infrastructure:Scheduler:Enabled"),
             total = counts.JobTotal, active = counts.JobActive, running = counts.JobRunning,

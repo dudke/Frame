@@ -154,7 +154,7 @@ async function save() {
       <span
         >{{ t('最多') }}{{ t(auth.settings?.maxImportRows.toLocaleString())
         }}{{ t('行数据') }}</span
-      ><el-button link type="primary" :disabled="busy" @click="template"
+      ><el-button class="action-export" link type="primary" :disabled="busy" @click="template"
         ><AppIcon name="download" :size="16" />{{ t('下载导入模板') }}</el-button
       >
     </div>
@@ -195,7 +195,7 @@ async function save() {
       {{ hint || t('按编码匹配已有记录时更新，否则新增。未匹配的来源列忽略；任意行失败整批回滚。') }}
     </p>
     <template #footer
-      ><el-button :disabled="busy" @click="visible = false"
+      ><el-button class="action-close" :disabled="busy" @click="visible = false"
         ><AppIcon name="close" :size="16" />{{ t('取消') }}</el-button
       ><el-button class="action-import" type="primary" :loading="busy" :disabled="importFile ? !file : !preview" @click="save"
         ><AppIcon name="upload" :size="16" />{{ t('确认导入') }}</el-button

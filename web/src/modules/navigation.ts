@@ -9,6 +9,8 @@ export type NavigationModule = Pick<
 > & { parent?: string }
 const builtin: NavigationModule[] = [
   ...accountFeatures,
+  { resource: 'news-github', title: 'GitHub 每日热点', group: '个人空间', parent: '资讯' },
+  { resource: 'news-chatgpt', title: 'ChatGPT 重点资讯', group: '个人空间', parent: '资讯' },
   ...coupleSections.map(item=>({resource:item.resource,title:item.title,group:'个人空间',parent:'共享空间'})),
   { resource: 'accounting-overview', title: '收支概览', group: '个人空间', parent: '个人记账' },
   { resource: 'accounting', title: '记账流水', group: '个人空间', parent: '个人记账' },
@@ -95,6 +97,8 @@ const groupPaths: Record<string,string> = {
 }
 // 按菜单所属模块取得页面路径
 export function modulePath(resource: string) {
+  if (resource === 'news-github') return '/personal/news/github'
+  if (resource === 'news-chatgpt') return '/personal/news/chatgpt'
   const feature=accountFeatures.find(item=>item.resource===resource);if(feature)return feature.path
   const shared=coupleSections.find(item=>item.resource===resource)
   if(shared)return couplePath(shared.section)

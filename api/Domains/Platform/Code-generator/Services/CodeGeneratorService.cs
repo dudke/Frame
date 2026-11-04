@@ -39,7 +39,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
     private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
         { "id", "organization_id", "created_at", "updated_at", "created_by_user_id", "update_by_user_id", "is_deleted", "master_id", "details" };
     /// <summary>
-    /// 可生成的字段类型及数据库、界面、查询类型映射
+    /// 可生成的字段类型及数据库 界面 查询类型映射
     /// </summary>
     private static readonly Dictionary<string, (string Cs, string Db, string Ui, string Query)> Types = new()
     {
@@ -587,7 +587,7 @@ public sealed partial class CodeGeneratorService(CodeGeneratorRepository reposit
         </script>
         <template><ResourceList :state="state" /></template>
         """));
-        // 仅保存路由注册所需元数据，业务字段与查询配置保留在 Vue 页面中。
+        // 仅保存路由注册所需元数据 业务字段与查询配置保留在 Vue 页面中
         files.Add(new($"web/src/views/{sourcePath}/index.route.json", JsonSerializer.Serialize(new { resource, title = MaintenanceTitle(input.Description),
             group = groupName, path = "/" + routePath, page = $"{sourcePath}/index.vue" }, new JsonSerializerOptions { WriteIndented = true,
             Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })));

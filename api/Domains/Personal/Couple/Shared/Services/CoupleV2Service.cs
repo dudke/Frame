@@ -139,7 +139,7 @@ public sealed partial class CoupleService
         if (id is long itemId)
         {
             row = await repository.Query<CoupleInteraction>().Where(x => !x.IsDeleted && x.Id == itemId && x.RecordId == parentId && x.Kind == kind).FirstAsync() ?? throw new BusinessException("互动不存在");
-            if (row is not null) await repository.LoadInteractions(new[] { row });
+            await repository.LoadInteractions(new[] { row });
             if (row.Revision != input.Revision || kind != "item" && row.CreatedByUserId != current.Id) throw new BusinessException("记录已变更或无权修改");
             row.Revision++;
         }
@@ -171,7 +171,7 @@ public sealed partial class CoupleService
     {
         await EnsureWritable(await Required(parentId));
         var row = await repository.Query<CoupleInteraction>().Where(x => !x.IsDeleted && x.Id == id && x.RecordId == parentId).FirstAsync() ?? throw new BusinessException("互动不存在");
-        if (row is not null) await repository.LoadInteractions(new[] { row });
+        await repository.LoadInteractions(new[] { row });
         if (row.Revision != revision || row.Kind != "item" && row.CreatedByUserId != current.Id) throw new BusinessException("记录已变更或无权修改");
         row.IsDeleted = true; row.Revision++; await repository.Save(row, false); return true;
     });
@@ -209,12 +209,12 @@ public sealed partial class CoupleService
     {
         var start = CoupleDates.Parse(from); var end = CoupleDates.Parse(until);
         if (end < start || end.DayNumber - start.DayNumber > 370) throw new BusinessException("日历日期范围无效");
-        var pair = await Active(); var rows = await repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && (x.Kind == "event" || x.Kind == "anniversary" || x.Kind == "birthday")).ToListAsync();
+        var rows = await repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && (x.Kind == "event" || x.Kind == "anniversary" || x.Kind == "birthday")).ToListAsync();
         await repository.LoadContent(rows);
         var items = new List<object>();
         foreach (var row in rows)
         {
-            if (!await Readable(row, pair)) continue;
+            if (!await Readable(row)) continue;
             var input = Content(row);
             if (row.Kind == "event")
             {
@@ -255,11 +255,11 @@ public sealed partial class CoupleService
         if (album is not null && album.Kind != "album") throw new BusinessException("记录类型无效");
         var selection = album is null ? null : Content(album).SelectedIds;
         if (album is not null) { from = Content(album).Date; until = Content(album).EndDate; }
-        var pair = await Active(); var rows = await repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && (x.Kind == "event" || x.Kind == "anniversary" || x.Kind == "wish")).ToListAsync();
+        var rows = await repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && (x.Kind == "event" || x.Kind == "anniversary" || x.Kind == "wish")).ToListAsync();
         await repository.LoadContent(rows);
         var items = new List<object>();
         foreach (var row in selection is null ? rows.OrderBy(x => Content(x).Date) : rows.Where(x => selection.Contains(x.Id.ToString())).OrderBy(x => Array.IndexOf(selection, x.Id.ToString())))
-            if (AlbumEligible(row, from, until) && await Readable(row, pair) && (album is null || album.CreatedByUserId == current.Id || row.Visibility == "shared" && row.CoupleId == album.CoupleId))
+            if (AlbumEligible(row, from, until) && await Readable(row) && (album is null || album.CreatedByUserId == current.Id || row.Visibility == "shared" && row.CoupleId == album.CoupleId))
             {
                 var memoryDate = row.Kind == "anniversary" ? CoupleDates.Occurrences(row.Kind, Content(row), CoupleDates.Parse(from))
                     .First(x => x >= CoupleDates.Parse(from) && x <= CoupleDates.Parse(until)).ToString("yyyy-MM-dd") : row.Kind == "wish" ? Content(row).EndDate

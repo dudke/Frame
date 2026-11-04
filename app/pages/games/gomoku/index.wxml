@@ -1,0 +1,65 @@
+<page-back/>
+<block wx:if="{{!onlineMode}}">
+<view class="page">
+<view class="title">五子棋</view>
+<view class="muted">双人同屏 · 黑棋先行</view>
+<view wx:if="{{error}}" class="error">{{error}}<button class="small" bindtap="retry">重试未保存操作</button>
+<button class="small" bindtap="load">刷新存档</button>
+</view>
+<view class="row between">
+<text>分数 {{score}}</text>
+<text>{{moves}} 步 · {{seconds}} 秒</text>
+</view>
+<view wx:if="{{finished}}" class="card">{{resultLabel || '本局已结束'}}</view>
+<view wx:if="{{hasSession && !finished}}" class="section">轮到{{moves % 2 === 0 ? '黑' : '白'}}棋</view>
+<view class="board15">
+<view wx:for="{{tiles}}" wx:key="index" class="intersection" data-index="{{index}}" bindtap="place">
+<view wx:if="{{item.value}}" class="stone {{item.value === 1 ? 'black' : 'white'}}" />
+</view>
+</view>
+<view class="actions">
+<button class="primary" bindtap="start" loading="{{busy}}" disabled="{{busy || !canPlay}}">{{hasSession ? '重新开始' : '开始游戏'}}</button>
+</view>
+<button class="secondary" style="margin-top:24rpx" bindtap="online">好友联机</button>
+<view class="muted" style="margin-top:24rpx">每一步保存到账号存档，可在 Web 端继续。</view>
+</view>
+</block>
+<view wx:else class="page">
+<view class="title">好友联机</view>
+<view class="muted">选择好友发送邀请，对方接受后开始。</view>
+<view wx:if="{{error}}" class="error">{{error}}</view>
+<button bindtap="load" class="small" aria-label="刷新好友对局">刷新</button>
+<view wx:if="{{canPlay && friends.length}}" class="card">
+<picker range="{{friends}}" range-key="name" value="{{friend}}" bindchange="selectFriend">
+<view class="field">{{friends[friend].name || '选择好友'}}</view>
+</picker>
+<button bindtap="act" data-action="invite" disabled="{{busy}}">邀请好友</button>
+</view>
+<view wx:if="{{canPlay && !friends.length}}" class="card empty">暂无可邀请的好友<view class="muted">先在联系人中添加好友；若看不到联系人，请管理员开通联系人权限。</view></view><view wx:if="{{!canPlay}}" class="card empty">当前账号可查看对局，尚未获得开始游戏权限。</view><view class="actions" wx:if="{{friendTotal}}">
+<button class="small" bindtap="firstFriends">好友首页</button>
+<button class="small" bindtap="moreFriends" disabled="{{friendPage * 20 >= friendTotal}}">更多好友</button>
+</view>
+<view wx:if="{{!rows.length && !error}}" class="empty">还没有好友对局，邀请朋友来一局吧。</view><view class="card" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}" bindtap="select">{{item.opponentName}} · {{statusNames[item.status] || item.status}}</view>
+<view class="actions">
+<button bindtap="prev" disabled="{{page <= 1}}">上一页</button>
+<button bindtap="next" disabled="{{page * 20 >= total}}">下一页</button>
+</view>
+<view wx:if="{{active}}">
+<view class="section">{{active.opponentName}} · {{active.myColor === 1 ? '你执黑棋' : '你执白棋'}}</view>
+<view class="muted">{{active.status === 'active' ? (myTurn ? '轮到你落子' : '等待好友落子') : statusNames[active.status]}}</view>
+<view class="actions" wx:if="{{active.status === 'pending' && canPlay}}">
+<block wx:if="{{active.incoming}}">
+<button data-action="respond" data-accept="yes" bindtap="act">接受</button>
+<button data-action="respond" data-accept="no" bindtap="act">拒绝</button>
+</block>
+<button wx:else data-action="cancel" bindtap="act">取消邀请</button>
+</view>
+<view class="board15">
+<view wx:for="{{active.tiles}}" wx:key="index" class="intersection" data-action="move" data-index="{{index}}" bindtap="act">
+<view wx:if="{{item.value}}" class="stone {{item.value === 1 ? 'black' : 'white'}}" />
+</view>
+</view>
+<button wx:if="{{active.status === 'active' && canPlay}}" class="danger" data-action="resign" bindtap="act">认输</button>
+<view wx:if="{{active.status === 'finished'}}" class="card">{{active.winner === 0 ? '和棋' : active.winner === active.myColor ? '你获胜了' : '好友获胜'}}</view>
+</view>
+</view>

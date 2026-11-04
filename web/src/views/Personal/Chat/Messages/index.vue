@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createUuid } from '@/api/Common/uuid'
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute } from 'vue-router'
 import { language, t } from '@/i18n'
@@ -90,7 +91,7 @@ async function fileSelected(event: Event) {
   input.value = ''
   if (!file || !active.value) return
   const item: Pending = {
-    key: crypto.randomUUID(),
+    key: createUuid(),
     body: file.name,
     conversation: active.value,
     state: 'sending',
@@ -269,7 +270,7 @@ async function sync() {
 async function send(item?: Pending) {
   if (sending.value) return
   const draft: Pending = item || {
-    key: crypto.randomUUID(),
+    key: createUuid(),
     body: text.value.trim(),
     conversation: active.value,
     state: 'sending' as const,
@@ -295,7 +296,7 @@ async function send(item?: Pending) {
     if (active.value === draft.conversation) merge([result])
     pending.value = pending.value.filter((x) => x.key !== draft.key)
     // 持久化成功后，未读/列表刷新失败不能把这条消息标记为发送失败。
-    await syncChat().catch(() => {})
+    await syncChat(true).catch(() => {})
     await nextTick()
     flow.value?.scrollTo(0, flow.value.scrollHeight)
   } catch (cause) {
@@ -476,8 +477,8 @@ function closeConversation() {
               <small>{{ currentConversation?.user?.userName }}</small>
             </div>
           </div>
-          <el-button type="info" plain class="history-toggle" @click="openHistory"
-            ><AppIcon name="calendar" :size="16" />{{ t('历史记录') }}</el-button
+          <el-button type="info" plain class="history-toggle action-history" @click="openHistory"
+            ><AppIcon name="logs" :size="16" />{{ t('历史记录') }}</el-button
           >
         </header>
         <div
@@ -491,7 +492,7 @@ function closeConversation() {
           "
         >
           <div class="history-divider">
-            <el-button v-if="more" text type="info" :loading="olderBusy" @click="older">{{
+            <el-button class="action-view" v-if="more" text type="info" :loading="olderBusy" @click="older"><AppIcon name="mail" :size="16" />{{
               t('加载更早消息')
             }}</el-button
             ><span v-else>{{ t('会话开始') }}</span>
@@ -559,13 +560,13 @@ function closeConversation() {
               <div class="message-bubble">{{ item.body }}</div>
               <div class="pending-status">
                 <small>{{ t(item.state === 'sending' ? '发送中' : '发送失败') }}</small
-                ><el-button
+                ><el-button class="action-reset"
                   v-if="item.state === 'failed'"
                   type="danger"
                   link
                   :disabled="sending"
                   @click="send(item)"
-                  >{{ t('重试') }}</el-button
+                  ><AppIcon name="refresh" :size="16" />{{ t('重试') }}</el-button
                 >
               </div>
             </div>
@@ -602,8 +603,8 @@ function closeConversation() {
           <div class="composer-footer">
             <span
               >Ctrl + Enter {{ t('发送') }}<small>{{ text.length }} / 4000</small></span
-            ><el-button type="primary" :loading="sending" :disabled="!text.trim()" @click="send()"
-              >{{ t('发送') }}<AppIcon name="arrow" :size="16"
+            ><el-button class="action-send" type="primary" :loading="sending" :disabled="!text.trim()" @click="send()"
+              >{{ t('发送') }}<AppIcon name="mail" :size="16"
             /></el-button>
           </div>
         </div>
@@ -612,7 +613,7 @@ function closeConversation() {
         <div class="empty-symbol"><AppIcon name="mail" :size="50" /></div>
         <h3>{{ t('选择会话，开始聊天') }}</h3>
         <p>{{ t('与联系人分享消息、图片和文件') }}</p>
-        <el-button type="primary" plain @click="$router.push('/personal/chat/contacts')">{{
+        <el-button type="primary" plain @click="$router.push('/personal/chat/contacts')"><AppIcon name="arrow" :size="16" />{{
           t('前往联系人')
         }}</el-button>
       </div>
@@ -625,19 +626,19 @@ function closeConversation() {
       destroy-on-close
       ><FieldQuery :fields="historyFields" @search="searchHistory" @reset="searchHistory([])" />
       <div class="history-flow" v-loading="historyBusy">
-        <el-button
+        <el-button class="action-view"
           v-if="historyMore"
           type="info"
           text
           :loading="historyBusy"
           @click="loadHistory(true)"
-          >{{ t('加载更早消息') }}</el-button
+          ><AppIcon name="mail" :size="16" />{{ t('加载更早消息') }}</el-button
         ><el-empty v-if="!historyRows.length && !historyBusy" :description="t('暂无消息')" />
         <article v-for="message in historyRows" :key="message.id" class="history-message">
           <small
             >{{ isMine(message) ? t('我') : currentConversation?.user?.name }} ·
             {{ new Date(message.createdAt).toLocaleString(language, { hour12: false }) }}</small
-          ><el-button v-if="message.attachment" link type="primary" @click="viewFile(message)">{{
+          ><el-button v-if="message.attachment" link type="primary" @click="viewFile(message)"><AppIcon name="arrow" :size="16" />{{
             message.attachment.fileName
           }}</el-button>
           <p v-else>{{ message.body }}</p>

@@ -122,7 +122,7 @@ async function save() {
     </div>
     <slot name="hint" />
     <template #footer
-      ><el-button :disabled="saving" @click="visible = false"
+      ><el-button class="action-close" :disabled="saving" @click="visible = false"
         ><AppIcon name="close" :size="16" />{{ t('取消') }}</el-button
       ><el-button class="action-save" type="primary" :disabled="!ready" :loading="saving" @click="save"
         ><AppIcon name="check" :size="16" />{{ t('保存') }}</el-button

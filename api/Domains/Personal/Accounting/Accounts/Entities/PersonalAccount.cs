@@ -10,7 +10,7 @@ namespace API.Domains.Personal.Entities;
 [SugarTable("personal_account", TableDescription = "个人记账账户")]
 public sealed class PersonalAccount : BaseEntity
 {
-    /// <summary>共享账本空间；一经共享不因退出而恢复为个人数据。</summary>
+    /// <summary>共享账本空间 一经共享不因退出而恢复为个人数据</summary>
     [SugarColumn(IsNullable = true)] public long? SharedSpaceId { get; set; }
     /// <summary>
     /// 本人账户名称

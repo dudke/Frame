@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { previewKind, previewMime, fileSize } from './media'
 import { saveBlob } from '@/components/Common/Files/download'
@@ -39,7 +40,7 @@ onBeforeUnmount(clear)
         <el-empty v-else :description="t('此格式请下载后使用本机应用打开')" />
       </template>
     </div>
-    <template #footer><span v-if="model" class="file-size">{{ fileSize(model.length) }}</span><el-button type="primary" :disabled="!blob || loading" @click="blob && model && saveBlob(blob, model.fileName)">{{ t('下载原文件') }}</el-button></template>
+    <template #footer><span v-if="model" class="file-size">{{ fileSize(model.length) }}</span><el-button class="action-export" type="primary" :disabled="!blob || loading" @click="blob && model && saveBlob(blob, model.fileName)"><AppIcon name="download" :size="16" />{{ t('下载原文件') }}</el-button></template>
   </el-dialog>
 </template>
 <style scoped>

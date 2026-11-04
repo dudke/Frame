@@ -71,7 +71,7 @@ defineExpose({ refresh })
         <el-tag size="small" type="info">{{ total }}</el-tag>
       </div>
       <div>
-        <el-button link type="primary" @click="router.push('/personal/todos/tasks')">{{
+        <el-button class="action-view" link type="primary" @click="router.push('/personal/todos/tasks')"><AppIcon name="search" :size="16" />{{
           t('查看全部')
         }}</el-button
         ><RefreshButton :loading="loading" @click="refresh" />

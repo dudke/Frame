@@ -112,8 +112,6 @@
   "开始时间": "Started at",
   "结束时间": "Ended at",
   "结果": "Result",
-  "账号功能授权": "Account feature permissions",
-  "包含个人待办、在线聊天和小游戏；已有账号需在此显式授权，新账号默认授权不在登录时恢复撤权。": "Includes todos, chat and games. Grant existing accounts access here. Signing in never restores revoked permissions.",
   "个人最佳（最少步数）": "Personal best (fewest moves)",
   "发送消息": "Send messages",
   "查看与已读提醒": "View and read reminders",

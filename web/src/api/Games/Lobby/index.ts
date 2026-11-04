@@ -1,5 +1,6 @@
 import { request } from "@/api/Common/client";
 import type { GameRecord } from "../Shared";
+import {personalOwnerHeaders} from '@/api/Personal/Shared/personal-access';
 export const lobbyApi = {
   get: () =>
     request<{
@@ -7,5 +8,5 @@ export const lobbyApi = {
       best2048: number;
       gomokuFinished: number;
       bestGomokuMoves: number | null;
-    }>("/games/lobby"),
+    }>("/games/lobby",{headers:personalOwnerHeaders('games-records')}),
 };

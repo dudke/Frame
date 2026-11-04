@@ -1,5 +1,7 @@
 <!-- 便签字典标签 按编码保存 分页搜索并保留历史值 -->
 <script setup lang="ts">
+import { createUuid } from '@/api/Common/uuid'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { optionsApi, type Option } from '@/api/Common/options'
 import { useAuthStore } from '@/stores/auth'
@@ -14,7 +16,7 @@ const rows=ref<Option[]>([]),known=ref<Record<string,Option>>(Object.fromEntries
 const options=computed(()=>[...values.value.filter(code=>!rows.value.some(row=>row.code===code)).map(code=>known.value[code]||{id:'',code,name:code}),...rows.value])
 let revision=0,echoRevision=0
 async function createTag(){
-  try{const result=await ElMessageBox.prompt(t('请输入标签名称'),t('新增标签'),{inputValidator:value=>!!value?.trim()&&value.trim().length<=100});const code=crypto.randomUUID();await request('/personal/dictionaries/note_label',{method:'PUT',body:{code,name:result.value.trim(),enabled:true,sort:0,spaceId:null,action:'create'}});await search();values.value=[...values.value,code]}
+  try{const result=await ElMessageBox.prompt(t('请输入标签名称'),t('新增标签'),{inputValidator:value=>!!value?.trim()&&value.trim().length<=100});const code=createUuid();await request('/personal/dictionaries/note_label',{method:'PUT',body:{code,name:result.value.trim(),enabled:true,sort:0,spaceId:null,action:'create'}});await search();values.value=[...values.value,code]}
   catch(cause){if(cause!=='cancel'&&cause!=='close')error.value=cause instanceof Error?cause.message:t('操作失败')}
 }
 // 应用查询条件并加载匹配数据
@@ -34,6 +36,6 @@ watch(()=>props.action,()=>{void search()},{immediate:true})
 onBeforeUnmount(()=>{revision++;echoRevision++})
 </script>
 <template>
-  <div class="note-tag-select"><el-select v-model="values" multiple filterable remote clearable :multiple-limit="20" :remote-method="(value:string)=>search(value)" :loading="loading" :placeholder="t('搜索并选择便签标签')" :aria-label="t('便签标签')"><el-option v-for="row in options" :key="row.code" :value="row.code" :label="row.name" /><template v-if="more" #footer><el-button text :loading="loading" @click="search(keyword,true)">{{t('加载更多')}}</el-button></template></el-select><el-button v-if="auth.can('notes:create')" text @click="createTag">{{t('新增标签')}}</el-button><p v-if="error" class="field-error">{{error}}</p></div>
+  <div class="note-tag-select"><el-select v-model="values" multiple filterable remote clearable :multiple-limit="20" :remote-method="(value:string)=>search(value)" :loading="loading" :placeholder="t('搜索并选择便签标签')" :aria-label="t('便签标签')"><el-option v-for="row in options" :key="row.code" :value="row.code" :label="row.name" /><template v-if="more" #footer><el-button class="action-reset" text :loading="loading" @click="search(keyword,true)"><AppIcon name="refresh" :size="16" />{{t('加载更多')}}</el-button></template></el-select><el-button class="action-create" v-if="auth.can('notes:create')" text @click="createTag"><AppIcon name="plus" :size="16" />{{t('新增标签')}}</el-button><p v-if="error" class="field-error">{{error}}</p></div>
 </template>
 <style scoped>.note-tag-select{padding:16px 0;border-top:1px solid var(--el-border-color-lighter)}.note-tag-select .el-select{width:100%}</style>

@@ -2,7 +2,7 @@ using API.Infrastructure;
 using API.Tools.Common;
 using System.Text.RegularExpressions;
 namespace API.Domains.Personal.Repositories;
-/// <summary>个人与共享附件随平台记录授权，不以当前组织作为文件边界；调用方必须先校验附件所属流水。</summary>
+/// <summary>个人与共享附件随平台记录授权 不以当前组织作为文件边界 调用方必须先校验附件所属流水</summary>
 public sealed class PersonalFileRepository(IWebHostEnvironment environment, IConfiguration configuration, FrameworkOptions limits)
 {
     private string Root => Path.GetFullPath(configuration["Infrastructure:Storage:LocalRoot"] ?? "storage", environment.ContentRootPath);
@@ -18,6 +18,11 @@ public sealed class PersonalFileRepository(IWebHostEnvironment environment, ICon
         }
         return path;
     }
+    /// <summary>个人附件：保存数据。</summary>
+    /// <param name="input">请求数据。</param>
+    /// <param name="name">名称。</param>
+    /// <param name="token">取消令牌。</param>
+    /// <returns>操作结果。</returns>
     public async Task<StoredFile> SaveAsync(Stream input, string name, CancellationToken token)
     {
         var extension = Path.GetExtension(name).ToLowerInvariant();
@@ -28,6 +33,13 @@ public sealed class PersonalFileRepository(IWebHostEnvironment environment, ICon
         try { await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true); created = true; return new StoredFile(key, await StorageCopy.CopyAsync(input, output, limits.MaxUploadBytes, token)); }
         catch { if (created) File.Delete(path); throw; }
     }
+    /// <summary>个人附件：打开附件读取流。</summary>
+    /// <param name="key">存储键。</param>
+    /// <param name="token">取消令牌。</param>
+    /// <returns>操作结果。</returns>
     public Task<Stream> OpenReadAsync(string key, CancellationToken token = default) { token.ThrowIfCancellationRequested(); return Task.FromResult<Stream>(new FileStream(Resolve(key), FileMode.Open, FileAccess.Read, FileShare.Read, 81920, true)); }
+    /// <summary>个人附件：删除记录。</summary>
+    /// <param name="key">存储键。</param>
+    /// <param name="token">取消令牌。</param>
     public Task DeleteAsync(string key, CancellationToken token) { token.ThrowIfCancellationRequested(); File.Delete(Resolve(key)); return Task.CompletedTask; }
 }

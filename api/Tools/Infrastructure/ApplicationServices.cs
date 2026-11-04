@@ -91,7 +91,7 @@ public static class ApplicationServices
             };
             options.Events = new JwtBearerEvents
             {
-                // 浏览器 WebSocket 无法自定义 Authorization；仅允许精确的通知与聊天 Hub 路径使用查询令牌。
+                // 浏览器 WebSocket 无法自定义 Authorization 仅允许精确的通知与聊天 Hub 路径使用查询令牌
                 OnMessageReceived = context =>
                 {
                     if ((context.Request.Path == "/hubs/notifications" || context.Request.Path == "/hubs/chat") &&

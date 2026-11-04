@@ -75,7 +75,7 @@ public sealed class AuthService(UserManager<User> manager,
         if (id < 0) throw new BusinessException("组织无效");
         return await LoginVerifiedAsync(user, id, client, "切换组织");
     }
-    /// <summary>本人退出组织只撤销成员和该组织会话，返回独立账号会话。</summary>
+    /// <summary>本人退出组织只撤销成员和该组织会话 返回独立账号会话</summary>
     public async Task<TokenDto> LeaveOrganizationAsync(long id)
     {
         if (id <= 0) throw new BusinessException("组织无效");

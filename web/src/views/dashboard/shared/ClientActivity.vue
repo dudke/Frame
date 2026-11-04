@@ -17,7 +17,7 @@ const kinds = ['web', 'mini-program'] as const
 const color = (kind: string) => kind === 'web' ? '#5479e8' : '#24a18a'
 const name = (kind: string) => t(kind === 'web' ? 'Web 网页' : '微信小程序')
 const dates = computed(() => [...new Set(props.clients.flatMap(client => client.trend.map(day => day.date)))])
-const number = (value: number) => value.toLocaleString(language.value, { maximumFractionDigits: 4 })
+const number = (value: number) => value.toLocaleString(language.value, { maximumFractionDigits: 0 })
 const traffic = (bytes: number | string) => Math.round(Number(bytes) / 1048576)
 const summaries = computed(() => kinds.map(kind => {
   const client = props.clients.find(item => item.clientType === kind)

@@ -7,19 +7,19 @@ import { t } from '@/i18n'
 import LanguageSwitch from '@/components/Common/Ui/LanguageSwitch.vue'
 import NotificationCenter from '@/components/Common/Notifications/NotificationCenter.vue'
 import { appearance, refreshAppearance } from '@/stores/appearance'
+import WorkspaceTabs from '@/components/Common/Navigation/WorkspaceTabs.vue'
 import MenuBreadcrumb from '@/components/Common/Navigation/MenuBreadcrumb.vue'
 
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { organizationOptions, selectedOrganizationIds, establishGlobalScope, rowOrganizations } from '@/api/Common/management-context'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { canOpen, navigation, accountHome } from '@/modules/navigation'
+import { canOpen, navigation } from '@/modules/navigation'
 import { moduleByResource } from '@/modules/navigation'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import ChatEntry from '@/views/Personal/Chat/Shared/ChatEntry.vue'
 import ProfileDialog from '@/views/Personal/Profile/Shared/ProfileDialog.vue'
-import OrganizationApplicationDialog from '@/views/Personal/Shared/OrganizationApplicationDialog.vue'
 import { authApi, type PersonalProfile } from '@/api/Common/admin'
 import PasswordDialog from '@/components/Common/Authorization/PasswordDialog.vue'
 import WidthHandle from '@/components/Common/Ui/WidthHandle.vue'
@@ -69,7 +69,6 @@ function toggleGroup(group: string) {
     ? expandedGroups.value.filter((value) => value !== group)
     : [...expandedGroups.value, group]
 }
-const applicationVisible = ref(false)
 const profileVisible = ref(false)
 const avatarData = ref('')
 let avatarVersion = 0
@@ -120,14 +119,6 @@ watch(
   },
 )
 async function command(action: string) {
-  if(action==='personal-space'||action==='leave-organization'){
-    try{
-      if(action==='leave-organization')await ElMessageBox.confirm(t('退出组织后保留账号和个人数据，重新加入需要组织授权。'),t('退出当前组织'))
-      await auth.switchOrganization(action==='leave-organization'?auth.profile?.organizationId||'0':'0',action==='leave-organization')
-      await router.replace(accountHome(auth.profile))
-    }catch(cause){if(cause!=='cancel'&&cause!=='close')ElMessage.error(cause instanceof Error?cause.message:t('操作失败'))}
-  }
-  if (action === 'organization-application') applicationVisible.value=true
   if (action === 'profile') profileVisible.value = true
   if (action === 'password') passwordVisible.value = true
   if (action === 'refresh') {
@@ -136,7 +127,7 @@ async function command(action: string) {
       await auth.loadProfile()
       organizationOptions.value=auth.profile?.organizations || []
       selectedOrganizationIds.value=selectedOrganizationIds.value.filter(id=>organizationOptions.value.some(item=>item.id===id))
-      changeOrganization()
+      await changeOrganization()
       await router.replace(route.fullPath)
       ElMessage.success(t('权限已更新'))
     } catch (cause) {
@@ -202,7 +193,7 @@ async function passwordSaved() {
             <AppIcon
               class="nav-group-icon"
               :name="
-                ({'平台管理':'platform','系统管理':'system','组织管理':'organization','日志审计':'audit','配置与功能':'tools'} as Record<string,string>)[group] || 'menus'
+                ({'平台管理':'platform','系统管理':'system','组织管理':'organization','日志审计':'audit','配置与功能':'tools','个人空间':'personal','小游戏':'games'} as Record<string,string>)[group] || 'menus'
               "
             />
             <span>{{ t(group) }}</span
@@ -229,7 +220,7 @@ async function passwordSaved() {
             }}</span></RouterLink
           >
           <div v-for="parent in submenus(group)" :key="parent" class="nav-submenu">
-            <button class="nav-submenu-heading" :aria-expanded="expandedSubmenus.includes(parent)" :title="t(parent)" @click="toggleSubmenu(parent)"><AppIcon name="accounting"/><span>{{t(parent)}}</span><AppIcon name="chevron" :size="12" :class="{rotated:expandedSubmenus.includes(parent)}"/></button>
+            <button class="nav-submenu-heading" :aria-expanded="expandedSubmenus.includes(parent)" :title="t(parent)" @click="toggleSubmenu(parent)"><AppIcon :name="({'个人记账':'accounting-group','个人便签':'notes-group','共享空间':'shared-space','个人待办':'todos-group','在线聊天':'chat-group'} as Record<string,string>)[parent] || 'folder'"/><span>{{t(parent)}}</span><AppIcon name="chevron" :size="12" :class="{rotated:expandedSubmenus.includes(parent)}"/></button>
             <div v-if="expandedSubmenus.includes(parent)" class="nav-submenu-links"><RouterLink v-for="entry in entries.filter(item=>item.group===group&&item.parent===parent)" :key="entry.resource" :to="entry.path" class="nav-entry" :title="t(entry.label)" :class="{active:route.path===entry.path.split('?')[0]}" @click="sidebarOpen=false"><AppIcon :name="entry.resource" :size="17"/><span>{{t(entry.label)}}</span></RouterLink></div>
           </div>
             </div>
@@ -264,7 +255,7 @@ async function passwordSaved() {
             <template #tag><span v-if="selectedOrganizationNames.length" class="organization-selection" :title="selectedOrganizationNames.join('、')">{{selectedOrganizationNames.length===1?selectedOrganizationNames[0]:t('已选 {0} 个组织',[selectedOrganizationNames.length])}}</span></template>
             <el-option v-for="organization in organizationOptions" :key="organization.id" :label="organization.name" :value="organization.id"/>
           </el-select>
-          <div class="topbar-utilities"><LanguageSwitch /><ChatEntry /><NotificationCenter v-if="auth.profile?.organizationId" /></div>
+          <div class="topbar-utilities"><LanguageSwitch /><ChatEntry /><NotificationCenter /></div>
           <el-dropdown @command="command" trigger="click"
             ><div class="profile-trigger" role="button" tabindex="0">
               <AvatarPreview :src="avatarData" :name="userName" :size="36"/><span class="profile-text"
@@ -272,11 +263,11 @@ async function passwordSaved() {
               ><AppIcon name="chevron" :size="15" /></div
             ><template #dropdown
               ><el-dropdown-menu
-                ><el-dropdown-item command="profile">{{t('个人资料')}}</el-dropdown-item
-                ><el-dropdown-item command="organization-application">{{t('申请注册组织')}}</el-dropdown-item><el-dropdown-item command="refresh" :disabled="refreshing">{{
+                ><el-dropdown-item command="refresh" :disabled="refreshing">{{
                   t('刷新权限')
                 }}</el-dropdown-item
-                ><el-dropdown-item v-if="auth.profile?.organizationId" command="personal-space">{{t('进入个人空间')}}</el-dropdown-item><el-dropdown-item v-if="auth.profile?.organizationId" command="leave-organization">{{t('退出当前组织')}}</el-dropdown-item><el-dropdown-item command="password">{{ t('修改密码') }}</el-dropdown-item
+                ><el-dropdown-item command="password">{{ t('修改密码') }}</el-dropdown-item
+                ><el-dropdown-item command="profile">{{t('个人资料')}}</el-dropdown-item
                 ><el-dropdown-item command="logout" divided>{{
                   t('退出登录')
                 }}</el-dropdown-item></el-dropdown-menu
@@ -285,13 +276,14 @@ async function passwordSaved() {
           >
         </div>
       </header>
+      <WorkspaceTabs/>
       <main class="workspace-main">
         <RouterView v-if="!organizationLoading && (personalPage || selectedOrganizationIds.length)" :key="String(route.meta.resource || route.name)+':'+(personalPage ? auth.profile?.user.id : scopeVersion)" />
         <el-empty v-else-if="!organizationLoading" :description="t('请选择至少一个组织')" />
       </main>
       <footer class="workspace-footer">{{ t('Frame · 简洁、有序、可追溯') }}</footer>
     </div>
-    <SetCredentialsDialog/><OrganizationApplicationDialog v-model="applicationVisible"/><ProfileDialog v-model="profileVisible" @saved="profileSaved" />
+    <SetCredentialsDialog/><ProfileDialog v-model="profileVisible" @saved="profileSaved" />
     <PasswordDialog v-model="passwordVisible" @saved="passwordSaved" />
   </div>
 </template>

@@ -1,5 +1,6 @@
 <!-- 任务日志公共列表 供独立日志页和任务详情弹窗共同使用 -->
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { ref, watch } from 'vue'
 import { integrations as api, type JobLog } from '@/api/Configuration/Shared/integrations'
 import { useIntegrationPage } from '@/components/Common/Resource/useIntegrationPage'
@@ -42,7 +43,7 @@ const statusText=(value:string)=>t(({Running:'运行中',Success:'成功',Failed
       <el-table-column :label="t('结束时间')" width="190"><template #default="{row}">{{date(row.completedAt)}}</template></el-table-column>
       <el-table-column :label="t('耗时')" width="110"><template #default="{row}">{{row.elapsedMilliseconds}} ms</template></el-table-column>
       <el-table-column prop="result" :label="t('运行日志')" min-width="260" show-overflow-tooltip/>
-      <el-table-column :label="t('操作')" width="90"><template #default="{row}"><el-button link type="primary" @click="record=row;visible=true">{{t('详情')}}</el-button></template></el-table-column>
+      <el-table-column :label="t('操作')" width="90"><template #default="{row}"><el-button class="action-view" link type="primary" @click="record=row;visible=true"><AppIcon name="search" :size="16" />{{t('详情')}}</el-button></template></el-table-column>
     </el-table></div>
     <el-pagination v-model:current-page="page" v-model:page-size="size" :total="total" :page-sizes="[20,50,100]" layout="total,sizes,prev,pager,next,jumper" @change="run(load)"/>
     <el-dialog v-model="visible" draggable :title="t('任务运行日志详情')" width="min(800px,95vw)">

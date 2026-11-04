@@ -171,7 +171,7 @@ const {
     </fieldset>
     <el-alert v-if="error" :title="t(error)" type="error" :closable="false" show-icon />
     <div class="generator-actions">
-      <el-button type="info" :loading="busy || parsing" @click="previewAndOpen"
+      <el-button class="action-view" type="info" :loading="busy || parsing" @click="previewAndOpen"
         ><AppIcon name="search" :size="16" />{{ t('预览代码') }}</el-button
       ><el-button type="primary" :disabled="busy || parsing || !previewReady" @click="generate"
         ><AppIcon name="code" :size="16" />{{ t('一键生成前后端') }}</el-button

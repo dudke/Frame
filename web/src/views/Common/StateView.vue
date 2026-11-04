@@ -40,8 +40,8 @@ const unavailable = computed(() => route.path === '/unavailable')
       v-if="unavailable"
       @click="router.replace(typeof route.query.redirect === 'string' ? route.query.redirect : '/')"
       ><AppIcon name="check" :size="16" />{{ t('重试连接') }}</el-button
-    ><el-button type="primary" @click="router.push('/')"
-      ><AppIcon name="close" :size="16" />{{ t('返回工作台') }}</el-button
+    ><el-button class="action-nav" type="primary" @click="router.push('/')"
+      ><AppIcon name="back" :size="16" />{{ t('返回工作台') }}</el-button
     >
   </div>
 </template>

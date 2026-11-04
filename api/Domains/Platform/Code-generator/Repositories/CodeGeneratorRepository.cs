@@ -20,7 +20,7 @@ public sealed class CodeGeneratorRepository(IWebHostEnvironment environment, ICo
     DatabaseConnections connections, ILogger<CodeGeneratorRepository> logger, IRepository<CodeGenerationHistory> history, FrameworkOptions options)
 {
     /// <summary>
-    /// 串行写入生成文件，避免同时创建同一路径。
+    /// 串行写入生成文件 避免同时创建同一路径
     /// </summary>
     private static readonly SemaphoreSlim Gate = new(1, 1);
     /// <summary>

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { createUuid } from '@/api/Common/uuid'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { ref, watch, computed } from 'vue'
 import { t } from '@/i18n'
 import { tasksApi } from '@/api/Personal/Todos/Tasks'
@@ -17,9 +19,9 @@ const form = ref({
   priority: props.task?.priority || 0,
   children: props.children.map((x) => ({ ...x })),
 })
-const requestId = ref(crypto.randomUUID())
+const requestId = ref(createUuid())
 function changed() {
-  requestId.value = crypto.randomUUID()
+  requestId.value = createUuid()
 }
 watch([form, dueAt, remindAt], changed, { deep: true })
 async function save() {
@@ -72,30 +74,30 @@ async function save() {
         <el-checkbox v-model="child.completed" /><el-input
           v-model="child.title"
           maxlength="200"
-        /><el-button
+        /><el-button class="action-delete"
           @click="($event: unknown) => {
 form.children.splice(index, 1)
             changed()
 }"
-          >{{ t('移除') }}</el-button
+          ><AppIcon name="delete" :size="16" />{{ t('移除') }}</el-button
         >
       </div>
-      <el-button
+      <el-button class="action-create"
         :disabled="form.children.length >= 50"
         @click="($event: unknown) => {
 form.children.push({ id: '0', title: '', completed: false })
           changed()
 }"
-        >{{ t('添加子任务') }}</el-button
+        ><AppIcon name="plus" :size="16" />{{ t('添加子任务') }}</el-button
       ></el-form-item
     >
     <el-button
-      class="editor-save" v-if="writable"
+      class="editor-save action-save" v-if="writable"
       type="primary"
       :loading="busy"
       :disabled="!form.title.trim()"
       @click="save"
-      >{{ t('保存') }}</el-button
+      ><AppIcon name="check" :size="16" />{{ t('保存') }}</el-button
     >
   </el-form>
 </template>

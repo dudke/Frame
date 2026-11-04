@@ -3,6 +3,7 @@
 页面路由 /personal/accounting/overview
 -->
 <script setup lang="ts">
+import { createUuid } from '@/api/Common/uuid'
 import { ref, watch, onBeforeUnmount } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { accountingApi, type EntryContext, type QuickTemplate } from '@/api/Personal/Accounting/accounting'
@@ -19,7 +20,7 @@ let revision=0
 // 内外共用快捷模板 在录入内复用已获取的上下文
 async function load(){const version=++revision;try{const result=props.context||await accountingApi.captureContext();if(version!==revision)return;data.value=result;selected.value=String(props.accountId||accountChoice(result,props.organizationId,auth.profile?.user.id||''))}catch(cause){if(version===revision)ElMessage.error(cause instanceof Error?cause.message:t('读取失败'))}}
 // 确认后直接记账 网络失败重试保留请求标识
-async function capture(item:QuickTemplate){if(busy.value)return;const account=String(selected.value||props.accountId||'');if(!account){ElMessage.warning(t('请先新建账户'));return}busy.value=true;const version=revision;try{await ElMessageBox.confirm(item.name+' · '+t(item.content.kind==='income'?'收入':'支出')+' '+currencyMoney(item.content.amount,item.content.currency||'CNY')+' · '+(data.value.accounts.find(a=>a.id===account)?.name||''),t('确认记账'),{type:'info',confirmButtonText:t('确定'),cancelButtonText:t('取消')})}catch{busy.value=false;return}if(version!==revision){busy.value=false;return}const requestKey=item.id+':'+account;const request=requests.get(requestKey)||crypto.randomUUID();requests.set(requestKey,request);try{await accountingApi.quick(item.id,account,request);requests.delete(requestKey);if(version===revision){rememberCurrency(item.content.currency||'CNY',props.organizationId,auth.profile?.user.id||'');rememberAccount(account,props.organizationId,auth.profile?.user.id||'');emit('saved');ElMessage.success(t('已保存'))}}catch(cause){ElMessage.error(cause instanceof Error?cause.message:t('保存失败'))}finally{busy.value=false}}
+async function capture(item:QuickTemplate){if(busy.value)return;const account=String(selected.value||props.accountId||'');if(!account){ElMessage.warning(t('请先新建账户'));return}busy.value=true;const version=revision;try{await ElMessageBox.confirm(item.name+' · '+t(item.content.kind==='income'?'收入':'支出')+' '+currencyMoney(item.content.amount,item.content.currency||'CNY')+' · '+(data.value.accounts.find(a=>a.id===account)?.name||''),t('确认记账'),{type:'info',confirmButtonText:t('确定'),cancelButtonText:t('取消')})}catch{busy.value=false;return}if(version!==revision){busy.value=false;return}const requestKey=item.id+':'+account;const request=requests.get(requestKey)||createUuid();requests.set(requestKey,request);try{await accountingApi.quick(item.id,account,request);requests.delete(requestKey);if(version===revision){rememberCurrency(item.content.currency||'CNY',props.organizationId,auth.profile?.user.id||'');rememberAccount(account,props.organizationId,auth.profile?.user.id||'');emit('saved');ElMessage.success(t('已保存'))}}catch(cause){ElMessage.error(cause instanceof Error?cause.message:t('保存失败'))}finally{busy.value=false}}
 watch(()=>props.accountId,value=>{if(value)selected.value=String(value)})
 watch(()=>[props.organizationId,props.context],()=>{requests.clear();void load()},{immediate:true})
 // 同页录入窗口切换账户时同步外部快捷入口

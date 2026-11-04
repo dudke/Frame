@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import AvatarPreview from '@/components/Common/Files/AvatarPreview.vue'
 import { onBeforeUnmount, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -49,7 +50,7 @@ async function choose(event:Event) {
 <template>
   <div class="avatar-picker">
     <AvatarPreview :src="value" :name="name" :size="72"/>
-    <div><el-button class="action-edit" :disabled="disabled || processing" :loading="processing" @click="input?.click()">{{t('更换头像')}}</el-button></div>
+    <div><el-button class="action-edit" :disabled="disabled || processing" :loading="processing" @click="input?.click()"><AppIcon name="arrow" :size="16" />{{t('更换头像')}}</el-button></div>
     <input ref="input" type="file" accept=".png,.jpg,.jpeg,image/png,image/jpeg" :disabled="disabled || processing" hidden @change="choose" />
   </div>
 </template>

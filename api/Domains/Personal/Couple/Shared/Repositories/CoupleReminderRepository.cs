@@ -24,7 +24,9 @@ namespace API.Domains.Personal.Couple.Repositories;
 /// 后台提醒 每次扫描源记录 不生成会过期的未来消息队列
 /// </summary>
 /// <param name="factory">连接工厂</param>
-public sealed class CoupleReminderRepository(DatabaseFactory factory, IConfiguration configuration)
+/// <param name="configuration">应用配置。</param>
+/// <param name="authorization">普通角色菜单权限。</param>
+public sealed class CoupleReminderRepository(DatabaseFactory factory, IConfiguration configuration, API.Domains.SystemManagement.Repositories.AuthorizationRepository authorization)
 {
     /// <summary>
     /// 同步检查账号 成员及菜单读取授权
@@ -34,15 +36,12 @@ public sealed class CoupleReminderRepository(DatabaseFactory factory, IConfigura
     /// <param name="org">组织</param>
     /// <param name="userId">账号</param>
     /// <returns>可接收</returns>
-    private static async Task<bool> Allowed(SqlSugarClient catalog, SqlSugarClient tenant, long org, long userId)
+    private async Task<bool> Allowed(SqlSugarClient catalog, SqlSugarClient tenant, long org, long userId)
     {
         var user = await catalog.Queryable<User>().Where(x => !x.IsDeleted && x.Enabled && x.Id == userId).FirstAsync();
         if (user is null) return false;
         if (user.IsAdministrator) return true;
-        var roles = await catalog.Queryable<API.Domains.Personal.Entities.PersonalRole>().Where(x => !x.IsDeleted && x.Enabled && SqlFunc.Subqueryable<API.Domains.Personal.Entities.PersonalUserRole>()
-            .Where(r => !r.IsDeleted && r.UserId == userId && r.RoleId == x.Id).Any()).Select(x => x.Id).ToListAsync();
-        var codes = API.Domains.Personal.Repositories.PersonalAuthorizationRepository.Definitions().Where(x => x.PermissionCode == "couple:read").Select(x => x.Code).ToArray();
-        return await catalog.Queryable<API.Domains.Personal.Entities.PersonalRoleMenu>().Where(x => !x.IsDeleted && roles.Contains(x.RoleId) && codes.Contains(x.MenuCode)).AnyAsync();
+        return (await authorization.AccountMenusAsync(userId)).Any(x=>x.PermissionCode=="couple:read");
     }
     /// <summary>
     /// 一分钟轮询 当日本地时间到达后补发 当日之前错过的提醒不追溯

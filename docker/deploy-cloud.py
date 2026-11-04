@@ -6,8 +6,10 @@ import os
 from pathlib import Path
 import re
 import secrets
+import shutil
 import subprocess
 import sys
+import tarfile
 import time
 import urllib.request
 
@@ -31,10 +33,158 @@ def write_json(path, value):
     temporary.replace(path)
 
 
+def find_runtime(requirements=()):
+    """Inspect cached images only; never pull or start the application's entrypoint."""
+    for name in ('mcr.microsoft.com/dotnet/aspnet:10.0', 'frame-backend:local'):
+        result = subprocess.run(['docker', 'image', 'inspect', name], text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if result.returncode:
+            continue
+        info = json.loads(result.stdout)[0]
+        if info['Os'] != 'linux' or info['Architecture'] != 'amd64':
+            continue
+        probe = subprocess.run(['docker', 'run', '--rm', '--pull', 'never', '--network', 'none',
+                                '--entrypoint', 'dotnet', info['Id'], '--list-runtimes'], text=True,
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        if probe.returncode:
+            continue
+        installed = {}
+        for framework, version in re.findall(r'^(Microsoft\.(?:AspNetCore|NETCore)\.App) (\d+\.\d+\.\d+)', probe.stdout, re.M):
+            installed.setdefault(framework, []).append(tuple(map(int, version.split('.'))))
+        if not all(any(v[0] == 10 for v in installed.get(framework, []))
+                   for framework in ('Microsoft.AspNetCore.App', 'Microsoft.NETCore.App')):
+            continue
+        if any(not any(v[:2] == required[:2] and v >= required for v in installed.get(framework, []))
+               for framework, required in requirements):
+            continue
+        print(f'[完成] 已找到缓存运行时： {name}\n{probe.stdout.strip()}', flush=True)
+        return info['Id']
+    raise RuntimeError('没有兼容的 linux/amd64 ASP.NET Core 10 缓存运行时。'
+                       '请用 docker image ls 和镜像内的 dotnet --list-runtimes 检查。未下载任何镜像。')
+
+
+def file_digest(path):
+    with path.open('rb') as source:
+        return hashlib.file_digest(source, 'sha256').hexdigest()
+
+
+def backend_source(version):
+    if not isinstance(version, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', version):
+        raise ValueError('增量基准版本无效')
+    release = ROOT / 'releases' / version
+    if not (release / 'committed').is_file():
+        raise RuntimeError('增量基准不是成功发布的版本')
+    source = release / 'image-context' / 'publish'
+    if not source.is_dir():
+        raise RuntimeError('增量基准发布文件已不存在，请使用全量发布')
+    return source
+
+
+def backend_inventory():
+    """Report the active backend, which may differ from the latest frontend release."""
+    active = ROOT / 'backend.cloud.json'
+    if not active.is_file():
+        return {'version': None, 'files': {}}
+    image = json.loads(active.read_text())['services']['backend']['image']
+    if not image.startswith('frame-backend:'):
+        return {'version': None, 'files': {}}
+    version = image.removeprefix('frame-backend:')
+    try:
+        source = backend_source(version)
+    except (ValueError, RuntimeError):
+        return {'version': None, 'files': {}}
+    files = {path.relative_to(source).as_posix(): file_digest(path)
+             for path in source.rglob('*') if path.is_file() and not path.is_symlink()}
+    return {'version': version, 'files': files}
+
+
+def assemble_backend(release):
+    """Materialize a complete immutable release from changed files and a verified base."""
+    publish = release / 'publish'
+    publish.mkdir()
+    manifest_path = release / 'backend-files.json'
+    # Retain support for older, complete release packages.
+    manifest = json.loads(manifest_path.read_text()) if manifest_path.is_file() else None
+    with tarfile.open(release / 'backend.tar.gz', 'r:gz') as archive:
+        if manifest:
+            expected = manifest['files']
+            if not isinstance(expected, dict) or not expected:
+                raise ValueError('后端文件清单无效')
+            for name, digest in expected.items():
+                if (not isinstance(name, str) or not name or name.startswith('/') or
+                        '\\' in name or any(part in ('', '.', '..') for part in name.split('/')) or
+                        not isinstance(digest, str) or not re.fullmatch('[a-f0-9]{64}', digest)):
+                    raise ValueError('后端文件清单包含无效路径或摘要')
+            seen = set()
+            for entry in archive.getmembers():
+                name = entry.name.removeprefix('./')
+                if entry.isdir() and name in ('', '.'):
+                    continue
+                if not entry.isfile() or name not in expected or name in seen:
+                    raise ValueError('增量包包含意外、重复或非普通文件')
+                seen.add(name)
+        archive.extractall(publish, filter='data')
+    if manifest:
+        source = backend_source(manifest['base_version']) if manifest.get('base_version') else None
+        reused = 0
+        for name, digest in manifest['files'].items():
+            target = publish / name
+            if not target.exists():
+                original = source / name if source else None
+                if original is None or not original.is_file() or original.is_symlink():
+                    raise RuntimeError(f'增量基准缺少文件： {name}，请重新全量发布')
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(original, target)
+                reused += 1
+            if file_digest(target) != digest:
+                raise RuntimeError(f'后端文件校验失败： {name}')
+        print(f'[完成] 已组装完整后端：上传 {len(manifest["files"]) - reused} 个文件，复用 {reused} 个文件', flush=True)
+    return publish
+
+
+def build_backend(release, version):
+    publish = assemble_backend(release)
+    for name in ('API.dll', 'API.deps.json', 'API.runtimeconfig.json', 'API.xml', 'libSkiaSharp.so'):
+        if not (publish / name).is_file():
+            raise RuntimeError(f'缺少 Linux 发布文件： {name}')
+    if list(publish.glob('appsettings*.json')):
+        raise RuntimeError('应用镜像中不能包含源码配置文件')
+    runtime_config = json.loads((publish / 'API.runtimeconfig.json').read_text())['runtimeOptions']
+    requirements = [(entry['name'], tuple(map(int, entry['version'].split('.'))))
+                    for entry in runtime_config['frameworks']]
+    runtime = find_runtime(requirements)
+    runtime_tag = 'frame-runtime:' + runtime.removeprefix('sha256:')[:16]
+    run('docker', 'tag', runtime, runtime_tag)
+    for path in publish.rglob('*'):
+        path.chmod(0o755 if path.is_dir() else 0o644)
+    publish.chmod(0o755)
+    context = release / 'image-context'
+    context.mkdir()
+    publish.replace(context / 'publish')
+    (context / 'Dockerfile').write_bytes((release / 'Dockerfile').read_bytes())
+    run('docker', 'build', '--pull=false', '--network=none', '--target', 'cloud-runtime',
+        '--build-arg', f'FRAME_RUNTIME_IMAGE={runtime_tag}', '-t', f'frame-backend:{version}', str(context))
+    image = json.loads(run('docker', 'image', 'inspect', f'frame-backend:{version}', capture=True))[0]
+    if image['Os'] != 'linux' or image['Architecture'] != 'amd64':
+        raise RuntimeError('镜像平台不符合要求')
+    run('docker', 'run', '--rm', '--pull', 'never', '--network', 'none', '--entrypoint', 'dotnet',
+        f'frame-backend:{version}', '--list-runtimes')
+    print('[完成] 已使用缓存运行时打包应用镜像，无需下载镜像或编译源码', flush=True)
+
+
 def compose(path):
     run('docker', 'compose', '-p', 'frame-app', '-f', str(path), 'config', '--quiet')
     run('docker', 'compose', '-p', 'frame-app', '-f', str(path), 'up', '-d',
         '--no-deps', '--pull', 'never', 'backend')
+
+
+def deployment_catalog(release):
+    name = json.loads((release / 'backend-target.json').read_text())['database']
+    if not isinstance(name, str) or not name.strip() or len(name.encode('utf-8')) > 63:
+        raise RuntimeError('业务主库名称无效')
+    if name.casefold() in ('postgres', 'template0', 'template1'):
+        raise RuntimeError('业务主库不能使用 PostgreSQL 系统库或维护库')
+    return name
 
 
 def ready(backend=True, version=None):
@@ -45,26 +195,26 @@ def ready(backend=True, version=None):
             if backend:
                 info = inspect('backend')
                 if not info['State']['Running']:
-                    raise RuntimeError('Backend is not running')
+                    raise RuntimeError('后端容器未运行')
                 ip = info['NetworkSettings']['Networks'][NETWORK]['IPAddress']
                 with opener.open(f'http://{ip}:8080/health/ready', timeout=3) as response:
                     if response.status != 200:
-                        raise RuntimeError('Backend readiness failed')
+                        raise RuntimeError('后端就绪检查失败')
                 with opener.open('http://127.0.0.1/health/ready', timeout=3) as response:
                     if response.status != 200:
-                        raise RuntimeError('Proxy readiness failed')
+                        raise RuntimeError('代理入口就绪检查失败')
             with opener.open('http://127.0.0.1/', timeout=3) as response:
                 if response.status != 200:
-                    raise RuntimeError('Frontend HTTP check failed')
+                    raise RuntimeError('前端 HTTP 检查失败')
             if version:
                 with opener.open('http://127.0.0.1/frame-release.txt', timeout=3) as response:
                     if response.read().decode().strip() != version:
-                        raise RuntimeError('Frontend version mismatch')
+                        raise RuntimeError('前端版本不匹配')
             return
         except Exception as error:
             last = error
             time.sleep(2)
-    raise RuntimeError(f'Health checks timed out: {last}')
+    raise RuntimeError(f'健康检查超时： {last}')
 
 
 def activate_web(release):
@@ -87,9 +237,15 @@ def restore(snapshot):
 
 
 def main():
+    if sys.argv[1:] == ['backend-inventory']:
+        print(json.dumps(backend_inventory()))
+        return
+    if sys.argv[1:] == ['preflight']:
+        find_runtime()
+        return
     action, version = sys.argv[1:]
     if action not in ('all', 'frontend', 'backend', 'rollback') or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', version):
-        raise ValueError('Invalid action/version')
+        raise ValueError('发布操作或版本号无效')
     os.umask(0o077)
     lock = (ROOT / '.deploy.lock').open('w')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -98,9 +254,9 @@ def main():
     active = ROOT / 'backend.cloud.json'
     if action == 'rollback':
         if not (release / 'committed').exists():
-            raise RuntimeError('Only a committed release can be rolled back')
+            raise RuntimeError('只能回滚已成功提交的发布版本')
         if (ROOT / 'current-release').read_text().strip() != version:
-            raise RuntimeError('Rollback must target the current release')
+            raise RuntimeError('回滚操作必须针对当前发布版本')
         restore(snapshot)
         if (snapshot / 'backend.json').exists():
             write_json(active, json.loads((snapshot / 'backend.json').read_text()))
@@ -108,23 +264,25 @@ def main():
             active.unlink()
         (ROOT / 'current-release').write_text((snapshot / 'previous-release').read_text())
         ready(backend=(snapshot / 'backend.json').exists())
-        print('[OK] Rollback completed', flush=True)
+        print('[完成] 回滚成功', flush=True)
         return
     for name, digest in json.loads((release / 'checksums.json').read_text()).items():
         if Path(name).name != name:
-            raise RuntimeError('Invalid manifest path')
+            raise RuntimeError('校验清单路径无效')
         # Stream large image archives on the small-memory cloud host.
         with (release / name).open('rb') as source:
             actual = hashlib.file_digest(source, 'sha256').hexdigest()
         if actual != digest:
-            raise RuntimeError('Upload checksum mismatch')
-    print('[OK] Upload SHA256 verified', flush=True)
+            raise RuntimeError('上传文件校验值不匹配')
+    print('[完成] 上传文件 SHA256 校验通过', flush=True)
     for name in ('postgres', 'redis', 'rabbitmq', 'nginx'):
         info = inspect(name)
         if not info['State']['Running'] or NETWORK not in info['NetworkSettings']['Networks']:
-            raise RuntimeError(f'Infrastructure mismatch: {name}')
+            raise RuntimeError(f'基础服务配置不匹配： {name}')
+    if action in ('all', 'backend'):
+        build_backend(release, version)
     if snapshot.exists():
-        raise RuntimeError('Version has already been activated')
+        raise RuntimeError('此版本已启用')
     snapshot.mkdir()
     previous = (ROOT / 'current-release')
     (snapshot / 'previous-release').write_text(previous.read_text() if previous.exists() else '')
@@ -136,14 +294,11 @@ def main():
     if action in ('all', 'backend'):
         existing = run('docker', 'ps', '-a', '--filter', 'name=^/backend$', '--format', '{{.Names}}', capture=True).strip()
         if existing and (inspect('backend')['Config'].get('Labels') or {}).get('com.docker.compose.project') != 'frame-app':
-            raise RuntimeError('Unmanaged backend container exists; refusing to replace it')
+            raise RuntimeError('存在不受本发布脚本管理的后端容器，已停止替换')
         if not existing:
             (snapshot / 'created-backend').touch()
-        values = run('docker', 'compose', '--env-file', str(ROOT / '.env'), '-f', str(ROOT / 'compose.yaml'), 'config', '--environment', capture=True)
-        env = dict(line.split('=', 1) for line in values.splitlines() if '=' in line)
-        for key in ('POSTGRES_PASSWORD', 'REDIS_PASSWORD', 'POSTGRES_USER', 'POSTGRES_DB'):
-            if not env.get(key):
-                raise RuntimeError(f'Missing server variable: {key}')
+        source_settings = json.loads((release / 'appsettings.json').read_text())
+        deployment_catalog(release)
         data = ROOT / 'app-data'
         data.mkdir(exist_ok=True)
         run('chown', '1654:1654', str(data))
@@ -151,19 +306,15 @@ def main():
         if not key_file.exists():
             key_file.write_text(secrets.token_urlsafe(48))
         key_file.chmod(0o600)
-        def quote(value):
-            return '"' + value.replace('"', '""') + '"'
-        password = env['REDIS_PASSWORD']
-        if any(c in password for c in ',\r\n'):
-            raise RuntimeError('Redis password contains connection-string delimiters; configure an explicit connection string')
         settings = {
             'ASPNETCORE_ENVIRONMENT': 'Production', 'Urls': 'http://+:8080',
             'Security__UseLocalSecrets': 'false', 'Jwt__SigningKey': key_file.read_text().strip(),
-            'ConnectionStrings__Default': f'Host=postgres;Port=5432;Database={quote(env["POSTGRES_DB"])};Username={quote(env["POSTGRES_USER"])};Password={quote(env["POSTGRES_PASSWORD"])};Timeout=15',
-            'Infrastructure__Redis__Enabled': 'true',
-            'Infrastructure__Redis__ConnectionString': f'redis:6379,password={password},abortConnect=false',
+            # 与发布的 appsettings 保持一致，也防止旧 app.env 覆盖连接选择。
+            'ConnectionStrings__Default': source_settings['ConnectionStrings']['Default'],
+            'Infrastructure__Redis__Enabled': str(source_settings['Infrastructure']['Redis']['Enabled']).lower(),
+            'Infrastructure__Redis__ConnectionString': source_settings['Infrastructure']['Redis']['ConnectionString'],
             'Security__KnownProxies__0': inspect('nginx')['NetworkSettings']['Networks'][NETWORK]['IPAddress'],
-            'Database__MigrateOnStartup': 'false', 'Swagger__OpenOnStartup': 'false',
+            'Swagger__OpenOnStartup': 'false',
             'Registration__PublicWebUrl': 'http://8.134.213.31',
         }
         # Optional server-only overrides, including business credentials; never upload local .env.
@@ -178,10 +329,6 @@ def main():
         if overrides.exists():
             service['env_file'] = [str(overrides)]
         write_json(candidate, {'services': {'backend': service}, 'networks': {'existing': {'external': True, 'name': NETWORK}}})
-        run('docker', 'load', '-i', str(release / 'backend.tar'))
-        image = json.loads(run('docker', 'image', 'inspect', f'frame-backend:{version}', capture=True))[0]
-        if image['Os'] != 'linux' or image['Architecture'] != 'amd64':
-            raise RuntimeError('Invalid image platform')
     if action in ('all', 'frontend'):
         web = release / 'web'
         web.mkdir()
@@ -206,9 +353,9 @@ def main():
             write_json(active, json.loads(candidate.read_text()))
         (release / 'committed').touch()
         previous.write_text(version)
-        print('[OK] Docker update and service health checks passed', flush=True)
+        print('[完成] Docker 更新成功，服务健康检查通过', flush=True)
     except Exception:
-        print('Activation failed; restoring application snapshot', file=sys.stderr, flush=True)
+        print('发布启用失败，正在恢复应用快照', file=sys.stderr, flush=True)
         restore(snapshot)
         if (snapshot / 'backend.json').exists():
             write_json(active, json.loads((snapshot / 'backend.json').read_text()))
@@ -222,5 +369,5 @@ if __name__ == '__main__':
     try:
         main()
     except Exception as error:
-        print(f'[ERROR] {error}', file=sys.stderr)
+        print(f'[错误] {error}', file=sys.stderr)
         sys.exit(1)

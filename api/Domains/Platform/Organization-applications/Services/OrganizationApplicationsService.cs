@@ -33,7 +33,12 @@ public sealed class OrganizationApplicationsService(OrganizationApplicationsRepo
     /// <param name="input">申请资料</param>
     /// <returns>申请标识与状态</returns>
     public Task<object> SubmitAsync(OrganizationApplicationInput input) => SubmitCoreAsync(input, null);
+    /// <summary>组织申请：读取本人提交的申请。</summary>
+    /// <returns>操作结果。</returns>
     public Task<object> MineAsync() => repository.MineAsync(current.Id);
+    /// <summary>组织申请：为当前账号提交组织申请。</summary>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public async Task<object> SubmitForCurrentAsync(ExistingOrganizationApplicationInput input)
     {
         var user = await current.UserAsync();

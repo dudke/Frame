@@ -42,5 +42,5 @@ export const accountFeatures = [
     path: '/games/twenty-forty-eight',
   },
   { resource: 'games-gomoku', title: '五子棋', group: '小游戏', path: '/games/gomoku' },
-  { resource: 'games-records', title: '我的记录', group: '小游戏', path: '/games/records' },
+  { resource: 'games-records', title: '游戏记录', group: '小游戏', path: '/games/records' },
 ]

@@ -1,4 +1,3 @@
-// 页面路由 /personal/accounting/entries
 const http = require('../../../../services/request')
 const session = require('../../../../services/session')
 const ui = require('../../../../services/ui')

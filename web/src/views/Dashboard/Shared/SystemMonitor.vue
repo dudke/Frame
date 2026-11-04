@@ -21,8 +21,8 @@ function bytes(value: string | null | undefined) {
   if (value == null) return '—'
   const amount = Number(value)
   return amount >= 1073741824
-    ? `${(amount / 1073741824).toFixed(1)} GiB`
-    : `${(amount / 1048576).toFixed(1)} MiB`
+    ? `${(amount / 1073741824).toFixed(0)} GiB`
+    : `${(amount / 1048576).toFixed(0)} MiB`
 }
 const uptime = computed(() => {
   if (!snapshot.value) return '—'
@@ -73,7 +73,7 @@ onBeforeUnmount(() => {
       <div class="monitor-item">
         <span><AppIcon name="settings" :size="17" />{{ t('CPU 使用率') }}</span>
         <strong>{{
-          snapshot?.cpuPercent == null ? '—' : `${snapshot.cpuPercent.toFixed(1)}%`
+          snapshot?.cpuPercent == null ? '—' : `${snapshot.cpuPercent.toFixed(0)}%`
         }}</strong>
         <div class="monitor-meter"><i :style="{ width: `${snapshot?.cpuPercent || 0}%` }" /></div>
         <small>{{ t('主机全部 CPU') }} · {{ t('可用逻辑处理器') }} {{ snapshot?.processorCount ?? '—' }}</small>
@@ -144,7 +144,7 @@ onBeforeUnmount(() => {
         <small>{{ t('启动时间') }}：{{ snapshot ? new Date(snapshot.startedAt).toLocaleString(language, { hour12: false }) : '—' }}</small>
       </div>
     </div>
-    
+
   </section>
 </template>
 

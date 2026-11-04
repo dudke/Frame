@@ -98,8 +98,9 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
     {
         ValidateQuery(q);
         await defaults.EnsureAsync();
-        var total = await repository.Filtered(q).CountAsync();
-        var totals = await repository.Filtered(q).GroupBy(x => x.Kind).Select(x => new { kind = x.Kind, amount = SqlFunc.AggregateSum(x.BaseAmount) }).ToListAsync();
+        var totals = await repository.Filtered(q).GroupBy(x => x.Kind)
+            .Select(x => new { kind = x.Kind, amount = SqlFunc.AggregateSum(x.BaseAmount), count = SqlFunc.AggregateCount(x.Id) }).ToListAsync();
+        var total = totals.Sum(x => x.count);
         var items = await repository.Filtered(q).OrderBy(x => x.OccurredAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc)
             .Select(x => new AccountingEntry { Id = x.Id, Kind = x.Kind, Amount = x.Amount, Currency = x.Currency, ExchangeRate = x.ExchangeRate, BaseAmount = x.BaseAmount, AccountId = x.AccountId, ToAccountId = x.ToAccountId,
                 CategoryId = x.CategoryId, OccurredAt = x.OccurredAt, Remark = x.Remark, Merchant = x.Merchant, Tags = x.Tags,
@@ -107,9 +108,11 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         foreach (var row in items) BaseRepository<AccountingEntry>.NormalizeUtc(row);
         var ids = items.Select(x => x.Id).ToArray();
         var files = ids.Length == 0 ? [] : await repository.Owned<AccountingAttachment>().Where(x => ids.Contains(x.EntryId)).ToListAsync();
-        var actors = await repository.NamesAsync(items.Where(x => x.CreatedByUserId != null).Select(x => x.CreatedByUserId!.Value).Distinct().ToArray());
-        var closed = await repository.ReadOnlySpacesAsync();
-        return new { items = items.Select(row => View(row, files.Where(f => f.EntryId == row.Id), actors.FirstOrDefault(u => u.Id == row.CreatedByUserId)?.DisplayName, row.SharedSpaceId is long sid && closed.Contains(sid))), total, totals = totals.Where(x => x.kind != "transfer").Select(x => new { x.kind, x.amount }).Concat(totals.Where(x => x.kind == "transfer").SelectMany(x => new[] { new { kind = "income", x.amount }, new { kind = "expense", x.amount } })).GroupBy(x => x.kind).Select(g => new { kind = g.Key, amount = g.Sum(x => x.amount) }), q.Page, q.PageSize };
+        var actors = (await repository.NamesAsync(items.Where(x => x.CreatedByUserId != null).Select(x => x.CreatedByUserId!.Value).Distinct().ToArray())).ToDictionary(x => x.Id, x => x.DisplayName);
+        var spaces = items.Where(x => x.SharedSpaceId.HasValue).Select(x => x.SharedSpaceId!.Value).Distinct().ToArray();
+        var closed = spaces.Length == 0 ? [] : await repository.ReadOnlySpacesAsync(spaces);
+        var groupedFiles = files.ToLookup(x => x.EntryId);
+        return new { items = items.Select(row => View(row, groupedFiles[row.Id], row.CreatedByUserId is long actor ? actors.GetValueOrDefault(actor) : null, row.SharedSpaceId is long sid && closed.Contains(sid))), total, totals = totals.Where(x => x.kind != "transfer").Select(x => new { x.kind, x.amount }).Concat(totals.Where(x => x.kind == "transfer").SelectMany(x => new[] { new { kind = "income", x.amount }, new { kind = "expense", x.amount } })).GroupBy(x => x.kind).Select(g => new { kind = g.Key, amount = g.Sum(x => x.amount) }), q.Page, q.PageSize };
     }
     /// <summary>
     /// 获取本人流水详情
@@ -123,6 +126,8 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
     /// <param name="row">本人流水</param>
     /// <param name="files">本人附件</param>
     /// <returns>公开详情</returns>
+    /// <param name="creatorName">创建者名称。</param>
+    /// <param name="readOnly">是否只读。</param>
     private static object View(AccountingEntry row, IEnumerable<AccountingAttachment> files, string? creatorName = null, bool readOnly = false) => new
     {
         creatorName, readOnly, row.Id, row.Kind, row.Amount, row.Currency, row.ExchangeRate, row.BaseAmount, row.AccountId, row.ToAccountId, row.CategoryId, row.OccurredAt, row.Remark, row.Content,
@@ -350,6 +355,8 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
     /// <param name="from">UTC 月份起点</param>
     /// <param name="until">UTC 月份终点</param>
     /// <returns>页面所需数据</returns>
+    /// <param name="accountId">记账账户标识。</param>
+    /// <param name="contributorId">记录创建者用户标识。</param>
     public async Task<object> WorkspaceAsync(DateTime from, DateTime until, string month, long? accountId = null, long? contributorId = null)
     {
         await defaults.EnsureAsync();

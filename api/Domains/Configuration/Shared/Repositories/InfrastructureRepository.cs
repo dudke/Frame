@@ -20,6 +20,15 @@ namespace API.Domains.Configuration.Repositories;
 /// <param name="unit">配置写入事务</param>
 public sealed partial class InfrastructureRepository(DatabaseConnections connections, OrganizationContext organization, DatabaseUnitOfWork unit)
 {
+    /// <summary>字典写入与审计同事务提交，以最新审计标识隔离旧缓存和并发回填。</summary>
+    public Task<long> DictionaryVersionAsync(bool platform)
+    {
+        var owner = platform ? 0 : organization.RequiredId;
+        return (platform ? connections.Catalog : connections.Tenant).Queryable<BusinessAuditLog>()
+            .Where(x => x.Module == "dictionary" && x.OrganizationId == owner)
+            .OrderByDescending(x => x.Id).Select(x => x.Id).FirstAsync();
+    }
+
     /// <summary>
     /// 一次投影界面所需的三个非敏感配置
     /// </summary>
@@ -84,7 +93,7 @@ public sealed partial class InfrastructureRepository(DatabaseConnections connect
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && x.Code == code).FirstAsync()!;
 
     /// <summary>
-    /// 在当前组织软删除配置并记录修改人。
+    /// 在当前组织软删除配置并记录修改人
     /// </summary>
     /// <param name="code">连接配置编码</param>
     /// <param name="actor">当前操作账号</param>
@@ -93,34 +102,34 @@ public sealed partial class InfrastructureRepository(DatabaseConnections connect
         .Where(x => x.Code == code && x.OrganizationId == organization.RequiredId && !x.IsDeleted).ExecuteCommandAsync();
 
     /// <summary>
-    /// 列出当前组织仍有有效条目的字典类型，包含停用条目。
+    /// 列出当前组织仍有有效条目的字典类型 包含停用条目
     /// </summary>
     public Task<List<string>> DictionaryTypesAsync() => connections.Tenant.Queryable<DictionaryItem>()
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId)
         .GroupBy(x => x.Type).OrderBy(x => x.Type).Select(x => x.Type).ToListAsync();
 
     /// <summary>
-    /// 读取组织字典类型，包括尚无条目的类型。
+    /// 读取组织字典类型 包括尚无条目的类型
     /// </summary>
     public Task<List<DictionaryType>> DictionaryDefinitionsAsync() => connections.Tenant.Queryable<DictionaryType>()
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId).OrderBy(x => x.Code).ToListAsync();
 
     /// <summary>
-    /// 读取组织内单个类型。
+    /// 读取组织内单个类型
     /// </summary>
     /// <param name="code">连接配置编码</param>
     public Task<DictionaryType?> DictionaryDefinitionAsync(string code) => connections.Tenant.Queryable<DictionaryType>()
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && x.Code == code).FirstAsync()!;
 
     /// <summary>
-    /// 保存类型元数据。
+    /// 保存类型元数据
     /// </summary>
     public Task SaveDictionaryDefinitionAsync(DictionaryType row) => unit.SaveAsync(row, row.Code,
         x => x.OrganizationId == organization.RequiredId && x.Code == row.Code,
         x => new { x.Name, x.Remark, x.Category, x.Enabled, x.IsDeleted, x.UpdatedAt, x.UpdateByUserId });
 
     /// <summary>
-    /// 类型有有效条目时拒绝删除。
+    /// 类型有有效条目时拒绝删除
     /// </summary>
     /// <param name="code">连接配置编码</param>
     /// <param name="actor">当前操作账号</param>
@@ -211,7 +220,9 @@ public sealed partial class InfrastructureRepository(DatabaseConnections connect
         var cursor = before.GetValueOrDefault();
         var rows = await connections.Tenant.Queryable<UserNotification>()
             .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && x.UserId == user)
-            .WhereIF(before.HasValue, x => x.Id < cursor).OrderBy(x => x.Id, OrderByType.Desc).Take(100).ToListAsync();
+            .WhereIF(before.HasValue, x => x.Id < cursor).OrderBy(x => x.Id, OrderByType.Desc).Take(100)
+            .Select(x => new UserNotification { Id = x.Id, Title = x.Title, Content = x.Content, Category = x.Category,
+                CategoryName = x.CategoryName, CreatedAt = x.CreatedAt, ReadAt = x.ReadAt }).ToListAsync();
         foreach (var row in rows) BaseRepository<UserNotification>.NormalizeUtc(row);
         return rows;
     }
@@ -224,14 +235,14 @@ public sealed partial class InfrastructureRepository(DatabaseConnections connect
         .Where(x => !x.IsDeleted && x.OrganizationId == organization.RequiredId && x.UserId == user && x.ReadAt == null).CountAsync();
 
     /// <summary>
-    /// 仅标记当前组织当前接收用户的通知为已读，重复调用不改变阅读时间。
+    /// 仅标记当前组织当前接收用户的通知为已读 重复调用不改变阅读时间
     /// </summary>
     public Task MarkReadAsync(long id, long user) => connections.Tenant.Updateable<UserNotification>()
         .SetColumns(x => new UserNotification { ReadAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, UpdateByUserId = user })
         .Where(x => x.Id == id && x.UserId == user && x.OrganizationId == organization.RequiredId && !x.IsDeleted && x.ReadAt == null).ExecuteCommandAsync();
 
     /// <summary>
-    /// 将当前用户当前组织的全部未读通知标记已读，包括尚未加载的分页。
+    /// 将当前用户当前组织的全部未读通知标记已读 包括尚未加载的分页
     /// </summary>
     public Task MarkAllReadAsync(long user) => connections.Tenant.Updateable<UserNotification>()
         .SetColumns(x => new UserNotification { ReadAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, UpdateByUserId = user })

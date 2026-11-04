@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { onMounted, reactive } from 'vue'
 import { request } from '@/api/Common/client'
 import { refreshAppearance } from '@/stores/appearance'
@@ -31,7 +32,7 @@ onMounted(() => run(load))
       <el-form-item :label="t('锁定分钟数')" required><el-input-number v-model="draft.lockoutMinutes" :min="1" :max="1440" :precision="0" /></el-form-item>
       <el-form-item v-for="item in checks" :key="item.key" :label="t(item.label)"><el-switch v-model="draft[item.key]" /></el-form-item>
     </el-form>
-    <el-button class="action-save" type="primary" :loading="busy" @click="run(save, '保存成功')">{{ t('保存') }}</el-button><RefreshButton class="action-refresh" :disabled="busy" @click="run(load)" label="刷新" />
+    <el-button class="action-save" type="primary" :loading="busy" @click="run(save, '保存成功')"><AppIcon name="check" :size="16" />{{ t('保存') }}</el-button><RefreshButton class="action-refresh" :disabled="busy" @click="run(load)" label="刷新" />
   </div>
 </template>
 <style scoped>

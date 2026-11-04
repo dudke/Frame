@@ -189,17 +189,18 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         pair.TogetherDate = input.TogetherDate; await repository.Save(pair, false); return pair;
     });
     /// <summary>
-    /// 私有记录仅本人可读，共有历史按原空间参与关系读取。
+    /// 按记录原属空间核对参与关系 列表复用本次事务内批量读取的结果
     /// </summary>
     /// <param name="row">记录</param>
-    /// <param name="pair">关系</param>
-    /// <returns>可读</returns>
-    private async Task<CoupleRelationship?> RecordRelationship(CoupleRecord row) => row.CoupleId == 0 ? null : await repository.Query<CoupleRelationship>()
-        .Where(x => x.Id == row.CoupleId && !x.IsDeleted && (x.Status == "active" || x.Status == "ended")).FirstAsync();
-    private async Task<bool> Readable(CoupleRecord row, CoupleRelationship? pair)
+    /// <param name="relationships">可选的已核验关系集合</param>
+    /// <returns>有效原空间关系</returns>
+    private async Task<CoupleRelationship?> RecordRelationship(CoupleRecord row, IReadOnlyDictionary<long, CoupleRelationship>? relationships = null)
+        => row.CoupleId == 0 ? null : relationships is not null ? relationships.GetValueOrDefault(row.CoupleId)
+            : await repository.Query<CoupleRelationship>().Where(x => x.Id == row.CoupleId && !x.IsDeleted && (x.Status == "active" || x.Status == "ended")).FirstAsync();
+    private async Task<bool> Readable(CoupleRecord row, IReadOnlyDictionary<long, CoupleRelationship>? relationships = null)
     {
         if (row.CreatedByUserId == current.Id && row.Visibility is "private" or "none") return true;
-        var membership = await RecordRelationship(row);
+        var membership = await RecordRelationship(row, relationships);
         return membership != null && (row.CreatedByUserId == current.Id || row.Kind != "memo" && (row.Visibility is "shared" or "dates" or "detail") && CouplePolicy.Visible(row));
     }
     private async Task EnsureWritable(CoupleRecord row)
@@ -218,7 +219,7 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     {
         var row = await repository.Query<CoupleRecord>().Where(x => x.Id == id && !x.IsDeleted).FirstAsync();
         if (row is not null) await repository.LoadContent(new[] { row });
-        if (row is null || !SupportedKind(row.Kind) || !await Readable(row, await Active()) || write && row.CreatedByUserId != current.Id) throw new BusinessException("记录不存在或无权访问");
+        if (row is null || !SupportedKind(row.Kind) || !await Readable(row) || write && row.CreatedByUserId != current.Id) throw new BusinessException("记录不存在或无权访问");
         if (write) await EnsureWritable(row);
         return row;
     }
@@ -228,15 +229,19 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     /// <param name="row">记录</param>
     /// <param name="memoryDate">回顾范围内的实际日期</param>
     /// <returns>安全内容</returns>
-    private async Task<object> View(CoupleRecord row, string? memoryDate = null)
+    /// <param name="loadedFiles">已加载的附件信息。</param>
+    /// <param name="relationships">文件关联数据。</param>
+    private async Task<object> View(CoupleRecord row, string? memoryDate = null, ILookup<long, CoupleFile>? loadedFiles = null,
+        IReadOnlyDictionary<long, CoupleRelationship>? relationships = null)
     {
         var mine = row.CreatedByUserId == current.Id; var input = CouplePolicy.Project(row, mine);
         if (!mine && row.Kind == "period" && row.Visibility == "dates") input = new CoupleInput { Title = "生理周期", Date = input.Date, EndDate = input.EndDate, Visibility = "dates", TimeZone = input.TimeZone };
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, JobTimeZone.Resolve(input.TimeZone)));
         var next = CoupleDates.Occurrences(row.Kind, input, today).FirstOrDefault(x => x >= today);
-        var files = row.Kind != "profile" && (mine || CouplePolicy.Body(row)) ? await repository.Query<CoupleFile>().Where(x => !x.IsDeleted && x.RecordId == row.Id).ToListAsync() : [];
+        IEnumerable<CoupleFile> files = row.Kind != "profile" && (mine || CouplePolicy.Body(row))
+            ? loadedFiles?[row.Id] ?? await repository.Query<CoupleFile>().Where(x => !x.IsDeleted && x.RecordId == row.Id).ToListAsync() : [];
         if (!mine && row.Kind == "album") input.SelectedIds = [];
-        return new { id = row.Id.ToString(), row.Kind, row.Visibility, row.Revision, row.Lifecycle, mine, categoryName = await repository.CategoryName("couple_" + row.Kind + "_category", input.Category, row.CoupleId), readOnly = (row.Visibility is "shared" or "dates" or "detail") && row.CoupleId != 0 && (await RecordRelationship(row))?.Status != "active", content = input, memoryDate, bodyAvailable = mine || CouplePolicy.Body(row), revealed = row.Kind == "gift" && CouplePolicy.Revealed(row),
+        return new { id = row.Id.ToString(), row.Kind, row.Visibility, row.Revision, row.Lifecycle, mine, categoryName = await repository.CategoryName("couple_" + row.Kind + "_category", input.Category, row.CoupleId), readOnly = (row.Visibility is "shared" or "dates" or "detail") && row.CoupleId != 0 && (await RecordRelationship(row, relationships))?.Status != "active", content = input, memoryDate, bodyAvailable = mine || CouplePolicy.Body(row), revealed = row.Kind == "gift" && CouplePolicy.Revealed(row),
             nextDate = next == default ? "" : next.ToString("yyyy-MM-dd"), remainingDays = next == default ? (int?)null : next.DayNumber - today.DayNumber,
             elapsedDays = input.Date.Length == 0 ? (int?)null : today.DayNumber - CoupleDates.Parse(input.Date).DayNumber + 1,
             files = files.Select(f => new { id = f.Id.ToString(), f.Name, f.Length }), createdAt = !mine && !CouplePolicy.Body(row) ? (DateTime?)null : row.CreatedAt,
@@ -260,13 +265,32 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         catch (JsonException) { throw new BusinessException("查询条件无效"); }
         if (conditions.Length > Math.Min(20, current.Options.MaxFilterCount) || conditions.Any(x => x is null || x.Field is not ("title" or "date" or "visibility" or "category" or "status") || x.Operator is not ("contains" or "eq" or "notContains" or "in" or "range") || x.Values is null
             || x.Values.Length == 0 || x.Values.Length > 20 || x.Values.Any(v => v is null || v.Length > 120))) throw new BusinessException("查询条件无效");
-        var pair = await Active(); var pairId = pair is not null && await Member(Partner(pair)) ? pair.Id : 0;
         var query = repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && x.Kind == kind);
+        int? databaseTotal = null;
+        var databasePaging = keyword.Length == 0 && conditions.Length == 0;
+        if (databasePaging)
+        {
+            var actor = current.Id;
+            var now = DateTime.UtcNow;
+            // 无内容筛选时先按原空间及生命周期授权分页 避免装载全部历史正文
+            query = query.Where(row => row.CreatedByUserId == actor && (row.Visibility == "private" || row.Visibility == "none")
+                || SqlSugar.SqlFunc.Subqueryable<CoupleRelationship>().Where(pair => pair.Id == row.CoupleId && !pair.IsDeleted
+                    && (pair.Status == "active" || pair.Status == "ended") && (pair.FirstUserId == actor || pair.SecondUserId == actor)).Any()
+                && (row.CreatedByUserId == actor || (row.Visibility == "shared" || row.Visibility == "dates" || row.Visibility == "detail")
+                    && (kind != "capsule" || row.Lifecycle == "sealed")
+                    && (kind != "gift" || row.RevealedAt != null || SqlSugar.SqlFunc.Subqueryable<CoupleGiftContent>()
+                        .Where(gift => gift.Id == row.Id && gift.RevealAtUtc != null && gift.RevealAtUtc <= now).Any())));
+            databaseTotal = await query.CountAsync();
+        }
         // 业务载荷不参与数据库模糊查询 防止 dates 投影通过关键字泄露私密内容
-        var rows = await query.OrderBy(x => x.CreatedAt, SqlSugar.OrderByType.Desc).ToListAsync();
+        var ordered = query.OrderBy(x => x.CreatedAt, SqlSugar.OrderByType.Desc).OrderBy(x => x.Id, SqlSugar.OrderByType.Desc);
+        var rows = databasePaging ? await ordered.ToPageListAsync(page, pageSize) : await ordered.ToListAsync();
         await repository.LoadContent(rows);
-                var safeRows = new List<CoupleRecord>();
-        foreach (var row in rows) if (await Readable(row, pair)) safeRows.Add(row);
+        var relationshipIds = rows.Where(x => x.CoupleId != 0).Select(x => x.CoupleId).Distinct().ToArray();
+        var relationships = relationshipIds.Length == 0 ? new Dictionary<long, CoupleRelationship>() : (await repository.Query<CoupleRelationship>()
+            .Where(x => relationshipIds.Contains(x.Id) && !x.IsDeleted && (x.Status == "active" || x.Status == "ended")).ToListAsync()).ToDictionary(x => x.Id);
+        var safeRows = new List<CoupleRecord>();
+        foreach (var row in rows) if (await Readable(row, relationships)) safeRows.Add(row);
         rows = safeRows.Where(x => CouplePolicy.Project(x, x.CreatedByUserId == current.Id).Title.Contains(keyword, StringComparison.OrdinalIgnoreCase)).ToList();
         foreach (var filter in conditions)
             rows = rows.Where(x =>
@@ -283,8 +307,13 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
                 return filter.Operator switch { "eq" or "in" => filter.Values.Contains(value, StringComparer.OrdinalIgnoreCase),
                     "notContains" => !value.Contains(filter.Values[0], StringComparison.OrdinalIgnoreCase), _ => value.Contains(filter.Values[0], StringComparison.OrdinalIgnoreCase) };
             }).ToList();
-        var items = new List<object>(); foreach (var row in rows.Skip((page - 1) * pageSize).Take(pageSize)) items.Add(await View(row));
-        return new { items, total = rows.Count, page, pageSize };
+        var pageRows = databasePaging ? rows.ToArray() : rows.Skip((page - 1) * pageSize).Take(pageSize).ToArray();
+        var fileIds = pageRows.Where(x => x.Kind != "profile" && (x.CreatedByUserId == current.Id || CouplePolicy.Body(x))).Select(x => x.Id).ToArray();
+        // 保持原关系和正文可见性校验 只批量装载当前页可展示的附件
+        var files = fileIds.Length == 0 ? new List<CoupleFile>() : await repository.Query<CoupleFile>().Where(x => !x.IsDeleted && fileIds.Contains(x.RecordId)).ToListAsync();
+        var groupedFiles = files.ToLookup(x => x.RecordId);
+        var items = new List<object>(); foreach (var row in pageRows) items.Add(await View(row, loadedFiles: groupedFiles, relationships: relationships));
+        return new { items, total = databaseTotal ?? rows.Count, page, pageSize };
     });
     /// <summary>
     /// 单条详情

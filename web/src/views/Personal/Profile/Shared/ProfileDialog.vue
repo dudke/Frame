@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { phonePattern, emailPattern } from '@/components/Common/Form/contact-validation'
 import DictionarySelect from '@/components/Common/Resource/DictionarySelect.vue'
 import EmailCodeField from '@/components/Common/Authorization/EmailCodeField.vue'
@@ -71,7 +72,7 @@ async function save() {
         <el-form-item :label="t('性别')" prop="gender"><DictionarySelect :model-value="form.gender" @update:model-value="form.gender=$event as PersonalProfile['gender']" type="sys_gender" login-organization/></el-form-item>
       </el-form>
     </div>
-    <template #footer><el-button :disabled="saving || processing" @click="visible=false">{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="saving" :disabled="!loaded || loading || processing" @click="save">{{t('保存')}}</el-button></template>
+    <template #footer><el-button class="action-close" :disabled="saving || processing" @click="visible=false"><AppIcon name="close" :size="16" />{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="saving" :disabled="!loaded || loading || processing" @click="save"><AppIcon name="check" :size="16" />{{t('保存')}}</el-button></template>
   </el-dialog>
 </template>
 

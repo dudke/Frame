@@ -102,7 +102,7 @@ async function parse() {
         ><AppIcon name="upload" :size="16" />{{ t('解析并追加字段') }}</el-button
       ><el-button class="action-create" type="primary" @click="add"
         ><AppIcon name="plus" :size="16" />{{ t('添加字段') }}</el-button
-      ><el-button type="info" @click="downloadTemplate"
+      ><el-button class="action-export" type="info" @click="downloadTemplate"
         ><AppIcon name="download" :size="16" />{{ t('下载字段模板') }}</el-button
       >
       <span>{{ t('公共字段和主表关联字段自动生成，无需手工添加') }}</span>
@@ -216,7 +216,7 @@ async function parse() {
               <el-checkbox v-model="field.edit" :disabled="mustInput(field)" :aria-label="t('编辑可填写')" />
             </td>
             <td>
-              <el-button link type="danger" @click="fields.splice(index, 1)"
+              <el-button class="action-delete" link type="danger" @click="fields.splice(index, 1)"
                 ><AppIcon name="delete" :size="16" />{{ t('移除字段') }}</el-button
               >
             </td>

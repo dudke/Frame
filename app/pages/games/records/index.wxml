@@ -1,0 +1,26 @@
+<page-back/>
+<view class="page">
+<view class="title">我的记录</view>
+<view class="row">
+<picker range="{{gameOptions}}" value="{{gameIndex}}" bindchange="game">
+<view class="field">{{gameOptions[gameIndex]}}</view>
+</picker>
+<picker range="{{resultOptions}}" value="{{resultIndex}}" bindchange="result">
+<view class="field">{{resultOptions[resultIndex]}}</view>
+</picker>
+</view>
+<button class="small" bindtap="load" aria-label="刷新游戏记录" loading="{{loading}}">刷新</button>
+<view wx:if="{{error}}" class="error">{{error}}</view>
+<view wx:for="{{rows}}" wx:key="id" class="card">
+<view class="name">{{item.game === 'gomoku' ? '五子棋' : '2048'}} · {{item.score}} 分</view>
+<view>{{item.resultName}} · {{item.moves}} 步 · {{item.durationSeconds}} 秒</view>
+<view class="muted">{{item.endedAt}}</view>
+<button wx:if="{{canDelete}}" class="danger small" data-id="{{item.id}}" bindtap="remove">删除</button>
+</view>
+<view wx:if="{{!rows.length && !loading}}" class="empty">暂无游戏记录</view>
+<view class="actions">
+<button bindtap="prev" disabled="{{page <= 1 || loading}}">上一页</button>
+<text>{{page}} / {{total}} 条</text>
+<button bindtap="next" disabled="{{page * 20 >= total || loading}}">下一页</button>
+</view>
+</view>

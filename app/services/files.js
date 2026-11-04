@@ -18,7 +18,7 @@ function clear() {
   revision += 1
   if (clearing) return clearing
   const previews = wx.getStorageSync('frame.previews') || []
-  // 异步清理历史预览 不阻塞启动 不删除清理开始后创建的新文件
+  // 异步清理旧预览 保留清理期间的新文件
   clearing = Promise.all(previews.map(filePath => new Promise(resolve => {
     if (!filePath.startsWith(wx.env.USER_DATA_PATH + '/frame-preview-')) return resolve(null)
     wx.getFileSystemManager().unlink({ filePath, success: () => resolve(null), fail: failure => resolve(/no such file|not exist/i.test(failure.errMsg || '') ? null : filePath) })

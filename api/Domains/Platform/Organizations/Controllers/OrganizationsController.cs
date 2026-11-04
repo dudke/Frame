@@ -25,7 +25,7 @@ public sealed class OrganizationsController(OrganizationService service) : BaseC
         => ApiResponse<CatalogDatabaseDto>.Create(HttpContext, await service.CatalogAsync());
 
     /// <summary>
-    /// 删除组织接口，组织不能删除，请停用组织
+    /// 删除组织接口 组织不能删除 请停用组织
     /// </summary>
     /// <param name="id">组织标识</param>
     /// <returns>拒绝删除并要求停用组织</returns>

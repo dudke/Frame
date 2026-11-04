@@ -17,7 +17,7 @@ namespace API.Domains.Configuration.Controllers;
 public sealed class SystemConfigController(SystemInfrastructureService pageService) : ControllerBase
 {
     /// <summary>
-    /// 删除当前组织指定编码的系统配置。
+    /// 删除当前组织指定编码的系统配置
     /// </summary>
     /// <param name="code">连接配置编码</param>
     [HttpDelete("configs/{code}"), Permission("system-config:delete")]

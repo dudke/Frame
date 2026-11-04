@@ -60,7 +60,7 @@ onBeforeUnmount(()=>{version++})
   <section class="runtime-parameters">
     <header class="runtime-toolbar">
       <div><h3>{{t('实时参数')}}</h3><p>{{t('按使用场景调整运行限制')}}</p></div>
-      <div class="runtime-actions"><span v-if="dirty" class="runtime-dirty">{{t('有未保存修改')}}</span><RefreshButton class="action-refresh" :aria-label="t('刷新')" :disabled="busy||loading" @click="run(load)" /><el-button class="action-reset" plain :disabled="busy||!canUpdate" @click="run(reset,'保存成功')">{{t('恢复默认值')}}</el-button><el-button class="action-save" type="primary" :disabled="!canUpdate||!dirty" :loading="busy" @click="run(save,'保存成功')">{{t('保存')}}</el-button></div>
+      <div class="runtime-actions"><span v-if="dirty" class="runtime-dirty">{{t('有未保存修改')}}</span><RefreshButton class="action-refresh" :aria-label="t('刷新')" :disabled="busy||loading" @click="run(load)" /><el-button class="action-reset" plain :disabled="busy||!canUpdate" @click="run(reset,'保存成功')"><AppIcon name="check" :size="16" />{{t('恢复默认值')}}</el-button><el-button class="action-save" type="primary" :disabled="!canUpdate||!dirty" :loading="busy" @click="run(save,'保存成功')"><AppIcon name="check" :size="16" />{{t('保存')}}</el-button></div>
     </header>
     <el-alert v-if="rows.some(row=>row.usingDefaults)" :title="t('已保存参数与服务默认值不兼容，当前使用服务默认值，请修正后保存或恢复默认值。')" type="warning" :closable="false" show-icon />
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />

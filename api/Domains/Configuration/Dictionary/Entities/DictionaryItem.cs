@@ -29,7 +29,7 @@ public sealed class DictionaryItem : BaseEntity
     /// </summary>
     [SugarColumn(ColumnDescription = "名称", Length = 100)] public string Name { get; set; } = "";
     /// <summary>
-    /// 条目业务含义。
+    /// 条目业务含义
     /// </summary>
     [SugarColumn(Length = 1000, DefaultValue = "''")] public string Remark { get; set; } = "";
     /// <summary>

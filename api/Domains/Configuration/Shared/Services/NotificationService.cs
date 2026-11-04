@@ -2,6 +2,7 @@
 using API.Authentication.Repositories;
 using API.Authentication.Services;
 using API.Domains.Configuration.Entities;
+using API.Domains.Configuration.Dtos;
 using API.Domains.Configuration.Repositories;
 using API.Infrastructure;
 using API.Tools.Common;
@@ -38,7 +39,8 @@ public sealed class NotificationService(InfrastructureRepository repository, Ide
     /// </summary>
     /// <param name="before">分页游标 查询该主键之前的通知</param>
     /// <returns>符合当前组织与筛选范围的记录集合</returns>
-    public Task<List<UserNotification>> ListAsync(long? before) => repository.NotificationsAsync(current.Id, before);
+    public async Task<List<NotificationItemDto>> ListAsync(long? before) => (await repository.NotificationsAsync(current.Id, before))
+        .Select(x => new NotificationItemDto(x.Id, x.Title, x.Content, x.Category, x.CategoryName, x.CreatedAt, x.ReadAt)).ToList();
     /// <summary>
     /// 读取当前用户的未读总数 不受列表分页限制
     /// </summary>

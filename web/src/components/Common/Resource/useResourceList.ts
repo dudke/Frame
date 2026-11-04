@@ -31,6 +31,7 @@ export interface ResourceRequests {
   export: (filters: FieldFilter[]) => Promise<void>
 }
 export interface ResourceOptions {
+  refreshProfile?: boolean
   queryPreferenceVersion?: string
   maxPageSize?: number
   initialFilters?: () => FieldFilter[]
@@ -161,7 +162,11 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     const custom = options.format?.(value, column, referenceNames.value)
     if (custom !== undefined) return custom
     if (column.format === 'date') return formatDate(value)
-      if (column.format === 'status') return column.activeText || column.inactiveText ? t(String(value ? column.activeText || '是' : column.inactiveText || '否')) : column.key === 'isSuccess' ? t(value ? '成功' : '失败') : t(value ? '启用' : '停用')
+    if (column.format === 'status') {
+      if (column.activeText || column.inactiveText)
+        return t(value ? column.activeText || '是' : column.inactiveText || '否')
+      return column.key === 'isSuccess' ? t(value ? '成功' : '失败') : t(value ? '启用' : '停用')
+    }
     if (column.format === 'kind')
       return (
         (
@@ -188,6 +193,8 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     abort?.abort()
     const current = new AbortController()
     abort = current
+    // 新查询立即使旧的引用名称请求失效，避免旧名称覆盖当前页。
+    referenceVersion++
     loading.value = true
     loadError.value = ''
     try {
@@ -197,15 +204,17 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
       )
       if (current.signal.aborted || abort !== current) return
       rows.value = response.items
+      referenceNames.value = {}
       selectedIds.value = new Set()
       total.value = response.total
       await loadReferenceNames()
+      if (!active || current.signal.aborted || abort !== current) return
       if (!rows.value.length && total.value > 0 && page.value > 1) {
         page.value = Math.ceil(total.value / pageSize.value)
         await load()
       }
     } catch (cause) {
-      if (!current.signal.aborted) {
+      if (active && !current.signal.aborted && abort === current) {
         rows.value = []
         loadError.value = cause instanceof Error ? cause.message : t('数据读取失败')
       }
@@ -289,21 +298,29 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     abort?.abort()
     referenceVersion++
     page.value = 1
+    filters.value = options.initialFilters?.() || []
+    columnFilters.value = {}
+    openedColumnFilters.value = {}
     selectedIds.value = new Set()
     referenceNames.value = {}
     editVisible.value = detailVisible.value = importVisible.value = false
     rows.value = []
     total.value = 0
     fields.value = await requests.fields()
-    await saved()
+    await reload()
   }
-  // 保存后刷新列表和关联选项
-  async function saved() {
+  // 初始化和范围切换只读取列表所需数据，不重复下载完整身份菜单。
+  async function reload() {
     await options.beforeReload?.()
     if (!active) return
     await load()
-
-    await auth.loadProfile().catch(() => {})
+  }
+  // 仅账号、授权或组织变更重新下载身份菜单；普通业务保存只刷新自身列表。
+  async function saved() {
+    await reload()
+    if (!active) return
+    if (options.refreshProfile ?? ['users', 'roles', 'menus', 'organizations', 'organization-applications'].includes(config.resource))
+      await auth.loadProfile(true).catch(() => {})
   }
   const detailEntries = computed(() => {
     if (!detailRecord.value || !module.value) return []
@@ -387,7 +404,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     await options.initialize?.()
     if (!active) return
     fields.value = await requests.fields()
-    await saved()
+    await reload()
   }
   void initialize().catch((cause) => {
     if (active) loadError.value = String(cause)

@@ -4,7 +4,7 @@ using API.Domains.Personal.Entities;
 using API.Domains.Personal.Repositories;
 using API.Tools.Common;
 namespace API.Domains.Personal.Services;
-/// <summary>权限和成员关系双重校验，退出后保留共同记录与审计。</summary>
+/// <summary>权限和成员关系双重校验 退出后保留共同记录与审计</summary>
 public sealed class AccountingSharingService(AccountingSharingRepository repository, DatabaseUnitOfWork unit, CurrentUser current)
 {
     private async Task<(PersonalAccount Account, AccountingLedgerSpace? Space)> Access(long id, bool owner = false)
@@ -16,6 +16,10 @@ public sealed class AccountingSharingService(AccountingSharingRepository reposit
             throw new BusinessException("无权访问账本", HttpStatusCode.Forbidden);
         return (account, space);
     }
+    /// <summary>共享账本：发出邀请。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="name">名称。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> InviteAsync(long id, string name) => unit.ExecuteAsync<object>(async () =>
     {
         var (account, space) = await Access(id, true);
@@ -29,8 +33,17 @@ public sealed class AccountingSharingService(AccountingSharingRepository reposit
         else { row.Status = "pending"; row.IsDeleted = false; row.UpdatedAt = DateTime.UtcNow; row.UpdateByUserId = current.Id; await repository.SaveAsync(row); }
         return new { account.Id, sharedSpaceId = space.Id.ToString() };
     }, "accounting:platform", catalog: true);
+    /// <summary>共享账本：读取成员列表。</summary>
+    /// <param name="id">标识。</param>
+    /// <returns>操作结果。</returns>
     public async Task<object> MembersAsync(long id) { var (_, space) = await Access(id); return new { ownerUserId = space?.OwnerUserId.ToString() ?? current.Id.ToString(), endedAt = space?.EndedAt, members = space == null ? (object)Array.Empty<object>() : await repository.MembersAsync(space.Id) }; }
+    /// <summary>共享账本：读取收到的共享邀请。</summary>
+    /// <returns>操作结果。</returns>
     public Task<object> InvitationsAsync() => repository.InvitationsAsync(current.Id);
+    /// <summary>共享账本：答复共享邀请。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="accept">是否接受申请。</param>
+    /// <returns>操作结果。</returns>
     public Task<bool> ReplyAsync(long id, bool accept) => unit.ExecuteAsync(async () =>
     {
         var row = await repository.InvitationAsync(id, current.Id) ?? throw new BusinessException("邀请不存在");
@@ -41,6 +54,10 @@ public sealed class AccountingSharingService(AccountingSharingRepository reposit
         row.Status = accept ? "active" : "rejected"; row.UpdatedAt = DateTime.UtcNow; row.UpdateByUserId = current.Id;
         await repository.SaveAsync(row); return true;
     }, "accounting:platform", catalog: true);
+    /// <summary>共享账本：移除成员或联系人。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="user">用户标识。</param>
+    /// <returns>操作结果。</returns>
     public Task<bool> RemoveAsync(long id, long user) => unit.ExecuteAsync(async () =>
     {
         var (_, space) = await Access(id, user != current.Id);

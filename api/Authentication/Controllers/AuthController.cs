@@ -25,6 +25,7 @@ namespace API.Authentication.Controllers;
 /// <param name="phones">手机号验证</param>
 /// <param name="applications">组织申请</param>
 /// <param name="policy">平台注册开关</param>
+/// <param name="emails">邮箱验证服务。</param>
 [ApiController]
 [AuthenticatedOnly]
 [Authorize]
@@ -53,7 +54,7 @@ public sealed class AuthController(AuthService service, CurrentUser current, ICo
     /// </summary>
     /// <returns>分页和导入限制</returns>
     [HttpGet("settings")]
-    public ApiResponse<FrameworkOptions> Settings() => ApiResponse<FrameworkOptions>.Create(HttpContext, current.Options);
+    public ApiResponse<FrameworkSettingsDto> Settings() => ApiResponse<FrameworkSettingsDto>.Create(HttpContext, FrameworkSettingsDto.From(current.Options));
     /// <summary>
     /// 登录页注册配置 不返回数据库连接或密钥
     /// </summary>
@@ -87,13 +88,17 @@ public sealed class AuthController(AuthService service, CurrentUser current, ICo
     public async Task<ApiResponse<object>> ApplyAsync(OrganizationApplicationInput input)
         => ApiResponse<object>.Create(HttpContext, await applications.SubmitAsync(input));
     /// <summary>
-    /// 按业务用途发送手机验证码
+    /// 使用当前组织邮件配置发送本人邮箱验证码
     /// </summary>
     /// <param name="input">目标手机号和用途</param>
     /// <returns>一次性请求标识</returns>
+    /// <param name="token">取消令牌。</param>
     [HttpPost("email-code"), EnableRateLimiting("auth")]
     public async Task<ApiResponse<object>> EmailCodeAsync(EmailCodeInput input, CancellationToken token)
         => ApiResponse<object>.Create(HttpContext, await emails.IssueAsync(input.Email, token));
+    /// <summary>身份认证：发送手机验证码。</summary>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     [HttpPost("phone-code"), AllowAnonymous, EnableRateLimiting("auth")]
     public async Task<ApiResponse<object>> PhoneCodeAsync(PhoneCodeInput input)
         => ApiResponse<object>.Create(HttpContext, await phones.IssueAsync(input.Phone, input.Purpose));
@@ -105,12 +110,20 @@ public sealed class AuthController(AuthService service, CurrentUser current, ICo
     [HttpPost("switch-organization")]
     public async Task<ApiResponse<TokenDto>> SwitchOrganizationAsync(SwitchOrganizationInput input)
         => ApiResponse<TokenDto>.Create(HttpContext, await service.SwitchOrganizationAsync(input.OrganizationId));
+    /// <summary>身份认证：退出指定组织并刷新会话。</summary>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     [HttpPost("leave-organization")]
     public async Task<ApiResponse<TokenDto>> LeaveOrganizationAsync(SwitchOrganizationInput input)
         => ApiResponse<TokenDto>.Create(HttpContext, await service.LeaveOrganizationAsync(input.OrganizationId));
+    /// <summary>身份认证：为当前账号提交组织申请。</summary>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     [HttpPost("my-organization-applications"), EnableRateLimiting("auth")]
     public async Task<ApiResponse<object>> ApplyExisting(ExistingOrganizationApplicationInput input)
         => ApiResponse<object>.Create(HttpContext, await applications.SubmitForCurrentAsync(input));
+    /// <summary>身份认证：读取本人提交的组织申请。</summary>
+    /// <returns>操作结果。</returns>
     [HttpGet("my-organization-applications")]
     public async Task<ApiResponse<object>> MyApplications() => ApiResponse<object>.Create(HttpContext, await applications.MineAsync());
     /// <summary>

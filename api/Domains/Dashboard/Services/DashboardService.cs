@@ -12,13 +12,20 @@ namespace API.Domains.Dashboard.Services;
 /// </summary>
 /// <param name="repository">统计仓储</param>
 /// <param name="options">趋势范围配置</param>
-public sealed class DashboardService(DashboardRepository repository, FrameworkOptions options)
+/// <param name="reads">组织业务读取缓存。</param>
+/// <param name="organization">当前组织上下文。</param>
+public sealed class DashboardService(DashboardRepository repository, FrameworkOptions options, ReadCache reads, API.Common.Services.OrganizationContext organization)
 {
     /// <summary>
     /// 汇总真实接口次数 登录趋势 用户 角色和组织数量
     /// </summary>
     /// <returns>工作台数据</returns>
     public async Task<object> OverviewAsync()
+        => await reads.GetAsync<object>($"dashboard:{organization.DatabaseName}:{organization.RequiredId}",
+            new { options.DashboardDays, Day = DateTime.UtcNow.Date }, TimeSpan.FromSeconds(15), LoadOverviewAsync);
+
+    /// <summary>缓存未命中时读取当前组织统计，实时监控接口不使用此缓存。</summary>
+    private async Task<object> LoadOverviewAsync()
     {
         var start = DateTime.UtcNow.Date.AddDays(1 - options.DashboardDays);
         var rows = await repository.TrendAsync(start);

@@ -1,36 +1,54 @@
+# 本机 Docker Compose 部署。阿里云脚本单独管理后端并通过已有 Nginx 对外提供 /api。
+# ${变量:-默认值} 表示空值时采用默认值；${变量:?提示} 表示未配置就停止部署。
 name: frame
 
 services:
   backend:
+    # 本机镜像名；修改镜像或环境变量后需要重建容器，单纯 restart 不会更新配置。
     image: frame-backend:local
+    # Nginx 通过 Docker 网络中的 backend 服务名访问此后端。
     container_name: backend
+    # 从项目根目录构建，使用 docker/Dockerfile 最后的本机 runtime 阶段。
     build:
       context: ..
       dockerfile: docker/Dockerfile
+    # 容器退出或 Docker 重启后自动恢复；手动停止后保持停止状态。
     restart: unless-stopped
+    # 宿主机绑定地址:宿主机端口:容器端口；默认仅开放给宿主机本身。
     ports:
       - "${FRAME_BACKEND_BIND_IP:-127.0.0.1}:${FRAME_BACKEND_PORT:-5000}:8080"
     environment:
+      # ASP.NET Core 运行环境；Production 采用生产环境行为。
       ASPNETCORE_ENVIRONMENT: Production
+      # 容器内部监听所有网卡的 8080 端口，与 Nginx 代理目标保持一致。
       Urls: "http://+:8080"
+      # 容器不使用开发机本地密钥模式，改由环境变量注入服务端密钥。
       Security__UseLocalSecrets: "false"
+      # 双下划线映射后端配置层级 Jwt:SigningKey；真实值来自本地 .env。
       Jwt__SigningKey: "${FRAME_JWT_SIGNING_KEY:?Run docker/prepare.ps1 to prepare a signing key}"
-      ConnectionStrings__Default: "${FRAME_DATABASE_CONNECTION:?Set FRAME_DATABASE_CONNECTION in .env}"
-      Infrastructure__Redis__Enabled: "true"
-      Infrastructure__Redis__ConnectionString: "${FRAME_REDIS_CONNECTION:-redis:6379,abortConnect=false}"
+      # 数据库与 Redis 使用挂载的 appsettings.json 中选中的配置。
+      # 代码生成器读取的源码根目录，对应下面挂载的 /workspace/api 和 /workspace/web。
       CodeGeneration__SourceRoot: /workspace
+      # 可信代理列表的首项，只填写 Nginx 容器 IP，由配置脚本记录。
       Security__KnownProxies__0: "${FRAME_NGINX_PROXY:?Run docker/configure-nginx.ps1 to record the Nginx IP}"
+      # 容器启动时不打开浏览器；接口文档是否开放仍由 Swagger:Enabled 控制。
       Swagger__OpenOnStartup: "false"
+    # 宿主机路径:容器路径；:ro 为只读。密钥、附件和日志需持久保存。
     volumes:
+      # 后端配置以只读方式挂载；环境变量可覆盖同名配置。
       - ../api/appsettings.json:/data/appsettings.json:ro
+      # 数据保护等持久密钥，重建容器不能丢失。
       - ../api/.secrets:/data/.secrets
+      # 业务私有附件，不随容器重建删除。
       - ../api/storage:/data/storage
+      # 应用运行日志。
       - ../api/logs:/data/logs
       - ../api:/workspace/api
       - ../web:/workspace/web
     networks:
       - app-network
 
+# 使用已存在的 Docker 网络，使后端可访问 Nginx、数据库和缓存服务。
 networks:
   app-network:
     external: true

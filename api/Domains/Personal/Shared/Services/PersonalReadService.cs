@@ -19,11 +19,12 @@ namespace API.Domains.Personal.Services;
 /// 请求内选择个人数据的读取对象 身份和所有写入归属始终保持操作者本人
 /// </summary>
 /// <param name="current">当前操作者</param>
-/// <param name="access">当前组织成员边界</param>
+/// <param name="access">启用账号读取边界</param>
 /// <param name="http">请求上下文</param>
-public sealed class PersonalReadService(CurrentUser current, PersonalAccessRepository access, IHttpContextAccessor http, AccountingMigrationRepository accountingMigration) : IAsyncActionFilter
+/// <param name="accountingMigration">记账迁移仓储。</param>
+public sealed class PersonalReadService(CurrentUser current, PersonalViewerRepository access, IHttpContextAccessor http, AccountingMigrationRepository accountingMigration) : IAsyncActionFilter
 {
-    // 匿名认证接口也会解析此依赖，只在实际读取个人数据时访问认证身份。
+    // 匿名认证接口也会解析此依赖 只在实际读取个人数据时访问认证身份
     private long? selectedUserId;
     /// <summary>
     /// 已校验的当前请求读取对象 未选择时使用本人
@@ -39,9 +40,9 @@ public sealed class PersonalReadService(CurrentUser current, PersonalAccessRepos
     private string? validatedResource;
 
     /// <summary>
-    /// 每个请求重新校验按钮权限及目标成员关系 并拒绝以他人视角写入
+    /// 每个请求重新校验按钮权限及目标账号有效状态 并拒绝以他人视角写入
     /// </summary>
-    /// <param name="resource">notes 或 accounting</param>
+    /// <param name="resource">notes、accounting 或 games-records</param>
     /// <returns>读取对象校验任务</returns>
     public async Task SelectAsync(string resource)
     {
@@ -54,7 +55,7 @@ public sealed class PersonalReadService(CurrentUser current, PersonalAccessRepos
         if (owner != current.Id)
         {
             await current.RequireAsync(resource + ":view-others");
-            if (!await access.IsMemberAsync(owner, resource)) throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
+            if (!await access.UserAvailableAsync(owner)) throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
             if (!HttpMethods.IsGet(context.Request.Method) && context.GetEndpoint()?.Metadata.GetMetadata<ReadOnlyQueryAttribute>() == null)
                 throw new BusinessException("查看他人数据时仅允许只读操作", HttpStatusCode.Forbidden);
         }

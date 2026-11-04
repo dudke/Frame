@@ -29,7 +29,6 @@ export interface Profile {
   organizations: import('@/api/Common/management-context').OrganizationOption[]
   managementResources?: string[]
   user: Pick<UserInfo, 'id' | 'userName' | 'displayName'>
-  roles: string[]
   permissions: string[]
   menus: Pick<MenuInfo, 'id' | 'name' | 'code' | 'parentId' | 'path' | 'sort'>[]
   organizationId: Id | null

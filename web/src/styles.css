@@ -1800,17 +1800,69 @@ button:disabled {
 .admin-shell:not(.sidebar-collapsed) .nav-group-links { margin: 0; padding-left: 16px; border: 0; }
 .admin-shell:not(.sidebar-collapsed) .nav-group-links .nav-entry { height: 38px; margin: 3px 0; padding: 0 15px; font-size: 13px; gap: 12px; }
 
-/* 不同业务动作使用固定配色 同类动作在各页面保持一致 */
-.el-button.action-query{--el-button-bg-color:#3978ef;--el-button-border-color:#3978ef;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#3978ef 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#3978ef 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#3978ef 85%,#000);--el-button-active-border-color:color-mix(in srgb,#3978ef 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#3978ef 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#3978ef 45%,#fff)}.el-button.action-query.is-link,.el-button.action-query.is-text{color:#3978ef;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#3978ef 10%,transparent)}
-.el-button.action-create{--el-button-bg-color:#22976b;--el-button-border-color:#22976b;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#22976b 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#22976b 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#22976b 85%,#000);--el-button-active-border-color:color-mix(in srgb,#22976b 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#22976b 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#22976b 45%,#fff)}.el-button.action-create.is-link,.el-button.action-create.is-text{color:#22976b;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#22976b 10%,transparent)}
-.el-button.action-export{--el-button-bg-color:#8854d0;--el-button-border-color:#8854d0;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#8854d0 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#8854d0 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#8854d0 85%,#000);--el-button-active-border-color:color-mix(in srgb,#8854d0 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#8854d0 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#8854d0 45%,#fff)}.el-button.action-export.is-link,.el-button.action-export.is-text{color:#8854d0;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#8854d0 10%,transparent)}
-.el-button.action-import{--el-button-bg-color:#cf8a25;--el-button-border-color:#cf8a25;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#cf8a25 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#cf8a25 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#cf8a25 85%,#000);--el-button-active-border-color:color-mix(in srgb,#cf8a25 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#cf8a25 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#cf8a25 45%,#fff)}.el-button.action-import.is-link,.el-button.action-import.is-text{color:#cf8a25;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#cf8a25 10%,transparent)}
-.el-button.action-delete{--el-button-bg-color:#d64c59;--el-button-border-color:#d64c59;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#d64c59 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#d64c59 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#d64c59 85%,#000);--el-button-active-border-color:color-mix(in srgb,#d64c59 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#d64c59 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#d64c59 45%,#fff)}.el-button.action-delete.is-link,.el-button.action-delete.is-text{color:#d64c59;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#d64c59 10%,transparent)}
-.el-button.action-reset{--el-button-bg-color:#7a8290;--el-button-border-color:#7a8290;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#7a8290 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#7a8290 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#7a8290 85%,#000);--el-button-active-border-color:color-mix(in srgb,#7a8290 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#7a8290 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#7a8290 45%,#fff)}.el-button.action-reset.is-link,.el-button.action-reset.is-text{color:#7a8290;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#7a8290 10%,transparent)}
-.el-button.action-refresh{--el-button-bg-color:#526b87;--el-button-border-color:#526b87;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#526b87 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#526b87 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#526b87 85%,#000);--el-button-active-border-color:color-mix(in srgb,#526b87 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#526b87 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#526b87 45%,#fff)}.el-button.action-refresh.is-link,.el-button.action-refresh.is-text{color:#526b87;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#526b87 10%,transparent)}
-.el-button.action-save{--el-button-bg-color:#5256b8;--el-button-border-color:#5256b8;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#5256b8 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#5256b8 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#5256b8 85%,#000);--el-button-active-border-color:color-mix(in srgb,#5256b8 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#5256b8 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#5256b8 45%,#fff)}.el-button.action-save.is-link,.el-button.action-save.is-text{color:#5256b8;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#5256b8 10%,transparent)}
-.el-button.action-edit{--el-button-bg-color:#138c91;--el-button-border-color:#138c91;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#138c91 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#138c91 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#138c91 85%,#000);--el-button-active-border-color:color-mix(in srgb,#138c91 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#138c91 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#138c91 45%,#fff)}.el-button.action-edit.is-link,.el-button.action-edit.is-text{color:#138c91;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#138c91 10%,transparent)}
-.el-button.action-view{--el-button-bg-color:#1684b2;--el-button-border-color:#1684b2;--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,#1684b2 85%,#fff);--el-button-hover-border-color:color-mix(in srgb,#1684b2 85%,#fff);--el-button-active-bg-color:color-mix(in srgb,#1684b2 85%,#000);--el-button-active-border-color:color-mix(in srgb,#1684b2 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,#1684b2 45%,#fff);--el-button-disabled-border-color:color-mix(in srgb,#1684b2 45%,#fff)}.el-button.action-view.is-link,.el-button.action-view.is-text{color:#1684b2;--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,#1684b2 10%,transparent)}
+/* 动作只定义配色，交互状态统一派生，避免各页面颜色漂移。 */
+.el-button.action-query { --action-color: #3978ef; }
+.el-button.action-create { --action-color: #22976b; }
+.el-button.action-export { --action-color: #8854d0; }
+.el-button.action-import { --action-color: #cf8a25; }
+.el-button.action-delete { --action-color: #d64c59; }
+.el-button.action-reset { --action-color: #7a8290; }
+.el-button.action-refresh { --action-color: #526b87; }
+.el-button.action-save { --action-color: #5256b8; }
+.el-button.action-edit { --action-color: #138c91; }
+.el-button.action-view { --action-color: #1684b2; }
+.el-button:is(.action-query, .action-create, .action-export, .action-import, .action-delete,
+  .action-reset, .action-refresh, .action-save, .action-edit, .action-view) {
+  --el-button-bg-color: var(--action-color);
+  --el-button-border-color: var(--action-color);
+  --el-button-text-color: #fff;
+  --el-button-hover-bg-color: color-mix(in srgb, var(--action-color) 85%, #fff);
+  --el-button-hover-border-color: var(--el-button-hover-bg-color);
+  --el-button-active-bg-color: color-mix(in srgb, var(--action-color) 85%, #000);
+  --el-button-active-border-color: var(--el-button-active-bg-color);
+  --el-button-disabled-bg-color: color-mix(in srgb, var(--action-color) 45%, #fff);
+  --el-button-disabled-border-color: var(--el-button-disabled-bg-color);
+}
+.el-button:is(.action-query, .action-create, .action-export, .action-import, .action-delete,
+  .action-reset, .action-refresh, .action-save, .action-edit, .action-view):is(.is-link, .is-text) {
+  color: var(--action-color);
+  --el-button-bg-color: transparent;
+  --el-button-border-color: transparent;
+  --el-button-hover-bg-color: color-mix(in srgb, var(--action-color) 10%, transparent);
+}
 
+/* 窄屏分页换行，记录数和翻页控件均保持可见。 */
+@media (max-width: 760px) {
+  .workspace-main .table-footer {
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px;
+  }
+  .workspace-main .table-footer > span { display: block; }
+  .workspace-main .table-footer .el-pagination { max-width: 100%; overflow-x: auto; }
+}
 .header-controls > .personal-owner-condition,
 .shelf-actions > .personal-owner-condition { width:auto; max-width:100%; }
+
+/* 功能页签与按钮中的图标采用一致的间距。 */
+.tab-label{display:inline-flex;align-items:center;gap:7px}.el-button svg{flex-shrink:0}.el-button svg+span,.el-button svg{vertical-align:middle}.el-button>span{gap:6px}
+
+/* 操作用途决定最终颜色，避免组件 type 被同名 class 覆盖为同色。 */
+.el-button.action-play{--action-color:#2376ce}
+.el-button.action-history{--action-color:#956433}
+.el-button.action-test{--action-color:#aa7b12}
+.el-button.action-send{--action-color:#087f76}
+.el-button.action-consume{--action-color:#b15e1e}
+.el-button.action-default{--action-color:#606c83}
+.el-button.action-write{--action-color:#ae5f8f}
+.el-button.action-read{--action-color:#438234}
+.el-button.action-nav{--action-color:#706580}
+.el-button.action-restart{--action-color:#64758b}
+.el-button.action-close{--action-color:#80858d}
+.el-button.action-unblock{--action-color:#447e73}
+.el-button.action-access{--action-color:#a44882}
+.el-button.action-config{--action-color:#7469b3}
+.el-button.action-edit{--action-color:#c17a1b}
+.el-button:is(.action-play,.action-history,.action-test,.action-send,.action-consume,.action-default,.action-write,.action-read,.action-nav,.action-restart,.action-close,.action-unblock,.action-access,.action-config,.action-edit){--el-button-bg-color:var(--action-color);--el-button-border-color:var(--action-color);--el-button-text-color:#fff;--el-button-hover-bg-color:color-mix(in srgb,var(--action-color) 85%,#fff);--el-button-hover-border-color:var(--el-button-hover-bg-color);--el-button-hover-text-color:#fff;--el-button-active-bg-color:color-mix(in srgb,var(--action-color) 85%,#000);--el-button-disabled-bg-color:color-mix(in srgb,var(--action-color) 45%,#fff);--el-button-disabled-border-color:var(--el-button-disabled-bg-color)}
+.el-button:is(.action-play,.action-history,.action-test,.action-send,.action-consume,.action-default,.action-write,.action-read,.action-nav,.action-restart,.action-close,.action-unblock,.action-access,.action-config,.action-edit):is(.is-link,.is-text){--el-button-text-color:var(--action-color);--el-button-bg-color:transparent;--el-button-border-color:transparent;--el-button-hover-bg-color:color-mix(in srgb,var(--action-color) 10%,transparent);--el-button-hover-text-color:var(--action-color)}

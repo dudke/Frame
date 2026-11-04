@@ -30,6 +30,7 @@ namespace API.Domains.SystemManagement.Services;
 /// <param name="access">可管理组织</param>
 /// <param name="dataPermissions">组织内数据范围</param>
 /// <param name="phones">联系方式变更验证</param>
+/// <param name="emails">邮箱验证服务。</param>
 public sealed class UserService(IRepository<User> repository, IValidator<UserDto> validator, CurrentUser current,
     DatabaseUnitOfWork unit, UserManager<User> manager, IdentityRepository identity, IConfiguration configuration,
     UserMembershipRepository members, OrganizationAccessService access, DataPermissionService dataPermissions, PhoneVerificationService phones, EmailVerificationService emails)

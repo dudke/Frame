@@ -10,13 +10,19 @@ function changed(path) {
 }
 async function show(page, domain, load) {
   const key = scope(domain), version = versions[key] || 0
-  if (page._visibleLoad) return page._visibleLoad
+  // 切换归属先等旧任务结束 再加载新数据
+  if (page._visibleLoad) {
+    if (page._visibleKey === key) return page._visibleLoad
+    await page._visibleLoad
+    return show(page, domain, load)
+  }
   if (page.data.loading) return
   if (page._loadedKey === key && page._loadedVersion === version && Date.now() - page._loadedAt < 30000) return
   const pending = Promise.resolve().then(load).then(() => {
     if (key === scope(domain) && !page.data.error) { page._loadedKey = key; page._loadedVersion = version; page._loadedAt = Date.now() }
   }).finally(() => { if (page._visibleLoad === pending) page._visibleLoad = null })
   page._visibleLoad = pending
+  page._visibleKey = key
   return pending
 }
 function rows(page, values, reset, extra) {

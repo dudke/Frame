@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { ref, computed, watch } from 'vue'
 import { t } from '@/i18n'
 import { useRouter } from 'vue-router'
@@ -77,10 +78,10 @@ async function continueGame() {
 </script>
 <template>
   <section class="game">
-    <el-button
+    <el-button class="action-history"
       v-if="auth.can('games-records:read')"
       @click="$router.push({ path: '/games/records', query: { game: 'twenty-forty-eight' } })"
-      >{{ t('历史记录') }}</el-button
+      ><AppIcon name="logs" :size="16" />{{ t('历史记录') }}</el-button
     >
     <h2>2048</h2>
     <p>{{ t('方向键移动，相同数字合并；每个方块一次移动最多合并一次。获得 2048 后可以继续。') }}</p>
@@ -91,16 +92,16 @@ async function continueGame() {
     /><el-alert v-if="error" :title="error" type="error" :closable="false" />
     <div class="toolbar">
       <span>{{ t('分数') }} {{ score }} · {{ t('步数') }} {{ moves }} · {{ seconds }}s</span
-      ><el-button
+      ><el-button class="action-play"
         v-if="!session"
         :loading="busy"
         :disabled="!auth.can('games-twenty-forty-eight:play')"
         @click="start"
-        >{{ t('开始游戏') }}</el-button
-      ><el-button v-else :loading="busy" @click="restart">{{ t('重新开始') }}</el-button
-      ><el-button @click="router.push('/games/lobby')">{{ t('退出游戏') }}</el-button
-      ><el-button v-if="error" @click="retry">{{ t('重试保存') }}</el-button
-      ><el-button v-if="error" @click="load">{{ t('重新加载存档') }}</el-button>
+        ><AppIcon name="play" :size="16" />{{ t('开始游戏') }}</el-button
+      ><el-button class="action-restart" v-else :loading="busy" @click="restart"><AppIcon name="restart" :size="16" />{{ t('重新开始') }}</el-button
+      ><el-button class="action-nav" @click="router.push('/games/lobby')"><AppIcon name="back" :size="16" />{{ t('退出游戏') }}</el-button
+      ><el-button class="action-save" v-if="error" @click="retry"><AppIcon name="check" :size="16" />{{ t('重试保存') }}</el-button
+      ><el-button class="action-reset" v-if="error" @click="load"><AppIcon name="refresh" :size="16" />{{ t('重新加载存档') }}</el-button>
     </div>
     <div class="board" tabindex="0" :aria-label="t('点击棋盘后使用方向键')" @keydown="key">
       <div
@@ -129,7 +130,7 @@ async function continueGame() {
         :key="direction"
         :disabled="busy || finished"
         @click="move(direction)"
-        >{{ label }}</el-button
+        ><AppIcon name="arrow" :size="16" />{{ label }}</el-button
       >
     </div>
     <el-alert
@@ -146,15 +147,15 @@ async function continueGame() {
       width="360px"
       ><p>{{ t('已获得 2048，可以继续挑战。') }}</p>
       <template #footer
-        ><el-button :loading="busy" @click="continueGame">{{ t('继续游戏') }}</el-button
-        ><el-button
+        ><el-button :loading="busy" @click="continueGame"><AppIcon name="arrow" :size="16" />{{ t('继续游戏') }}</el-button
+        ><el-button class="action-save"
           :loading="busy"
           @click="
             async () => {
               if (await save(board, score, moves, 'won')) victory = false
             }
           "
-          >{{ t('结束并保存成绩') }}</el-button
+          ><AppIcon name="check" :size="16" />{{ t('结束并保存成绩') }}</el-button
         ></template
       ></el-dialog
     >

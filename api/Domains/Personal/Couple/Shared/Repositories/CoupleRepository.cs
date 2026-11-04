@@ -20,6 +20,9 @@ namespace API.Domains.Personal.Couple.Repositories;
 /// </summary>
 /// <param name="connections">连接</param>
 /// <param name="current">身份</param>
+/// <param name="dictionaries">个人字典仓储。</param>
+/// <param name="configuration">应用配置。</param>
+/// <param name="migration">记账迁移仓储。</param>
 public sealed class CoupleRepository(DatabaseConnections connections, CurrentUser current, API.Domains.Personal.Repositories.PersonalDictionaryRepository dictionaries, IConfiguration configuration, API.Domains.Personal.Repositories.AccountingMigrationRepository migration)
 {
     private readonly Dictionary<(string Type,long Space),Task<Dictionary<string,string>>> categoryNames=[];
@@ -30,6 +33,11 @@ public sealed class CoupleRepository(DatabaseConnections connections, CurrentUse
     /// <param name="code">提交编码</param>
     /// <returns>是否为启用的分类</returns>
     public async Task<bool> CategoryEnabled(string type, string code) => (await dictionaries.OptionsAsync(type, current.Id, new API.Tools.Common.DorpQuery { Code = code })).Length > 0;
+    /// <summary>共享空间：读取共享空间分类名称。</summary>
+    /// <param name="type">类型。</param>
+    /// <param name="code">业务编码。</param>
+    /// <param name="space">共享空间标识。</param>
+    /// <returns>操作结果。</returns>
     public async Task<string> CategoryName(string type,string code,long space)
     {
         if (code.Length==0)return "";
@@ -55,6 +63,9 @@ public sealed class CoupleRepository(DatabaseConnections connections, CurrentUse
     public async Task<List<API.Domains.Configuration.Entities.UserNotification>> Messages(long[] ids) =>
         (await Db.Queryable<CoupleDelivery>().Where(x => !x.IsDeleted && x.UserId == current.Id && ids.Contains(x.Id)).OrderBy(x => x.CreatedAt, OrderByType.Desc).Take(50).ToListAsync())
         .Select(x => new API.Domains.Configuration.Entities.UserNotification { Id = x.Id, UserId = x.UserId, Title = "共享空间提醒 / Shared space reminder", Content = x.Content, CreatedAt = x.CreatedAt, ReadAt = x.ReadAt }).ToList();
+    /// <summary>共享空间：将提醒标记为已读。</summary>
+    /// <param name="id">标识。</param>
+    /// <returns>操作结果。</returns>
     public Task<int> ReadReminder(long id) => Db.Updateable<CoupleDelivery>().SetColumns(x => new CoupleDelivery { ReadAt = DateTime.UtcNow, UpdatedAt = DateTime.UtcNow, UpdateByUserId = current.Id })
         .Where(x => x.Id == id && x.UserId == current.Id && !x.IsDeleted && x.ReadAt == null).ExecuteCommandAsync();
     /// <summary>
@@ -69,7 +80,7 @@ public sealed class CoupleRepository(DatabaseConnections connections, CurrentUse
             x.CreatedByUserId == current.Id || x.Kind != "memo" && (x.Visibility == "shared" || x.Visibility == "dates" || x.Visibility == "detail")
             && SqlFunc.Subqueryable<CoupleRelationship>().Where(p => p.Id == x.CoupleId && !p.IsDeleted && (p.Status == "active" || p.Status == "ended") && (p.FirstUserId == current.Id || p.SecondUserId == current.Id)).Any());
         if (typeof(T) == typeof(CoupleDelivery)) return Db.Queryable<T>().Where(x => SqlFunc.Subqueryable<CoupleDelivery>().Where(d => d.Id == x.Id && d.UserId == current.Id).Any());
-        // 附件及互动不提供独立内容入口；服务必须再次校验所属记录及生命周期。
+        // 附件及互动不提供独立内容入口 服务必须再次校验所属记录及生命周期
         if (typeof(T) == typeof(CoupleFile) || typeof(T) == typeof(CoupleInteraction)) return Db.Queryable<T>();
         throw new InvalidOperationException("不支持的共享空间查询类型");
     }

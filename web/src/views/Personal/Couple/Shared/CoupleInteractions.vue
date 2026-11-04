@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { createUuid } from '@/api/Common/uuid'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { computed, ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
@@ -10,7 +12,7 @@ import { coupleApi, type CoupleRecord, type CoupleInteraction, type InteractionC
 const props=defineProps<{record:CoupleRecord}>(),auth=useAuthStore(),rows=ref<CoupleInteraction[]>([]),home=ref<CoupleHome|null>(null)
 const loading=ref(false),busy=ref(false),error=ref(''),revealed=ref(false),editing=ref<CoupleInteraction|null>(null),kind=ref('answer')
 // 一次编辑生命周期固定幂等标识
-function fresh():InteractionContent{return{text:'',notes:'',assigneeId:null,dueDate:'',done:false,sort:0,revision:0,parentRevision:props.record.revision,source:'web',clientRequestId:crypto.randomUUID()}}
+function fresh():InteractionContent{return{text:'',notes:'',assigneeId:null,dueDate:'',done:false,sort:0,revision:0,parentRevision:props.record.revision,source:'web',clientRequestId:createUuid()}}
 const draft=ref(fresh()),can=computed(()=>!props.record.readOnly&&auth.can('couple:respond'))
 const kinds=computed(()=>props.record.kind==='question'?['answer','skip']:props.record.kind==='checklist'?['item']:props.record.kind==='event'?props.record.mine?[]:['rsvp']:[])
 const sorted=computed(()=>[...rows.value].sort((a,b)=>a.content.sort-b.content.sort))
@@ -34,7 +36,7 @@ onMounted(()=>{reset();void load()})
       <div><el-tag size="small">{{dictionaryLabel('interaction',row.kind)}}</el-tag> {{t(row.mine?'本人':'伴侣')}} · <strong>{{row.kind==='skip'?dictionaryLabel('interaction','skip'):row.kind==='rsvp'?dictionaryLabel('rsvp',row.content.text):row.content.text}}</strong>
         <span v-if="row.kind==='item'"> · {{dictionaryLabel('status',row.content.done?'done':'todo')}} · {{row.content.dueDate}} · {{t('排序')}} {{row.content.sort}} · {{row.content.assigneeId===home?.userId?t('本人'):row.content.assigneeId?t('伴侣'):t('未分配')}}</span>
         <p>{{row.content.notes}}</p></div>
-      <div v-if="can&&(row.mine||row.kind==='item')"><el-button class="action-edit" link :disabled="busy" @click="edit(row)">{{t('编辑')}}</el-button><el-button class="action-delete" type="danger" link :disabled="busy" @click="remove(row)">{{t('删除')}}</el-button></div>
+      <div v-if="can&&(row.mine||row.kind==='item')"><el-button class="action-edit" link :disabled="busy" @click="edit(row)"><AppIcon name="edit" :size="16" />{{t('编辑')}}</el-button><el-button class="action-delete" type="danger" link :disabled="busy" @click="remove(row)"><AppIcon name="delete" :size="16" />{{t('删除')}}</el-button></div>
     </article>
     <el-form v-if="can&&kinds.length" label-position="top" :disabled="busy" class="interaction-form">
       <el-form-item :label="t('互动类型')"><el-select v-model="kind" :disabled="!!editing"><el-option v-for="option in (dictionaryEntries.interaction||[]).filter(item=>kinds.includes(item.code))" :key="option.code" :value="option.code" :label="option.name"/></el-select></el-form-item>
@@ -47,7 +49,7 @@ onMounted(()=>{reset();void load()})
         <el-form-item :label="t('已完成')"><el-switch v-model="draft.done"/></el-form-item>
         <el-form-item :label="t('备注')"><el-input v-model="draft.notes" maxlength="1000"/></el-form-item>
       </template>
-      <el-button class="action-save" type="primary" :loading="busy" @click="draft.dueDate=draft.dueDate||'';save()">{{t('保存')}}</el-button><el-button v-if="editing" @click="reset">{{t('取消')}}</el-button>
+      <el-button class="action-save" type="primary" :loading="busy" @click="draft.dueDate=draft.dueDate||'';save()"><AppIcon name="check" :size="16" />{{t('保存')}}</el-button><el-button class="action-close" v-if="editing" @click="reset"><AppIcon name="close" :size="16" />{{t('取消')}}</el-button>
     </el-form>
   </section>
 </template>

@@ -5,6 +5,7 @@ export interface GameBoard {
   rulesVersion: 1;
   cells: number[];
   continued?: boolean;
+  steps?: { index: number; seconds: number }[] | null;
 }
 export interface GameSession {
   id: string;
@@ -19,6 +20,8 @@ export interface GameSession {
   endedAt: string | null;
 }
 export interface GameRecord {
+  ownerUserId: string;
+  ownerName: string;
   id: string;
   sessionId: string;
   game: GameKind;

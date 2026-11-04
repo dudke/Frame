@@ -15,7 +15,25 @@
     "pages/personal/accounting/accounts/index",
     "pages/personal/accounting/categories/index",
     "pages/personal/accounting/currencies/index",
-    "pages/personal/accounting/templates/index"
+    "pages/personal/accounting/templates/index",
+    "pages/personal/todos/tasks/index",
+    "pages/personal/todos/lists/index",
+    "pages/personal/todos/history/index",
+    "pages/personal/chat/messages/index",
+    "pages/personal/chat/contacts/index",
+    "pages/personal/couple/home/index",
+    "pages/personal/couple/calendar/index",
+    "pages/personal/couple/plans/index",
+    "pages/personal/couple/period/index",
+    "pages/personal/couple/capsule/index",
+    "pages/personal/couple/question/index",
+    "pages/personal/couple/album/index",
+    "pages/personal/couple/profile/index",
+    "pages/personal/couple/reminders/index",
+    "pages/games/lobby/index",
+    "pages/games/twenty-forty-eight/index",
+    "pages/games/gomoku/index",
+    "pages/games/records/index"
   ],
   "window": {
     "navigationBarTitleText": "个人空间",
@@ -39,6 +57,9 @@
       }
     ],
     "custom": true
+  },
+  "usingComponents": {
+    "page-back": "/components/page-back/index"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",

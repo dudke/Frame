@@ -54,10 +54,10 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
             row.IsDefault, row.VerifiedAt, row.UpdatedAt, hasPassword = row.ProtectedPassword.Length > 0 };
     }
     /// <summary>
-    /// 列出当前组织测试通过的配置 不返回凭据
+    /// 列出当前组织配置及测试状态 不返回凭据
     /// </summary>
     /// <returns>可选配置列表</returns>
-    public async Task<object> AccountsAsync() => (await repository.MailAccountsAsync()).Where(x => x.VerifiedAt.HasValue)
+    public async Task<object> AccountsAsync() => (await repository.MailAccountsAsync())
         .Select(x => new { x.Code, x.Name, x.Host, x.Port, x.Security, x.From, x.UserName, x.Enabled, x.IsDefault, x.VerifiedAt }).ToArray();
     /// <summary>
     /// 按编码查找组织配置 未指定时读取上次选择
@@ -108,11 +108,13 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
     }, "mail-config:" + organization.RequiredId);
 
     /// <summary>
-    /// 使用已启用的数据库配置连接 SMTP 连接失败时释放客户端
+    /// 使用当前组织已启用的邮件账号发送邮箱验证码
     /// </summary>
     /// <param name="token">取消令牌</param>
-    /// <param name="account">本次发送使用的配置快照 为空时读取当前组织配置</param>
-    /// <returns>已连接并认证的 SMTP 客户端 由调用方释放</returns>
+    /// <returns>邮件发送完成任务。</returns>
+    /// <param name="email">电子邮箱。</param>
+    /// <param name="code">要发送的邮箱验证码。</param>
+    /// <param name="seconds">有效期秒数。</param>
     public async Task SendVerificationAsync(string email, string code, int seconds, CancellationToken token)
     {
         var account = await FindAccountAsync(null);
@@ -124,7 +126,7 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
             message.From.Add(MailboxAddress.Parse(account.From));
             message.To.Add(MailboxAddress.Parse(email));
             await smtp.SendAsync(message, token);
-            try { await smtp.DisconnectAsync(true, token); } catch { /* SMTP 已接收，断开失败不重发验证码 */ }
+            try { await smtp.DisconnectAsync(true, token); } catch { /* SMTP 已接收 断开失败不重发验证码 */ }
         }
         catch (Exception error) { throw new BusinessException(FailureMessage(error)); }
     }
@@ -175,9 +177,14 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
     /// <param name="search">兼容的关键词筛选</param>
     /// <param name="filters">统一字段查询条件 JSON</param>
     /// <returns>当前页记录 总数及分页信息</returns>
-    public Task<PageResponse<MailMessageRecord>> DraftsAsync(int page, int size, string? search, string? filters = null)
-        => repository.PageAsync<MailMessageRecord>(page, size, x => (x.Status == "Draft" || x.Status == "Failed")
-            && (search == null || search == "" || x.Subject.Contains(search) || x.To.Contains(search)), filters);
+    public async Task<PageResponse<MailDraftSummary>> DraftsAsync(int page, int size, string? search, string? filters = null)
+    {
+        var result = await repository.PageAsync<MailMessageRecord>(page, size, x => (x.Status == "Draft" || x.Status == "Failed")
+            && (search == null || search == "" || x.Subject.Contains(search) || x.To.Contains(search)), filters,
+            x => new MailMessageRecord { Id = x.Id, To = x.To, Subject = x.Subject, Status = x.Status, Error = x.Error, CreatedAt = x.CreatedAt });
+        return new(result.Items.Select(x => new MailDraftSummary(x.Id, x.To, x.Subject, x.Status, x.Error, x.CreatedAt)).ToArray(),
+            result.Total, result.Page, result.PageSize);
+    }
     /// <summary>
     /// 查询每次发送记录 固定条件与字段查询共同生效
     /// </summary>
@@ -207,7 +214,7 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
     /// <param name="id">记录主键</param>
     /// <param name="input">经参数校验的业务输入</param>
     /// <returns>异步操作的业务结果 未命中时按契约返回空或默认值</returns>
-    public async Task<MailMessageRecord> SaveDraftAsync(long? id, MailDraftInput input)
+    public async Task<MailDraftSavedDto> SaveDraftAsync(long? id, MailDraftInput input)
     {
         var attachments = input.Attachments ?? [];
         if (attachments.Length > 10) throw new BusinessException("最多选择10个附件");
@@ -242,7 +249,7 @@ public sealed class MailAdminService(IntegrationAdminRepository repository, IDat
             if (!await repository.UpdateDraftAsync(row, Actor)) throw new BusinessException("邮件状态已改变，请刷新列表", HttpStatusCode.Conflict);
         }
         else await repository.SaveAsync(row, Actor);
-        return row;
+        return new(row.Id, row.UpdatedAt);
     }
     /// <summary>
     /// 仅软删除可编辑草稿 保留发送历史

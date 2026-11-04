@@ -5,17 +5,49 @@ using API.Domains.Personal.Todos.Entities;
 using API.Domains.Personal.Todos.Dtos;
 using API.Tools.Common;
 namespace API.Domains.Personal.Todos.Services;
+/// <summary>待办业务服务</summary>
+/// <param name="repository">数据仓储。</param>
+/// <param name="current">当前用户。</param>
 public sealed class TodosService(TodosRepository repository, CurrentUser current)
 {
     private AccountFeatureRepository Store => repository.Store;
+    /// <summary>待办：按条件查询待办任务。</summary>
+    /// <param name="q">待办查询条件。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> Tasks(TodoQuery q) => repository.Tasks(q);
+    /// <summary>待办：读取详情。</summary>
+    /// <param name="id">标识。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> Detail(long id) => repository.Detail(id);
-    public Task<List<TodoList>> Lists() => repository.Lists();
+    /// <summary>待办：读取待办清单。</summary>
+    /// <returns>操作结果。</returns>
+    public Task<List<TodoListView>> Lists() => repository.Lists();
+    /// <summary>待办：分页读取历史记录。</summary>
+    /// <param name="page">页码。</param>
+    /// <param name="size">每页条数。</param>
+    /// <param name="filters">筛选条件。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> History(int page, int size, string? filters = null) => repository.History(page, size, filters);
+    /// <summary>待办：分页查询待办清单。</summary>
+    /// <param name="page">页码。</param>
+    /// <param name="size">每页条数。</param>
+    /// <param name="filters">筛选条件。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> ListPage(int page,int size,string? filters) => repository.ListPage(page,size,filters);
+    /// <summary>待办：读取历史快照详情。</summary>
+    /// <param name="id">标识。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> HistoryDetail(long id) => repository.HistoryDetail(id);
+    /// <summary>待办：分页读取提醒。</summary>
+    /// <param name="page">页码。</param>
+    /// <param name="size">每页条数。</param>
+    /// <returns>操作结果。</returns>
     public Task<object> Reminders(int page, int size) => repository.Reminders(page, size);
     private Task<T> Write<T>(Func<Task<T>> write) => Store.Transaction("todos-owner:" + Store.Actor, write);
+    /// <summary>待办：保存数据。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public Task<long> Save(long id, TodoTaskInput input) => Write(async () =>
     {
         await current.RequireAsync(id == 0 ? "todos-tasks:create" : "todos-tasks:update");
@@ -43,6 +75,10 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
             await repository.Record(row, id == 0 ? "create" : "update"); await repository.Schedule(row); return row.Id;
         });
     });
+    /// <summary>待办：执行待办状态变更。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public Task<long> Action(long id, TodoActionInput input) => Write(async () =>
     {
         if (input.Action is not ("complete" or "reopen" or "archive" or "unarchive" or "delete")) throw new BusinessException("待办操作无效");
@@ -59,6 +95,10 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
             await Store.Save(row); await repository.Record(row, input.Action); await repository.Schedule(row); return id;
         });
     });
+    /// <summary>待办：保存待办清单。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public Task<long> SaveList(long id, TodoListInput input) => Write(async () =>
     {
         await current.RequireAsync(id == 0 ? "todos-lists:create" : "todos-lists:update");
@@ -70,6 +110,10 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
             if (id == 0) await Store.Insert(row); else await Store.Save(row); return row.Id;
         });
     });
+    /// <summary>待办：删除待办清单。</summary>
+    /// <param name="id">标识。</param>
+    /// <param name="input">请求数据。</param>
+    /// <returns>操作结果。</returns>
     public Task<long> DeleteList(long id, TodoListDelete input) => Write(async () => await Store.Command(input.ClientRequestId, "todos-lists:delete:" + id, input, async () =>
     {
         var row = await Store.Get<TodoList>(id); AccountFeatureRepository.Check(row, input.Version);
@@ -79,6 +123,9 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
         foreach (var task in tasks) { task.ListId = input.TargetListId; await Store.Save(task); await repository.Record(task, "move"); await repository.Schedule(task); }
         row.IsDeleted = true; await Store.Save(row); return id;
     }));
+    /// <summary>待办：将提醒标记为已读。</summary>
+    /// <param name="id">标识。</param>
+    /// <returns>操作结果。</returns>
     public Task<long> ReadReminder(long id) => Write(async () =>
     {
         var row = await Store.Get<TodoReminder>(id); if (row.State != "delivered") throw new BusinessException("提醒不可用");

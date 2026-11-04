@@ -8,7 +8,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 namespace API.Authentication.Services;
 /// <summary>
-/// 短信注册与微信注册共用演示组织和个人空间授权边界
+/// 短信注册与微信注册共用演示组织注册边界
 /// </summary>
 /// <param name="repository">演示组织注册仓储</param>
 /// <param name="phones">手机号验证</param>

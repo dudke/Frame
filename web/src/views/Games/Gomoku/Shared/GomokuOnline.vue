@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { createUuid } from '@/api/Common/uuid'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue'
+import GomokuResult from './GomokuResult.vue'
 import { request } from '@/api/Common/client'
 import { useAuthStore } from '@/stores/auth'
 import { t } from '@/i18n'
@@ -18,8 +21,9 @@ type Match = {
   lastIndex: number
 }
 type Friend = { targetUserId: string; name: string; userName: string; blocked: boolean }
+type MatchSummary = Pick<Match, 'id' | 'version' | 'status' | 'opponentName' | 'opponentId' | 'incoming'>
 const auth = useAuthStore(),
-  rows = ref<Match[]>([]),
+  rows = ref<MatchSummary[]>([]),
   active = ref<Match>(),
   page = ref(1),
   total = ref(0),
@@ -50,20 +54,33 @@ const labels: Record<string, string> = {
 let timer: ReturnType<typeof setTimeout> | undefined,
   disposed = false,
   fetching = false,
-  friendVersion = 0
+  friendVersion = 0,
+  selectionVersion = 0
+async function selectMatch(row: MatchSummary) {
+  if (busy.value || disposed) return
+  const version = ++selectionVersion
+  try {
+    const value = await request<Match>(base + '/' + row.id)
+    if (!disposed && version === selectionVersion) active.value = value
+  } catch (e) {
+    if (!disposed && version === selectionVersion) error.value = String(e)
+  }
+}
 async function load() {
   if (fetching || disposed) return
   fetching = true
   loading.value = true
   try {
-    const data = await request<{ items: Match[]; total: number }>(base + '?page=' + page.value)
+    const data = await request<{ items: MatchSummary[]; total: number }>(base + '?page=' + page.value)
     if (disposed) return
     rows.value = data.items
     total.value = data.total
     if (active.value) {
       const id = active.value.id
-      const value = data.items.find((x) => x.id === id) ?? (await request<Match>(base + '/' + id))
-      if (!disposed && active.value?.id === id) active.value = value
+      const summary = data.items.find((x) => x.id === id)
+      if (summary?.version === active.value.version && summary.status === active.value.status) return
+      const value = await request<Match>(base + '/' + id)
+      if (!disposed && active.value?.id === id && value.version >= active.value.version) active.value = value
     }
   } catch (e) {
     if (!disposed) error.value = String(e)
@@ -110,7 +127,7 @@ async function act(action: string, extra: Record<string, unknown> = {}) {
       action === 'invite' ? base : base + '/' + selected?.id + '/' + action,
       {
         method: 'POST',
-        body: { version: selected?.version, ...extra, clientRequestId: crypto.randomUUID() },
+        body: { version: selected?.version, ...extra, clientRequestId: createUuid() },
       },
     )
     if (disposed) return
@@ -201,7 +218,7 @@ onBeforeUnmount(() => {
             :loading="busy"
             :disabled="!friend"
             @click="act('invite', { targetUserId: friend })"
-            >{{ t('邀请') }}</el-button
+            ><AppIcon name="arrow" :size="16" />{{ t('邀请') }}</el-button
           >
         </div>
         <el-empty v-if="!rows.length" :description="t('暂无好友对局')" />
@@ -210,7 +227,7 @@ onBeforeUnmount(() => {
           :key="row.id"
           class="match-row"
           :class="{ selected: active?.id === row.id }"
-          @click="active = row"
+          @click="selectMatch(row)"
         >
           <span class="avatar">{{ (row.opponentName || '?').slice(0, 1) }}</span
           ><span class="match-info"
@@ -250,18 +267,18 @@ onBeforeUnmount(() => {
         </div>
         <div class="actions" v-if="active.status === 'pending' && canPlay">
           <template v-if="active.incoming"
-            ><el-button type="primary" :loading="busy" @click="act('respond', { accept: true })">{{
+            ><el-button class="action-save" type="primary" :loading="busy" @click="act('respond', { accept: true })"><AppIcon name="check" :size="16" />{{
               t('接受邀请')
             }}</el-button
-            ><el-button
+            ><el-button class="action-delete"
               type="danger"
               plain
               :disabled="busy"
               @click="act('respond', { accept: false })"
-              >{{ t('拒绝') }}</el-button
+              ><AppIcon name="delete" :size="16" />{{ t('拒绝') }}</el-button
             ></template
           >
-          <el-button v-else type="warning" plain :disabled="busy" @click="act('cancel')">{{
+          <el-button class="action-close" v-else type="warning" plain :disabled="busy" @click="act('cancel')"><AppIcon name="close" :size="16" />{{
             t('取消邀请')
           }}</el-button>
         </div>
@@ -284,24 +301,11 @@ onBeforeUnmount(() => {
             :title="t('确定认输并结束本局？')"
             @confirm="act('resign')"
             ><template #reference
-              ><el-button type="danger" plain :disabled="busy">{{ t('认输') }}</el-button></template
+              ><el-button class="action-delete" type="danger" plain :disabled="busy"><AppIcon name="delete" :size="16" />{{ t('认输') }}</el-button></template
             ></el-popconfirm
           >
         </div>
-        <el-alert
-          v-if="active.status === 'finished'"
-          :title="
-            t(
-              active.winner === 0
-                ? '和棋'
-                : active.winner === active.myColor
-                  ? '你获胜了'
-                  : '好友获胜',
-            )
-          "
-          :type="active.winner === active.myColor ? 'success' : 'info'"
-          :closable="false"
-        />
+        <GomokuResult :key="active.id" v-if="active.status==='finished'" :title="active.winner===0?'和棋':active.winner===active.myColor?'你获胜了':'好友获胜'" :winner="active.winner" :moves="active.moves" />
       </main>
       <el-empty v-else class="play-panel" :description="t('选择好友对局，或发送新的邀请')" />
     </div>

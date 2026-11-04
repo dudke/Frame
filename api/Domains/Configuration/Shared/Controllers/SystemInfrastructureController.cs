@@ -22,7 +22,7 @@ public sealed class SystemInfrastructureController(SystemInfrastructureService s
     /// </summary>
     private readonly SystemInfrastructureService pageService = service;
     /// <summary>
-    /// 登录用户获取当前组织的界面参数。
+    /// 登录用户获取当前组织的界面参数
     /// </summary>
     [HttpGet("appearance"), AuthenticatedOnly]
     public async Task<ApiResponse<object>> Appearance() => ApiResponse<object>.Create(HttpContext, await pageService.AppearanceAsync());
@@ -31,11 +31,17 @@ public sealed class SystemInfrastructureController(SystemInfrastructureService s
     /// </summary>
     /// <returns>当前组织非敏感界面资源</returns>
     [HttpGet("runtime-resources"), AuthenticatedOnly]
-    public async Task<ApiResponse<object>> Resources() => ApiResponse<object>.Create(HttpContext, new {
-        appearance = await pageService.AppearanceAsync(),
-        translations = HttpContext.Items[ApiMessages.FrontendItemKey] as Dictionary<string, Dictionary<string, string>> ?? [] });
+    public async Task<ApiResponse<object>> Resources([FromQuery] string? knownVersion = null)
+    {
+        var version = HttpContext.Response.Headers["X-Runtime-Version"].ToString();
+        if (version.Length == 0) version = "0";
+        return ApiResponse<object>.Create(HttpContext, new {
+            appearance = await pageService.AppearanceAsync(), version,
+            // 客户端已有同版本翻译时只返回最新界面配置，不重复传输整份语言资源。
+            translations = knownVersion == version ? null : HttpContext.Items[ApiMessages.FrontendItemKey] as Dictionary<string, Dictionary<string, string>> ?? [] });
+    }
     /// <summary>
-    /// 业务表单获取当前组织的启用字典选项。
+    /// 业务表单获取当前组织的启用字典选项
     /// </summary>
     [HttpGet("dictionary-options/{type}"), AuthenticatedOnly]
     public async Task<ApiResponse<DorpOption[]>> Options(string type, [FromQuery] DorpQuery input)

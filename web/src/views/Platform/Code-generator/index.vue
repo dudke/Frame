@@ -6,6 +6,7 @@ DTO GeneratorField GeneratorInput GeneratedFile GeneratorHistoryDetail
 -->
 <!-- 代码生成页面 集中维护历史查询 表结构 预览与生成请求 -->
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import {
   computed,
   reactive,
@@ -17,7 +18,7 @@ import {
   shallowRef,
   type EffectScope,
 } from 'vue'
-import { language, t } from '@/i18n'
+import { t } from '@/i18n'
 import { ElMessageBox } from 'element-plus'
 import { request } from '@/api/Common/client'
 import type { Page, FieldDefinition, FieldFilter } from '@/api/Common/admin'
@@ -344,7 +345,7 @@ function createGeneratorForm(onChanged: () => void) {
         body: JSON.parse(previewSnapshot.value),
       })
       previewReady.value = false
-      await auth.loadProfile().catch(() => ElMessage.warning(t('代码已生成，请刷新权限以更新菜单')))
+      await auth.loadProfile(true).catch(() => ElMessage.warning(t('代码已生成，请刷新权限以更新菜单')))
       ElMessage.success(t('文件已生成，重新构建并重启后端后生效'))
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : t('生成失败')
@@ -379,15 +380,15 @@ function createGeneratorForm(onChanged: () => void) {
       <span class="generator-safety-note">{{t('生成前请先预览，已有文件不会覆盖')}}</span>
     </header>
     <el-tabs v-model="activeTab" :before-leave="()=>!(formState?.busy.value || formState?.parsing.value)">
-      <el-tab-pane :label="t('生成历史')" name="history" />
-      <el-tab-pane :label="t('添加代码生成')" name="add" />
-      <el-tab-pane :label="t('代码预览')" name="preview" />
+      <el-tab-pane name="history" ><template #label><span class="tab-label"><AppIcon name="logs" :size="16"/>{{t('生成历史')}}</span></template></el-tab-pane>
+      <el-tab-pane name="add" ><template #label><span class="tab-label"><AppIcon name="plus" :size="16"/>{{t('添加代码生成')}}</span></template></el-tab-pane>
+      <el-tab-pane name="preview" ><template #label><span class="tab-label"><AppIcon name="search" :size="16"/>{{t('代码预览')}}</span></template></el-tab-pane>
     </el-tabs>
     <CodeGenerationHistory v-show="activeTab==='history'" class="generator-history-panel" :state="historyState" @add="adding = true" />
     <CodeGeneratorForm v-if="formState" v-show="activeTab==='add'" class="generator-editor-panel" :state="formState" hide-preview @previewed="activeTab='preview'" />
     <div v-if="activeTab==='preview'" class="generator-preview-panel">
       <template v-if="formState?.files.value.length">
-        <div class="generator-actions"><el-button type="info" @click="activeTab='add'">{{t('返回编辑')}}</el-button><el-button type="primary" :loading="formState.busy.value" :disabled="!formState.previewReady.value" @click="formState.generate">{{t('一键生成前后端')}}</el-button></div>
+        <div class="generator-actions"><el-button class="action-nav" type="info" @click="activeTab='add'"><AppIcon name="back" :size="16" />{{t('返回编辑')}}</el-button><el-button type="primary" :loading="formState.busy.value" :disabled="!formState.previewReady.value" @click="formState.generate"><AppIcon name="arrow" :size="16" />{{t('一键生成前后端')}}</el-button></div>
         <el-alert v-if="formState.error.value" :title="formState.error.value" type="error" :closable="false" />
         <el-alert v-if="formState.generated.value.length" :title="t('生成成功，请重新构建并重启后端，前端构建工具会发现新页面。新建表由后端结构同步创建。')" type="success" :closable="false" />
         <details v-if="formState.generated.value.length" class="generator-generated-files"><summary>{{t('已生成文件')}}</summary><ul><li v-for="file in formState.generated.value" :key="file">{{file}}</li></ul></details>

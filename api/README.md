@@ -32,6 +32,22 @@
 | dashboard | 请求及登录趋势、实时在线、主机及基础服务监控、异常与慢接口 |
 | personal | 本人便签与人民币记账 包括账户 收支分类 转账和月度预算 |
 
+## 配置文件阅读方式
+
+`appsettings.json` 按配置项给出用途、单位和生效条件，已有注释继续保留。环境变量覆盖同名层级，例如 `Wechat__AppSecret` 对应 `Wechat:AppSecret`；修改配置不会自动更新已运行的容器，需在明确授权后按发布流程应用。
+
+云端发布读取 `Deployment.FullBackend`（`false` 增量、`true` 全量），并自动采用 `Deployment.Cloud.ConnectionStrings.Default` 和 `Deployment.Cloud.Infrastructure.Redis`。本机运行仍使用根级的数据库与 Redis 配置；无需切换注释，也无需在服务器手工填写连接字符串。修改后执行原发布命令即可应用。
+
+`Properties/launchSettings.json` 是标准 JSON，字段说明如下：
+
+| 字段 | 含义 |
+| --- | --- |
+| `profiles.API` | IDE 或 dotnet run 可选择的本地启动配置名；不等于生产服务名称。 |
+| `commandName: Project` | 启动当前 .NET 项目；此文件不负责 Docker 启动。 |
+| `launchBrowser: false` | 本启动配置不要求工具打开浏览器；应用自己的 Swagger:OpenOnStartup 是独立开关。 |
+
+此文件当前没有配置监听端口，地址由 `appsettings.json` 的 `Urls` 或环境变量决定。微信工程等不支持注释的 JSON 也保留原格式，见小程序 README。
+
 ## 个人记账与未来 App 接入
 
 个人空间的记账目录包含收支概览、记账流水、我的账户、分类与预算、快捷模板、汇率维护。原收支报表已并入概览，旧报表读取授权迁移至概览，菜单软删除，保留授权历史；快捷模板配置使用独立的 accounting-templates 权限，不自动授予已有角色。
@@ -121,7 +137,8 @@ dotnet publish -c Release -o ./publish
 - 普通操作日志由有界队列批量入库，所有已识别组织请求仍计入日统计。成功且快速的固定监控轮询不重复写明细；失败和慢请求保留。业务审计与业务事务一同提交。进程被强制终止时，尚未落库的队列记录可能丢失。
 - LocalFileStorage 新键格式为 `组织ID/UTC年/月/日/图片或视频或excel或pdf或word或其他文件/随机名.扩展名`。按扩展名分类，旧文件键继续可读；校验实际上传字节数、组织边界和路径。
 - 在线记录包括登录、当前在线、断开连接。心跳每15秒，租约45秒，正常断开宽限10秒，后台每5秒回收；多标签页按会话合并、人数按账号去重，在线秒数持久化。数据库时间统一转换 UTC 后计算。
-- 生成器限开发环境和平台管理员；先预览，再按授权写入源码。Quartz 使用 RAMJobStore，多实例仅一个实例开启调度；本地文件和数据保护密钥需共享存储。
+- 生成器限开发环境和平台管理员；先预览，再按授权写入源码。Quartz 使用 RAMJobStore：在线状态、聊天巡检和资讯等内部任务在每个实例运行，其中资讯使用数据库锁去重；多实例仅一个实例将 `Infrastructure:Scheduler:Enabled` 设为 true，以运行提醒和可维护任务。本地文件和数据保护密钥需共享存储。
+- 资讯中文标题使用 OpenAI Responses API，部署时通过环境变量 `OPENAI_API_KEY`（或 `News__Summary__ApiKey`）提供 API 密钥；可用 `News__Summary__Model` 指定模型，默认 `gpt-4.1-mini`。未配置或调用失败时保留原文标题，Quartz 将在后续执行中补全；生成可能产生 API 费用。
 
 ## 验证
 

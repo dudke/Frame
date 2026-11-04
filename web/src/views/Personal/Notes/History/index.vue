@@ -64,7 +64,7 @@ const state:ReturnType<typeof useResourceList>=useResourceList(module,{
     get:async id=>{detailAbort?.abort();detailAbort=new AbortController();return await notesApi.historyDetail(id,detailAbort.signal) as unknown as Row},
   },
   format:(value,column)=>column.key==='operation'?t(labels[String(value) as NoteOperation]):undefined,
-  actions:row=>!noteId.value?[h(ElButton,{class:'action-view',link:true,type:'primary',onClick:()=>noteHistory(row)},()=>t('全部版本'))]:[],
+  actions:row=>!noteId.value?[h(ElButton,{class:'action-view',link:true,type:'primary',onClick:()=>noteHistory(row)},()=>[h(AppIcon,{name:'settings',size:15}),t('全部版本')])]:[],
   actionWidth:110,
 })
 const reading=computed(()=>state.detailRecord.value as unknown as NoteHistoryDetail|null)
@@ -79,7 +79,7 @@ onBeforeUnmount(()=>detailAbort?.abort())
     <template #query-conditions><PersonalViewer resource="notes" /></template>
     <template #context>
       <el-alert v-if="!single" :title="t('请先选择一个组织再执行此操作')" type="info" :closable="false" show-icon />
-      <div v-if="noteId" class="history-context"><span>{{t('正在查看单条便签的历史')}}</span><el-button class="action-view" link type="primary" @click="allHistory">{{t('查看全部历史')}}</el-button></div>
+      <div v-if="noteId" class="history-context"><span>{{t('正在查看单条便签的历史')}}</span><el-button class="action-history" link type="primary" @click="allHistory"><AppIcon name="logs" :size="16" />{{t('查看全部历史')}}</el-button></div>
     </template>
     <template #detail-dialog>
       <el-dialog v-model="state.detailVisible.value" :title="t('历史版本')" width="900px" append-to-body destroy-on-close>
@@ -92,7 +92,7 @@ onBeforeUnmount(()=>detailAbort?.abort())
         <NoteBody :content="reading.content" />
         <div v-if="reading.attachments.length" class="history-attachments"><h3>{{t('当时的附件')}}</h3><div v-for="(file,index) in reading.attachments" :key="index"><AppIcon name="attachment" :size="16" /><span>{{file.fileName}}</span><small>{{fileSize(String(file.length))}}</small></div></div>
       </template>
-      <template #footer><el-button class="action-view" @click="state.detailVisible.value=false">{{t('关闭')}}</el-button></template>
+      <template #footer><el-button class="action-close" @click="state.detailVisible.value=false"><AppIcon name="close" :size="16" />{{t('关闭')}}</el-button></template>
       </el-dialog>
     </template>
   </ResourceList>

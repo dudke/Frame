@@ -7,6 +7,7 @@ using API.Domains.Configuration.Entities;
 using API.Domains.Configuration.Repositories;
 using API.Domains.Platform.Entities;
 using API.Tools.Common;
+using API.Infrastructure;
 using Microsoft.Extensions.Caching.Memory;
 using System.Globalization;
 namespace API.Domains.Configuration.Services;
@@ -23,9 +24,10 @@ namespace API.Domains.Configuration.Services;
 /// <param name="options">请求内参数对象</param>
 /// <param name="cache">实例内资源缓存</param>
 /// <param name="logger">参数回退日志</param>
+/// <param name="reads">组织业务读取缓存。</param>
 public sealed class RuntimeSettingsService(RuntimeSettingsRepository repository, InfrastructureRepository infrastructure,
     SystemInfrastructureService audit, OrganizationContext organization, CurrentUser current, DatabaseUnitOfWork unit,
-    IConfiguration configuration, FrameworkOptions options, IMemoryCache cache, ILogger<RuntimeSettingsService> logger)
+    IConfiguration configuration, FrameworkOptions options, IMemoryCache cache, ILogger<RuntimeSettingsService> logger, ReadCache reads)
 {
     /// <summary>
     /// 同一版本下不可变的组织资源快照
@@ -39,7 +41,7 @@ public sealed class RuntimeSettingsService(RuntimeSettingsRepository repository,
     private sealed record Snapshot(string Version, FrameworkOptions Settings, bool UsingDefaults,
         Dictionary<string, Dictionary<string, string>> Overrides, Dictionary<string, Dictionary<string, string>> Frontend, Dictionary<string, string> Aliases);
     /// <summary>
-    /// 请求参数复制使用的属性集合，不包含组织认证缓存。
+    /// 请求参数复制使用的属性集合 不包含组织认证缓存
     /// </summary>
     private static readonly System.Reflection.PropertyInfo[] Properties = typeof(FrameworkOptions).GetProperties();
     /// <summary>
@@ -53,7 +55,7 @@ public sealed class RuntimeSettingsService(RuntimeSettingsRepository repository,
     /// <returns>加载任务</returns>
     public async Task ApplyAsync(HttpContext http)
     {
-        // 账号与个人空间使用平台默认参数，组织热参数不能改变个人文件和数据操作规则。
+        // 账号与个人空间使用平台默认参数 组织热参数不能改变个人文件和数据操作规则
         if(http.Request.Path == "/hubs/chat" || http.Request.Path == "/hubs/chat/negotiate" || http.Request.Path.StartsWithSegments("/api/games") || http.Request.Path.StartsWithSegments("/api/personal") || http.Request.Path.StartsWithSegments("/api/auth"))return;
         if (organization.Id is null || organization.AllOrganizationIds is not null) return;
         var version = await repository.VersionAsync();
@@ -62,7 +64,9 @@ public sealed class RuntimeSettingsService(RuntimeSettingsRepository repository,
         var key = $"runtime:{organization.DatabaseName}:{organization.RequiredId}";
         if (!cache.TryGetValue<Snapshot>(key, out var snapshot) || snapshot?.Version != version)
         {
-            snapshot = BuildSnapshot(version, await repository.SettingsAsync(), await repository.LanguagesAsync());
+            var languages = await reads.GetAsync($"languages:{organization.DatabaseName}:{organization.RequiredId}",
+                new { version }, TimeSpan.FromMinutes(10), repository.LanguagesAsync);
+            snapshot = BuildSnapshot(version, await repository.SettingsAsync(), languages);
             cache.Set(key, snapshot, TimeSpan.FromMinutes(10));
         }
         if (snapshot is null) return;

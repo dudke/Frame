@@ -15,6 +15,7 @@ namespace API.Domains.Logs.Services;
 /// <param name="exceptions">异常日志仓储</param>
 /// <param name="current">当前账号权限</param>
 /// <param name="connections">主库日志连接</param>
+/// <param name="unit">数据库工作单元。</param>
 public sealed class InfrastructureLogService(IRepository<BusinessAuditLog> audits, IRepository<ExceptionLog> exceptions, CurrentUser current, DatabaseConnections connections, DatabaseUnitOfWork unit)
 {
     /// <summary>
@@ -50,8 +51,8 @@ public sealed class InfrastructureLogService(IRepository<BusinessAuditLog> audit
     /// <summary>
     /// 确认可访问的异常 保留原日志且重复确认不覆盖确认人和时间
     /// </summary>
-    /// <param name="id">异常标识</param>
     /// <returns>已确认的日志索引</returns>
+    /// <param name="ids">标识列表。</param>
     public async Task<object> AcknowledgeBatchAsync(long[] ids)
     {
         await current.RequireAsync("exception-logs:read");
@@ -59,13 +60,16 @@ public sealed class InfrastructureLogService(IRepository<BusinessAuditLog> audit
         if(ids==null||ids.Length is <1 or >200||ids.Any(id=>id<=0))throw new BusinessException("查询参数无效");
         var selected=ids.Distinct().ToArray();
         return await unit.ExecuteAsync<object>(async()=>{
-            // 所有记录先按单条相同的数据范围校验，任何越权记录都使本批事务回滚。
+            // 所有记录先按单条相同的数据范围校验 任何越权记录都使本批事务回滚
             foreach(var id in selected)if(await exceptions.GetAsync(id)==null)throw new BusinessException("数据不存在或无权访问",HttpStatusCode.NotFound);
             var confirmed=await connections.Catalog.Updateable<ExceptionLog>().SetColumns(x=>new ExceptionLog{AcknowledgedAt=DateTime.UtcNow,AcknowledgedByUserId=current.Id})
                 .Where(x=>selected.Contains(x.Id)&&!x.IsDeleted&&x.AcknowledgedAt==null).ExecuteCommandAsync();
             return new {confirmed,alreadyConfirmed=selected.Length-confirmed};
         },"exception-acknowledge:"+current.Id,catalog:true);
     }
+    /// <summary>基础设施日志：确认异常已处理。</summary>
+    /// <param name="id">标识。</param>
+    /// <returns>操作结果。</returns>
     public async Task<ExceptionLog> AcknowledgeAsync(long id)
     {
         await current.RequireAsync("exception-logs:read");

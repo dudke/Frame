@@ -5,6 +5,7 @@
 DTO RuntimeSettingItem SecurityPolicyInput ConfigInput
 -->
 <script setup lang="ts">
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import RegistrationPolicyPanel from './Shared/RegistrationPolicyPanel.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { request } from '@/api/Common/client'
@@ -71,23 +72,23 @@ onMounted(() => void run(load))
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
     <div class="content-card config-page">
       <h3>{{ t('系统配置') }}</h3><p class="muted">{{ t('管理当前组织的使用方式。例如关闭通知弹窗后，新消息只增加右上角角标，不再弹出打扰。') }}</p>
-      <el-tabs v-model="tab"><el-tab-pane :label="t('常用设置')" name="common" /><el-tab-pane :label="t('实时参数')" name="runtime" /><el-tab-pane v-if="auth.profile?.isAdministrator" :label="t('平台注册设置')" name="registration" /><el-tab-pane v-if="auth.profile?.isAdministrator" :label="t('账号安全策略')" name="policy" /><el-tab-pane :label="t('自定义参数')" name="custom" /></el-tabs>
+      <el-tabs v-model="tab"><el-tab-pane name="common" ><template #label><span class="tab-label"><AppIcon name="settings" :size="16"/>{{t('常用设置')}}</span></template></el-tab-pane><el-tab-pane name="runtime" ><template #label><span class="tab-label"><AppIcon name="menus" :size="16"/>{{t('实时参数')}}</span></template></el-tab-pane><el-tab-pane v-if="auth.profile?.isAdministrator" name="registration" ><template #label><span class="tab-label"><AppIcon name="plus" :size="16"/>{{t('平台注册设置')}}</span></template></el-tab-pane><el-tab-pane v-if="auth.profile?.isAdministrator" name="policy" ><template #label><span class="tab-label"><AppIcon name="menus" :size="16"/>{{t('账号安全策略')}}</span></template></el-tab-pane><el-tab-pane name="custom" ><template #label><span class="tab-label"><AppIcon name="menus" :size="16"/>{{t('自定义参数')}}</span></template></el-tab-pane></el-tabs>
       <RegistrationPolicyPanel v-if="tab === 'registration' && auth.profile?.isAdministrator"/><RuntimeParameters v-else-if="tab === 'runtime'" /><SecurityPolicyPanel v-else-if="tab === 'policy'" />
       <template v-else-if="tab === 'common'">
         <div class="setting-card" v-for="item in definitions" :key="item.code">
           <h4>{{ t(item.name) }}</h4><p class="muted">{{ t(item.description) }}</p>
           <el-switch v-if="item.code === 'notifications:popup-enabled'" v-model="values[item.code]" active-value="true" inactive-value="false" :aria-label="t(item.name)" :disabled="busy || !can('update')" :active-text="t('开启弹窗')" :inactive-text="t('仅角标提醒')" />
           <el-input v-else v-model="values[item.code]" :aria-label="t(item.name)" :disabled="busy || !can('update')" :maxlength="item.limit" show-word-limit />
-          <div class="setting-footer"><small class="muted">{{ t('参数键') }}：{{ item.code }}</small><el-button class="action-save" v-if="can('update')" type="primary" :loading="busy" @click="run(() => saveCommon(item), '保存成功，界面已更新')">{{ t('保存') }}</el-button></div>
+          <div class="setting-footer"><small class="muted">{{ t('参数键') }}：{{ item.code }}</small><el-button class="action-save" v-if="can('update')" type="primary" :loading="busy" @click="run(() => saveCommon(item), '保存成功，界面已更新')"><AppIcon name="check" :size="16" />{{ t('保存') }}</el-button></div>
         </div>
         <el-alert :title="t('数据库连接、JWT 密钥和服务器端口仍由部署配置维护；此页面用于组织级业务参数。')" type="info" :closable="false" show-icon />
       </template>
       <template v-else-if="tab === 'custom'">
         <el-alert :title="t('自定义参数不会自动改变系统行为，需要在对应业务功能中使用。')" :description="t('例如：订单超时时间 order:timeout-minutes = 30，供订单模块判断超时。请在用途说明中写明使用位置。')" type="info" :closable="false" show-icon />
-        <div class="config-toolbar"><el-input v-model="keyword" :placeholder="t('搜索参数名称、键或用途')" clearable @input="page = 1" /><RefreshButton class="action-refresh" :disabled="!single" :loading="busy" @click="run(load)" label="刷新" /><el-button class="action-create" v-if="can('update')" type="success" @click="open()">{{ t('新增参数') }}</el-button></div>
+        <div class="config-toolbar"><el-input v-model="keyword" :placeholder="t('搜索参数名称、键或用途')" clearable @input="page = 1" /><RefreshButton class="action-refresh" :disabled="!single" :loading="busy" @click="run(load)" label="刷新" /><el-button class="action-create" v-if="can('update')" type="success" @click="open()"><AppIcon name="plus" :size="16" />{{ t('新增参数') }}</el-button></div>
         <el-table :data="items" v-loading="busy" border>
           <el-table-column prop="name" :label="t('参数名称')" min-width="160" /><el-table-column prop="code" :label="t('参数键')" min-width="180" show-overflow-tooltip /><el-table-column prop="value" :label="t('参数值')" min-width="180" show-overflow-tooltip /><el-table-column prop="remark" :label="t('用途说明')" min-width="240" show-overflow-tooltip />
-          <el-table-column :label="t('操作')" width="150" fixed="right"><template #default="{ row }"><el-button link type="primary" :disabled="busy" @click="open(row)">{{ t(can('update') ? '编辑' : '查看') }}</el-button><el-button class="action-delete" v-if="can('delete')" link type="danger" :disabled="busy" @click="run(() => remove(row), '删除成功')">{{ t('删除') }}</el-button></template></el-table-column>
+          <el-table-column :label="t('操作')" width="150" fixed="right"><template #default="{ row }"><el-button class="action-edit" link type="primary" :disabled="busy" @click="open(row)"><AppIcon name="edit" :size="16" />{{ t(can('update') ? '编辑' : '查看') }}</el-button><el-button class="action-delete" v-if="can('delete')" link type="danger" :disabled="busy" @click="run(() => remove(row), '删除成功')"><AppIcon name="delete" :size="16" />{{ t('删除') }}</el-button></template></el-table-column>
           <template #empty>{{ t('暂无自定义参数，常用界面设置请在上方常用设置中维护。') }}</template>
         </el-table><el-pagination v-model:current-page="page" :page-size="20" :total="filtered.length" layout="total, prev, pager, next" />
       </template>
@@ -97,9 +98,9 @@ onMounted(() => void run(load))
       <el-form label-position="top" :disabled="busy || !can('update')">
         <el-form-item :label="t('参数名称')" required><el-input v-model="draft.name" maxlength="100" :placeholder="t('例如：订单超时时间')" /></el-form-item>
         <el-form-item :label="t('参数键')" required><el-input v-model="draft.code" :disabled="existing" maxlength="100" placeholder="order:timeout-minutes" /></el-form-item>
-        <el-form-item :label="t('参数值')"><el-input v-model="draft.value" type="textarea" :rows="4" maxlength="16000" show-word-limit /><el-button link @click="formatJson">{{ t('格式化 JSON') }}</el-button></el-form-item>
+        <el-form-item :label="t('参数值')"><el-input v-model="draft.value" type="textarea" :rows="4" maxlength="16000" show-word-limit /><el-button link @click="formatJson"><AppIcon name="arrow" :size="16" />{{ t('格式化 JSON') }}</el-button></el-form-item>
         <el-form-item :label="t('用途说明')"><el-input v-model="draft.remark" type="textarea" :rows="2" maxlength="1000" :placeholder="t('填写用途、单位、使用位置和生效方式')" /></el-form-item>
-      </el-form><template #footer><el-button @click="editing = false">{{ t('关闭') }}</el-button><el-button class="action-save" v-if="can('update')" type="primary" :loading="busy" @click="run(save, '保存成功')">{{ t('保存') }}</el-button></template>
+      </el-form><template #footer><el-button class="action-close" @click="editing = false"><AppIcon name="close" :size="16" />{{ t('关闭') }}</el-button><el-button class="action-save" v-if="can('update')" type="primary" :loading="busy" @click="run(save, '保存成功')"><AppIcon name="check" :size="16" />{{ t('保存') }}</el-button></template>
     </el-dialog>
   </section>
 </template>

@@ -23,6 +23,7 @@ import AlertMonitor from '@/views/Dashboard/Shared/AlertMonitor.vue'
 import RecentMenus from '@/views/Dashboard/Shared/RecentMenus.vue'
 import PresenceOverview from '@/views/Dashboard/Shared/PresenceOverview.vue'
 import TodoOverview from './Shared/TodoOverview.vue'
+import VisibleSection from './Shared/VisibleSection.vue'
 import { appearance } from '@/stores/appearance'
 const todos = ref<InstanceType<typeof TodoOverview>>()
 const recentMenus = ref<InstanceType<typeof RecentMenus>>()
@@ -166,14 +167,14 @@ onBeforeUnmount(() => {
       <SystemMonitor ref="system" />
     </div>
     <RecentMenus ref="recentMenus" />
-    <TodoOverview ref="todos" />
-    <PresenceOverview ref="presence" :clients="data?.clients || []" />
+    <VisibleSection><TodoOverview ref="todos" /></VisibleSection>
+    <VisibleSection><PresenceOverview ref="presence" :clients="data?.clients || []" /></VisibleSection>
     <div class="dashboard-charts">
       <article class="content-card dashboard-chart"><div class="chart-heading"><strong>{{ t('接口访问趋势') }}</strong><span>{{ t('按 UTC 日期统计已识别组织的接口请求') }}</span></div><div ref="chartElement" class="chart-canvas" /></article>
       <article class="content-card dashboard-chart"><div class="chart-heading"><strong>{{ t('登录趋势') }}</strong><span>{{ t('按 UTC 日期统计当前组织的成功与失败登录') }}</span></div><div ref="loginChartElement" class="chart-canvas" /></article>
     </div>
-    <InfrastructureOverview ref="infrastructure" />
-    <AlertMonitor ref="alerts" />
+    <VisibleSection><InfrastructureOverview ref="infrastructure" /></VisibleSection>
+    <VisibleSection><AlertMonitor ref="alerts" /></VisibleSection>
   </section>
 </template>
 

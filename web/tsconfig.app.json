@@ -1,5 +1,7 @@
 {
+  // 继承 Vue 浏览器环境的 TypeScript 默认配置。
   "extends": "@vue/tsconfig/tsconfig.dom.json",
+  // 参与应用类型检查的声明、TypeScript 与 Vue 源文件。
   "include": ["env.d.ts", "src/**/*", "src/**/*.vue"],
   "compilerOptions": {
     // 数组和对象访问额外检查不存在的键

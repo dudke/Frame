@@ -141,7 +141,7 @@ const {
                 <template #empty
                   ><el-empty
                     :description="
-                      t(loadError ? t('数据暂不可用') : t('暂无数据，试试新增或调整查询条件'))
+                      loadError ? t('数据暂不可用') : t('暂无数据，试试新增或调整查询条件')
                     "
                     :image-size="75"
                 /></template>
@@ -182,7 +182,7 @@ const {
     <slot name="detail-dialog">
     <el-dialog draggable align-center append-to-body
       v-model="detailVisible"
-      :title="t(t('{0}详情', [t(module.title.replace(/(?:管理|维护)$/, ''))]))"
+      :title="t('{0}详情', [t(module.title.replace(/(?:管理|维护)$/, ''))])"
       :width="module.detail ? 'min(1200px, 95vw)' : 'min(900px, 95vw)'"
       destroy-on-close
       ><slot name="detail-header" :record="detailRecord" /><el-descriptions :column="detailEntries.length > 4 ? 2 : 1" border class="entity-details"

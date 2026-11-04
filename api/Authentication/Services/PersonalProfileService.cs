@@ -15,6 +15,7 @@ namespace API.Authentication.Services;
 /// <param name="unit">主库事务</param>
 /// <param name="rules">字段限制</param>
 /// <param name="phones">手机号变更验证</param>
+/// <param name="emails">邮箱验证服务。</param>
 public sealed class PersonalProfileService(CurrentUser current, IdentityRepository identity, DatabaseUnitOfWork unit, ValidationOptions rules, PhoneVerificationService phones, EmailVerificationService emails)
 {
     /// <summary>

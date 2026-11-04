@@ -16,7 +16,7 @@ namespace API.Infrastructure;
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class ReadOnlyQueryAttribute : Attribute;
-/// <summary>已在业务事务内实现持久化幂等或单调更新的账号接口，重试返回原结果。</summary>
+/// <summary>已在业务事务内实现持久化幂等或单调更新的账号接口 重试返回原结果</summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class PersistentAccountCommandsAttribute : Attribute;
 /// <summary>

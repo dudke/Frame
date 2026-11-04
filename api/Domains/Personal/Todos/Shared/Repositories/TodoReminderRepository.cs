@@ -3,9 +3,11 @@ using API.Infrastructure;
 using API.Domains.Personal.Todos.Entities;
 using API.Domains.SystemManagement.Entities;
 namespace API.Domains.Personal.Todos.Repositories;
-/// <summary>站内个人提醒即持久化投递目标；提交后才进入本人收件箱，不依赖组织通知。</summary>
+/// <summary>站内个人提醒即持久化投递目标 提交后才进入本人收件箱 不依赖组织通知</summary>
 public sealed class TodoReminderRepository(DatabaseFactory factory, IConfiguration configuration, ILogger<TodoReminderRepository> logger)
 {
+    /// <summary>待办提醒：投递到期提醒并更新重试状态。</summary>
+    /// <param name="token">取消令牌。</param>
     public async Task Dispatch(CancellationToken token)
     {
         if (configuration.GetValue("PersonalData:Maintenance", false)) return;
@@ -36,7 +38,7 @@ public sealed class TodoReminderRepository(DatabaseFactory factory, IConfigurati
             catch (Exception error)
             {
                 await db.Ado.RollbackTranAsync();
-                // 下次 Quartz 扫描会重试。失败诊断只含投递 ID，不记录待办正文。
+                // 下次 Quartz 扫描会重试 失败诊断只含投递 ID 不记录待办正文
                 logger.LogWarning(error, "个人提醒投递失败 DeliveryId={DeliveryId}", candidate.Id);
                 await db.Updateable<TodoReminder>().SetColumns(x => new TodoReminder { NextAttemptAt = DateTime.UtcNow.AddMinutes(1), Attempts = x.Attempts + 1 })
                     .Where(x => x.Id == candidate.Id && x.State == "pending").ExecuteCommandAsync();

@@ -7,8 +7,11 @@ namespace API.Domains.Configuration.Entities;
 [SugarTable("sys_registration_policy")]
 public sealed class RegistrationPolicy : BaseEntity
 {
+    /// <summary>邮箱验证码有效期秒数。</summary>
     [SugarColumn(DefaultValue = "300")] public int EmailCodeLifetimeSeconds { get; set; } = 300;
+    /// <summary>邮箱验证码重发间隔秒数。</summary>
     [SugarColumn(DefaultValue = "60")] public int EmailResendSeconds { get; set; } = 60;
+    /// <summary>邮箱验证码最大验证次数。</summary>
     [SugarColumn(DefaultValue = "5")] public int EmailMaxAttempts { get; set; } = 5;
     /// <summary>
     /// 唯一平台配置键

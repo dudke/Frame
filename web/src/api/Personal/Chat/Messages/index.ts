@@ -1,3 +1,4 @@
+import { createUuid } from '@/api/Common/uuid'
 import { request } from '@/api/Common/client'
 import type { Conversation, ChatMessage, ChatAttachment } from '../Shared/types'
 const base = '/personal/chat/messages'
@@ -11,7 +12,7 @@ export const messagesApi = {
   open: (targetUserId: string) =>
     request<string>(base + '/open', {
       method: 'POST',
-      body: { targetUserId, clientRequestId: crypto.randomUUID() },
+      body: { targetUserId, clientRequestId: createUuid() },
     }),
   history: (id: string, cursor: { before?: string; after?: string; filters?: string } = {}) =>
     request<{ items: ChatMessage[]; hasMore: boolean; lastSequence: string }>(
@@ -33,6 +34,6 @@ export const messagesApi = {
   preferences: (row: Conversation, pinned: boolean, hidden: boolean) =>
     request(base + '/' + row.id + '/preferences', {
       method: 'PUT',
-      body: { version: row.member.version, pinned, hidden, clientRequestId: crypto.randomUUID() },
+      body: { version: row.member.version, pinned, hidden, clientRequestId: createUuid() },
     }),
 }

@@ -20,7 +20,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
     InfrastructurePermissionService infrastructurePermissions)
 {
     /// <summary>
-    /// 为已有组织拆分平台管理与系统管理，保留页面主键、按钮及角色授权。
+    /// 为已有组织拆分平台管理与系统管理 保留页面主键 按钮及角色授权
     /// </summary>
     /// <param name="db">已同步结构的组织库</param>
     /// <param name="organizationId">所属组织</param>
@@ -55,6 +55,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
                 await db.Insertable(new Menu { Code = "accounting-accounts:share", Name = "共享账本", Kind = "button", ParentId = accountsPage.Id, PermissionCode = "accounting-accounts:share", OrganizationId = organizationId }).ExecuteCommandAsync();
             await SynchronizeNoteMenusAsync(db, organizationId, menus);
             await SynchronizeCoupleMenusAsync(db, organizationId, menus);
+            await SynchronizeAccountFeatureMenusAsync(db,organizationId,menus);
             // 下线私密备注 不改变其他菜单和按钮授权 保留历史记录
             await db.Updateable<Menu>().SetColumns(x => new Menu { IsDeleted = true, UpdatedAt = DateTime.UtcNow })
                 .Where(x => x.OrganizationId == organizationId && x.Code == "couple-memo" && !x.IsDeleted).ExecuteCommandAsync();
@@ -67,7 +68,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             await db.Updateable<Menu>().SetColumns(x => x.Name == "上线记录")
                 .Where(x => x.OrganizationId == organizationId && x.Code == "login-logs" && x.Name == "登录日志").ExecuteCommandAsync();
             var system = menus.FirstOrDefault(x => !x.IsDeleted && x.Code == "system" && x.Kind == "directory");
-            // 兼容旧版曾把 system 目录直接重命名为平台管理的情况。
+            // 兼容旧版曾把 system 目录直接重命名为平台管理的情况
             if (system?.Name == "平台管理")
                 await db.Updateable<Menu>().SetColumns(x => new Menu { Name = "系统管理", UpdatedAt = DateTime.UtcNow })
                     .Where(x => x.Id == system.Id).ExecuteCommandAsync();
@@ -78,7 +79,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
                 platform = new Menu { Code = "platform", Name = "平台管理", Kind = "directory", OrganizationId = organizationId, Sort = 0 };
                 await db.Insertable(platform).ExecuteCommandAsync();
             }
-            // 不恢复用户已删除或修改用途的同名目录，也不覆盖自定义页面层级。
+            // 不恢复用户已删除或修改用途的同名目录 也不覆盖自定义页面层级
             if (platform is { IsDeleted: false, Kind: "directory" })
             {
                 var legacyGroups = menus.Where(x => !x.IsDeleted && x.Kind == "directory" && (x.Code == "system" || x.Code == "organization"))
@@ -166,6 +167,8 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
     /// <returns>页面路径</returns>
     public static string PagePath(string code) => code switch
     {
+        "news-github" => "/personal/news/github",
+        "news-chatgpt" => "/personal/news/chatgpt",
         "couple-calendar" => "/personal/couple/calendar?tab=calendar",
         "couple-anniversary" => "/personal/couple/calendar?tab=anniversary",
         "couple-birthday" => "/personal/couple/calendar?tab=birthday",
@@ -300,6 +303,27 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
         return result;
     }
 
+    // 只补齐普通角色维护所需的菜单定义；不恢复删除节点，不迁移或补授旧个人授权。
+    private static async Task SynchronizeAccountFeatureMenusAsync(SqlSugarClient db,long organizationId,List<Menu> menus)
+    {
+        var definitions=CreateMenus(organizationId).ToList();
+        var ids=definitions.Where(x=>x.Code is "personal" or "games").Select(x=>x.Id).ToHashSet();
+        var previous=-1;
+        while(previous!=ids.Count){previous=ids.Count;foreach(var row in definitions.Where(x=>x.ParentId!=null && ids.Contains(x.ParentId.Value)))ids.Add(row.Id);}
+        var pending=definitions.Where(x=>ids.Contains(x.Id)&&menus.All(m=>m.Code!=x.Code)).ToList();
+        while(pending.Count>0)
+        {
+            var added=false;
+            foreach(var row in pending.ToArray())
+            {
+                var parentCode=row.ParentId is long parentId?definitions.First(x=>x.Id==parentId).Code:null;
+                var parent=parentCode==null?null:menus.FirstOrDefault(x=>x.Code==parentCode&&!x.IsDeleted);
+                if(parentCode!=null&&parent==null)continue;
+                row.ParentId=parent?.Id;await db.Insertable(row).ExecuteCommandAsync();menus.Add(row);pending.Remove(row);added=true;
+            }
+            if(!added)break;
+        }
+    }
     /// <summary>
     /// 拆分共享空间菜单并保留原有读取能力 不恢复删除节点
     /// </summary>
