@@ -22,13 +22,126 @@ def digest(value):
     return hashlib.sha256(value).hexdigest()
 
 
+class IncrementalFrontendTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='frame-web-test-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.patch = patch.object(deploy, 'ROOT', self.root)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        self.base = self.root / 'releases' / 'base'
+        (self.base / 'web' / 'assets').mkdir(parents=True)
+        (self.base / 'committed').touch()
+        (self.base / 'index.html').write_bytes(b'old index')
+        (self.base / 'web' / 'assets' / 'keep.js').write_bytes(b'keep')
+        (self.base / 'web' / 'assets' / 'old.js').write_bytes(b'old')
+        (self.base / 'web' / 'frame-release.txt').write_text('base')
+        self.release = self.root / 'releases' / 'next'
+        self.release.mkdir()
+
+    def package(self, files, changed, base='base'):
+        (self.release / 'frontend-files.json').write_text(json.dumps({
+            'base_version': base, 'files': {name: digest(value) for name, value in files.items()}}))
+        with tarfile.open(self.release / 'web.tar.gz', 'w:gz') as archive:
+            for name, value in changed.items():
+                member = tarfile.TarInfo('./' + name)
+                member.size = len(value)
+                archive.addfile(member, io.BytesIO(value))
+
+    def test_changed_added_reused_deleted(self):
+        files = {'index.html': b'new index', 'assets/keep.js': b'keep', 'assets/new.js': b'new'}
+        self.package(files, {'index.html': files['index.html'], 'assets/new.js': files['assets/new.js']})
+        web = deploy.assemble_frontend(self.release)
+        self.assertEqual((self.release / 'index.html').read_bytes(), b'new index')
+        self.assertEqual((web / 'assets' / 'keep.js').read_bytes(), b'keep')
+        self.assertEqual((web / 'assets' / 'new.js').read_bytes(), b'new')
+        self.assertFalse((web / 'assets' / 'old.js').exists())
+
+    def test_unchanged_empty_archive(self):
+        files = {'index.html': b'old index', 'assets/keep.js': b'keep'}
+        self.package(files, {})
+        self.assertEqual((deploy.assemble_frontend(self.release) / 'assets' / 'keep.js').read_bytes(), b'keep')
+        self.assertEqual((self.release / 'index.html').read_bytes(), b'old index')
+
+    def test_first_full_release(self):
+        files = {'index.html': b'first', 'assets/a.js': b'a'}
+        self.package(files, files, base=None)
+        self.assertEqual((deploy.assemble_frontend(self.release) / 'assets' / 'a.js').read_bytes(), b'a')
+
+    def test_corrupt_base_or_upload_rejected(self):
+        for changed, corrupt_base in [({}, True), ({'index.html': b'wrong'}, False)]:
+            with self.subTest(corrupt_base=corrupt_base), tempfile.TemporaryDirectory(dir=self.root) as temp:
+                self.release = Path(temp)
+                self.package({'index.html': b'old index'}, changed)
+                if corrupt_base:
+                    (self.base / 'index.html').write_bytes(b'corrupt')
+                with self.assertRaisesRegex(RuntimeError, '校验失败'):
+                    deploy.assemble_frontend(self.release)
+                (self.base / 'index.html').write_bytes(b'old index')
+
+    def test_missing_or_uncommitted_base_rejected(self):
+        self.package({'index.html': b'old index'}, {})
+        (self.base / 'committed').unlink()
+        with self.assertRaisesRegex(RuntimeError, '成功发布'):
+            deploy.assemble_frontend(self.release)
+
+    def test_missing_reused_file_rejected(self):
+        self.package({'index.html': b'old index', 'assets/keep.js': b'keep'}, {})
+        (self.base / 'web' / 'assets' / 'keep.js').unlink()
+        with self.assertRaisesRegex(RuntimeError, '缺少文件'):
+            deploy.assemble_frontend(self.release)
+
+    def test_legacy_full_archive_supported(self):
+        files = {'index.html': b'old index', 'assets/keep.js': b'keep'}
+        self.package(files, files)
+        (self.release / 'frontend-files.json').unlink()
+        self.assertEqual((deploy.assemble_frontend(self.release) / 'assets' / 'keep.js').read_bytes(), b'keep')
+
+    def test_reserved_release_marker_rejected(self):
+        self.package({'index.html': b'ok', 'frame-release.txt': b'fake'}, {})
+        with self.assertRaisesRegex(ValueError, '无效路径'):
+            deploy.assemble_frontend(self.release)
+
+    def test_unexpected_path_and_archive_rejected(self):
+        self.package({'../outside': b'bad', 'index.html': b'ok'}, {})
+        with self.assertRaisesRegex(ValueError, '无效路径'):
+            deploy.assemble_frontend(self.release)
+
+    def test_unexpected_and_symlink_members_rejected(self):
+        for symlink in (False, True):
+            with self.subTest(symlink=symlink), tempfile.TemporaryDirectory(dir=self.root) as temp:
+                self.release = Path(temp)
+                self.package({'index.html': b'ok'}, {})
+                with tarfile.open(self.release / 'web.tar.gz', 'w:gz') as archive:
+                    entry = tarfile.TarInfo('index.html' if symlink else 'extra')
+                    if symlink:
+                        entry.type = tarfile.SYMTYPE
+                        entry.linkname = '/etc/passwd'
+                    archive.addfile(entry)
+                with self.assertRaisesRegex(ValueError, '意外'):
+                    deploy.assemble_frontend(self.release)
+
+    def test_frontend_inventory_follows_backend_only_release(self):
+        (self.release / 'committed').touch()
+        (self.release / 'before').mkdir()
+        (self.release / 'before' / 'previous-release').write_text('base')
+        (self.root / 'current-release').write_text('next')
+        inventory = deploy.frontend_inventory()
+        self.assertEqual(inventory['version'], 'base')
+        self.assertEqual(inventory['files']['index.html'], digest(b'old index'))
+        self.assertNotIn('frame-release.txt', inventory['files'])
+
+    def test_first_deploy_and_broken_history(self):
+        self.assertEqual(deploy.frontend_inventory(), {'version': None, 'files': {}})
+        (self.root / 'current-release').write_text('missing')
+        with self.assertRaisesRegex(RuntimeError, '未提交'):
+            deploy.frontend_inventory()
+
+
 class IncrementalBackendTests(unittest.TestCase):
     def setUp(self):
-        workspace = Path(__file__).resolve().parents[2]
-        scratch = workspace / '.validation'
-        scratch.mkdir(exist_ok=True)
-        self.temp = tempfile.TemporaryDirectory(dir=scratch)
-        assert Path(self.temp.name).resolve().is_relative_to(scratch.resolve())
+        self.temp = tempfile.TemporaryDirectory(prefix='frame-deploy-test-')
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.patch = patch.object(deploy, 'ROOT', self.root)

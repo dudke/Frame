@@ -37,7 +37,7 @@ async function load() {
 }
 function search() { appliedKeyword.value = keyword.value.trim(); page.value = 1; void load() }
 function reset() { keyword.value = ''; appliedKeyword.value = ''; dates.value = null; history.value = false; page.value = 1; void load() }
-function changePage(value:number) { page.value = value; void load() }
+function changePage(value:number) { if (value === page.value) return; page.value = value; void load() }
 function start() {
   if (timer) clearInterval(timer)
   keyword.value = ''; appliedKeyword.value = ''; dates.value = null; history.value = false; page.value = 1; data.value = null
@@ -52,12 +52,12 @@ function date(value:string) { const d = new Date(value); return Number.isNaN(d.g
 <template>
   <section class="news-page" v-loading="loading && !data">
     <div class="hero" :class="{ openai: !github }">
-      <div class="hero-copy"><div class="eyebrow">{{ github ? 'GITHUB TRENDING' : 'OPENAI NEWS' }}</div><h1>{{ github ? 'GitHub 每日热点' : 'ChatGPT 重点资讯' }}</h1><p>{{ github ? '发现正在受到关注的开源项目，回看每日趋势。' : '关注 OpenAI 官方发布的 ChatGPT 动态。' }}</p><div class="hero-meta"><span>{{ github ? '每日采集' : '每分钟检查' }}</span><span>{{ data?.updatedAt ? '最近采集 ' + date(data.updatedAt) : '等待首次采集' }}</span></div></div>
+      <div class="hero-copy"><div class="eyebrow">{{ github ? 'GITHUB TRENDING' : 'OPENAI NEWS' }}</div><h1>{{ github ? 'GitHub 每日热点' : 'ChatGPT 重点资讯' }}</h1><p>{{ github ? '发现正在受到关注的开源项目，回看每日趋势。' : '关注 OpenAI 官方发布的 ChatGPT 动态。' }}</p><div class="hero-meta"><span>{{ github ? '北京时间每日采集' : '每分钟检查' }}</span><span>{{ data?.updatedAt ? '最近采集 ' + date(data.updatedAt) : '等待首次采集' }}</span></div></div>
       <div class="hero-mark" aria-hidden="true">{{ github ? '⌘' : '✳' }}</div>
     </div>
     <div class="content">
       <div class="filters">
-        <div class="filter-heading"><div><h2>资讯检索</h2><p>按关键词和采集日期查找</p></div><el-button @click="load" :loading="loading">刷新</el-button></div>
+        <div class="filter-heading"><div><h2>资讯检索</h2><p>按关键词和采集日期查找</p></div><el-button @click="load" :loading="loading">刷新列表</el-button></div>
         <div class="filter-controls">
           <el-input v-model="keyword" placeholder="搜索标题或摘要" clearable @keyup.enter="search" />
           <el-date-picker v-model="dates" type="daterange" range-separator="至" start-placeholder="采集开始日期" end-placeholder="采集结束日期" />

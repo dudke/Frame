@@ -109,7 +109,7 @@ public static class InfrastructureExtensions
                         .WithCronSchedule(job.Cron, c => c.InTimeZone(TimeZoneInfo.FindSystemTimeZoneById(job.TimeZone)).WithMisfireHandlingInstructionDoNothing()));
                 }
             });
-            services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
+            services.AddHostedService<DatabaseReadyQuartzService>();
         }
         return services;
     }

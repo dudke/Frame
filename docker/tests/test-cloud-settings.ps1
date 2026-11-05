@@ -4,7 +4,7 @@ $dockerRoot = Split-Path -Parent $PSScriptRoot
 $workspace = Split-Path -Parent $dockerRoot
 . (Join-Path $dockerRoot 'cloud-settings.ps1')
 function Assert-True($Condition, [string]$Message) { if (!$Condition) { throw $Message } }
-$fixture = Join-Path $workspace ('.validation/cloud-settings-test-' + [guid]::NewGuid().ToString('N'))
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ('frame-settings-test-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path (Join-Path $fixture 'api') -Force | Out-Null
 $configPath = Join-Path $fixture 'api/appsettings.json'
 $sample = @'
@@ -74,7 +74,7 @@ try {
     Write-Host 'PASS: actual appsettings cloud configuration is valid (credentials not displayed)'
 } finally {
     $resolved = [IO.Path]::GetFullPath($fixture)
-    $allowed = [IO.Path]::GetFullPath((Join-Path $workspace '.validation')) + [IO.Path]::DirectorySeparatorChar
-    if (!$resolved.StartsWith($allowed, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe fixture path' }
+    $allowed = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    if (!$resolved.StartsWith($allowed, [StringComparison]::OrdinalIgnoreCase) -or (Split-Path -Leaf $resolved) -notmatch '^frame-settings-test-[a-f0-9]{32}$') { throw 'Unsafe fixture path' }
     Remove-Item -LiteralPath $resolved -Recurse -Force
 }

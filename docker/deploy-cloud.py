@@ -98,6 +98,87 @@ def backend_inventory():
     return {'version': version, 'files': files}
 
 
+def frontend_source(version):
+    if not isinstance(version, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', version):
+        raise ValueError('前端增量基准版本无效')
+    release = ROOT / 'releases' / version
+    if not (release / 'committed').is_file():
+        raise RuntimeError('前端增量基准不是成功发布的版本')
+    if not (release / 'web').is_dir() or not (release / 'index.html').is_file():
+        raise RuntimeError('前端增量基准文件已不存在，请重新全量发布')
+    return release
+
+
+def frontend_inventory():
+    """Follow committed history: the latest release may contain only a backend."""
+    current = ROOT / 'current-release'
+    version = current.read_text().strip() if current.is_file() else ''
+    visited = set()
+    while version:
+        if version in visited or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', version):
+            raise RuntimeError('发布历史无效，无法确定前端增量基准')
+        visited.add(version)
+        release = ROOT / 'releases' / version
+        if not (release / 'committed').is_file():
+            raise RuntimeError('发布历史包含未提交的版本')
+        if (release / 'web').is_dir() and (release / 'index.html').is_file():
+            source = frontend_source(version)
+            files = {'index.html': file_digest(source / 'index.html')}
+            for path in (source / 'web').rglob('*'):
+                if path.is_file() and not path.is_symlink():
+                    name = path.relative_to(source / 'web').as_posix()
+                    if name != 'frame-release.txt':
+                        files[name] = file_digest(path)
+            return {'version': version, 'files': files}
+        previous = release / 'before' / 'previous-release'
+        version = previous.read_text().strip() if previous.is_file() else ''
+    return {'version': None, 'files': {}}
+
+
+def assemble_frontend(release):
+    """Rebuild and verify every frontend file before switching the active page."""
+    web = release / 'web'
+    web.mkdir()
+    manifest_path = release / 'frontend-files.json'
+    manifest = json.loads(manifest_path.read_text(encoding='utf-8')) if manifest_path.is_file() else None
+    with tarfile.open(release / 'web.tar.gz', 'r:gz') as archive:
+        if manifest:
+            expected = manifest.get('files')
+            if not isinstance(expected, dict) or 'index.html' not in expected:
+                raise ValueError('前端文件清单无效')
+            for name, digest in expected.items():
+                if (not isinstance(name, str) or not name or name.startswith('/') or name == 'frame-release.txt' or
+                        '\\' in name or any(part in ('', '.', '..') for part in name.split('/')) or
+                        not isinstance(digest, str) or not re.fullmatch('[a-f0-9]{64}', digest)):
+                    raise ValueError('前端文件清单包含无效路径或摘要')
+            seen = set()
+            for entry in archive.getmembers():
+                name = entry.name.removeprefix('./')
+                if not entry.isfile() or name not in expected or name in seen:
+                    raise ValueError('前端增量包包含意外、重复或非普通文件')
+                seen.add(name)
+        archive.extractall(web, filter='data')
+    if manifest:
+        source = frontend_source(manifest['base_version']) if manifest.get('base_version') else None
+        reused = 0
+        for name, digest in expected.items():
+            target = web / name
+            if not target.exists():
+                original = (source / 'index.html' if name == 'index.html' else source / 'web' / name) if source else None
+                if original is None or not original.is_file() or any(part.is_symlink() for part in [original, *original.parents] if part != ROOT.parent):
+                    raise RuntimeError(f'前端增量基准缺少文件： {name}，请重新全量发布')
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(original, target)
+                reused += 1
+            if file_digest(target) != digest:
+                raise RuntimeError(f'前端文件校验失败： {name}')
+        print(f'[完成] 已组装完整前端：上传 {len(expected) - reused} 个文件，复用 {reused} 个文件', flush=True)
+    if not (web / 'index.html').is_file():
+        raise RuntimeError('前端发布包缺少首页')
+    (web / 'index.html').replace(release / 'index.html')
+    return web
+
+
 def assemble_backend(release):
     """Materialize a complete immutable release from changed files and a verified base."""
     publish = release / 'publish'
@@ -143,7 +224,9 @@ def assemble_backend(release):
 
 
 def build_backend(release, version):
+    phase = time.monotonic()
     publish = assemble_backend(release)
+    print(f'[耗时] 后端产物组装和校验：{time.monotonic() - phase:.1f} 秒', flush=True)
     for name in ('API.dll', 'API.deps.json', 'API.runtimeconfig.json', 'API.xml', 'libSkiaSharp.so'):
         if not (publish / name).is_file():
             raise RuntimeError(f'缺少 Linux 发布文件： {name}')
@@ -152,7 +235,9 @@ def build_backend(release, version):
     runtime_config = json.loads((publish / 'API.runtimeconfig.json').read_text())['runtimeOptions']
     requirements = [(entry['name'], tuple(map(int, entry['version'].split('.'))))
                     for entry in runtime_config['frameworks']]
+    phase = time.monotonic()
     runtime = find_runtime(requirements)
+    print(f'[耗时] 运行时检查：{time.monotonic() - phase:.1f} 秒', flush=True)
     runtime_tag = 'frame-runtime:' + runtime.removeprefix('sha256:')[:16]
     run('docker', 'tag', runtime, runtime_tag)
     for path in publish.rglob('*'):
@@ -162,6 +247,7 @@ def build_backend(release, version):
     context.mkdir()
     publish.replace(context / 'publish')
     (context / 'Dockerfile').write_bytes((release / 'Dockerfile').read_bytes())
+    phase = time.monotonic()
     run('docker', 'build', '--pull=false', '--network=none', '--target', 'cloud-runtime',
         '--build-arg', f'FRAME_RUNTIME_IMAGE={runtime_tag}', '-t', f'frame-backend:{version}', str(context))
     image = json.loads(run('docker', 'image', 'inspect', f'frame-backend:{version}', capture=True))[0]
@@ -169,6 +255,7 @@ def build_backend(release, version):
         raise RuntimeError('镜像平台不符合要求')
     run('docker', 'run', '--rm', '--pull', 'never', '--network', 'none', '--entrypoint', 'dotnet',
         f'frame-backend:{version}', '--list-runtimes')
+    print(f'[耗时] 镜像构建和验证：{time.monotonic() - phase:.1f} 秒', flush=True)
     print('[完成] 已使用缓存运行时打包应用镜像，无需下载镜像或编译源码', flush=True)
 
 
@@ -240,6 +327,9 @@ def main():
     if sys.argv[1:] == ['backend-inventory']:
         print(json.dumps(backend_inventory()))
         return
+    if sys.argv[1:] == ['frontend-inventory']:
+        print(json.dumps(frontend_inventory()))
+        return
     if sys.argv[1:] == ['preflight']:
         find_runtime()
         return
@@ -266,6 +356,7 @@ def main():
         ready(backend=(snapshot / 'backend.json').exists())
         print('[完成] 回滚成功', flush=True)
         return
+    phase = time.monotonic()
     for name, digest in json.loads((release / 'checksums.json').read_text()).items():
         if Path(name).name != name:
             raise RuntimeError('校验清单路径无效')
@@ -275,12 +366,16 @@ def main():
         if actual != digest:
             raise RuntimeError('上传文件校验值不匹配')
     print('[完成] 上传文件 SHA256 校验通过', flush=True)
+    print(f'[耗时] 上传文件校验：{time.monotonic() - phase:.1f} 秒', flush=True)
+    phase = time.monotonic()
     for name in ('postgres', 'redis', 'rabbitmq', 'nginx'):
         info = inspect(name)
         if not info['State']['Running'] or NETWORK not in info['NetworkSettings']['Networks']:
             raise RuntimeError(f'基础服务配置不匹配： {name}')
     if action in ('all', 'backend'):
         build_backend(release, version)
+    print(f'[耗时] 基础服务检查及镜像准备：{time.monotonic() - phase:.1f} 秒', flush=True)
+    phase = time.monotonic()
     if snapshot.exists():
         raise RuntimeError('此版本已启用')
     snapshot.mkdir()
@@ -330,16 +425,15 @@ def main():
             service['env_file'] = [str(overrides)]
         write_json(candidate, {'services': {'backend': service}, 'networks': {'existing': {'external': True, 'name': NETWORK}}})
     if action in ('all', 'frontend'):
-        web = release / 'web'
-        web.mkdir()
-        run('tar', '-xzf', str(release / 'web.tar.gz'), '-C', str(web))
-        (web / 'index.html').replace(release / 'index.html')
+        web = assemble_frontend(release)
         (web / 'frame-release.txt').write_text(version)
         # Nginx workers run as nginx; release directories are private but copied files must be public.
         for path in web.rglob('*'):
             path.chmod(0o755 if path.is_dir() else 0o644)
         (release / 'index.html').chmod(0o644)
+    print(f'[耗时] 回滚快照和发布配置准备：{time.monotonic() - phase:.1f} 秒', flush=True)
     try:
+        phase = time.monotonic()
         if action in ('all', 'backend'):
             compose(candidate)
         run('docker', 'cp', str(release / 'nginx.conf'), 'nginx:/etc/nginx/conf.d/default.conf')
@@ -348,7 +442,10 @@ def main():
         run('docker', 'exec', 'nginx', 'nginx', '-s', 'reload')
         if action in ('all', 'frontend'):
             activate_web(release)
+        print(f'[耗时] 容器更新和前端切换：{time.monotonic() - phase:.1f} 秒', flush=True)
+        phase = time.monotonic()
         ready(backend=True, version=version if action in ('all', 'frontend') else None)
+        print(f'[耗时] 就绪检查：{time.monotonic() - phase:.1f} 秒', flush=True)
         if action in ('all', 'backend'):
             write_json(active, json.loads(candidate.read_text()))
         (release / 'committed').touch()

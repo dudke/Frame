@@ -14,6 +14,7 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Npgsql;
 using SqlSugar;
 using System.Reflection;
+using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
 namespace API.Infrastructure;
@@ -157,9 +158,12 @@ public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAc
                 await LockSchemaAsync(db);
                 if (catalog) await LockTransactionAsync(db, "personal-couple-v1");
                 await LockExistingSchemaTablesAsync(db, synchronized);
+                var schemaWatch = Stopwatch.StartNew();
                 db.CodeFirst.InitTables(synchronized);
+                logger?.LogInformation("{DatabaseKind} 实体结构检查耗时 {ElapsedMs} 毫秒 表数量 {TableCount}", catalog ? "主库" : "组织库", schemaWatch.ElapsedMilliseconds, synchronized.Length);
                 if (catalog)
                 {
+                    schemaWatch.Restart();
                     await AccountFeatureSchema.SynchronizeIndexes(db);
                     await SystemDictionaryDefaults.SeedAsync(db, 0);
                     await CoupleDictionaryDefaults.SeedAsync(db, 0);
@@ -168,6 +172,7 @@ public sealed class DatabaseFactory(IConfiguration configuration, IHttpContextAc
                     var column = db.DbMaintenance.GetColumnInfosByTableName(table, false)
                         .FirstOrDefault(x => x.DbColumnName.Equals("is_organization_administrator", StringComparison.OrdinalIgnoreCase));
                     if (column is not null) db.DbMaintenance.DropColumn(table, column.DbColumnName);
+                    logger?.LogInformation("主库索引和默认字典同步耗时 {ElapsedMs} 毫秒", schemaWatch.ElapsedMilliseconds);
                 }
                 await db.Ado.CommitTranAsync();
                 return;
@@ -290,11 +295,14 @@ public sealed class DatabaseSchemaSynchronizer(DatabaseFactory factory, ILogger<
         var organizations = await catalog.Queryable<Organization>().Where(x => !x.IsDeleted && x.IsReady).ToListAsync();
         foreach (var org in organizations)
         {
+            var tenantWatch = Stopwatch.StartNew();
             var created = await EnsureDatabaseAsync(org.DatabaseName);
             await factory.SynchronizeAsync(org.DatabaseName, false);
             using var tenant = factory.Create(org.DatabaseName);
             if (created) await tenant.Insertable(DatabaseSeeder.CreateMenus(org.Id)).ExecuteCommandAsync();
+            tenantWatch.Restart();
             await DatabaseSeeder.SynchronizeMenuGroupsAsync(tenant, org.Id);
+            logger.LogInformation("组织菜单同步耗时 {ElapsedMs} 毫秒", tenantWatch.ElapsedMilliseconds);
         }
         logger.LogInformation("数据库结构同步完成 主库一个 组织库 {Count}", organizations.Count);
     }

@@ -14,6 +14,7 @@ $startedAt = Get-Date
 $totalWatch = [Diagnostics.Stopwatch]::StartNew()
 Write-Host "[提示] 发布开始：$($startedAt.ToString('yyyy-MM-dd HH:mm:ss zzz'))"
 $projectRoot = Split-Path -Parent $PSScriptRoot
+$stage = $null
 $server = 'root@8.134.213.31'
 $connectionOptions = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2', '-o', 'ClearAllForwardings=yes')
 $sshOptions = @('-n', '-T') + $connectionOptions
@@ -36,67 +37,125 @@ try {
         if (!$PSBoundParameters.ContainsKey('FullBackend')) { $FullBackend = [switch]$deployment.FullBackend }
         Write-Host ('[提示] 已读取 appsettings.json 云端连接配置；后端打包模式：{0}。' -f $(if ($FullBackend) { '全量' } else { '增量' }))
         if (!(Get-Command dotnet -ErrorAction SilentlyContinue)) { throw '发布后端需要安装 .NET 10 SDK，无需本机 Docker。' }
-        # The server-side probe only lists runtimes in an isolated, network-free container.
-        # This one command intentionally receives Python source on stdin; all others use -n.
-        Write-Host '[提示] 正在检查服务器缓存的 .NET 运行时。'
-        Get-Content -LiteralPath (Join-Path $PSScriptRoot 'deploy-cloud.py') -Raw -Encoding UTF8 | & ssh @connectionOptions -T $server 'python3 - preflight'
-        if ($LASTEXITCODE -ne 0) { throw '服务器没有兼容的 ASP.NET Core 10 缓存运行时，未下载镜像或修改服务。' }
     }
     if (!$Version) { $Version = (Get-Date -Format 'yyyyMMdd-HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0,8) }
     if ($Version -notmatch '^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$') { throw '发布版本号无效' }
-    $stage = Join-Path $projectRoot ".validation/cloud-$Version"
-    if (Test-Path -LiteralPath $stage) { throw '本地已存在此发布版本，请使用新的版本号' }
-    New-Item -ItemType Directory -Path $stage | Out-Null
-    # Fail before building if the existing infrastructure is incompatible.
-    Write-Host '[提示] 正在检查服务器基础服务和容器网络。'
-    Invoke-Checked ssh ($sshOptions + @($server, 'test -f /opt/frame/.env && docker network inspect frame_frame-network >/dev/null && docker inspect postgres redis rabbitmq nginx >/dev/null'))
+    $stage = Join-Path ([IO.Path]::GetTempPath()) ('frame-deploy-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $stage -ErrorAction Stop | Out-Null
     $buildTimes=@{}
     $buildScript=Join-Path $PSScriptRoot 'build-cloud-release.ps1'
-    if($Target -eq 'all'){
-        Write-Host '[提示] 前端与后端正在并行构建；两边均校验成功后才统一上传和启用。'
+    Copy-Item (Join-Path $PSScriptRoot 'deploy-cloud.py') $stage
+    Copy-Item (Join-Path $PSScriptRoot 'nginx.conf') $stage
+    Write-Host '[提示] 正在并行检查服务器并构建发布包；检查通过后完成的包立即上传。'
         $jobs=@()
+        $uploadJobs=@()
+        $pendingUploads=[Collections.Generic.Queue[object]]::new()
+        $queuedParts=@{}
+        $manifestQueued=$false
+        $uploadWatch=$null
         try {
-            foreach($part in @('frontend','backend')){
-                $jobs+=Start-Job -ScriptBlock {
+            $jobs += Start-Job -Name 'server-check' -ScriptBlock {
+                param($dockerRoot, $hostName, $options, $checkRuntime, $releaseVersion)
+                # Native stderr can contain warnings; use exit status as the failure signal.
+                $ErrorActionPreference = 'Continue'
+                Write-Host '[提示] 正在检查服务器基础服务、网络和运行时并准备发布目录。'
+                $remoteCommand = 'test -f /opt/frame/.env && docker network inspect frame_frame-network >/dev/null && docker inspect postgres redis rabbitmq nginx >/dev/null'
+                if ($checkRuntime) {
+                    $remoteCommand += ' && python3 - preflight'
+                }
+                $remoteCommand += " && mkdir -p /opt/frame/releases && mkdir /opt/frame/releases/$releaseVersion"
+                if ($checkRuntime) {
+                    Get-Content -LiteralPath (Join-Path $dockerRoot 'deploy-cloud.py') -Raw -Encoding UTF8 | & ssh @options -T $hostName $remoteCommand
+                } else {
+                    & ssh -n -T @options $hostName $remoteCommand
+                }
+                if ($LASTEXITCODE -ne 0) { throw '服务器检查或发布目录准备失败。' }
+                [pscustomobject]@{ ServerCheck = $true }
+            } -ArgumentList @($PSScriptRoot,$server,$connectionOptions,($Target -in @('all','backend')),$Version)
+            $parts = if ($Target -eq 'all') { @('frontend','backend') } else { @($Target) }
+            foreach($part in $parts){
+                $jobs+=Start-Job -Name "build-$part" -ScriptBlock {
                     param($scriptPath,$buildTarget,$buildStage,$buildServer,$full)
                     $ErrorActionPreference='Stop'
                     & $scriptPath -Target $buildTarget -Stage $buildStage -Server $buildServer -FullBackend:$full
                 } -ArgumentList @($buildScript,$part,$stage,$server,([bool]$FullBackend))
             }
+            $serverChecked = $false
+            $staticQueued = $false
+            $idlePasses = 0
             do {
-                $running=@($jobs | Where-Object {$_.State -in @('Running','NotStarted')})
-                if($running.Count){Wait-Job -Job $running -Any -Timeout 1 | Out-Null}
-                foreach($job in $jobs){
+                foreach($job in @($jobs) + @($uploadJobs)){
                     Receive-Job -Job $job -ErrorAction Continue | ForEach-Object {
-                        if($_.ReleaseBuild){$buildTimes[[string]$_.ReleaseBuild]=[double]$_.Seconds}else{Write-Output $_}
+                        if($_.ReleaseBuild){$buildTimes[[string]$_.ReleaseBuild]=[double]$_.Seconds}
+                        elseif ($_.ServerCheck) { $serverChecked = $true }
+                        else{Write-Output $_}
                     }
                 }
-                if($jobs | Where-Object {$_.State -in @('Failed','Stopped')}){throw '有构建任务失败，整次发布已停止，未上传或启用新版本。'}
-            } while(@($jobs | Where-Object {$_.State -in @('Running','NotStarted')}).Count)
-            if($buildTimes.Count -ne 2){throw '构建结果不完整，已停止发布'}
+                if(@($jobs) + @($uploadJobs) | Where-Object {$_.State -in @('Failed','Stopped')}){throw '服务器检查、构建或上传失败，整次发布已停止，未启用新版本。'}
+                $checkComplete = $serverChecked -and ($jobs | Where-Object { $_.Name -eq 'server-check' }).State -eq 'Completed'
+                if ($checkComplete -and !$staticQueued) {
+                    $pendingUploads.Enqueue(@((Join-Path $stage 'deploy-cloud.py'), (Join-Path $stage 'nginx.conf')))
+                    $staticQueued = $true
+                }
+                foreach ($part in $parts) {
+                    $buildJob = $jobs | Where-Object { $_.Name -eq "build-$part" }
+                    if ($checkComplete -and !$queuedParts.ContainsKey($part) -and $buildJob.State -eq 'Completed' -and $buildTimes.ContainsKey($part)) {
+                        $names = if ($part -eq 'frontend') { @('web.tar.gz','frontend-files.json') } else { @('backend-files.json','backend-target.json','backend.tar.gz','Dockerfile','appsettings.json') }
+                        $paths = @($names | ForEach-Object { Join-Path $stage $_ })
+                        foreach ($path in $paths) { if (!(Test-Path -LiteralPath $path -PathType Leaf)) { throw "发布产物缺失：$path" } }
+                        $pendingUploads.Enqueue($paths)
+                        $queuedParts[$part] = $true
+                    }
+                }
+                if ($checkComplete -and !$manifestQueued -and $queuedParts.Count -eq $parts.Count) {
+                    $manifest = @{}
+                    Get-ChildItem -LiteralPath $stage -File | ForEach-Object { $manifest[$_.Name] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+                    [IO.File]::WriteAllText((Join-Path $stage 'checksums.json'), ($manifest | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+                    # Append the small manifest to the final pending group, avoiding another SSH connection.
+                    $waiting = @($pendingUploads.ToArray())
+                    $pendingUploads.Clear()
+                    for ($index = 0; $index -lt $waiting.Count; $index++) {
+                        $files = [string[]]$waiting[$index]
+                        if ($index -eq $waiting.Count - 1) { $files += (Join-Path $stage 'checksums.json') }
+                        $pendingUploads.Enqueue($files)
+                    }
+                    if (!$waiting.Count) { $pendingUploads.Enqueue(@((Join-Path $stage 'checksums.json'))) }
+                    $manifestQueued = $true
+                }
+                while ($pendingUploads.Count -gt 0 -and @($uploadJobs | Where-Object { $_.State -in @('Running','NotStarted') }).Count -lt 2) {
+                    $paths = [string[]]$pendingUploads.Dequeue()
+                    if (!$uploadWatch) { $uploadWatch = [Diagnostics.Stopwatch]::StartNew() }
+                    foreach ($path in $paths) { Write-Host "[上传] $([IO.Path]::GetFileName($path))" }
+                    $uploadJobs += Start-Job -ScriptBlock {
+                        param($files, $options, $destination)
+                        $ErrorActionPreference = 'Continue'
+                        & scp -B @options @files $destination
+                        if ($LASTEXITCODE -ne 0) { throw "SCP 上传失败（退出码 $LASTEXITCODE）" }
+                    } -ArgumentList @($paths, $connectionOptions, "${server}:/opt/frame/releases/$Version/")
+                }
+                $running=@(@($jobs) + @($uploadJobs) | Where-Object {$_.State -in @('Running','NotStarted')})
+                # A job may finish immediately after its last Receive-Job call.
+                # Drain completed jobs once more before treating a missing result as failure.
+                if (!$running.Count -and !$pendingUploads.Count -and !$manifestQueued) {
+                    if (++$idlePasses -gt 1) { throw '服务器检查或构建结果不完整，已停止发布。' }
+                } else { $idlePasses = 0 }
+                if($running.Count){Wait-Job -Job $running -Any -Timeout 1 | Out-Null}
+            } while ($running.Count -or $pendingUploads.Count -or !$manifestQueued)
+            foreach ($job in $jobs) {
+                Receive-Job -Job $job -ErrorAction Continue | ForEach-Object {
+                    if ($_.ReleaseBuild) { $buildTimes[[string]$_.ReleaseBuild] = [double]$_.Seconds }
+                    elseif ($_.ServerCheck) { $serverChecked = $true }
+                    else { Write-Output $_ }
+                }
+            }
+            foreach ($job in $uploadJobs) { Receive-Job -Job $job -ErrorAction Continue }
+            if (@($jobs) + @($uploadJobs) | Where-Object { $_.State -in @('Failed','Stopped') }) { throw '服务器检查、构建或上传失败，整次发布已停止，未启用新版本。' }
+            if(!$serverChecked -or $buildTimes.Count -ne $parts.Count){throw '服务器检查或构建结果不完整，已停止发布'}
         } finally {
-            foreach($job in $jobs){if($job.State -in @('Running','NotStarted')){Stop-Job -Job $job};Remove-Job -Job $job -Force}
+            foreach($job in @($jobs) + @($uploadJobs)){if($job.State -in @('Running','NotStarted')){Stop-Job -Job $job};Remove-Job -Job $job -Force}
         }
-    } else {
-        & $buildScript -Target $Target -Stage $stage -Server $server -FullBackend:$FullBackend | ForEach-Object {
-            if($_.ReleaseBuild){$buildTimes[[string]$_.ReleaseBuild]=[double]$_.Seconds}else{Write-Output $_}
-        }
-        if(!$buildTimes.ContainsKey($Target)){throw '构建结果不完整，已停止发布'}
-    }
-    Copy-Item (Join-Path $PSScriptRoot 'deploy-cloud.py') $stage
-    Copy-Item (Join-Path $PSScriptRoot 'nginx.conf') $stage
-    $manifest = @{}
-    Get-ChildItem -LiteralPath $stage -File | ForEach-Object { $manifest[$_.Name] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
-    [IO.File]::WriteAllText((Join-Path $stage 'checksums.json'), ($manifest | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
-    $uploadWatch = [Diagnostics.Stopwatch]::StartNew()
-    Write-Host '[提示] 正在准备服务器目录并上传发布文件。'
-    Invoke-Checked ssh ($sshOptions + @($server, "mkdir -p /opt/frame/releases && mkdir /opt/frame/releases/$Version"))
-    foreach ($file in Get-ChildItem -LiteralPath $stage -File) {
-        Write-Host "[上传] $($file.Name)（$($file.Length) 字节）"
-        Invoke-Checked scp (@('-B') + $connectionOptions + @($file.FullName, "${server}:/opt/frame/releases/$Version/$($file.Name)"))
-    }
     $uploadWatch.Stop()
-    Write-Host ('[完成] 上传成功，耗时 {0:N1} 秒' -f $uploadWatch.Elapsed.TotalSeconds)
+    Write-Host ('[完成] 上传成功，上传区间 {0:N1} 秒（包含与构建并行的时间）' -f $uploadWatch.Elapsed.TotalSeconds)
     $activationWatch = [Diagnostics.Stopwatch]::StartNew()
     Write-Host '[提示] 正在校验上传文件、更新服务并执行健康检查。'
     Invoke-Checked ssh ($sshOptions + @($server, "python3 /opt/frame/releases/$Version/deploy-cloud.py $Target $Version"))
@@ -108,7 +167,7 @@ try {
     Write-Host "结束时间：$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')"
     if ($buildTimes.ContainsKey('frontend')) { Write-Host ('前端构建和打包耗时：{0:N1} 秒' -f $buildTimes.frontend) }
     if ($buildTimes.ContainsKey('backend')) { Write-Host ('后端构建和打包耗时：{0:N1} 秒' -f $buildTimes.backend) }
-    Write-Host ('上传耗时：{0:N1} 秒' -f $uploadWatch.Elapsed.TotalSeconds)
+    Write-Host ('上传区间（包含等待构建）：{0:N1} 秒' -f $uploadWatch.Elapsed.TotalSeconds)
     Write-Host ('发布总耗时：{0:N1} 秒' -f $totalWatch.Elapsed.TotalSeconds)
     Write-Host '前端地址：http://8.134.213.31/'
     Write-Host '后端接口前缀：http://8.134.213.31/api（接口基础路径）'
@@ -119,6 +178,15 @@ try {
     exit 0
 } catch {
     Write-Host ('[失败] 发布未完成，已耗时 {0:N1} 秒。请查看上方日志。' -f $totalWatch.Elapsed.TotalSeconds)
-    Write-Error $_
+    Write-Host ($_ | Out-String)
     exit 1
+} finally {
+    if ($stage -and (Test-Path -LiteralPath $stage)) {
+        $resolvedStage = [IO.Path]::GetFullPath($stage)
+        $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+        if ($resolvedStage.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase) -and
+            (Split-Path -Leaf $resolvedStage) -match '^frame-deploy-[a-f0-9]{32}$') {
+            Remove-Item -LiteralPath $resolvedStage -Recurse -Force -ErrorAction Continue
+        }
+    }
 }

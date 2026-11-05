@@ -24,17 +24,19 @@ public sealed class ScheduledJobService(IConfiguration configuration, IServicePr
         var scheduler = await services.GetRequiredService<ISchedulerFactory>().GetScheduler(cancellationToken);
         var definitions = new[]
         {
-            ("news-github", "GitHub 每日热点采集", "每 5 分钟检查，距上次成功采集满 24 小时后请求"),
-            ("news-chatgpt", "ChatGPT 资讯采集", "每分钟检查并采集"),
-            ("news-summary", "资讯中文标题生成", "每分钟处理待生成标题"),
-            ("presence-monitor", "在线状态巡检", "每 5 秒"),
-            ("chat-monitor", "聊天连接巡检", "每 3 秒"),
-            ("schedule-sync", "任务配置同步", "每 30 秒；仅在启用可维护任务调度时运行")
+            ("news-github", "internal", "GitHub 每日热点采集", "每 5 分钟检查，每个北京时间自然日采集一次"),
+            ("news-chatgpt", "internal", "ChatGPT 资讯采集", "每分钟检查并采集"),
+            ("news-summary", "internal", "资讯中文标题生成", "每分钟处理待生成标题"),
+            ("presence-monitor", "internal", "在线状态巡检", "每 5 秒"),
+            ("chat-monitor", "internal", "聊天连接巡检", "每 3 秒"),
+            ("schedule-sync", "internal", "任务配置同步", "每 30 秒；仅在启用可维护任务调度时运行"),
+            ("todo-reminders", "frame", "待办提醒", "每分钟；仅在启用可维护任务调度时运行"),
+            ("couple-reminders", "frame", "共享空间提醒", "每分钟；仅在启用可维护任务调度时运行")
         };
         var rows = new List<object>();
-        foreach (var (name, title, interval) in definitions)
+        foreach (var (name, group, title, interval) in definitions)
         {
-            var key = new JobKey(name, "internal");
+            var key = new JobKey(name, group);
             var exists = await scheduler.CheckExists(key, cancellationToken);
             var triggers = exists ? await scheduler.GetTriggersOfJob(key, cancellationToken) : [];
             var trigger = triggers.FirstOrDefault();

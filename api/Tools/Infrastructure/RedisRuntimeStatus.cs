@@ -27,10 +27,11 @@ public sealed class RedisRuntimeStatus(IServiceProvider services, IConfiguration
     /// <summary>启动时建立共享连接，让首个业务请求不再负责初始化 Redis。</summary>
     public async Task StartAsync(CancellationToken cancellationToken)
     {
+        var watch = System.Diagnostics.Stopwatch.StartNew();
         var state = await SnapshotAsync(cancellationToken);
         if (!state.Enabled) return;
-        if (state.Connected) logger.LogInformation("应用 Redis 连接成功 Database={Database} LatencyMs={LatencyMs}", state.Database, state.Milliseconds);
-        else logger.LogWarning("应用 Redis 暂未连接，缓存查询将回源数据库");
+        if (state.Connected) logger.LogInformation("应用 Redis 连接成功 Database={Database} LatencyMs={LatencyMs} StartupMs={StartupMs}", state.Database, state.Milliseconds, watch.ElapsedMilliseconds);
+        else logger.LogWarning("应用 Redis 暂未连接，缓存查询将回源数据库 StartupMs={StartupMs}", watch.ElapsedMilliseconds);
     }
 
     /// <summary>共享连接由依赖注入容器统一释放。</summary>

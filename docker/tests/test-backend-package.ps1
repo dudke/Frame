@@ -9,7 +9,7 @@ foreach ($scriptName in @('publish.ps1', 'publish-cloud.ps1', 'build-cloud-relea
     if ($parseErrors) { throw ($parseErrors | Out-String) }
 }
 $source = [IO.File]::ReadAllText((Join-Path $dockerRoot 'build-cloud-release.ps1'))
-$start = $source.IndexOf('        $baseline = $null')
+$start = $source.IndexOf('        $files = @{}', $source.IndexOf('        $backendWatch ='))
 $end = $source.IndexOf("        Copy-Item -LiteralPath (Join-Path `$PSScriptRoot 'Dockerfile')", $start)
 $pack = [scriptblock]::Create($source.Substring($start, $end - $start).Replace("(Join-Path `$PSScriptRoot 'deploy-cloud.py')", "(Join-Path `$dockerRoot 'deploy-cloud.py')"))
 function Invoke-Checked {
@@ -23,7 +23,7 @@ function ssh {
     process { }
     end { $global:LASTEXITCODE = 0; $script:inventory }
 }
-$fixture = Join-Path $workspace ('.validation/pack-test-' + [guid]::NewGuid().ToString('N'))
+$fixture = Join-Path ([IO.Path]::GetTempPath()) ('frame-pack-test-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $fixture | Out-Null
 try {
     $publish = Join-Path $fixture 'publish'
@@ -40,6 +40,7 @@ try {
         $FullBackend = $scenario -eq 'full'
         $script:inventory = @{version = 'base'; files = $baseFiles} | ConvertTo-Json
         if ($scenario -eq 'first') { $script:inventory = '{"version":null,"files":{}}' }
+        $baseline = if ($FullBackend) { $null } else { $script:inventory | ConvertFrom-Json }
         if ($scenario -eq 'changed') { [IO.File]::WriteAllText((Join-Path $publish 'API.dll'), 'updated application') }
         & $pack
         $expected = switch ($scenario) { 'first' {2} 'unchanged' {0} 'changed' {1} 'full' {2} }
@@ -52,7 +53,7 @@ try {
     }
 } finally {
     $resolved = [IO.Path]::GetFullPath($fixture)
-    $allowed = [IO.Path]::GetFullPath((Join-Path $workspace '.validation')) + [IO.Path]::DirectorySeparatorChar
-    if (!$resolved.StartsWith($allowed, [StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe fixture path' }
+    $allowed = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+    if (!$resolved.StartsWith($allowed, [StringComparison]::OrdinalIgnoreCase) -or (Split-Path -Leaf $resolved) -notmatch '^frame-pack-test-[a-f0-9]{32}$') { throw 'Unsafe fixture path' }
     Remove-Item -LiteralPath $resolved -Recurse -Force
 }

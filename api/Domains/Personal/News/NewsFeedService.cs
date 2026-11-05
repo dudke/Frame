@@ -19,6 +19,7 @@ public record NewsPage(IReadOnlyList<NewsArticle> Items, int Total, DateTime? Up
 public sealed class NewsFeedService(DatabaseFactory factory, ILogger<NewsFeedService> logger)
 {
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(20) };
+    private static readonly TimeZoneInfo NewsTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Shanghai");
     static NewsFeedService() => Client.DefaultRequestHeaders.UserAgent.ParseAdd("FrameNews/1.0");
     /// <summary>由 Quartz 触发并按持久化时间限制采集频率。</summary>
     public Task CollectGithub(CancellationToken token) => Collect("github", TimeSpan.FromDays(1), token);
@@ -34,7 +35,14 @@ public sealed class NewsFeedService(DatabaseFactory factory, ILogger<NewsFeedSer
             await DatabaseFactory.LockTransactionAsync(db, "news:" + source);
             var state = await db.Queryable<NewsSourceState>().FirstAsync(x => x.Source == source);
             var now = DateTime.UtcNow;
-            if (state?.LastSuccessAt is DateTime success && now - success < interval && !state.Failed) { await db.Ado.CommitTranAsync(); return; }
+            // GitHub 每个北京时间自然日采集一次；资讯源按分钟间隔采集。
+            if (state?.LastSuccessAt is DateTime success && !state.Failed)
+            {
+                var alreadyCollected = source == "github"
+                    ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(success, DateTimeKind.Utc), NewsTimeZone).Date == TimeZoneInfo.ConvertTimeFromUtc(now, NewsTimeZone).Date
+                    : now - DateTime.SpecifyKind(success, DateTimeKind.Utc) < interval;
+                if (alreadyCollected) { await db.Ado.CommitTranAsync(); return; }
+            }
             if (state?.Failed == true && state.LastAttemptAt is DateTime attempt && now - attempt < (source == "github" ? TimeSpan.FromMinutes(5) : interval)) { await db.Ado.CommitTranAsync(); return; }
             state ??= new NewsSourceState { Source = source };
             state.LastAttemptAt = now;
