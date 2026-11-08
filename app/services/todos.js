@@ -91,9 +91,9 @@ module.exports = function (kind) {
             const key = query();
             this.setData({ loading: true, error: "" });
             try {
-                const r = await http.request(base + kind + (kind === "lists" ? "" : "?" + key));
+                const [r, options] = await Promise.all([http.request(base + kind + (kind === "lists" ? "" : "?" + key)), kind === "tasks" ? http.request(base + "tasks/list-options").catch(() => null) : Promise.resolve(null)]);
                 if (!this.disposed && key === query())
-                    this.setData({ rows: kind === "lists" ? r : r.items, total: kind === "lists" ? r.length : r.total });
+                    this.setData({ rows: kind === "lists" ? r : kind === "tasks" ? r.items.map(row => Object.assign({}, row, { listName: row.listId ? ((options || []).find(item => item.id === row.listId) || {}).name || "" : "未分类", dueText: row.dueAt ? ui.dateTime(row.dueAt) : "", remindText: row.remindAt ? ui.dateTime(row.remindAt) : "" })) : r.items, total: kind === "lists" ? r.length : r.total });
             }
             catch (e) {
                 if (!this.disposed && key === query())

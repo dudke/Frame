@@ -3,6 +3,12 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][ValidateSet('frontend','backend')][string]$Target,[Parameter(Mandatory)][string]$Stage,[Parameter(Mandatory)][string]$Server,[switch]$FullBackend)
 $ErrorActionPreference='Stop'
+function Get-Sha256Hex([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
 $env:DOTNET_CLI_UI_LANGUAGE='zh-Hans'
 $projectRoot=Split-Path -Parent $PSScriptRoot
 $expectedRoot=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)+[IO.Path]::DirectorySeparatorChar
@@ -101,7 +107,7 @@ if($Target -eq 'backend'){. (Join-Path $PSScriptRoot 'cloud-settings.ps1');$depl
             foreach ($file in Get-ChildItem -LiteralPath $dist -Recurse -File) {
                 $relative = $file.FullName.Substring($dist.Length + 1).Replace('\', '/')
                 if ($relative -eq 'frame-release.txt') { throw '前端产物包含保留的版本标记文件' }
-                $digest = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+                $digest = (Get-Sha256Hex $file.FullName)
                 $files[$relative] = $digest
                 $fullBytes += $file.Length
                 $previous = if ($baseline.version) { $baseline.files.PSObject.Properties[$relative] } else { $null }
@@ -144,7 +150,7 @@ if($Target -eq 'backend'){. (Join-Path $PSScriptRoot 'cloud-settings.ps1');$depl
         [long]$changedBytes = 0
         foreach ($file in Get-ChildItem -LiteralPath $publish -Recurse -File) {
             $relative = $file.FullName.Substring($publish.Length + 1).Replace('\', '/')
-            $digest = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $digest = (Get-Sha256Hex $file.FullName)
             $files[$relative] = $digest
             $fullBytes += $file.Length
             $previous = if ($baseline -and $baseline.version) { $baseline.files.PSObject.Properties[$relative] } else { $null }

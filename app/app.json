@@ -58,9 +58,6 @@
     ],
     "custom": true
   },
-  "usingComponents": {
-    "page-back": "/components/page-back/index"
-  },
   "style": "v2",
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"

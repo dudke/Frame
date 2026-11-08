@@ -31,7 +31,7 @@ function enter() {
   const prefs = preferences()
   const available = modules().filter(item => item.available && prefs.enabled.indexOf(item.id) >= 0)
   if (prefs.autoLoad && available.some(item => item.id === prefs.last)) { activate(prefs.last); wx.switchTab({ url: '/pages/dashboard/index' }) }
-  else wx.redirectTo({ url: '/pages/modules/index' })
+  else wx.switchTab({ url: '/pages/mine/index' })
 }
 async function logout() { const tokens = http.getTokens(); if (tokens) await http.request('/auth/logout', { public: true, method: 'POST', data: { refreshToken: tokens.refreshToken } }); clear() }
 function clear() { require('./files').clear(); http.setTokens(null); getApp().globalData.profile = null; getApp().globalData.activeModule = ''; wx.reLaunch({ url: '/pages/login/index' }) }

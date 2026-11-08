@@ -56,6 +56,8 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
             await SynchronizeNoteMenusAsync(db, organizationId, menus);
             await SynchronizeCoupleMenusAsync(db, organizationId, menus);
             await SynchronizeAccountFeatureMenusAsync(db,organizationId,menus);
+            foreach (var (code, oldName, newName) in new[] { ("news-group", "资讯", "热点咨询"), ("news-github", "GitHub 每日热点", "GitHub"), ("news-chatgpt", "ChatGPT 重点资讯", "ChatGPT") })
+                await db.Updateable<Menu>().SetColumns(x => x.Name == newName).Where(x => x.OrganizationId == organizationId && x.Code == code && x.Name == oldName && !x.IsDeleted).ExecuteCommandAsync();
             // 下线私密备注 不改变其他菜单和按钮授权 保留历史记录
             await db.Updateable<Menu>().SetColumns(x => new Menu { IsDeleted = true, UpdatedAt = DateTime.UtcNow })
                 .Where(x => x.OrganizationId == organizationId && x.Code == "couple-memo" && !x.IsDeleted).ExecuteCommandAsync();

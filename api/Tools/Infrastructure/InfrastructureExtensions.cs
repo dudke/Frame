@@ -78,7 +78,7 @@ public static class InfrastructureExtensions
                 void Periodic<T>(string name, int seconds) where T : IJob
                 {
                     var key = new JobKey(name, "internal");
-                    options.AddJob<T>(j => j.WithIdentity(key));
+                    options.AddJob<InternalJobWrapper<T>>(j => j.WithIdentity(key));
                     options.AddTrigger(t => t.WithIdentity(name + "-trigger", "internal").ForJob(key).StartNow()
                         .WithSimpleSchedule(schedule => schedule.WithIntervalInSeconds(seconds).RepeatForever().WithMisfireHandlingInstructionNextWithRemainingCount()));
                 }
@@ -91,10 +91,10 @@ public static class InfrastructureExtensions
                 if (enabled)
                 {
                 var todoKey = new JobKey("todo-reminders", "frame");
-                options.AddJob<TodoReminderJob>(j => j.WithIdentity(todoKey));
+                options.AddJob<InternalJobWrapper<TodoReminderJob>>(j => j.WithIdentity(todoKey));
                 options.AddTrigger(t => t.WithIdentity("todo-reminders-trigger", "frame").ForJob(todoKey).StartAt(DateTimeOffset.UtcNow.AddMinutes(1)).WithSimpleSchedule(s => s.WithIntervalInMinutes(1).RepeatForever()));
                 var coupleKey = new JobKey("couple-reminders", "frame");
-                options.AddJob<CoupleReminderJob>(j => j.WithIdentity(coupleKey));
+                options.AddJob<InternalJobWrapper<CoupleReminderJob>>(j => j.WithIdentity(coupleKey));
                 options.AddTrigger(t => t.WithIdentity("couple-reminders-trigger", "frame").ForJob(coupleKey)
                     .StartAt(DateTimeOffset.UtcNow.AddMinutes(1))
                     .WithSimpleSchedule(s => s.WithIntervalInMinutes(1).RepeatForever().WithMisfireHandlingInstructionNextWithRemainingCount()));
@@ -109,7 +109,7 @@ public static class InfrastructureExtensions
                         .WithCronSchedule(job.Cron, c => c.InTimeZone(TimeZoneInfo.FindSystemTimeZoneById(job.TimeZone)).WithMisfireHandlingInstructionDoNothing()));
                 }
             });
-            services.AddHostedService<DatabaseReadyQuartzService>();
+            services.AddQuartzHostedService(options => options.WaitForJobsToComplete = true);
         }
         return services;
     }

@@ -19,6 +19,10 @@ import { redisHistoryFields } from '@/views/Configuration/Redis/Shared/query-fie
 import { selectedOrganizationIds } from '@/api/Common/management-context'
 const auth=useAuthStore(), {busy,error,run,date}=useIntegrationPage()
 const tab=ref('config'), editorVisible=ref(false), advanced=ref<string[]>([])
+const browserVisible=ref(false),browserCode=ref(''),browserName=ref(''),browserCursor=ref('0'),browserDone=ref(false),browserTotal=ref(0),browserKeys=ref<string[]>([]),browserKey=ref(''),browserValue=ref<Awaited<ReturnType<typeof api.redisBrowseValue>>>()
+async function browseMore(){const result=await api.redisBrowse(browserCode.value,browserCursor.value);browserKeys.value.push(...result.keys.filter(key=>!browserKeys.value.includes(key)));browserCursor.value=result.cursor;browserTotal.value=result.total;browserDone.value=result.cursor==='0'}
+async function openBrowser(row:RedisAccount){browserCode.value=row.code;browserName.value=row.name;browserCursor.value='0';browserDone.value=false;browserKeys.value=[];browserKey.value='';browserValue.value=undefined;browserVisible.value=true;await browseMore()}
+async function openKey(key:string){browserKey.value=key;browserValue.value=undefined;browserValue.value=await api.redisBrowseValue(browserCode.value,key)}
 const accounts=ref<RedisAccount[]>([]), connectionTable=ref<{setCurrentRow:(row:RedisAccount|undefined)=>void}>()
 const history=ref<RedisHistory[]>([]),filters=ref<FieldFilter[]>([]),page=ref(1),size=ref(20),total=ref(0)
 const config=reactive<RedisConfig>({code:'default',name:'本地连接',host:'127.0.0.1',port:6379,database:0,ssl:false,user:'',password:'',enabled:true})
@@ -50,14 +54,15 @@ onMounted(()=>{if(auth.can('redis:read'))run(load)})
     <div v-if="tab==='config' && auth.can('redis:read')" class="content-card integration-config">
       <h3>{{t('1 · 管理连接')}}</h3><p class="config-help">{{t('点击左侧列表选中测试连接；新增或编辑配置在弹窗中维护。')}}</p>
       <div class="integration-toolbar"><el-button class="action-create" v-if="auth.can('redis:configure')" type="success" :disabled="busy || selectedOrganizationIds.length!==1" @click="newConfig"><AppIcon name="plus" :size="16" />{{t('新增配置')}}</el-button></div>
-      <el-table v-loading="busy" ref="connectionTable" :data="accounts" row-key="code" highlight-current-row @row-click="(row:RedisAccount)=>!busy && run(()=>load(row.code))" max-height="300" border style="width:100%">
+      <el-table v-loading="busy" ref="connectionTable" :data="accounts" row-key="code" :row-class-name="({row}:{row:RedisAccount})=>row.isDefault?'default-connection':''" highlight-current-row @row-click="(row:RedisAccount)=>!busy && run(()=>load(row.code))" max-height="300" border style="width:100%">
         <el-table-column prop="name" :label="t('连接别名')" min-width="150" align="center" />
         <el-table-column prop="host" :label="t('主机')" min-width="150" align="center" />
         <el-table-column prop="port" :label="t('端口')" width="100" align="center" />
         <el-table-column :label="t('默认配置')" width="100" align="center"><template #default="{row}">{{t(row.isDefault?'是':'否')}}</template></el-table-column>
         <el-table-column :label="t('测试状态')" width="120" align="center"><template #default="{row}">{{t(row.verifiedAt?'测试通过':'未测试')}}</template></el-table-column>
-        <el-table-column :label="t('操作')" width="180" align="center"><template #default="{row}">
+        <el-table-column :label="t('操作')" width="250" align="center"><template #default="{row}">
           <el-button class="action-edit" link type="primary" :disabled="busy" @click.stop="run(async()=>{await load(row.code);editorVisible=true})"><AppIcon name="edit" :size="16" />{{t('编辑')}}</el-button>
+          <el-button v-if="auth.profile?.isAdministrator" class="action-view" link type="primary" :disabled="busy || !row.enabled" @click.stop="run(()=>openBrowser(row))"><AppIcon name="search" :size="16"/>浏览键值</el-button>
           <el-button class="action-default" v-if="auth.can('redis:configure')" link type="success" :disabled="busy || row.isDefault || !row.enabled || !row.verifiedAt" @click.stop="run(async()=>{await api.selectRedis(row.code);await load(row.code)})"><AppIcon name="check" :size="16" />{{t('设为默认')}}</el-button>
         </template></el-table-column>
       </el-table>
@@ -94,6 +99,21 @@ onMounted(()=>{if(auth.can('redis:read'))run(load)})
       </el-table></div>
       <el-pagination v-model:current-page="page" v-model:page-size="size" :total="total" :page-sizes="[20,50,100]" layout="total,sizes,prev,pager,next,jumper" @change="run(loadHistory)"/>
     </div>
+    <el-dialog v-model="browserVisible" :title="browserName+' · Redis'" width="min(1000px,95vw)">
+      <div class="key-browser">
+      <el-alert v-if="error" :title="error" type="error" :closable="false"/>
+      <div class="browser-summary"><div><strong>{{t('键值浏览')}}</strong><span>{{t('点击键查看内容')}}</span></div><div class="browser-count"><strong>{{browserTotal}}</strong><span>{{t('数据库键总数')}}</span></div><div class="browser-count"><strong>{{browserKeys.length}}</strong><span>{{t('已加载')}}</span></div></div>
+      <div class="browser-layout">
+        <section class="browser-panel browser-keys"><div class="panel-heading"><strong>{{t('键列表')}}</strong><span>{{t('扫描期间数据可能变化')}}</span></div>
+          <el-table :data="browserKeys.map(key=>({key}))" :row-class-name="({row}:{row:{key:string}})=>row.key===browserKey?'selected-key':''" height="320" v-loading="busy" @row-click="(row: {key:string})=>run(()=>openKey(row.key))"><el-table-column prop="key" :label="t('键')" show-overflow-tooltip/></el-table>
+          <div class="browser-actions"><el-button class="action-view" :disabled="browserDone || busy" @click="run(browseMore)"><AppIcon name="download" :size="16"/>{{t(browserDone?'已加载全部':'加载更多')}}</el-button></div>
+        </section>
+        <section class="browser-panel browser-detail"><div class="panel-heading"><strong>{{t('键详情')}}</strong></div>
+          <template v-if="browserValue"><div class="key-name">{{browserKey}}</div><div class="key-metadata"><div><span>{{t('类型')}}</span><strong>{{browserValue.type}}</strong></div><div><span>{{t('数量/字节')}}</span><strong>{{browserValue.count}}</strong></div><div><span>TTL</span><strong>{{browserValue.ttlSeconds===null?t('永久'):Math.round(browserValue.ttlSeconds)+' s'}}</strong></div></div><div class="value-heading">{{t('值')}}</div><pre class="browser-value">{{typeof browserValue.value==='string'?browserValue.value:JSON.stringify(browserValue.value,null,2)}}</pre><p class="browser-hint">{{t('字符串最多显示 10000 字节，集合最多显示 100 项。')}}</p></template>
+          <div v-else class="browser-empty"><AppIcon name="search" :size="28"/><span>{{t('请选择左侧的键查看内容')}}</span></div>
+        </section>
+      </div></div>
+    </el-dialog>
     <el-dialog v-model="editorVisible" @closed="selectedOrganizationIds.length===1 && run(()=>load(config.code || undefined))" :title="t(config.code?'编辑Redis配置':'新增Redis配置')" width="min(720px,95vw)" :close-on-click-modal="false" :show-close="!busy"><el-alert v-if="error" :title="error" type="error" :closable="false"/>      <el-form label-width="120px" class="entity-form two-columns redis-form" label-position="top" :model="config" :disabled="busy || !auth.can('redis:configure') || selectedOrganizationIds.length!==1">
         <el-form-item :label="t('连接别名')" required><el-input v-model="config.name" maxlength="100" /></el-form-item>
         <el-form-item :label="t('主机')" required><el-input v-model="config.host" maxlength="200"/></el-form-item>
@@ -111,4 +131,6 @@ onMounted(()=>{if(auth.can('redis:read'))run(load)})
 
 <style scoped>
 .integration-heading{display:flex;align-items:center;justify-content:space-between;gap:20px}.integration-heading h2{margin:0}.integration-heading p,.config-help{color:var(--el-text-color-secondary);font-size:13px;line-height:1.8}.redis-page.resource-page.integration-page{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr);gap:18px;align-content:start;align-items:start}.redis-page>:not(.integration-config){grid-column:1/-1}.redis-page>.integration-config{padding:20px;margin:0;border-radius:12px;min-width:0}.redis-page h3{font-size:15px;margin:0 0 16px}.redis-page .redis-form{margin-top:18px;gap:0 16px}.redis-form :deep(.el-form-item){margin-bottom:16px}.redis-form :deep(.el-form-item__label){font-size:12px;padding-bottom:5px;line-height:1.5}.redis-form :deep(.el-input-number){width:100%}.redis-page .integration-toolbar{gap:8px;margin:14px 0}.redis-page :deep(.el-tabs__header){margin-bottom:0}.redis-page .page-list-inner{min-height:400px}@media(max-width:1150px){.redis-page.resource-page.integration-page{grid-template-columns:1fr}}
+.redis-page :deep(.el-table .default-connection>td.el-table__cell),.redis-page :deep(.el-table .default-connection.current-row>td.el-table__cell){background:var(--el-color-success-light-9)}.redis-page :deep(.el-table .default-connection:hover>td.el-table__cell){background:var(--el-color-success-light-8)}
+.key-browser{display:grid;gap:16px}.browser-summary{display:flex;align-items:center;gap:28px;padding:16px 18px;border-radius:10px;background:var(--el-fill-color-light)}.browser-summary>div:first-child{display:grid;gap:4px;flex:1}.browser-summary span,.panel-heading span,.browser-hint{color:var(--el-text-color-secondary);font-size:12px}.browser-count{display:grid;gap:3px;text-align:right}.browser-count strong{font-size:20px;color:var(--el-color-primary)}.browser-layout{display:grid;grid-template-columns:minmax(0,0.9fr) minmax(0,1.1fr);gap:14px}.browser-panel{min-width:0;border:1px solid var(--el-border-color-light);border-radius:10px;overflow:hidden}.panel-heading{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 15px;border-bottom:1px solid var(--el-border-color-light)}.browser-keys :deep(.el-table__row){cursor:pointer}.browser-keys :deep(.selected-key>td.el-table__cell){background:var(--el-color-primary-light-9)}.browser-actions{padding:10px 14px;border-top:1px solid var(--el-border-color-lighter)}.browser-detail{display:flex;flex-direction:column}.key-name{padding:14px 15px;font-weight:600;overflow-wrap:anywhere}.key-metadata{display:flex;gap:20px;padding:0 15px 14px}.key-metadata div{display:grid;gap:5px;min-width:0}.key-metadata span{font-size:12px;color:var(--el-text-color-secondary)}.value-heading{padding:0 15px 8px;font-weight:600}.browser-value{flex:1;max-height:235px;overflow:auto;margin:0 15px;padding:12px;border-radius:7px;background:var(--el-fill-color-light);font-size:12px;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}.browser-hint{margin:10px 15px 14px}.browser-empty{display:flex;flex:1;min-height:260px;align-items:center;justify-content:center;flex-direction:column;gap:10px;color:var(--el-text-color-placeholder)}@media(max-width:700px){.browser-layout{grid-template-columns:1fr}.browser-summary{gap:14px}.browser-count strong{font-size:16px}}
 </style>

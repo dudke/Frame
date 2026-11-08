@@ -42,6 +42,9 @@ public sealed class DashboardController(DashboardService service, SystemMonitorS
     /// <returns>CPU 磁盘 内存 运行时长及数据库连通状态</returns>
     [HttpGet("system")]
     public async Task<ApiResponse<object>> SystemAsync() => ApiResponse<object>.Create(HttpContext, await monitor.SnapshotAsync());
+    /// <summary>读取主机网卡速率。</summary>
+    [HttpGet("system/network")]
+    public ApiResponse<object> Network() => ApiResponse<object>.Create(HttpContext, monitor.NetworkSnapshot());
     /// <summary>
     /// 读取当前数据范围内的工作台统计
     /// </summary>

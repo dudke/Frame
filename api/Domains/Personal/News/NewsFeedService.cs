@@ -11,12 +11,12 @@ using SqlSugar;
 namespace API.Domains.Personal.News;
 
 /// <summary>原始采集结果。</summary>
-public record NewsItem(string Title, string Url, string Description, DateTime? PublishedAt);
+public record NewsItem(string Title, string Url, string Description, DateTime? PublishedAt, string? ChineseTitle = null);
 /// <summary>资讯列表及来源状态。</summary>
 public record NewsPage(IReadOnlyList<NewsArticle> Items, int Total, DateTime? UpdatedAt, bool Failed);
 
 /// <summary>后台定时采集公共资讯，结果保存在主库。</summary>
-public sealed class NewsFeedService(DatabaseFactory factory, ILogger<NewsFeedService> logger)
+public sealed class NewsFeedService(DatabaseFactory factory, IConfiguration configuration, ILogger<NewsFeedService> logger)
 {
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(20) };
     private static readonly TimeZoneInfo NewsTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Shanghai");
@@ -35,6 +35,8 @@ public sealed class NewsFeedService(DatabaseFactory factory, ILogger<NewsFeedSer
             await DatabaseFactory.LockTransactionAsync(db, "news:" + source);
             var state = await db.Queryable<NewsSourceState>().FirstAsync(x => x.Source == source);
             var now = DateTime.UtcNow;
+            // 临近一天结束采集日榜，次日作为昨日快照展示。
+            if (source == "github" && TimeZoneInfo.ConvertTimeFromUtc(now, NewsTimeZone).TimeOfDay < TimeSpan.FromHours(23) + TimeSpan.FromMinutes(50)) { await db.Ado.CommitTranAsync(); return; }
             // GitHub 每个北京时间自然日采集一次；资讯源按分钟间隔采集。
             if (state?.LastSuccessAt is DateTime success && !state.Failed)
             {
@@ -56,11 +58,20 @@ public sealed class NewsFeedService(DatabaseFactory factory, ILogger<NewsFeedSer
             catch (Exception ex) { state.Failed = true; logger.LogWarning(ex, "资讯采集失败: {Source}", source); }
             if (items is not null && items.Count > 0)
             {
+                if (source == "github") items = items.Take(5).ToList();
                 var collectedAt = DateTime.UtcNow;
                 var urls = items.Select(x => Limit(x.Url, 2000)).Distinct().ToArray();
                 var existing = source == "chatgpt" ? (await db.Queryable<NewsArticle>().Where(x => x.Source == source && !x.IsDeleted && urls.Contains(x.Url)).Select(x => x.Url).ToListAsync()).ToHashSet(StringComparer.Ordinal) : [];
                 var rows = items.Select((item, index) => new NewsArticle { Source = source, Title = Limit(item.Title, 500), Url = Limit(item.Url, 2000), Description = item.Description, PublishedAt = item.PublishedAt, CollectedAt = collectedAt, Rank = index + 1 })
                     .Where(x => source == "github" || existing.Add(x.Url)).ToList();
+                if (source == "chatgpt")
+                {
+                    var localDay = TimeZoneInfo.ConvertTimeFromUtc(collectedAt, NewsTimeZone).Date;
+                    var dayStart = TimeZoneInfo.ConvertTimeToUtc(localDay, NewsTimeZone);
+                    var dayEnd = TimeZoneInfo.ConvertTimeToUtc(localDay.AddDays(1), NewsTimeZone);
+                    var countToday = await db.Queryable<NewsArticle>().Where(x => x.Source == source && !x.IsDeleted && x.CollectedAt >= dayStart && x.CollectedAt < dayEnd).CountAsync();
+                    rows = rows.Take(Math.Max(0, 5 - countToday)).ToList();
+                }
                 if (rows.Count > 0) await db.Insertable(rows).ExecuteCommandAsync();
                 state.LastSuccessAt = collectedAt; state.Failed = false;
             }
@@ -77,14 +88,57 @@ public sealed class NewsFeedService(DatabaseFactory factory, ILogger<NewsFeedSer
         using var db = factory.Create(factory.CatalogName);
         var state = await db.Queryable<NewsSourceState>().FirstAsync(x => x.Source == source);
         var query = db.Queryable<NewsArticle>().Where(x => x.Source == source && !x.IsDeleted);
-        if (source == "github" && !history && state?.LastSuccessAt is DateTime latest) query = query.Where(x => x.CollectedAt == latest);
+        if (source == "github" && history) query = query.Where(x => x.Rank <= 5);
+        if (source == "github" && !history)
+        {
+            var today = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, NewsTimeZone).Date;
+            var start = TimeZoneInfo.ConvertTimeToUtc(today.AddDays(-1), NewsTimeZone);
+            var end = TimeZoneInfo.ConvertTimeToUtc(today, NewsTimeZone);
+            var last = await db.Queryable<NewsArticle>().Where(x => x.Source == source && !x.IsDeleted && x.CollectedAt >= start && x.CollectedAt < end).OrderBy(x => x.CollectedAt, OrderByType.Desc).FirstAsync();
+            if (last is null) return new NewsPage([], 0, state?.LastSuccessAt, state?.Failed ?? false);
+            var latest = last.CollectedAt;
+            query = query.Where(x => x.CollectedAt == latest && x.Rank <= 5);
+        }
+        if (source == "chatgpt" && !from.HasValue && !to.HasValue)
+        {
+            var ids = await db.Queryable<NewsArticle>().Where(x => x.Source == source && !x.IsDeleted).OrderBy(x => x.PublishedAt, OrderByType.Desc).OrderBy(x => x.CollectedAt, OrderByType.Desc).Select(x => x.Id).Take(5).ToListAsync();
+            query = query.Where(x => ids.Contains(x.Id));
+        }
         if (!string.IsNullOrWhiteSpace(keyword)) { var term = keyword.Trim(); query = query.Where(x => x.Title.Contains(term) || (x.ChineseTitle != null && x.ChineseTitle.Contains(term)) || x.Description.Contains(term)); }
         if (from.HasValue) { var start = DateTime.SpecifyKind(from.Value.ToUniversalTime(), DateTimeKind.Utc); query = query.Where(x => x.CollectedAt >= start); }
         if (to.HasValue) { var end = DateTime.SpecifyKind(to.Value.ToUniversalTime(), DateTimeKind.Utc); query = query.Where(x => x.CollectedAt < end); }
         var total = await query.CountAsync();
         var items = source == "github" ? await query.OrderBy(x => x.CollectedAt, OrderByType.Desc).OrderBy(x => x.Rank).ToPageListAsync(page, pageSize)
-            : await query.OrderBy(x => x.PublishedAt, OrderByType.Desc).OrderBy(x => x.CollectedAt, OrderByType.Desc).ToPageListAsync(page, pageSize);
+            : await query.OrderBy(x => x.PublishedAt, OrderByType.Desc).OrderBy(x => x.CollectedAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc).ToPageListAsync(page, pageSize);
         return new NewsPage(items, total, state?.LastSuccessAt, state?.Failed ?? false);
+    }
+    /// <summary>实时读取 GitHub 当前日榜前五名，不修改历史快照。</summary>
+    public async Task<IReadOnlyList<NewsItem>> Today(CancellationToken token)
+    {
+        var items = (await FetchGithub(token)).Take(5).ToList();
+        var endpoint = configuration["News:Translation:Endpoint"] ?? "http://127.0.0.1:5000/translate";
+        return await Task.WhenAll(items.Select(async item =>
+        {
+            try { var translated = await NewsSummaryService.Translate(new NewsArticle { Source = "github", Title = item.Title, Description = item.Description }, endpoint, token); return item with { ChineseTitle = translated }; }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch { return item; }
+        }));
+    }
+    /// <summary>从 GitHub 官方 API 获取指定仓库的 README。</summary>
+    public async Task<string> Readme(string repository, CancellationToken token)
+    {
+        if (!Regex.IsMatch(repository, @"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$") || repository.Length > 200) throw new BusinessException("仓库名称无效");
+        using var request = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/" + repository + "/readme");
+        request.Headers.Accept.ParseAdd("application/vnd.github.raw+json");
+        using var response = await Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token);
+        response.EnsureSuccessStatusCode();
+        if (response.Content.Headers.ContentLength > 1024 * 1024) throw new InvalidOperationException("README 过大");
+        using var stream = await response.Content.ReadAsStreamAsync(token);
+        using var reader = new StreamReader(stream);
+        var buffer = new char[524289];
+        var count = await reader.ReadBlockAsync(buffer.AsMemory(), token);
+        if (count > 524288) throw new InvalidOperationException("README 过大");
+        return new string(buffer, 0, count);
     }
     private static async Task<List<NewsItem>> FetchGithub(CancellationToken token)
     {
@@ -107,7 +161,7 @@ public sealed class NewsFeedService(DatabaseFactory factory, ILogger<NewsFeedSer
         var doc = XDocument.Parse(xml);
         return doc.Descendants("item").Select(x => new NewsItem(Clean((string?)x.Element("title") ?? ""), (string?)x.Element("link") ?? "", Clean((string?)x.Element("description") ?? ""), ParseDate((string?)x.Element("pubDate"))))
             .Where(x => Uri.TryCreate(x.Url, UriKind.Absolute, out var uri) && uri.Scheme == "https" && (uri.Host == "openai.com" || uri.Host.EndsWith(".openai.com")) && (x.Title.Contains("ChatGPT", StringComparison.OrdinalIgnoreCase) || x.Description.Contains("ChatGPT", StringComparison.OrdinalIgnoreCase)))
-            .Take(30).ToList();
+            .OrderByDescending(x => x.PublishedAt).Take(5).ToList();
     }
     private static DateTime? ParseDate(string? value) => DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AllowWhiteSpaces, out var date) ? date.UtcDateTime : null;
     private static string Clean(string value) => WebUtility.HtmlDecode(Regex.Replace(Regex.Replace(value, "<[^>]+>", " "), "\\s+", " ")).Trim();
@@ -118,6 +172,10 @@ public sealed class NewsFeedService(DatabaseFactory factory, ILogger<NewsFeedSer
 [ApiController, Authorize, Route("api/personal/news/github"), ResourcePermission("news-github")]
 public sealed class GithubNewsController(NewsFeedService service) : ControllerBase
 {
+    /// <summary>实时查询当前日榜。</summary>
+    [HttpGet("today"), ResourceAction("read")] public async Task<ApiResponse<IReadOnlyList<NewsItem>>> Today(CancellationToken token) => ApiResponse<IReadOnlyList<NewsItem>>.Create(HttpContext, await service.Today(token));
+    /// <summary>读取仓库 README。</summary>
+    [HttpGet("readme"), ResourceAction("read")] public async Task<ApiResponse<string>> Readme(string repository, CancellationToken token) => ApiResponse<string>.Create(HttpContext, await service.Readme(repository, token));
     /// <summary>查询资讯。</summary>
     [HttpGet, ResourceAction("read")] public async Task<ApiResponse<NewsPage>> Get(string? keyword, DateTime? from, DateTime? to, bool history = false, int page = 1, int pageSize = 10) => ApiResponse<NewsPage>.Create(HttpContext, await service.Query("github", keyword, from, to, history, page, pageSize));
 }

@@ -2,10 +2,7 @@ const session = require('../../services/session')
 Page({
   data: { modules: [], selected: [], error: '', refreshing:false, availableCount:0, canManageAccess:false },
   onShow() {
-    if (!session.guard()) return
-    const modules = session.modules()
-    const selected = session.preferences().enabled.filter(id => modules.some(item => item.id === id && item.available))
-    this.setData({ selected, availableCount:modules.filter(item=>item.available).length, canManageAccess:session.can('organizations:update'), modules: modules.map(item => Object.assign({}, item, { selected: selected.indexOf(item.id) >= 0 })) })
+    if (session.guard()) wx.switchTab({url:'/pages/mine/index'})
   },
   async refresh(){
     if(this.data.refreshing)return

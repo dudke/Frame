@@ -138,7 +138,7 @@ dotnet publish -c Release -o ./publish
 - LocalFileStorage 新键格式为 `组织ID/UTC年/月/日/图片或视频或excel或pdf或word或其他文件/随机名.扩展名`。按扩展名分类，旧文件键继续可读；校验实际上传字节数、组织边界和路径。
 - 在线记录包括登录、当前在线、断开连接。心跳每15秒，租约45秒，正常断开宽限10秒，后台每5秒回收；多标签页按会话合并、人数按账号去重，在线秒数持久化。数据库时间统一转换 UTC 后计算。
 - 生成器限开发环境和平台管理员；先预览，再按授权写入源码。Quartz 使用 RAMJobStore：在线状态、聊天巡检和资讯等内部任务在每个实例运行，其中资讯使用数据库锁去重；多实例仅一个实例将 `Infrastructure:Scheduler:Enabled` 设为 true，以运行提醒和可维护任务。本地文件和数据保护密钥需共享存储。
-- 资讯中文标题使用 OpenAI Responses API，部署时通过环境变量 `OPENAI_API_KEY`（或 `News__Summary__ApiKey`）提供 API 密钥；可用 `News__Summary__Model` 指定模型，默认 `gpt-4.1-mini`。未配置或调用失败时保留原文标题，Quartz 将在后续执行中补全；生成可能产生 API 费用。
+- 资讯中文标题可使用服务器上的轻量 MyMemory 适配服务，接口由 `News__Translation__Endpoint` 配置；服务使用免费额度，额度用完或网络异常时保留原文并稍后重试。部署适配服务时仅监听内网，程序见 `docker/news-translation-proxy.py`。
 
 ## 验证
 

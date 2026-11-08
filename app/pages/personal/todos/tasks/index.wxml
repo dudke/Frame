@@ -1,4 +1,3 @@
-<page-back/>
 <view class="page">
 <view class="title">我的待办</view>
 <button wx:if="{{permissions.reminders}}" class="small" bindtap="reminders">提醒中心</button>
@@ -69,7 +68,8 @@
 <view class="card" wx:for="{{rows}}" wx:key="id">
 <view class="name">{{item.title || item.name}}</view>
 <view class="body">{{item.notes}}</view>
-<view class="muted">{{item.status === 'completed' ? '已完成' : item.status === 'open' ? '待完成' : item.status}} {{item.dueAt}} {{item.createdAt}} {{actionNames[item.action] || item.action}}</view>
+<view class="muted">{{item.status === 'completed' ? '已完成' : '待完成'}} · {{item.priority === 3 ? '高优先级' : item.priority === 2 ? '中优先级' : item.priority === 1 ? '低优先级' : '普通优先级'}}{{item.listName ? ' · ' + item.listName : ''}}{{item.archived ? ' · 已归档' : ''}}</view>
+<view class="muted" wx:if="{{item.dueText || item.remindText}}">{{item.dueText ? '截止 ' + item.dueText : ''}}{{item.remindText ? '　提醒 ' + item.remindText : ''}}</view>
 <view class="actions">
 <button wx:if="{{permissions.update}}" class="small" data-id="{{item.id}}" bindtap="edit">编辑</button>
 <button wx:if="{{item.status === 'open' ? permissions.complete : permissions.reopen}}" class="small" data-id="{{item.id}}" data-action="{{item.status === 'open' ? 'complete' : 'reopen'}}" bindtap="action">{{item.status === 'open' ? '完成' : '重开'}}</button>

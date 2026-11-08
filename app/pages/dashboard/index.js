@@ -21,25 +21,24 @@ const sections = [
 ].map(item => ({ module:item[0], name:item[1], description:item[2], code:item[3], path:(item[0] === 'games' ? 'games/' : 'personal/'+item[0]+'/')+item[4]+'/index', icon:item[5] }))
 sections.push(...require('../../services/couple-sections').map(item => ({ module: 'couple', name: item.name, description: '一起记录生活', code: item.code, path: item.path, icon: '∞' })))
 Page({
-  data: { modules: [], active: {}, sections: [], name: '', canCreate: false,refreshing:false,error:'' },
+  data: { modules: [], moduleIndex:0, active: {}, sections: [], name: '', canCreate: false,refreshing:false,error:'' },
   onShow() {
     if(this.getTabBar&&this.getTabBar())this.getTabBar().setData({selected:0})
     if (!session.guard()) return
     const enabled = session.preferences().enabled
     const modules = session.modules().filter(item => item.available && enabled.indexOf(item.id) >= 0)
-    if (!modules.length) { wx.reLaunch({ url: '/pages/modules/index' }); return }
+    if (!modules.length) { wx.switchTab({ url: '/pages/mine/index' }); wx.showToast({title:'请在设置中启用功能',icon:'none'}); return }
     const active = modules.find(item => item.id === getApp().globalData.activeModule) || modules[0]
     session.activate(active.id)
-    this.setData({ modules, active, name: getApp().globalData.profile.user.displayName, canCreate: ['notes', 'accounting'].includes(active.id) && session.can((active.id === 'notes' ? 'notes' : 'accounting') + ':create'), sections: sections.filter(item => item.module === active.id && session.can(item.code + ':read')) })
+    this.setData({ modules, moduleIndex:modules.findIndex(item=>item.id===active.id), active, name: getApp().globalData.profile.user.displayName, canCreate: ['notes', 'accounting'].includes(active.id) && session.can((active.id === 'notes' ? 'notes' : 'accounting') + ':create'), sections: sections.filter(item => item.module === active.id && session.can(item.code + ':read')) })
   },
-  switchModule(event) { session.activate(event.currentTarget.dataset.id); this.onShow() },
+  switchModule(event) { const selected=this.data.modules[Number(event.detail.value)]; if(selected){session.activate(selected.id);this.onShow()} },
   async refresh(){
     if(this.data.refreshing)return
     this.setData({refreshing:true,error:''})
     try{await session.loadProfile();this.onShow();wx.showToast({title:'空间已刷新',icon:'success'})}
     catch(error){this.setData({error:error.message})}finally{this.setData({refreshing:false})}
   },
-  chooseModules(){wx.navigateTo({url:'/pages/modules/index'})},
   open(event) { wx.navigateTo({ url: '/pages/' + event.currentTarget.dataset.path }) },
   create() { wx.navigateTo({ url: '/pages/personal/' + this.data.active.id + '/entries/index?mode=editor' }) },
 })

@@ -1,4 +1,3 @@
-<page-back/>
 <view class="page lobby-page">
 <view class="row between"><view><view class="eyebrow">PLAY A LITTLE</view><view class="title">游戏大厅</view></view><button class="small refresh" bindtap="load" loading="{{loading}}" aria-label="刷新游戏大厅">↻ 刷新</button></view>
 <view class="subtitle">暂停忙碌，来一场刚刚好的小挑战。</view><view wx:if="{{error}}" class="error">{{error}}</view>

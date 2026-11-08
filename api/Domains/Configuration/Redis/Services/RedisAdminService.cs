@@ -172,6 +172,50 @@ public sealed class RedisAdminService(IntegrationAdminRepository repository, IDa
     /// <param name="key">用户输入的诊断键</param>
     /// <returns>带组织前缀的有效 Redis 键</returns>
     private string TestKey(string key) => $"Frame:org:{organization.RequiredId}:diagnostic:{SystemInfrastructureService.Code(key)}";
+    /// <summary>平台管理员按游标浏览所选连接的键，不按组织过滤。</summary>
+    public async Task<object> BrowseAsync(string code, ulong cursor, CancellationToken token)
+    {
+        if (!organization.IsAdministrator) throw new BusinessException("仅平台管理员可浏览 Redis 数据", HttpStatusCode.Forbidden);
+        var setting = await FindAsync(code) ?? throw new BusinessException("连接不存在", HttpStatusCode.NotFound);
+        using var redis = await ConnectAsync(token, setting);
+        var db = redis.GetDatabase();
+        var result = (RedisResult[])(await db.ExecuteAsync("SCAN", cursor.ToString(), "COUNT", "100"))!;
+        var keys = ((RedisResult[])result[1]!).Select(x => x.ToString()).ToArray();
+        var total = (long)await db.ExecuteAsync("DBSIZE");
+        return new { cursor = result[0].ToString(), keys, total };
+    }
+    /// <summary>读取单个键的类型、长度和有限数量的内容。</summary>
+    public async Task<object> BrowseValueAsync(string code, string key, CancellationToken token)
+    {
+        if (!organization.IsAdministrator) throw new BusinessException("仅平台管理员可浏览 Redis 数据", HttpStatusCode.Forbidden);
+        if (string.IsNullOrEmpty(key) || key.Length > 4096) throw new BusinessException("键无效");
+        var setting = await FindAsync(code) ?? throw new BusinessException("连接不存在", HttpStatusCode.NotFound);
+        using var redis = await ConnectAsync(token, setting);
+        var db = redis.GetDatabase();
+        var type = await db.KeyTypeAsync(key);
+        var ttl = await db.KeyTimeToLiveAsync(key);
+        object? value = null;
+        long count = 0;
+        switch (type)
+        {
+            case RedisType.String:
+                count = await db.StringLengthAsync(key);
+                value = (await db.StringGetRangeAsync(key, 0, 9999)).ToString(); break;
+            case RedisType.List:
+                count = await db.ListLengthAsync(key);
+                value = (await db.ListRangeAsync(key, 0, 99)).Select(x => x.ToString()).ToArray(); break;
+            case RedisType.Hash:
+                count = await db.HashLengthAsync(key);
+                value = db.HashScan(key, pageSize: 100).Take(100).Select(x => new { field = x.Name.ToString(), value = x.Value.ToString() }).ToArray(); break;
+            case RedisType.Set:
+                count = await db.SetLengthAsync(key);
+                value = db.SetScan(key, pageSize: 100).Take(100).Select(x => x.ToString()).ToArray(); break;
+            case RedisType.SortedSet:
+                count = await db.SortedSetLengthAsync(key);
+                value = (await db.SortedSetRangeByRankWithScoresAsync(key, 0, 99)).Select(x => new { value = x.Element.ToString(), x.Score }).ToArray(); break;
+        }
+        return new { type = type.ToString(), count, value, ttlSeconds = ttl?.TotalSeconds };
+    }
     /// <summary>
     /// 在当前组织测试键空间写入值和有效期
     /// </summary>

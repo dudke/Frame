@@ -2,7 +2,7 @@ const http = require('../../services/request')
 const session = require('../../services/session')
 const ui = require('../../services/ui')
 Page({
-  data: { mode:'login',signup:{userName:'',displayName:'',phone:'',password:'',confirm:'',code:''},challengeId:'',remaining:0,sending:false,registration:null,registrationError:'',success:'',userName:'',password:'',busy:false,error:'',wechatEnabled:false,phoneEnabled:false,wechatLoading:false,wechatError:'',wechatReady:false },
+  data: { mode:'login',signup:{userName:'',displayName:'',phone:'',password:'',confirm:'',code:''},challengeId:'',remaining:0,sending:false,registration:null,registrationError:'',success:'',userName:'',password:'',showPassword:false,busy:false,error:'',wechatEnabled:false,phoneEnabled:false,wechatLoading:false,wechatError:'',wechatReady:false },
   async onLoad() {
     if(http.getTokens()){try{await session.loadProfile();session.enter();return}catch(error){this.setData({error:error.message})}}
     await Promise.all([this.loadWechatSettings(),this.loadRegistrationSettings()])
@@ -59,6 +59,7 @@ Page({
     }finally{this.setData({wechatLoading:false})}
   },
   input(event){this.setData({[event.currentTarget.dataset.field]:event.detail.value})},
+  togglePassword(){this.setData({showPassword:!this.data.showPassword})},
   async enter(result){http.setTokens(result);this.setData({password:''});await session.loadProfile();session.enter()},
   async login(){
     if(this.data.busy)return

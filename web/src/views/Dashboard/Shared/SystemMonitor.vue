@@ -3,12 +3,14 @@
 // 监控 API 所在主机 与组织业务统计独立加载
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { adminApi, type SystemSnapshot } from '@/api/Common/admin'
-import { language, t } from '@/i18n'
+import { t } from '@/i18n'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 const snapshot = ref<SystemSnapshot | null>(null)
 const loading = ref(false)
 const error = ref('')
 let disposed = false
+let networkLoading = false
+let networkTimer: ReturnType<typeof setTimeout> | undefined
 const diskUsed = computed(() => {
   if (snapshot.value?.diskTotalBytes == null || snapshot.value.diskFreeBytes == null) return null
   const total = Number(snapshot.value.diskTotalBytes)
@@ -16,23 +18,29 @@ const diskUsed = computed(() => {
     ? Math.max(0, Math.min(100, (1 - Number(snapshot.value.diskFreeBytes) / total) * 100))
     : null
 })
+const memoryUsed = computed(() => snapshot.value?.memoryTotalBytes != null && snapshot.value.memoryAvailableBytes != null
+  ? Math.max(0, Number(snapshot.value.memoryTotalBytes) - Number(snapshot.value.memoryAvailableBytes)) : null)
+const memoryPercent = computed(() => memoryUsed.value != null && Number(snapshot.value?.memoryTotalBytes) > 0
+  ? Math.min(100, memoryUsed.value / Number(snapshot.value?.memoryTotalBytes) * 100) : 0)
+const bandwidthPercent = computed(() => snapshot.value?.networkBitsPerSecond != null && Number(snapshot.value.networkCapacityBitsPerSecond) > 0
+  ? Math.min(100, snapshot.value.networkBitsPerSecond / Number(snapshot.value.networkCapacityBitsPerSecond) * 100) : 0)
+function mbps(value: string | number | null | undefined) {
+  return value == null ? '—' : `${(Number(value) / 1000000).toFixed(2)} Mbps`
+}
 // 将运行指标容量转换为易读文本
-function bytes(value: string | null | undefined) {
+function bytes(value: string | number | null | undefined) {
   if (value == null) return '—'
   const amount = Number(value)
   return amount >= 1073741824
     ? `${(amount / 1073741824).toFixed(0)} GiB`
     : `${(amount / 1048576).toFixed(0)} MiB`
 }
-const uptime = computed(() => {
-  if (!snapshot.value) return '—'
-  const seconds = Number(snapshot.value.uptimeSeconds)
-  return t('{0}天 {1}小时 {2}分钟', [
-    Math.floor(seconds / 86400),
-    Math.floor((seconds % 86400) / 3600),
-    Math.floor((seconds % 3600) / 60),
-  ])
-})
+function capacity(used: string | number | null | undefined, total: string | number | null | undefined) {
+  if (used == null || total == null) return `${bytes(used)} / ${bytes(total)}`
+  const unit = Number(total) >= 1073741824 ? 'GiB' : 'MiB'
+  const divisor = unit === 'GiB' ? 1073741824 : 1048576
+  return `${(Number(used) / divisor).toFixed(0)} / ${(Number(total) / divisor).toFixed(0)} ${unit}`
+}
 // 读取当前功能数据并更新加载状态
 async function load() {
   if (loading.value) return
@@ -50,17 +58,39 @@ async function load() {
     if (!disposed) loading.value = false
   }
 }
-onMounted(load)
+async function pollNetwork() {
+  if (disposed || document.hidden || networkLoading) return
+  networkLoading = true
+  try {
+    const result = await adminApi.systemNetwork()
+    if (!disposed && snapshot.value) snapshot.value = { ...snapshot.value, ...result }
+  } catch {
+    if (!disposed && snapshot.value) snapshot.value = { ...snapshot.value, networkBitsPerSecond: null }
+  } finally {
+    networkLoading = false
+    if (!disposed && !document.hidden) networkTimer = setTimeout(pollNetwork, 5000)
+  }
+}
+function onVisibilityChange() {
+  if (networkTimer) clearTimeout(networkTimer)
+  if (!document.hidden) void pollNetwork()
+}
+onMounted(() => {
+  void load()
+  networkTimer = setTimeout(pollNetwork, 1000)
+  document.addEventListener('visibilitychange', onVisibilityChange)
+})
 defineExpose({ refresh: load })
 onBeforeUnmount(() => {
   disposed = true
+  if (networkTimer) clearTimeout(networkTimer)
+  document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 </script>
 <template>
   <section class="system-monitor content-card" :aria-label="t('服务器监控')">
     <div class="chart-heading">
       <strong>{{ t('服务器监控') }}</strong>
-      <span>{{ t('API 所在主机的实时采样') }}</span>
       <RefreshButton class="action-refresh"
         :loading="loading"
         :aria-label="t('刷新监控')"
@@ -73,14 +103,14 @@ onBeforeUnmount(() => {
       <div class="monitor-item">
         <span><AppIcon name="settings" :size="17" />{{ t('CPU 使用率') }}</span>
         <strong>{{
-          snapshot?.cpuPercent == null ? '—' : `${snapshot.cpuPercent.toFixed(0)}%`
+          snapshot?.cpuPercent == null ? '—' : `${snapshot.cpuPercent.toFixed(0)}% / ${snapshot.processorCount ?? "—"} ${t("核")}`
         }}</strong>
         <div class="monitor-meter"><i :style="{ width: `${snapshot?.cpuPercent || 0}%` }" /></div>
         <small>{{ t('主机全部 CPU') }} · {{ t('可用逻辑处理器') }} {{ snapshot?.processorCount ?? '—' }}</small>
       </div>
       <div class="monitor-item">
-        <span><AppIcon name="disk" :size="17" />{{ t('磁盘剩余') }}</span>
-        <strong>{{ bytes(snapshot?.diskFreeBytes) }}</strong>
+        <span><AppIcon name="disk" :size="17" />{{ t('磁盘') }}</span>
+        <strong>{{ capacity(snapshot?.diskTotalBytes != null && snapshot.diskFreeBytes != null ? Math.max(0, Number(snapshot.diskTotalBytes) - Number(snapshot.diskFreeBytes)) : null, snapshot?.diskTotalBytes) }}</strong>
         <div class="monitor-meter" :class="{ warning: diskUsed != null && diskUsed >= 90 }">
           <i :style="{ width: `${diskUsed || 0}%` }" />
         </div>
@@ -90,34 +120,18 @@ onBeforeUnmount(() => {
         >
       </div>
       <div class="monitor-item">
-        <span><AppIcon name="activity" :size="17" />{{ t('运行状态') }}</span>
-        <strong
-          class="monitor-status"
-          :class="{
-            healthy: snapshot?.status === 'running',
-            warning: snapshot?.status === 'degraded',
-          }"
-          >{{
-            t(
-              snapshot
-                ? snapshot.status === 'running'
-                  ? '运行正常'
-                  : '数据库连接异常'
-                : '暂不可用',
-            )
-          }}</strong
-        >
-        <small
-          >{{ t('主库') }}：{{
-            t(snapshot ? (snapshot.catalogAvailable ? '可用' : '不可用') : '暂不可用')
-          }}</small
-        >
-        <small
-          >{{ t('当前组织库') }}：{{
-            t(snapshot ? (snapshot.tenantAvailable ? '可用' : '不可用') : '暂不可用')
-          }}</small
-        >
+        <span><AppIcon name="activity" :size="17" />{{ t('带宽') }}</span>
+        <strong>{{ mbps(snapshot?.networkBitsPerSecond) }} / {{ mbps(snapshot?.networkCapacityBitsPerSecond) }}</strong>
+        <div class="monitor-meter"><i :style="{ width: `${bandwidthPercent}%` }" /></div>
+        <small>{{ t('网卡收发速率之和 / 网卡链路容量') }}</small>
       </div>
+      <div class="monitor-item">
+        <span><AppIcon name="logs" :size="17" />{{ t('内存') }}</span>
+        <strong>{{ capacity(memoryUsed, snapshot?.memoryTotalBytes) }}</strong>
+        <div class="monitor-meter"><i :style="{ width: `${memoryPercent}%` }" /></div>
+        <small>{{ t('已使用 / 总容量') }}</small>
+      </div>
+
       <div class="monitor-item">
         <span><AppIcon name="logs" :size="17" />{{ t('服务进程') }}</span>
         <strong>{{ bytes(snapshot?.processMemoryBytes) }}</strong>
@@ -131,17 +145,12 @@ onBeforeUnmount(() => {
       <div class="monitor-item">
         <span><AppIcon name="activity" :size="17" />{{ t('进程线程') }}</span>
         <strong>{{ snapshot?.processThreadCount ?? '—' }}</strong>
-        <small>{{ t('线程池线程') }}：{{ snapshot?.threadPoolThreadCount ?? '—' }}</small>
+        <small>{{ t('其中线程池当前线程数') }}：{{ snapshot?.threadPoolThreadCount ?? '—' }}<template v-if="snapshot?.threadPoolMaxThreads != null"> · {{ t('线程池最大线程数') }}：{{ snapshot.threadPoolMaxThreads }}</template></small>
       </div>
       <div class="monitor-item">
         <span><AppIcon name="activity" :size="17" />{{ t('线程池排队') }}</span>
         <strong>{{ snapshot?.pendingWorkItems ?? '—' }}</strong>
         <small>{{ t('等待线程池执行的工作项') }}</small>
-      </div>
-      <div class="monitor-item">
-        <span><AppIcon name="activity" :size="17" />{{ t('运行时长') }}</span>
-        <strong class="monitor-status">{{ uptime }}</strong>
-        <small>{{ t('启动时间') }}：{{ snapshot ? new Date(snapshot.startedAt).toLocaleString(language, { hour12: false }) : '—' }}</small>
       </div>
     </div>
 
@@ -151,7 +160,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .system-monitor { padding: 16px 18px; margin-bottom: 0; min-width: 0; background: linear-gradient(120deg, #f3faf9, #fff 65%); border-top: 3px solid #6ab6a3; }
 .chart-heading { flex-wrap: wrap; gap: 6px 10px; }
-.chart-heading > span { flex: 1; font-size: 12px; }
+.chart-heading { justify-content: space-between; }
 .system-monitor-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
 .monitor-item { gap: 6px; }
 .monitor-item + .monitor-item { border-left: 1px solid #e2ece9; padding-left: 14px; }

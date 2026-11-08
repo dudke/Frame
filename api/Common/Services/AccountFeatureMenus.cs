@@ -17,7 +17,7 @@ public static class AccountFeatureMenus
         var personal = rows.Single(x => x.Code == "personal");
         var todos = new Menu { Code = "todos-group", Name = "个人待办", Kind = "directory", ParentId = personal.Id };
         var chat = new Menu { Code = "chat-group", Name = "在线聊天", Kind = "directory", ParentId = personal.Id };
-        var news = new Menu { Code = "news-group", Name = "资讯", Kind = "directory", ParentId = personal.Id };
+        var news = new Menu { Code = "news-group", Name = "热点咨询", Kind = "directory", ParentId = personal.Id };
         var games = new Menu { Code = "games", Name = "小游戏", Kind = "directory" };
         rows.AddRange([todos, chat, news, games]);
         void Page(Menu parent, string resource, string title, string path, string[] actions)
@@ -27,8 +27,8 @@ public static class AccountFeatureMenus
             foreach (var action in actions)
                 rows.Add(new Menu { Code = resource + ":" + action, Name = Labels[action], Kind = "button", ParentId = menu.Id, PermissionCode = resource + ":" + action });
         }
-        Page(news, "news-github", "GitHub 每日热点", "/personal/news/github", []);
-        Page(news, "news-chatgpt", "ChatGPT 重点资讯", "/personal/news/chatgpt", []);
+        Page(news, "news-github", "GitHub", "/personal/news/github", []);
+        Page(news, "news-chatgpt", "ChatGPT", "/personal/news/chatgpt", []);
         Page(todos, "todos-tasks", "我的待办", "/personal/todos/tasks", ["create", "update", "delete", "complete", "reopen", "archive", "reminders"]);
         Page(todos, "todos-lists", "待办清单", "/personal/todos/lists", ["create", "update", "delete"]);
         Page(todos, "todos-history", "完成记录", "/personal/todos/history", []);

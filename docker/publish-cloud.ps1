@@ -7,6 +7,12 @@ param(
     [switch]$FullBackend
 )
 $ErrorActionPreference = 'Stop'
+function Get-Sha256Hex([string]$Path) {
+    $stream = [IO.File]::OpenRead($Path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return ([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-', '').ToLowerInvariant() }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
 $OutputEncoding = [Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = $OutputEncoding
 $env:DOTNET_CLI_UI_LANGUAGE = 'zh-Hans'
@@ -109,7 +115,7 @@ try {
                 }
                 if ($checkComplete -and !$manifestQueued -and $queuedParts.Count -eq $parts.Count) {
                     $manifest = @{}
-                    Get-ChildItem -LiteralPath $stage -File | ForEach-Object { $manifest[$_.Name] = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
+                    Get-ChildItem -LiteralPath $stage -File | ForEach-Object { $manifest[$_.Name] = (Get-Sha256Hex $_.FullName) }
                     [IO.File]::WriteAllText((Join-Path $stage 'checksums.json'), ($manifest | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
                     # Append the small manifest to the final pending group, avoiding another SSH connection.
                     $waiting = @($pendingUploads.ToArray())

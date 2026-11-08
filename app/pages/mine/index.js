@@ -2,6 +2,7 @@ const session = require('../../services/session')
 const http = require('../../services/request')
 Page({
   data:{user:{},avatarData:'',error:'',allowOrganizationSelection:false,organizations:[],organizationName:'',switching:false,requiresCredentials:false,credentialName:'',credentialPassword:''},
+  refresh(){getApp().globalData.personalProfile=null;return this.onShow()},
   async onShow(){
     if(this.getTabBar&&this.getTabBar())this.getTabBar().setData({selected:1})
     if(!session.guard())return
@@ -19,7 +20,7 @@ Page({
     const confirmation=await new Promise(resolve=>wx.showModal({title:'切换组织',content:'确认进入“'+target.name+'”？页面将重新加载。',success:resolve,fail:()=>resolve({confirm:false})}))
     if(!confirmation.confirm)return
     this.setData({switching:true,error:''})
-    try{const result=await http.request('/auth/switch-organization',{method:'POST',data:{organizationId:target.id}});require('../../services/files').clear();http.setTokens(result);getApp().globalData.activeModule='';await session.loadProfile();wx.reLaunch({url:'/pages/modules/index'})}
+    try{const result=await http.request('/auth/switch-organization',{method:'POST',data:{organizationId:target.id}});require('../../services/files').clear();http.setTokens(result);getApp().globalData.activeModule='';await session.loadProfile();this.onShow()}
     catch(failure){this.setData({error:failure.message})}finally{this.setData({switching:false})}
   },
   credentialsInput(event){this.setData({[event.currentTarget.dataset.field]:event.detail.value})},

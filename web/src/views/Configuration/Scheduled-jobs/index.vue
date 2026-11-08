@@ -25,6 +25,11 @@ const rows=ref<Job[]>([]),page=ref(1),size=ref(20),total=ref(0)
 const internalJobs=ref<InternalJob[]>([]), internalStarted=ref(false)
 async function loadInternal(){const result=await api.internalJobs();internalJobs.value=result.items;internalStarted.value=result.schedulerStarted}
 const visible=ref(false),editing=ref<string>(),logId=ref<string>()
+const recentVisible=ref(false),recentLogs=ref<import('@/api/Configuration/Shared/integrations').JobLog[]>([]),recentTitle=ref('')
+const internalLogVisible=ref(false),internalLogs=ref<{createdAt:string;status:string}[]>([]),internalLogTitle=ref('')
+async function showInternalLogs(row:InternalJob){internalLogTitle.value=row.title;internalLogs.value=[];internalLogVisible.value=true;internalLogs.value=await api.internalJobLogs(row.name)}
+async function setInternalEnabled(row:InternalJob,enabled:boolean){await api.setInternalJobEnabled(row.name,enabled);await loadInternal()}
+async function showRecent(row:Job){recentTitle.value=row.name;recentLogs.value=[];recentVisible.value=true;const result=await api.jobLogs(1,100,'','',row.id);recentLogs.value=result.items}
 const route=useRoute()
 const activeTab=ref(auth.can('job-logs:read') && (route.query.tab==='logs' || !auth.can('scheduled-jobs:read'))?'logs':'config')
 const defaults=()=>({updatedAt:null as string|null,code:'',name:'',cron:'0 */5 * * * ?',timeZone:'+8',taskGroup:'默认任务组',task:'heartbeat',payload:'{}',enabled:true})
@@ -70,9 +75,13 @@ onMounted(()=>{if(auth.can('scheduled-jobs:read'))run(load)})
       <div class="paged-table"><el-table height="100%" :data="internalJobs" v-loading="busy" border>
         <el-table-column prop="title" label="任务名称" min-width="180" /><el-table-column prop="name" label="任务编码" min-width="160" />
         <el-table-column prop="interval" label="执行计划" min-width="280" />
-        <el-table-column label="状态" width="110"><template #default="{row}"><el-tag :type="internalStarted && row.state === 'Normal' ? 'success' : 'info'">{{ row.state === 'Normal' ? (internalStarted ? '运行中' : '未运行') : row.state }}</el-tag></template></el-table-column>
+        <el-table-column label="状态" width="110"><template #default="{row}"><el-tag :type="row.enabled && internalStarted && row.state === 'Normal' ? 'success' : 'info'">{{ !row.enabled ? '已停用' : row.state === 'Normal' ? (internalStarted ? '运行中' : '未运行') : row.state }}</el-tag></template></el-table-column>
         <el-table-column label="上次触发" min-width="175"><template #default="{row}">{{ row.previousFireAt ? date(row.previousFireAt) : '—' }}</template></el-table-column>
         <el-table-column label="下次触发" min-width="175"><template #default="{row}">{{ row.nextFireAt ? date(row.nextFireAt) : '—' }}</template></el-table-column>
+        <el-table-column label="操作" width="200" fixed="right"><template #default="{row}">
+          <el-button v-if="auth.profile?.isAdministrator && auth.can('scheduled-jobs:update')" link :type="row.enabled?'warning':'success'" :disabled="busy" @click="run(()=>setInternalEnabled(row,!row.enabled))"><AppIcon :name="row.enabled?'pause':'play'" :size="16"/>{{row.enabled?'停用':'启用'}}</el-button>
+          <el-button v-if="auth.can('job-logs:read')" class="action-history" link type="primary" :disabled="busy" @click="run(()=>showInternalLogs(row))"><AppIcon name="logs" :size="16"/>{{t('运行日志')}}</el-button>
+        </template></el-table-column>
       </el-table></div>
     </template>
     <template v-if="activeTab==='config'">
@@ -91,12 +100,26 @@ onMounted(()=>{if(auth.can('scheduled-jobs:read'))run(load)})
       <el-table-column :label="t('操作')" width="290" fixed="right"><template #default="{row}">
         <el-button class="action-edit" v-if="auth.can('scheduled-jobs:update')" link type="primary" :disabled="busy" @click="edit(row)"><AppIcon name="edit" :size="16" />{{t('编辑')}}</el-button>
         <el-button v-if="auth.can('scheduled-jobs:trigger')" link type="success" :disabled="busy" @click="run(async()=>{await confirm('确定立即执行此任务吗？');await api.triggerJob(row.id)},'任务已提交，请查看运行日志')"><AppIcon name="arrow" :size="16" />{{t('立即执行')}}</el-button>
-        <el-button class="action-history" v-if="auth.can('job-logs:read')" link type="primary" @click="logId=row.id;activeTab='logs'"><AppIcon name="logs" :size="16" />{{t('运行日志')}}</el-button>
+        <el-button class="action-history" v-if="auth.can('job-logs:read')" link type="primary" @click="run(()=>showRecent(row))"><AppIcon name="logs" :size="16" />{{t('运行日志')}}</el-button>
         <el-button class="action-delete" v-if="auth.can('scheduled-jobs:delete')" link type="danger" :disabled="busy" @click="run(async()=>{await confirm('确定删除此任务吗？');await api.deleteJob(row.id);await load()})"><AppIcon name="delete" :size="16" />{{t('删除')}}</el-button>
       </template></el-table-column>
     </el-table></div>
     <el-pagination v-model:current-page="page" v-model:page-size="size" :total="total" :page-sizes="[20,50,100]" layout="total,sizes,prev,pager,next,jumper" @change="run(load)"/>
     </template>
+    <el-dialog v-model="internalLogVisible" draggable :title="internalLogTitle+' · '+t('运行日志')" width="min(700px,95vw)">
+      <el-alert v-if="error" :title="error" type="error" :closable="false"/>
+      <el-table :data="internalLogs" v-loading="busy" max-height="500" border>
+        <el-table-column :label="t('开始时间')" min-width="190"><template #default="{row}">{{date(row.createdAt)}}</template></el-table-column>
+        <el-table-column :label="t('运行结果')" min-width="120"><template #default="{row}">{{t(row.status==='Success'?'成功':'失败')}}</template></el-table-column>
+      </el-table>
+    </el-dialog>
+    <el-dialog v-model="recentVisible" draggable :title="recentTitle+' · '+t('运行日志')" width="min(700px,95vw)">
+      <el-alert v-if="error" :title="error" type="error" :closable="false"/>
+      <el-table :data="recentLogs" v-loading="busy" max-height="500" border>
+        <el-table-column :label="t('开始时间')" min-width="190"><template #default="{row}">{{date(row.createdAt)}}</template></el-table-column>
+        <el-table-column :label="t('运行结果')" min-width="120"><template #default="{row}">{{t(({Running:'运行中',Success:'成功',Failed:'失败'} as Record<string,string>)[row.status]||row.status)}}</template></el-table-column>
+      </el-table>
+    </el-dialog>
     <el-dialog v-model="visible" draggable :title="t(editing?'编辑定时任务':'新增定时任务')" width="min(900px,95vw)" :close-on-click-modal="false">
       <el-alert v-if="error" :title="error" type="error" :closable="false"/>
       <el-form :model="form" label-width="120px" class="entity-form two-columns" :disabled="busy">

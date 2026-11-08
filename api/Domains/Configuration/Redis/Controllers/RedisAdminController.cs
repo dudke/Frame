@@ -16,6 +16,10 @@ namespace API.Domains.Configuration.Controllers;
 [ApiController, Authorize, Route("api/redis"), ResourcePermission("redis")]
 public sealed class RedisAdminController(RedisAdminService service) : ControllerBase
 {
+    [HttpGet("browse"), ResourceAction("read")]
+    public async Task<ApiResponse<object>> Browse(string code, ulong cursor, CancellationToken token) => ApiResponse<object>.Create(HttpContext, await service.BrowseAsync(code, cursor, token));
+    [HttpGet("browse/value"), ResourceAction("read")]
+    public async Task<ApiResponse<object>> BrowseValue(string code, string key, CancellationToken token) => ApiResponse<object>.Create(HttpContext, await service.BrowseValueAsync(code, key, token));
     /// <summary>应用全局缓存的只读连接状态，与组织维护页的手动写入测试分开。</summary>
     [HttpGet("status"), ResourceAction("read")]
     public async Task<ApiResponse<RedisRuntimeSnapshot>> Status([FromServices] RedisRuntimeStatus runtime, CancellationToken token)

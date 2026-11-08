@@ -1,21 +1,20 @@
 <view class="page auth-page">
   <view class="brand-badge">F <text>我们的半径</text></view>
-  <view class="eyebrow">PERSONAL SPACE</view><view class="title">把日常，安放好。</view>
-  <view class="subtitle">记录日常，分享生活。</view>
+  <view class="eyebrow">PERSONAL SPACE</view><view class="title">留白之间，皆是生活。</view>
+  <view class="subtitle">记录、整理，与所爱的人分享。</view>
   <view class="card auth-card">
-    <view class="row between"><view class="name">{{mode === 'login' ? '欢迎回来' : '创建你的个人空间'}}</view><text class="auth-tag">{{mode === 'login' ? '账号登录' : '手机号验证'}}</text></view>
+    <view class="row between"><view class="name">{{mode === 'login' ? '欢迎回来' : '创建你的个人空间'}}</view><text wx:if="{{mode !== 'login'}}" class="auth-tag">手机号验证</text></view>
     <view wx:if="{{error}}" class="error">{{error}}</view><view wx:if="{{success}}" class="notice success">{{success}}</view>
     <block wx:if="{{mode === 'login'}}">
       <view class="label">登录账号</view><input class="field" disabled="{{busy}}" value="{{userName}}" data-field="userName" bindinput="input" placeholder="请输入账号"/>
-      <view class="label">密码</view><input class="field" password disabled="{{busy}}" value="{{password}}" data-field="password" bindinput="input" placeholder="请输入密码" bindconfirm="login"/>
+      <view class="label">密码</view><view class="password-field"><view class="password-input"><input password="{{!showPassword}}" maxlength="200" disabled="{{busy}}" value="{{password}}" data-field="password" bindinput="input" placeholder="请输入密码" bindconfirm="login"/></view><button class="password-toggle" disabled="{{busy}}" bindtap="togglePassword" aria-label="{{showPassword ? '隐藏密码' : '显示密码'}}"><view class="eye {{showPassword ? 'eye-open' : ''}}"><view class="eye-pupil"></view></view></button></view>
       <button class="primary auth-submit" loading="{{busy}}" disabled="{{busy}}" bindtap="login">登录个人空间 →</button>
-      <view class="auth-divider">微信快捷登录</view>
-      <button wx:if="{{phoneEnabled}}" class="wechat-button" loading="{{busy}}" disabled="{{busy}}" open-type="getPhoneNumber" bindgetphonenumber="phone">◉ 微信手机号注册 / 登录</button>
-      <button wx:else class="wechat-button secondary" bindtap="wechatHelp" disabled="{{busy || wechatLoading}}">◉ 微信手机号注册 / 登录</button>
-      <button wx:if="{{wechatEnabled}}" class="secondary auth-submit" disabled="{{busy}}" bindtap="wechat">↗ 已绑定微信登录</button>
+      <view class="auth-divider"></view>
+      <button wx:if="{{phoneEnabled}}" class="wechat-button" loading="{{busy}}" disabled="{{busy}}" open-type="getPhoneNumber" bindgetphonenumber="phone">◉ 微信快捷登录</button>
+      <button wx:else class="wechat-button secondary" bindtap="wechatHelp" disabled="{{busy || wechatLoading}}">◉ 微信快捷登录</button>
       <view wx:if="{{wechatLoading}}" class="muted">正在确认微信登录能力…</view>
       <view wx:if="{{wechatError && !error}}" class="notice"><view>暂时无法连接，请重试</view><button class="small" bindtap="loadWechatSettings" loading="{{wechatLoading}}">↻ 重新连接</button></view>
-      <view class="registration-link"><text>还没有账号？</text><button class="text-button" bindtap="changeMode" disabled="{{busy}}">注册账号</button></view>
+      <view class="registration-link"><button class="text-button" bindtap="changeMode" disabled="{{busy}}">注册账号</button></view>
     </block>
     <block wx:else>
 

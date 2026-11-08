@@ -107,9 +107,6 @@ internal static class Program
             builder.Services.Configure<BrotliCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
             builder.Services.Configure<GzipCompressionProviderOptions>(options => options.Level = CompressionLevel.Fastest);
             builder.Services.AddDatabase(builder.Configuration);
-            builder.Services.AddSingleton<DatabaseStartup>();
-            builder.Services.AddHostedService(provider => provider.GetRequiredService<DatabaseStartup>());
-            builder.Services.AddHealthChecks().AddCheck<DatabaseStartupHealthCheck>("database-startup", tags: ["ready"]);
             // 三层业务服务 Identity JWT 接口权限和登录限流统一注册
             builder.Services.AddApplicationServices(builder.Configuration, builder.Environment);
             builder.Services.AddFrameInfrastructure(builder.Configuration, builder.Environment);
@@ -146,7 +143,7 @@ internal static class Program
             #region 数据库同步
             // migrate 参数仅同步数据库 不启动 HTTP 服务
             // 启动配置为 true 或手动传入 migrate 时执行相同的实体同步逻辑
-            if (migrationOnly)
+            if (migrationOnly || builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
             {
                 using var scope = app.Services.CreateScope();
                 var databaseWatch = Stopwatch.StartNew();
@@ -176,17 +173,6 @@ internal static class Program
                     ? LogEventLevel.Error : context.Response.StatusCode >= (int)HttpStatusCode.BadRequest ? LogEventLevel.Warning : LogEventLevel.Information;
                 options.EnrichDiagnosticContext = (diagnostic, context) =>
                     diagnostic.Set("TraceId", Activity.Current?.Id ?? context.TraceIdentifier);
-            });
-            // 同步尚未完成时仅允许健康探针 业务管道不能访问未就绪的表结构。
-            app.Use(async (context, next) =>
-            {
-                if (!context.Request.Path.StartsWithSegments("/health") && !app.Services.GetRequiredService<DatabaseStartup>().IsReady)
-                {
-                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
-                    await context.Response.WriteAsJsonAsync(ApiResponse<object>.Create(context, null, 503, "服务正在初始化"));
-                    return;
-                }
-                await next(context);
             });
             // 先匹配控制器路由 操作日志才能识别业务模块和方法
             app.UseRouting();

@@ -7,10 +7,10 @@ const pending = new Set<Promise<void>>()
 export function recordMenuVisit(code:string){
   const auth=useAuthStore(),module=moduleByResource(code)
   if(!module || !auth.profile || !canOpen(module,auth.profile))return
-  if(module.group==='个人空间' || module.group==='小游戏')return
+  if(module.group==='小游戏')return
   for(const id of [...selectedOrganizationIds.value]){
     const organization=organizationOptions.value.find(item=>item.id===id)
-    if(!auth.profile.isAdministrator && !organization?.permissions.includes(code+':read'))continue
+    if(module.group!=='个人空间' && module.group!=='小游戏' && !auth.profile.isAdministrator && !organization?.permissions.includes(code+':read'))continue
     const operation:Promise<void>=menuVisitsApi.record(code,id).then(()=>undefined)
       .catch(cause=>{console.warn('菜单访问记录失败',cause)})
       .finally(()=>pending.delete(operation))

@@ -11,7 +11,7 @@ export interface RedisConfig { updatedAt?: string | null; code?: string; name?: 
 export type RedisAccount = Omit<RedisConfig,'password'|'hasPassword'> & {code:string;name:string}
 export interface RedisHistory { id: string; host: string; port: number; database: number; ssl: boolean; actorName: string; isSuccess: boolean; elapsedMilliseconds: number; result: string; createdAt: string }
 export interface Job { updatedAt?: string | null; taskGroup: string; id: string; code: string; name: string; cron: string; timeZone: string; task: string; payload: string; enabled: boolean; createdAt: string }
-export interface InternalJob { name:string; title:string; interval:string; state:string; nextFireAt:string|null; previousFireAt:string|null }
+export interface InternalJob { name:string; title:string; interval:string; state:string; enabled:boolean; nextFireAt:string|null; previousFireAt:string|null }
 export interface JobLog { id: string; jobId: string; jobName: string; trigger: string; status: string; result: string; elapsedMilliseconds: number; createdAt: string; completedAt: string | null }
 export const query = (values: Record<string, string | number | boolean | undefined>) => '?' + new URLSearchParams(Object.entries(values).filter(([,value]) => value !== undefined && value !== '').map(([key,value]) => [key,String(value)])).toString()
 export const integrations = {
@@ -31,12 +31,16 @@ export const integrations = {
   redisHistory: (page: number, pageSize: number, filters?: string) => request<Page<RedisHistory>>('/redis/history' + query({page,pageSize,filters})),
   redisConfig: (code?:string) => request<RedisConfig>('/redis/config'+query({code})),
   redisAccounts: () => request<RedisAccount[]>('/redis/accounts'),
+  redisBrowse: (code:string,cursor:string) => request<{cursor:string;keys:string[];total:number}>('/redis/browse'+query({code,cursor})),
+  redisBrowseValue: (code:string,key:string) => request<{type:string;count:number;value:unknown;ttlSeconds:number|null}>('/redis/browse/value'+query({code,key})),
   selectRedis: (code:string) => request('/redis/accounts/'+encodeURIComponent(code)+'/select',{method:'POST'}),
   saveRedis: (body: RedisConfig) => request<string>('/redis/config', {method:'PUT',body}),
   testRedis: (code?:string) => request<{success: boolean; milliseconds: number}>('/redis/test'+query({code}), {method:'POST'}),
   writeRedis: (body: {key: string; value: string; ttlSeconds: number},code?:string) => request('/redis/values'+query({code}), {method:'POST',body}),
   readRedis: (key: string,code?:string) => request<{exists: boolean; value: string | null}>('/redis/values' + query({key,code})),
   internalJobs: () => request<{schedulerStarted:boolean;items:InternalJob[]}>('/scheduled-jobs/internal'),
+  setInternalJobEnabled: (name:string,enabled:boolean) => request('/scheduled-jobs/internal/'+encodeURIComponent(name)+'/enabled',{method:'PUT',body:{enabled}}),
+  internalJobLogs: (name:string) => request<{createdAt:string;status:string}[]>('/scheduled-jobs/internal/'+encodeURIComponent(name)+'/logs'),
   jobs: (page: number, pageSize: number, search: string, filters?: string) => request<Page<Job>>('/job-maintenance' + query({page,pageSize,search,filters})),
   saveJob: (body: Omit<Job,'id'|'createdAt'>, id?: string) => request<Job>('/job-maintenance' + query({id}), {method:'POST',body}),
   triggerJob: (id: string) => request('/job-maintenance/' + id + '/trigger', {method:'POST'}),

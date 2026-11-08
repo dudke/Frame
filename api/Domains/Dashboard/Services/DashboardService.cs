@@ -30,20 +30,6 @@ public sealed class DashboardService(DashboardRepository repository, FrameworkOp
         var start = DateTime.UtcNow.Date.AddDays(1 - options.DashboardDays);
         var rows = await repository.TrendAsync(start);
         var loginRows = await repository.LoginTrendAsync(start, start.AddDays(options.DashboardDays));
-        var logins = loginRows.GroupBy(row => row.Day.Date).ToDictionary(group => group.Key, group => new { Successes = group.Sum(row => row.Successes), Failures = group.Sum(row => row.Failures) });
-        var requests = rows.GroupBy(x => x.Day.Date).ToDictionary(x => x.Key, x => new { requests = x.Sum(r => r.Requests), failures = x.Sum(r => r.Failures) });
-        var loginTrend = Enumerable.Range(0, options.DashboardDays).Select(offset =>
-        {
-            var day = start.AddDays(offset);
-            var daily = logins.GetValueOrDefault(day);
-            return new { date = day.ToString("MM-dd"), successes = daily?.Successes ?? 0, failures = daily?.Failures ?? 0 };
-        }).ToArray();
-        var trend = Enumerable.Range(0, options.DashboardDays).Select(offset =>
-        {
-            var day = start.AddDays(offset);
-            var daily = requests.GetValueOrDefault(day);
-            return new { date = day.ToString("MM-dd"), requests = daily?.requests ?? 0, failures = daily?.failures ?? 0 };
-        }).ToArray();
         var sessions = await repository.ClientSessionsAsync();
         var clients = new[] { ClientTypes.Web, ClientTypes.MiniProgram }.Select(clientType =>
         {
@@ -67,7 +53,7 @@ public sealed class DashboardService(DashboardRepository repository, FrameworkOp
             .Sum(row => row.Successes + row.Failures);
         var counts = await repository.CatalogCountsAsync();
         return new { users = counts.Users, roles = await repository.RolesAsync(),
-            organizations = counts.Organizations, requests = trend.Sum(x => x.requests), trend, loginTrend, clients, unclassifiedRequests, unclassifiedLogins };
+            organizations = counts.Organizations, requests = rows.Sum(x => x.Requests), clients, unclassifiedRequests, unclassifiedLogins };
     }
     /// <summary>
     /// 读取单端日累计 历史总数不推测归属

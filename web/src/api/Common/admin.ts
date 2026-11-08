@@ -149,14 +149,16 @@ export interface DashboardData {
   roles: number
   organizations: number
   requests: string
-  trend: { date: string; requests: string; failures: string }[]
-  loginTrend: { date: string; successes: number; failures: number }[]
   clients: DashboardClient[]
   unclassifiedRequests: number | string
   unclassifiedLogins: number
 }
 export interface SystemSnapshot {
   cpuPercent: number | null
+  memoryTotalBytes: string | null
+  memoryAvailableBytes: string | null
+  networkBitsPerSecond: number | null
+  networkCapacityBitsPerSecond: string | null
   diskName: string
   diskTotalBytes: string | null
   diskFreeBytes: string | null
@@ -164,6 +166,7 @@ export interface SystemSnapshot {
   managedHeapBytes?: string
   processThreadCount?: number
   threadPoolThreadCount?: number
+  threadPoolMaxThreads?: number
   pendingWorkItems?: string
   processorCount?: number
   uptimeSeconds: string
@@ -175,6 +178,7 @@ export interface SystemSnapshot {
 }
 export const adminApi = {
   system: () => request<SystemSnapshot>('/dashboard/system'),
+  systemNetwork: () => request<Pick<SystemSnapshot, 'networkBitsPerSecond' | 'networkCapacityBitsPerSecond'>>('/dashboard/system/network'),
   fields: (resource: string) => request<FieldDefinition[]>(`/${resourceApiPath(resource)}/fields`),
   detailFields: (resource: string) => request<FieldDefinition[]>(`/${resourceApiPath(resource)}/details/fields`),
   detailPage(resource: string, id: Id, query: Query, signal?: AbortSignal) {

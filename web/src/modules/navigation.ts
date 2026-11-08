@@ -9,8 +9,8 @@ export type NavigationModule = Pick<
 > & { parent?: string }
 const builtin: NavigationModule[] = [
   ...accountFeatures,
-  { resource: 'news-github', title: 'GitHub 每日热点', group: '个人空间', parent: '资讯' },
-  { resource: 'news-chatgpt', title: 'ChatGPT 重点资讯', group: '个人空间', parent: '资讯' },
+  { resource: 'news-github', title: 'GitHub', group: '个人空间', parent: '热点咨询' },
+  { resource: 'news-chatgpt', title: 'ChatGPT', group: '个人空间', parent: '热点咨询' },
   ...coupleSections.map(item=>({resource:item.resource,title:item.title,group:'个人空间',parent:'共享空间'})),
   { resource: 'accounting-overview', title: '收支概览', group: '个人空间', parent: '个人记账' },
   { resource: 'accounting', title: '记账流水', group: '个人空间', parent: '个人记账' },
