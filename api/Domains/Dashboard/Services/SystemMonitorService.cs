@@ -112,7 +112,7 @@ public sealed class SystemMonitorService(DatabaseFactory factory, OrganizationCo
         return new { networkBitsPerSecond, networkCapacityBitsPerSecond };
     }
 
-    // 网卡收发速率和链路容量不等同于公网带宽配额。
+    // 公网购买带宽固定为 2 Mbps；网卡采样为收发总速率，可能包含内网流量。
     private static (double? Rate, long? Capacity) Network()
     {
         lock (NetworkGate)
@@ -122,8 +122,7 @@ public sealed class SystemMonitorService(DatabaseFactory factory, OrganizationCo
                 var interfaces = NetworkInterface.GetAllNetworkInterfaces().Where(item => item.OperationalStatus == OperationalStatus.Up
                     && item.NetworkInterfaceType != NetworkInterfaceType.Loopback && item.NetworkInterfaceType != NetworkInterfaceType.Tunnel).ToArray();
                 if (interfaces.Length == 0) return (null, null);
-                var speeds = interfaces.Select(item => item.Speed).ToArray();
-                long? capacity = speeds.All(speed => speed > 0) ? speeds.Sum() : null;
+                const long capacity = 2_000_000;
                 if (previousNetwork != null && Stopwatch.GetElapsedTime(previousNetworkRead).TotalSeconds < 1)
                     return (lastNetworkRate, capacity);
                 var current = interfaces.ToDictionary(item => item.Id, item => { var stats = item.GetIPv4Statistics(); return (Received: stats.BytesReceived, Sent: stats.BytesSent); });

@@ -81,7 +81,7 @@
   "带宽": "Bandwidth",
   "内存": "Memory",
   "已使用 / 总容量": "Used / total capacity",
-  "网卡收发速率之和 / 网卡链路容量": "Combined network receive and transmit rate / link capacity",
+  "网卡收发总速率 / 购买带宽（含内网流量）": "Combined network traffic / purchased bandwidth (includes internal traffic)",
   "其中线程池当前线程数": "Current thread pool threads",
   "线程池最大线程数": "Maximum thread pool threads"
 }

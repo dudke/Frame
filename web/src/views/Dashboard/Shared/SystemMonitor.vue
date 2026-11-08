@@ -123,7 +123,7 @@ onBeforeUnmount(() => {
         <span><AppIcon name="activity" :size="17" />{{ t('带宽') }}</span>
         <strong>{{ mbps(snapshot?.networkBitsPerSecond) }} / {{ mbps(snapshot?.networkCapacityBitsPerSecond) }}</strong>
         <div class="monitor-meter"><i :style="{ width: `${bandwidthPercent}%` }" /></div>
-        <small>{{ t('网卡收发速率之和 / 网卡链路容量') }}</small>
+        <small>{{ t('网卡收发总速率 / 购买带宽（含内网流量）') }}</small>
       </div>
       <div class="monitor-item">
         <span><AppIcon name="logs" :size="17" />{{ t('内存') }}</span>
