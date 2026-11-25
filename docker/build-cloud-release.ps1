@@ -1,7 +1,7 @@
 ﻿#requires -Version 5.1
 # 只构建和校验独立产物；上传及启用统一由 publish-cloud.ps1 执行。
 [CmdletBinding()]
-param([Parameter(Mandatory)][ValidateSet('frontend','backend')][string]$Target,[Parameter(Mandatory)][string]$Stage,[Parameter(Mandatory)][string]$Server,[switch]$FullBackend)
+param([Parameter(Mandatory)][ValidateSet('frontend','backend')][string]$Target,[Parameter(Mandatory)][string]$Stage,[Parameter(Mandatory)][string]$Server,[switch]$FullBackend,[switch]$FullFrontend)
 $ErrorActionPreference='Stop'
 function Get-Sha256Hex([string]$Path) {
     $stream = [IO.File]::OpenRead($Path)
@@ -89,17 +89,18 @@ if($Target -eq 'backend'){. (Join-Path $PSScriptRoot 'cloud-settings.ps1');$depl
             $env:VITE_API_BASE_URL = '/api'
             if (!(Test-Path -LiteralPath (Join-Path $webRoot 'node_modules') -PathType Container)) { Invoke-Checked npm.cmd @('ci') }
             # Both checks must pass before the archive is created or uploaded.
-            $frontendResults = Invoke-ParallelTasks @(
+            $frontendTasks = @(
                 @{ Name='type-check'; Command='npm.cmd'; Arguments=@('run','type-check'); WorkingDirectory=$webRoot },
-                @{ Name='vite'; Command='npm.cmd'; Arguments=@('run','build-only','--','--outDir',$dist); WorkingDirectory=$webRoot },
-                @{ Name='frontend-inventory'; Source=(Join-Path $PSScriptRoot 'deploy-cloud.py'); Options=$connectionOptions; Server=$server }
+                @{ Name='vite'; Command='npm.cmd'; Arguments=@('run','build-only','--','--outDir',$dist); WorkingDirectory=$webRoot }
             )
+            if (!$FullFrontend) { $frontendTasks += @{ Name='frontend-inventory'; Source=(Join-Path $PSScriptRoot 'deploy-cloud.py'); Options=$connectionOptions; Server=$server } }
+            $frontendResults = Invoke-ParallelTasks $frontendTasks
             $index = Join-Path $dist 'index.html'
             $assets = Join-Path $dist 'assets'
             if (!(Test-Path -LiteralPath $index -PathType Leaf)) { throw "缺少前端首页文件： $index" }
             if (!(Test-Path -LiteralPath $assets -PathType Container)) { throw "缺少前端静态资源目录： $assets" }
-            $baseline = ($frontendResults['frontend-inventory'].Lines -join "`n") | ConvertFrom-Json
-            if ($null -eq $baseline -or $null -eq $baseline.files) { throw '读取前端增量基准失败，已停止发布。' }
+            $baseline = if ($FullFrontend) { $null } else { ($frontendResults['frontend-inventory'].Lines -join "`n") | ConvertFrom-Json }
+            if (!$FullFrontend -and ($null -eq $baseline -or $null -eq $baseline.files)) { throw '读取前端增量基准失败，已停止发布。' }
             $files = @{}
             $changed = [Collections.Generic.List[string]]::new()
             [long]$fullBytes = 0
@@ -110,10 +111,10 @@ if($Target -eq 'backend'){. (Join-Path $PSScriptRoot 'cloud-settings.ps1');$depl
                 $digest = (Get-Sha256Hex $file.FullName)
                 $files[$relative] = $digest
                 $fullBytes += $file.Length
-                $previous = if ($baseline.version) { $baseline.files.PSObject.Properties[$relative] } else { $null }
+                $previous = if ($baseline -and $baseline.version) { $baseline.files.PSObject.Properties[$relative] } else { $null }
                 if (!$previous -or $previous.Value -cne $digest) { $changed.Add('./' + $relative); $changedBytes += $file.Length }
             }
-            $baseVersion = if ($baseline.version) { [string]$baseline.version } else { $null }
+            $baseVersion = if ($baseline -and $baseline.version) { [string]$baseline.version } else { $null }
             [IO.File]::WriteAllText((Join-Path $stage 'frontend-files.json'), (@{ base_version = $baseVersion; files = $files } | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
             $entriesFile = Join-Path $stage 'frontend-entries.txt'
             [IO.File]::WriteAllLines($entriesFile, $changed, [Text.UTF8Encoding]::new($false))

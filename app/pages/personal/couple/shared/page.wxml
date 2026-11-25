@@ -54,8 +54,8 @@
 <view class="field">{{visibilityNames[visibilityIndex]}}</view>
 </picker>
 <view class="actions">
-<button bindtap="cancel" disabled="{{saving}}">× 取消</button>
-<button class="primary" bindtap="save" loading="{{saving}}" disabled="{{saving || editLoading}}">✓ 保存</button>
+<button bindtap="cancel" disabled="{{saving}}"><text class="button-icon">×</text>取消</button>
+<button class="primary" bindtap="save" loading="{{saving}}" disabled="{{saving || editLoading}}"><text class="button-icon">✓</text>保存</button>
 </view>
 </form-dialog>
 <block wx:if="{{kind === 'home'}}"><view class="card"><view class="name">两个人，一起记录</view><view class="muted">记录彼此分享的日常。</view></view>
@@ -71,7 +71,7 @@
 <button size="mini" wx:if="{{permissions.unbind}}" class="danger small" data-id="{{home.pair.id}}" data-action="unbind" bindtap="relation">解除关系</button>
 </view>
 <view wx:else class="empty">尚未建立共享关系</view>
-<button size="mini" wx:if="{{permissions.invite}}" class="primary small" bindtap="openInvite">＋ 邀请伙伴</button>
+<button size="mini" wx:if="{{permissions.invite}}" class="primary small" bindtap="openInvite"><text class="button-icon">＋</text>邀请伙伴</button>
 <form-dialog wx:if="{{inviteOpen}}" title="邀请伙伴" busy="{{saving}}" bind:close="closeInvite"><view wx:if="{{error}}" class="error">{{error}}</view><view class="label">查找邀请对象</view>
 <search-box value="{{keyword}}" placeholder="查找组织内账号" data-field="keyword" bind:input="input" bind:search="users"/>
 <picker range="{{users}}" range-key="name" value="{{userIndex}}" bindchange="pickUser">
@@ -80,7 +80,7 @@
 <picker mode="date" value="{{togetherDate}}" data-field="togetherDate" bindchange="input">
 <view class="field">{{togetherDate}}</view>
 </picker>
-<view class="actions"><button bindtap="closeInvite" disabled="{{saving}}">× 取消</button><button class="primary" bindtap="invite" disabled="{{saving}}">➤ 发送邀请</button></view>
+<view class="actions"><button bindtap="closeInvite" disabled="{{saving}}"><text class="button-icon">×</text>取消</button><button class="primary" bindtap="invite" disabled="{{saving}}"><text class="button-icon">➤</text>发送邀请</button></view>
 </form-dialog>
 <view wx:for="{{home.invites}}" wx:key="id" class="card">{{item.firstName}} → {{item.secondName}}<button size="mini" wx:if="{{permissions.invite}}" class="small" data-id="{{item.id}}" data-action="{{item.firstUserId === home.userId ? 'revoke' : 'accept'}}" bindtap="relation">{{item.firstUserId === home.userId ? '撤销邀请' : '接受邀请'}}</button>
 </view>
@@ -110,7 +110,7 @@
 <block wx:else>
 <view class="actions">
 <search-box value="{{keyword}}" placeholder="搜索标题" data-field="keyword" loading="{{loading}}" bind:input="input" bind:search="search"/>
-<button size="mini" wx:if="{{permissions.create}}" class="primary small" bindtap="edit">＋ 新增</button>
+<button size="mini" wx:if="{{permissions.create}}" class="primary small" bindtap="edit"><text class="button-icon">＋</text>新增</button>
 </view>
 <view wx:if="{{statistics}}" class="card">周期记录 {{statistics.count}} · 平均间隔 {{statistics.average || '—'}} 天 · 预计 {{statistics.estimatedDate || '—'}}</view>
 <view wx:for="{{rows}}" wx:key="id" class="card">

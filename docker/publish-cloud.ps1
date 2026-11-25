@@ -36,11 +36,23 @@ try {
         Invoke-Checked ssh ($sshOptions + @($server, "python3 /opt/frame/releases/$Rollback/deploy-cloud.py rollback $Rollback"))
         exit 0
     }
+    . (Join-Path $PSScriptRoot 'cloud-settings.ps1')
+    $fullPublish = Read-FullPublishSetting -Path (Join-Path $projectRoot 'api/appsettings.json')
+    $syncDatabase = Read-DatabaseSyncSetting -Path (Join-Path $projectRoot 'api/appsettings.json')
+    if ($syncDatabase) {
+        if ($Target -notin @('all','backend')) { throw '数据库同步仅支持完整发布或后端发布。' }
+        $syncConnections = Read-DatabaseSyncConnections -Path (Join-Path $projectRoot 'api/appsettings.json')
+        $syncSource = Convert-DatabaseSyncConnection $syncConnections.Source
+        $syncTarget = Convert-DatabaseSyncConnection $syncConnections.Target
+        if ($syncSource.database -cne $syncTarget.database) { throw '数据库同步来源和目标的主库名必须一致，以保持组织库引用有效。' }
+        $tunnelPort = Get-Random -Minimum 30000 -Maximum 60000
+    }
     if ($Target -in @('all', 'backend')) {
         . (Join-Path $PSScriptRoot 'cloud-settings.ps1')
         $deployment = Read-CloudDeploymentSettings -Path (Join-Path $projectRoot 'api/appsettings.json')
         $settings = $deployment.Settings
         if (!$PSBoundParameters.ContainsKey('FullBackend')) { $FullBackend = [switch]$deployment.FullBackend }
+        if ($fullPublish) { $FullBackend = $true }
         Write-Host ('[提示] 已读取 appsettings.json 云端连接配置；后端打包模式：{0}。' -f $(if ($FullBackend) { '全量' } else { '增量' }))
         if (!(Get-Command dotnet -ErrorAction SilentlyContinue)) { throw '发布后端需要安装 .NET 10 SDK，无需本机 Docker。' }
     }
@@ -51,6 +63,7 @@ try {
     $buildTimes=@{}
     $buildScript=Join-Path $PSScriptRoot 'build-cloud-release.ps1'
     Copy-Item (Join-Path $PSScriptRoot 'deploy-cloud.py') $stage
+    Copy-Item (Join-Path $PSScriptRoot 'database-sync.py') $stage
     Copy-Item (Join-Path $PSScriptRoot 'nginx.conf') $stage
     Write-Host '[提示] 正在并行检查服务器并构建发布包；检查通过后完成的包立即上传。'
         $jobs=@()
@@ -81,10 +94,10 @@ try {
             $parts = if ($Target -eq 'all') { @('frontend','backend') } else { @($Target) }
             foreach($part in $parts){
                 $jobs+=Start-Job -Name "build-$part" -ScriptBlock {
-                    param($scriptPath,$buildTarget,$buildStage,$buildServer,$full)
+                    param($scriptPath,$buildTarget,$buildStage,$buildServer,$full,$fullWeb)
                     $ErrorActionPreference='Stop'
-                    & $scriptPath -Target $buildTarget -Stage $buildStage -Server $buildServer -FullBackend:$full
-                } -ArgumentList @($buildScript,$part,$stage,$server,([bool]$FullBackend))
+                    & $scriptPath -Target $buildTarget -Stage $buildStage -Server $buildServer -FullBackend:$full -FullFrontend:$fullWeb
+                } -ArgumentList @($buildScript,$part,$stage,$server,([bool]$FullBackend),([bool]$fullPublish))
             }
             $serverChecked = $false
             $staticQueued = $false
@@ -100,7 +113,7 @@ try {
                 if(@($jobs) + @($uploadJobs) | Where-Object {$_.State -in @('Failed','Stopped')}){throw '服务器检查、构建或上传失败，整次发布已停止，未启用新版本。'}
                 $checkComplete = $serverChecked -and ($jobs | Where-Object { $_.Name -eq 'server-check' }).State -eq 'Completed'
                 if ($checkComplete -and !$staticQueued) {
-                    $pendingUploads.Enqueue(@((Join-Path $stage 'deploy-cloud.py'), (Join-Path $stage 'nginx.conf')))
+                    $pendingUploads.Enqueue(@((Join-Path $stage 'deploy-cloud.py'), (Join-Path $stage 'database-sync.py'), (Join-Path $stage 'nginx.conf')))
                     $staticQueued = $true
                 }
                 foreach ($part in $parts) {
@@ -164,7 +177,17 @@ try {
     Write-Host ('[完成] 上传成功，上传区间 {0:N1} 秒（包含与构建并行的时间）' -f $uploadWatch.Elapsed.TotalSeconds)
     $activationWatch = [Diagnostics.Stopwatch]::StartNew()
     Write-Host '[提示] 正在校验上传文件、更新服务并执行健康检查。'
-    Invoke-Checked ssh ($sshOptions + @($server, "python3 /opt/frame/releases/$Version/deploy-cloud.py $Target $Version"))
+    if ($syncDatabase) {
+        Write-Host '[提示] 正在同步本机数据库；请确保本机应用已停止写入。云端旧库将保留为备份。'
+        $payload = @{ source=$syncSource; target=$syncTarget; tunnel_port=$tunnelPort } | ConvertTo-Json -Compress
+        $forward = "127.0.0.1:${tunnelPort}:$($syncSource.host):$($syncSource.port)"
+        # ClearAllForwardings=yes also removes an explicitly supplied -R.
+        $tunnelOptions = $connectionOptions[0..($connectionOptions.Count - 3)]
+        $payload | & ssh @tunnelOptions -o ExitOnForwardFailure=yes -R $forward -T $server "python3 /opt/frame/releases/$Version/deploy-cloud.py $Target $Version sync-database"
+        if ($LASTEXITCODE -ne 0) { throw "数据库同步或发布失败（退出码 $LASTEXITCODE）。" }
+    } else {
+        Invoke-Checked ssh ($sshOptions + @($server, "python3 /opt/frame/releases/$Version/deploy-cloud.py $Target $Version"))
+    }
     $activationWatch.Stop()
     $totalWatch.Stop()
     Write-Host ('[完成] 服务更新及健康检查通过，耗时 {0:N1} 秒' -f $activationWatch.Elapsed.TotalSeconds)

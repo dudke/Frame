@@ -1,6 +1,7 @@
 """Server-side activation. Never modifies the infrastructure Compose or its .env."""
 import fcntl
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -333,12 +334,23 @@ def main():
     if sys.argv[1:] == ['preflight']:
         find_runtime()
         return
-    action, version = sys.argv[1:]
+    arguments = sys.argv[1:]
+    sync_requested = len(arguments) == 3 and arguments[2] == 'sync-database'
+    if len(arguments) != (3 if sync_requested else 2):
+        raise ValueError('发布参数无效')
+    action, version = arguments[:2]
+    if sync_requested and action not in ('all', 'backend'):
+        raise ValueError('数据库同步只能用于后端发布')
+    sync_payload = json.load(sys.stdin) if sync_requested else None
     if action not in ('all', 'frontend', 'backend', 'rollback') or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]{0,63}', version):
         raise ValueError('发布操作或版本号无效')
     os.umask(0o077)
     lock = (ROOT / '.deploy.lock').open('w')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    for journal in (ROOT / 'releases').glob('*/database-sync.json'):
+        state = json.loads(journal.read_text(encoding='utf-8')).get('state')
+        if state not in ('committed', 'rolled-back'):
+            raise RuntimeError('存在未完成的数据库同步记录，请先检查并恢复：' + str(journal))
     release = ROOT / 'releases' / version
     snapshot = release / 'before'
     active = ROOT / 'backend.cloud.json'
@@ -432,8 +444,22 @@ def main():
             path.chmod(0o755 if path.is_dir() else 0o644)
         (release / 'index.html').chmod(0o644)
     print(f'[耗时] 回滚快照和发布配置准备：{time.monotonic() - phase:.1f} 秒', flush=True)
+    db_sync = None
     try:
         phase = time.monotonic()
+        if sync_requested:
+            spec = importlib.util.spec_from_file_location('frame_database_sync', release / 'database-sync.py')
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            if sync_payload['target']['database'] != deployment_catalog(release):
+                raise RuntimeError('同步目标主库与应用使用的云端主库不一致')
+            db_sync = module.DatabaseSync(release, version, sync_payload, inspect)
+            print('[提示] 正在准备来源数据库副本；请保持本机应用停止写入。', flush=True)
+            db_sync.prepare()
+            if existing and inspect('backend')['State']['Running']:
+                run('docker', 'stop', 'backend')
+            db_sync.switch()
+            print('[完成] 数据库已切换；云端原数据库已保留为备份。', flush=True)
         if action in ('all', 'backend'):
             compose(candidate)
         run('docker', 'cp', str(release / 'nginx.conf'), 'nginx:/etc/nginx/conf.d/default.conf')
@@ -448,11 +474,18 @@ def main():
         print(f'[耗时] 就绪检查：{time.monotonic() - phase:.1f} 秒', flush=True)
         if action in ('all', 'backend'):
             write_json(active, json.loads(candidate.read_text()))
-        (release / 'committed').touch()
         previous.write_text(version)
+        if db_sync:
+            db_sync.persist('committed')
+        (release / 'committed').touch()
         print('[完成] Docker 更新成功，服务健康检查通过', flush=True)
     except Exception:
         print('发布启用失败，正在恢复应用快照', file=sys.stderr, flush=True)
+        (release / 'committed').unlink(missing_ok=True)
+        if db_sync:
+            if existing and inspect('backend')['State']['Running']:
+                run('docker', 'stop', 'backend')
+            db_sync.rollback()
         restore(snapshot)
         if (snapshot / 'backend.json').exists():
             write_json(active, json.loads((snapshot / 'backend.json').read_text()))
@@ -460,6 +493,19 @@ def main():
             active.unlink()
         previous.write_text((snapshot / 'previous-release').read_text())
         raise
+    else:
+        if db_sync:
+            try:
+                remaining = db_sync.cleanup_backups()
+                if remaining:
+                    print('[警告] 发布已成功，但部分旧数据库备份未能删除：' + ', '.join(remaining), file=sys.stderr, flush=True)
+                else:
+                    print('[完成] 本次同步产生的旧数据库备份已删除。', flush=True)
+            except Exception as error:
+                print('[警告] 发布已成功，但旧数据库备份清理失败，请检查数据库同步记录：' + str(error), file=sys.stderr, flush=True)
+    finally:
+        if db_sync:
+            db_sync.close()
 
 
 if __name__ == '__main__':

@@ -22,3 +22,7 @@
 .entry-heading>view.title{flex:1 1 auto;min-width:0}.entry-heading-pickers{flex:0 1 auto;min-width:0;justify-content:flex-end}.entry-heading-pickers .account-picker{flex:0 1 240rpx;width:240rpx;max-width:240rpx}.entry-heading-pickers .account-picker .compact-choice text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;word-break:normal}.category-next{display:flex;align-items:center;justify-content:center;width:56rpx;min-width:56rpx;height:56rpx;padding:0;line-height:1}.category-chevron{width:13rpx;height:13rpx;border-right:3rpx solid #527561;border-bottom:3rpx solid #527561;transform:rotate(-45deg);margin-left:-5rpx}.category-chevron.expanded{transform:rotate(45deg);margin-left:0;margin-top:-5rpx}
 
 .category-choice button.category-next{display:flex;align-self:center;align-items:center;justify-content:center;flex:0 0 56rpx;width:56rpx;min-width:56rpx;height:56rpx;margin:0;padding:0;line-height:1}.category-choice .category-chevron,.category-choice .category-chevron.expanded{flex:none;margin:0}
+
+.entry-full-page .dialog-footer button,.accounting-dialog .dialog-footer button{min-height:76rpx;padding:16rpx 12rpx}
+
+.record-actions button{padding:6rpx 16rpx!important}.entry-full-page .dialog-footer button,.accounting-dialog .dialog-footer button{min-height:64rpx;padding:10rpx 12rpx}

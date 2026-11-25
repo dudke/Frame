@@ -357,7 +357,12 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         var profile = await defaults.EnsureAsync();
         var categories = await repository.VisibleCategories().Select(x => new { x.Id, x.Name, x.Kind, x.ParentId, x.SharedSpaceId }).ToListAsync();
         var currencies = await CurrencyOptionsAsync();
-        if (!capture) return new { categories, currencies };
+        if (!capture)
+        {
+            var accountOptions = await repository.Owned<PersonalAccount>().OrderBy(x => x.CreatedAt).OrderBy(x => x.Id)
+                .Select(x => new { x.Id, x.Name }).ToListAsync();
+            return new { categories, currencies, accounts = accountOptions };
+        }
         var accounts = await repository.Owned<PersonalAccount>().OrderBy(x => x.CreatedAt).OrderBy(x => x.Id).Select(x => new { x.Id, x.Name, x.SharedSpaceId }).ToListAsync();
         var closed = await repository.ReadOnlySpacesAsync();
         var writableAccounts = accounts.Where(x => x.SharedSpaceId is not long sid || !closed.Contains(sid)).ToArray();

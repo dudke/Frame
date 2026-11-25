@@ -12,6 +12,7 @@ $source = [IO.File]::ReadAllText((Join-Path $dockerRoot 'build-cloud-release.ps1
 $start = $source.IndexOf('        $files = @{}', $source.IndexOf('        $backendWatch ='))
 $end = $source.IndexOf("        Copy-Item -LiteralPath (Join-Path `$PSScriptRoot 'Dockerfile')", $start)
 $pack = [scriptblock]::Create($source.Substring($start, $end - $start).Replace("(Join-Path `$PSScriptRoot 'deploy-cloud.py')", "(Join-Path `$dockerRoot 'deploy-cloud.py')"))
+function Get-Sha256Hex([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
 function Invoke-Checked {
     param([string]$Command, [string[]]$Arguments)
     & $Command @Arguments

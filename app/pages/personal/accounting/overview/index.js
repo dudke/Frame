@@ -3,11 +3,10 @@ const http = require('../../../../services/request')
 const session = require('../../../../services/session')
 const ui = require('../../../../services/ui')
 Page({
-  data: { month: ui.month(), overview: null, accounts: [], accountIndex: 0, accountId: '', useDefaultAccount: true, loading: false, error: '', canCreate: false },
-  onShow() { if (session.guard('accounting-overview:read')) { this.setData({ canCreate: session.can('accounting:create') }); pageState.show(this, 'accounting', () => this.load()) } },
+  data: { month: ui.month(), overview: null, accounts: [], accountIndex: 0, accountId: '', useDefaultAccount: true, loading: false, error: '' },
+  onShow() { if (session.guard('accounting-overview:read')) pageState.show(this, 'accounting', () => this.load()) },
   month(event) { this.setData({ month: event.detail.value }); this.load() },
   account(event) { const index = Number(event.detail.value); this.setData({ accountIndex: index, accountId: this.data.accounts[index].id, useDefaultAccount: false }); this.load() },
-  create() { if (this.data.canCreate) wx.navigateTo({ url: '/pages/personal/accounting/capture/index', fail: failure => wx.showModal({ title: '无法打开记账页面', content: failure.errMsg || '请重新编译小程序后重试', showCancel: false }) }) },
   async load() {
     const requestId = (this.requestId || 0) + 1; this.requestId = requestId
     this.setData({ loading: true, error: '' })

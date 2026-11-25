@@ -6,19 +6,24 @@ try {
     New-Item -ItemType Directory -Path $root | Out-Null
     Copy-Item (Join-Path $PSScriptRoot '../publish-cloud.ps1') $root
     [IO.File]::WriteAllText((Join-Path $root 'deploy-cloud.py'), 'mock')
+    [IO.File]::WriteAllText((Join-Path $root 'database-sync.py'), 'mock')
     [IO.File]::WriteAllText((Join-Path $root 'nginx.conf'), 'mock')
     @'
-param($Target,$Stage,$Server,[switch]$FullBackend)
+param($Target,$Stage,$Server,[switch]$FullBackend,[switch]$FullFrontend)
 if ($Target -eq 'backend') { Start-Sleep -Seconds 7 } else { Start-Sleep -Seconds 1 }
 if ($env:FRAME_TEST_FAIL -eq 'build' -or ($env:FRAME_TEST_FAIL -eq 'backend' -and $Target -eq 'backend')) { throw 'mock build failure' }
 if ($Target -eq 'frontend') { $names = @('web.tar.gz','frontend-files.json') }
 else { $names = @('backend-files.json','backend-target.json','backend.tar.gz','Dockerfile','appsettings.json') }
 foreach ($name in $names) { [IO.File]::WriteAllText((Join-Path $Stage $name), 'mock') }
-Add-Content -LiteralPath $env:FRAME_TEST_LOG -Value "build-$Target-done"
+Add-Content -LiteralPath $env:FRAME_TEST_LOG -Value "build-$Target-done fullBackend=$FullBackend fullFrontend=$FullFrontend"
 [pscustomobject]@{ReleaseBuild=$Target;Seconds=1}
 '@ | Set-Content -Encoding UTF8 (Join-Path $root 'build-cloud-release.ps1')
     @'
 function Read-CloudDeploymentSettings { param($Path) [pscustomobject]@{ Settings = @{ Swagger = @{ Enabled = $false } }; FullBackend = $false } }
+function Read-FullPublishSetting { param($Path) return ($env:FRAME_TEST_FULL -eq 'true') }
+function Read-DatabaseSyncSetting { param($Path) return ($env:FRAME_TEST_SYNC -eq 'true') }
+function Read-DatabaseSyncConnections { param($Path) return @{ Source = 'source'; Target = 'target' } }
+function Convert-DatabaseSyncConnection { param($Builder) return @{ host='127.0.0.1'; port=5432; database='Frame'; user='test'; password='test' } }
 '@ | Set-Content -Encoding UTF8 (Join-Path $root 'cloud-settings.ps1')
     @'
 @echo off
@@ -35,6 +40,7 @@ exit /b 0
 '@ | Set-Content -Encoding ASCII (Join-Path $root 'scp.cmd')
     $env:PATH = $root + [IO.Path]::PathSeparator + $oldPath
     $env:FRAME_TEST_LOG = Join-Path $root 'calls.log'
+    $env:FRAME_TEST_SYNC = 'false'
     foreach ($scenario in @('success','check','build','upload')) {
         $env:FRAME_TEST_FAIL = $scenario
         if (Test-Path $env:FRAME_TEST_LOG) { Remove-Item -LiteralPath $env:FRAME_TEST_LOG }
@@ -63,6 +69,21 @@ exit /b 0
         throw "Early upload or final activation failed: $output`n$calls"
     }
     Write-Host 'PASS: frontend upload overlaps backend build'
+    $env:FRAME_TEST_FULL = 'true'
+    Remove-Item -LiteralPath $env:FRAME_TEST_LOG -ErrorAction SilentlyContinue
+    $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'publish-cloud.ps1') -Target all -Version 'test-release' 2>&1
+    $calls = Get-Content -LiteralPath $env:FRAME_TEST_LOG -Raw
+    if ($LASTEXITCODE -ne 0 -or $calls -notmatch 'build-frontend-done fullBackend=True fullFrontend=True' -or $calls -notmatch 'build-backend-done fullBackend=True fullFrontend=True') { throw "Full publish switches were not propagated: $output`n$calls" }
+    Write-Host 'PASS: full publish reaches both builds'
+    $env:FRAME_TEST_FULL = 'false'
+    $env:FRAME_TEST_SYNC = 'true'
+    Remove-Item -LiteralPath $env:FRAME_TEST_LOG -ErrorAction SilentlyContinue
+    $output = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'publish-cloud.ps1') -Target all -Version 'test-release' 2>&1
+    $code = $LASTEXITCODE
+    $calls = Get-Content -LiteralPath $env:FRAME_TEST_LOG -Raw
+    if ($code -ne 0 -or $calls -notmatch 'database-sync.py' -or $calls -notmatch 'ExitOnForwardFailure=yes' -or $calls -notmatch 'sync-database') { throw "Database sync orchestration failed: $output`n$calls" }
+    Write-Host 'PASS: database sync creates tunnel and invokes activation'
+    $env:FRAME_TEST_SYNC = 'false'
     $env:FRAME_TEST_FAIL = 'backend'
     Remove-Item -LiteralPath $env:FRAME_TEST_LOG -ErrorAction SilentlyContinue
     $ErrorActionPreference = 'Continue'
@@ -76,7 +97,7 @@ exit /b 0
     Write-Host 'PASS: backend failure after early upload does not activate'
 } finally {
     $env:PATH = $oldPath
-    Remove-Item Env:FRAME_TEST_LOG,Env:FRAME_TEST_FAIL -ErrorAction SilentlyContinue
+    Remove-Item Env:FRAME_TEST_LOG,Env:FRAME_TEST_FAIL,Env:FRAME_TEST_FULL,Env:FRAME_TEST_SYNC -ErrorAction SilentlyContinue
     $resolved = [IO.Path]::GetFullPath($root)
     $allowed = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
     if (!$resolved.StartsWith($allowed, [StringComparison]::OrdinalIgnoreCase) -or (Split-Path -Leaf $resolved) -notmatch '^frame-orchestration-test-[a-f0-9]{32}$') { throw 'Unsafe fixture path' }

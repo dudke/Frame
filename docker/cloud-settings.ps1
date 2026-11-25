@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 # Read deployment metadata separately from the application's local runtime settings.
-function Read-CloudDeploymentSettings {
+function Read-DeploymentJson {
     param([Parameter(Mandatory)][string]$Path)
     $json = [IO.File]::ReadAllText($Path)
     $json = [regex]::Replace($json, '"(?:\\.|[^"\\])*"|//[^\r\n]*|/\*[\s\S]*?\*/', [Text.RegularExpressions.MatchEvaluator]{
@@ -8,7 +8,56 @@ function Read-CloudDeploymentSettings {
         if ($match.Value.StartsWith('"')) { return $match.Value }
         return ''
     })
-    $settings = $json | ConvertFrom-Json
+    return $json | ConvertFrom-Json
+}
+function Read-FullPublishSetting {
+    param([Parameter(Mandatory)][string]$Path)
+    $value = (Read-DeploymentJson $Path).Deployment.FullPublish
+    if ($null -eq $value) { return $false }
+    if ($value -isnot [bool]) { throw 'Deployment.FullPublish 必须为 true 或 false。' }
+    return $value
+}
+function Read-DatabaseSyncSetting {
+    param([Parameter(Mandatory)][string]$Path)
+    $value = (Read-DeploymentJson $Path).Deployment.SyncDatabase
+    if ($null -eq $value) { return $false }
+    if ($value -isnot [bool]) { throw 'Deployment.SyncDatabase 必须为 true 或 false。' }
+    return $value
+}
+function Read-DatabaseSyncConnections {
+    param([Parameter(Mandatory)][string]$Path)
+    $settings = Read-DeploymentJson $Path
+    $source = [string]$settings.Deployment.DatabaseSync.SourceConnectionString
+    $target = [string]$settings.Deployment.DatabaseSync.TargetConnectionString
+    if ([string]::IsNullOrWhiteSpace($source)) { $source = [string]$settings.ConnectionStrings.Default }
+    if ([string]::IsNullOrWhiteSpace($target)) { $target = [string]$settings.Deployment.Cloud.ConnectionStrings.Default }
+    $connections = @()
+    foreach ($value in @($source, $target)) {
+        $builder = New-Object System.Data.Common.DbConnectionStringBuilder
+        try { $builder.set_ConnectionString($value) } catch { throw '数据库同步连接字符串格式无效。' }
+        if (!$builder.ContainsKey('Host') -or !$builder.ContainsKey('Database') -or
+            [string]::IsNullOrWhiteSpace([string]$builder['Host']) -or
+            [string]::IsNullOrWhiteSpace([string]$builder['Database']) -or
+            [string]$builder['Database'] -in @('postgres', 'template0', 'template1') -or
+            [Text.Encoding]::UTF8.GetByteCount([string]$builder['Database']) -gt 63) {
+            throw '数据库同步来源和目标必须指定主机及有效业务主库，不能使用系统库。'
+        }
+        $connections += $builder
+    }
+    return [pscustomobject]@{ Source = $connections[0]; Target = $connections[1] }
+}
+function Convert-DatabaseSyncConnection {
+    param([Parameter(Mandatory)]$Builder)
+    $hostName = [string]$Builder.get_Item('Host')
+    $port = if ($Builder.ContainsKey('Port')) { [string]$Builder.get_Item('Port') } else { '5432' }
+    $user = if ($Builder.ContainsKey('Username')) { [string]$Builder.get_Item('Username') } elseif ($Builder.ContainsKey('User ID')) { [string]$Builder.get_Item('User ID') } else { '' }
+    $password = if ($Builder.ContainsKey('Password')) { [string]$Builder.get_Item('Password') } else { '' }
+    if ($hostName -notmatch '^[a-zA-Z0-9._-]+$' -or $port -notmatch '^\d{1,5}$' -or [int]$port -lt 1 -or [int]$port -gt 65535 -or !$user -or $user.Contains("`n") -or $password.Contains("`n") -or $user.Contains("`r") -or $password.Contains("`r")) { throw '数据库同步连接的主机、端口或用户无效。' }
+    return @{ host=$hostName; port=[int]$port; database=[string]$Builder.get_Item('Database'); user=$user; password=$password }
+}
+function Read-CloudDeploymentSettings {
+    param([Parameter(Mandatory)][string]$Path)
+    $settings = Read-DeploymentJson $Path
     if ($settings.Deployment.FullBackend -isnot [bool]) {
         throw 'Deployment.FullBackend 必须为 true（全量）或 false（增量）。'
     }

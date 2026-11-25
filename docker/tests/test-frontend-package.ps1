@@ -23,16 +23,17 @@ exit /b 0
     $env:FRAME_TEST_INVENTORY = Join-Path $root 'inventory.json'
     $env:FRAME_TEST_ASSET = 'first'
     [IO.File]::WriteAllText($env:FRAME_TEST_INVENTORY, '{"version":null,"files":{}}')
-    foreach ($scenario in @('full','unchanged','changed')) {
+    foreach ($scenario in @('full','unchanged','forced','changed')) {
         $stage = Join-Path ([IO.Path]::GetTempPath()) ('frame-deploy-' + [guid]::NewGuid().ToString('N'))
         $stages += $stage
         New-Item -ItemType Directory -Path $stage | Out-Null
         if ($scenario -eq 'changed') { $env:FRAME_TEST_ASSET = 'second' }
-        & (Join-Path $PSScriptRoot '../build-cloud-release.ps1') -Target frontend -Stage $stage -Server 'mock' | Out-Null
+        & (Join-Path $PSScriptRoot '../build-cloud-release.ps1') -Target frontend -Stage $stage -Server 'mock' -FullFrontend:($scenario -eq 'forced') | Out-Null
         $entries = @(& tar -tzf (Join-Path $stage 'web.tar.gz') | Where-Object { $_ })
-        $expected = switch ($scenario) { 'full' {2} 'unchanged' {0} 'changed' {1} }
+        $expected = switch ($scenario) { 'full' {2} 'unchanged' {0} 'forced' {2} 'changed' {1} }
         if ($LASTEXITCODE -ne 0 -or $entries.Count -ne $expected) { throw "$scenario archive contains $($entries.Count) files, expected $expected" }
         $manifest = [IO.File]::ReadAllText((Join-Path $stage 'frontend-files.json')) | ConvertFrom-Json
+        if ($scenario -eq 'forced' -and $null -ne $manifest.base_version) { throw 'Full frontend must not depend on a baseline' }
         if (@($manifest.files.PSObject.Properties).Count -ne 2) { throw 'Frontend manifest is incomplete' }
         if ($scenario -eq 'changed' -and $entries[0] -ne './assets/main.js') { throw 'Wrong changed file' }
         if ($scenario -eq 'full') {

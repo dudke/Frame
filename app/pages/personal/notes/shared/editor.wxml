@@ -12,12 +12,12 @@
       <view wx:if="{{editable}}" class="tag-search"><search-box value="{{tagKeyword}}" placeholder="选择标签，或输入新名称" disabled="{{saving}}" loading="{{tagLoading || saving}}" bind:input="tagInput" bind:search="searchTags"/></view>
       <view class="chips tag-options"><view wx:for="{{tagRows}}" wx:key="id" class="chip {{item.selected ? 'active' : ''}}" data-id="{{item.id}}" bindtap="tag">{{item.selected ? '✓ ' : '# '}}{{item.name}}</view></view>
       <button size="mini" wx:if="{{editable && tagKeyword}}" class="small create-button tag-create" bindtap="addTag" loading="{{saving}}" disabled="{{saving || tagLoading}}">＋ {{tagExists ? '选择' : '新增并选择'}}“{{tagKeyword}}”</button>
-      <button size="mini" wx:if="{{editable && tagMore}}" class="small secondary" data-more="yes" bindtap="searchTags" disabled="{{saving}}" loading="{{tagLoading}}">↓ 更多标签</button>
+      <button size="mini" wx:if="{{editable && tagMore}}" class="small secondary" data-more="yes" bindtap="searchTags" disabled="{{saving}}" loading="{{tagLoading}}"><text class="button-icon">↓</text>更多标签</button>
       <view wx:if="{{!tagOptions.length && !tagLoading}}" class="muted">{{editable ? '输入名称，即可创建第一个标签。' : '暂无标签'}}</view><view wx:if="{{tagError}}" class="error">{{tagError}}</view>
       <view class="row between note-pin"><text>置顶便签</text><switch color="#26745d" checked="{{isPinned}}" disabled="{{!editable || saving}}" bindchange="pin"/></view>
       <view wx:if="{{books.length}}"><view class="label">便签本</view><view class="notebook-move"><picker class="book-picker" range="{{books}}" range-key="name" value="{{bookIndex}}" bindchange="book" disabled="{{saving || (id ? !canMove : !editable)}}"><view class="field book-select"><text>{{books[bookIndex].name}}</text><text>⌄</text></view></picker><button wx:if="{{canMove}}" class="move-button" disabled="{{saving || notebookId === originalNotebookId}}" bindtap="move">↪ 移动</button></view></view>
-      <button wx:if="{{canHistory}}" class="history-link" bindtap="history" disabled="{{saving}}">↶ 查看这篇便签的历史</button>
-      <view class="note-footer"><button wx:if="{{editable}}" class="primary" loading="{{saving}}" disabled="{{saving}}" bindtap="save">✓ 保存便签</button><button wx:if="{{canDelete}}" class="danger" disabled="{{saving}}" bindtap="remove">× 删除便签</button></view>
+      <button wx:if="{{canHistory}}" class="history-link" bindtap="history" disabled="{{saving}}"><text class="button-icon">↶</text>查看这篇便签的历史</button>
+      <view class="note-footer"><button wx:if="{{editable}}" class="primary" loading="{{saving}}" disabled="{{saving}}" bindtap="save"><text class="button-icon">✓</text>保存便签</button><button wx:if="{{canDelete}}" class="danger" disabled="{{saving}}" bindtap="remove"><text class="button-icon">×</text>删除便签</button></view>
     </block>
   </view>
 </form-dialog>

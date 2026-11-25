@@ -1,6 +1,6 @@
 <view class="page auth-page"><view class="title">注册服务</view><view class="card auth-card">
 <view wx:if="{{registrationLoading}}" class="muted">正在读取注册配置…</view>
-<view wx:if="{{registrationError}}" class="error">{{registrationError}}<button size="mini" class="small" bindtap="loadRegistrationSettings" disabled="{{registrationLoading}}">↻ 重试</button></view>
+<view wx:if="{{registrationError}}" class="error">{{registrationError}}<button size="mini" class="small" bindtap="loadRegistrationSettings" disabled="{{registrationLoading}}"><text class="button-icon">↻</text>重试</button></view>
 <view wx:if="{{registration && !registration.demoRegistrationEnabled}}" class="notice">管理员未开放个人账号注册。</view>
 <view wx:if="{{error}}" class="error">{{error}}</view><view wx:if="{{success}}" class="notice success">{{success}}</view>
 <block wx:if="{{registration && registration.demoRegistrationEnabled}}">        <view class="label">登录账号</view><input class="field" disabled="{{busy}}" value="{{signup.userName}}" maxlength="{{registration.userNameMaxLength || 64}}" data-field="userName" bindinput="signupInput" placeholder="设置登录账号"/>
@@ -11,5 +11,5 @@
         <view class="muted" wx:if="{{registration}}">密码 {{registration.passwordMinLength}}–{{registration.passwordMaxLength}} 位</view>
         <view class="label">确认密码</view><input class="field" password disabled="{{busy}}" value="{{signup.confirm}}" maxlength="{{registration.passwordMaxLength || 128}}" data-field="confirm" bindinput="signupInput" placeholder="再次输入密码"/>
 </block>
-<view class="registration-actions"><button class="secondary" disabled="{{busy || sending}}" bindtap="back">← 返回登录</button><button class="primary" loading="{{busy}}" disabled="{{busy || sending || !registration || !registration.demoRegistrationEnabled}}" bindtap="register">＋ 注册个人账号</button></view>
+<view class="registration-actions"><button class="secondary" disabled="{{busy || sending}}" bindtap="back">← 返回登录</button><button class="primary" loading="{{busy}}" disabled="{{busy || sending || !registration || !registration.demoRegistrationEnabled}}" bindtap="register"><text class="button-icon">＋</text>注册个人账号</button></view>
 </view></view>

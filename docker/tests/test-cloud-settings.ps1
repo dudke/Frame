@@ -11,6 +11,8 @@ $sample = @'
 {
   // Comment markers inside string values must survive.
   "Deployment": {
+    "FullPublish": false,
+    "SyncDatabase": false,
     "FullBackend": false,
     "Cloud": {
       "ConnectionStrings": {"Default": "Host=postgres;Database=CloudFrame;Username=cloud;Password=secret$with//slashes"},
@@ -27,6 +29,34 @@ $sample = @'
 try {
     [IO.File]::WriteAllText($configPath, $sample)
     $result = Read-CloudDeploymentSettings $configPath
+    $syncConnections = Read-DatabaseSyncConnections $configPath
+    Assert-True ($syncConnections.Source['Database'] -eq 'LocalFrame') 'Sync source fallback is wrong'
+    Assert-True ($syncConnections.Target['Database'] -eq 'CloudFrame') 'Sync target fallback is wrong'
+    $custom = $sample.Replace('"SyncDatabase": false,', '"SyncDatabase": false, "DatabaseSync": {"SourceConnectionString":"Host=source;Database=SourceFrame", "TargetConnectionString":"Host=target;Database=TargetFrame"},')
+    [IO.File]::WriteAllText($configPath, $custom)
+    $syncConnections = Read-DatabaseSyncConnections $configPath
+    Assert-True ($syncConnections.Source['Database'] -eq 'SourceFrame' -and $syncConnections.Target['Database'] -eq 'TargetFrame') 'Custom sync connections ignored'
+    [IO.File]::WriteAllText($configPath, $custom.Replace('Database=TargetFrame', 'Database=postgres'))
+    $rejected = $false
+    try { $null = Read-DatabaseSyncConnections $configPath } catch { $rejected = $true }
+    Assert-True $rejected 'System sync database accepted'
+    [IO.File]::WriteAllText($configPath, $sample)
+    Assert-True (!(Read-FullPublishSetting $configPath)) 'Full publish should default to false'
+    Assert-True (!(Read-DatabaseSyncSetting $configPath)) 'Database sync should default to false'
+    [IO.File]::WriteAllText($configPath, $sample.Replace('"SyncDatabase": false', '"SyncDatabase": true'))
+    Assert-True (Read-DatabaseSyncSetting $configPath) 'Database sync true was ignored'
+    [IO.File]::WriteAllText($configPath, $sample.Replace('"SyncDatabase": false', '"SyncDatabase": "true"'))
+    $rejected = $false
+    try { $null = Read-DatabaseSyncSetting $configPath } catch { $rejected = $true }
+    Assert-True $rejected 'Invalid database sync setting was accepted'
+    [IO.File]::WriteAllText($configPath, $sample)
+    [IO.File]::WriteAllText($configPath, $sample.Replace('"FullPublish": false', '"FullPublish": true'))
+    Assert-True (Read-FullPublishSetting $configPath) 'Full publish true was ignored'
+    [IO.File]::WriteAllText($configPath, $sample.Replace('"FullPublish": false', '"FullPublish": "true"'))
+    $rejected = $false
+    try { $null = Read-FullPublishSetting $configPath } catch { $rejected = $true }
+    Assert-True $rejected 'Invalid full publish setting was accepted'
+    [IO.File]::WriteAllText($configPath, $sample)
     Assert-True (!$result.FullBackend) 'Default incremental setting was lost'
     Assert-True ($result.Catalog -eq 'CloudFrame') 'Used the local database'
     Assert-True ($result.Settings.ConnectionStrings.Default.Contains('Host=postgres')) 'Cloud PostgreSQL was not selected'

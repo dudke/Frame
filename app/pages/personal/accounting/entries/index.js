@@ -3,8 +3,9 @@ const http = require('../../../../services/request')
 const session = require('../../../../services/session')
 const ui = require('../../../../services/ui')
 const list = {
-  data: { items: [], total: 0, page: 0, keyword: '', searchIndex: 0, searchFields: ['备注或标签','金额','类型'], tags: '', fromDate: '', untilDate: '', showFilters: false, kind: '', loading: false, error: '', canCreate: false, dayGroups: [] },
-  onShow() { if (session.guard('accounting:read')) { this.setData({ canCreate: session.can('accounting:create') }); pageState.show(this, 'accounting', () => this.load(true)) } },
+  data: { items: [], total: 0, page: 0, keyword: '', searchIndex: 0, searchFields: ['备注或标签','金额','类型'], tags: '', fromDate: '', untilDate: '', showFilters: false, kind: '', loading: false, error: '', accountError: '', accounts: [{ id: '', name: '全部账本' }], accountIndex: 0, accountId: '', dayGroups: [] },
+  onShow() { if (session.guard('accounting:read')) pageState.show(this, 'accounting', () => this.load(true)) },
+  account(event) { const index = Number(event.detail.value); const selected = this.data.accounts[index]; if (!selected) return; this.setData({ accountIndex: index, accountId: selected.id }); this.load(true) },
   input(event) { this.setData({ keyword: event.detail.value }) },
   tagsInput(event) { this.setData({ tags: event.detail.value }) },
   dateFilter(event) { this.setData({ [event.currentTarget.dataset.field]: event.detail.value }) },
@@ -28,10 +29,16 @@ const list = {
       let until = ''
       if (this.data.untilDate) { const end = new Date(this.data.untilDate + 'T00:00:00'); end.setDate(end.getDate() + 1); until = end.toISOString() }
       const [result, context] = await Promise.all([
-        http.request('/personal/accounting?' + http.query({ page, pageSize: 20, keyword: this.data.searchIndex===0?keyword:'', amount:this.data.searchIndex===1&&keyword?keyword:'', kind:this.data.searchIndex===2&&keyword?kindNames[keyword]:this.data.kind, filters: filters.length ? JSON.stringify(filters) : '', from, until })),
+        http.request('/personal/accounting?' + http.query({ page, pageSize: 20, accountId: this.data.accountId, keyword: this.data.searchIndex===0?keyword:'', amount:this.data.searchIndex===1&&keyword?keyword:'', kind:this.data.searchIndex===2&&keyword?kindNames[keyword]:this.data.kind, filters: filters.length ? JSON.stringify(filters) : '', from, until })),
         reset ? http.request('/personal/accounting/context') : Promise.resolve(null),
       ])
-      if (context) this.categories = context.categories
+      if (context) {
+        this.categories = context.categories
+        const accounts = [{ id: '', name: '全部账本' }].concat(Array.isArray(context.accounts) ? context.accounts : [])
+        const accountIndex = accounts.findIndex(item => item.id === this.data.accountId)
+        this.setData({ accounts, accountError: Array.isArray(context.accounts) ? '' : '账本选项未加载，请确认后端服务已更新', accountIndex: Math.max(0, accountIndex), accountId: accountIndex < 0 ? '' : this.data.accountId })
+        if (accountIndex < 0) this.reloadPending = true
+      }
       const names = { expense: '支出', income: '收入', transfer: '转账' }
       const items = result.items.map(item => {
         const category = (this.categories || []).find(value => value.id === item.categoryId)
@@ -58,6 +65,5 @@ const list = {
     this.setData({ dayGroups: groups })
   },
   open(event) { wx.navigateTo({ url: '/pages/personal/accounting/capture/index?id=' + event.currentTarget.dataset.id }) },
-  create() { if (this.data.canCreate) wx.navigateTo({ url: '/pages/personal/accounting/capture/index', fail: failure => wx.showModal({ title: '无法打开记账页面', content: failure.errMsg || '请重新编译小程序后重试', showCancel: false }) }) },
 }
 Page(list)

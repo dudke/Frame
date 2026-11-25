@@ -8,7 +8,7 @@
     <view><text class="stat-label">最大数字</text><view class="stat-number">{{maxTile || '—'}}</view></view>
     <view><text class="stat-label">已走步数</text><view class="stat-number">{{moves}}</view></view>
   </view>
-  <view wx:if="{{error}}" class="error game-error"><view>{{error}}</view><view class="actions"><button size="mini" class="small retry-button" bindtap="retry" disabled="{{syncing || busy}}">↻ 重试同步</button><button size="mini" class="small read-button" bindtap="load" disabled="{{syncing || busy}}">↻ 读取云端</button></view></view>
+  <view wx:if="{{error}}" class="error game-error"><view>{{error}}</view><view class="actions"><button size="mini" class="small retry-button" bindtap="retry" disabled="{{syncing || busy}}"><text class="button-icon">↻</text>重试同步</button><button size="mini" class="small read-button" bindtap="load" disabled="{{syncing || busy}}"><text class="button-icon">↻</text>读取云端</button></view></view>
   <view class="board2048" aria-label="2048棋盘，滑动合并数字" bindtouchstart="touchStart" catchtouchmove="stopScroll" bindtouchend="touchEnd" bindtouchcancel="touchCancel">
     <view class="board-background"><view wx:for="{{tiles}}" wx:key="index" class="empty-tile" /></view>
     <view class="tile-layer">
@@ -25,7 +25,7 @@
     <button data-direction="down" bindtap="move" disabled="{{busy || !hasSession || finished || victory || !!error || !canPlay}}" aria-label="向下合并">↓</button>
     <button data-direction="right" bindtap="move" disabled="{{busy || !hasSession || finished || victory || !!error || !canPlay}}" aria-label="向右合并">→</button>
   </view>
-  <view wx:if="{{victory}}" class="victory-card"><view class="victory-title">2048，达成。</view><view class="actions"><button class="continue-button" bindtap="continueGame" disabled="{{!!error}}">▶ 继续挑战</button><button class="finish-button" bindtap="finish" disabled="{{!!error}}">✓ 记录胜利</button></view></view>
+  <view wx:if="{{victory}}" class="victory-card"><view class="victory-title">2048，达成。</view><view class="actions"><button class="continue-button" bindtap="continueGame" disabled="{{!!error}}">▶ 继续挑战</button><button class="finish-button" bindtap="finish" disabled="{{!!error}}"><text class="button-icon">✓</text>记录胜利</button></view></view>
   <view class="sync-note {{error ? 'sync-error' : ''}}"><text class="sync-dot {{syncing || unsaved ? 'pending-dot' : ''}}" />{{error ? '同步暂停 · 请重试或读取云端' : busy ? '正在读取账号存档' : syncing || unsaved ? '进度正在同步，请稍候再离开' : hasSession ? '进度已保存到账号' : '账号存档 · 支持跨端继续'}}</view>
   <view wx:if="{{!canPlay}}" class="game-subtitle permission-note">当前账号尚未获得开始游戏权限</view>
 </view>

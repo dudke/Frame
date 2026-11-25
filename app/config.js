@@ -1,7 +1,7 @@
 // 接口地址需保留 /api 后缀
 // 本地和云服务器地址只保留一行启用 另一行用 // 注释
-const selectedApiBaseUrl = 'http://127.0.0.1:6661/api'
-// const selectedApiBaseUrl = 'http://8.134.213.31/api'
+// const selectedApiBaseUrl = 'http://127.0.0.1:6661/api'
+const selectedApiBaseUrl = 'http://8.134.213.31/api'
 // 真机连接本地时将 127.0.0.1 改为电脑局域网 IP
 
 module.exports = {
