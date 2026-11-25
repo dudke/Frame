@@ -14,6 +14,9 @@ namespace API.Domains.Personal.Controllers;
 [ApiController, Authorize, Route("api/personal/accounting"), ResourcePermission("accounting")]
 public sealed class AccountingAccountsController(AccountingService pageService) : ControllerBase
 {
+    /// <summary>设置本人默认账本，不授予账本写入权限。</summary>
+    [HttpPut("accounts/{id:long}/default"), Permission("accounting-accounts:update")]
+    public async Task<ApiResponse<object>> DefaultAccount(long id) => ApiResponse<object>.Create(HttpContext, await pageService.SetDefaultAccountAsync(id));
     /// <summary>
     /// 读取独立页面工作区
     /// </summary>

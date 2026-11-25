@@ -27,6 +27,10 @@ public sealed class AccountingBudgetItem
 /// </summary>
 public sealed class AccountingBudgetInput
 {
+    /// <summary>小程序持续生效的月度预算。</summary>
+    public bool Recurring { get; set; }
+    /// <summary>月度总额度，不能小于分类分配之和。</summary>
+    public decimal? Total { get; set; }
     /// <summary>
     /// yyyy-MM 月份
     /// </summary>

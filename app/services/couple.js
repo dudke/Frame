@@ -136,6 +136,7 @@ module.exports = function (group) {
             loading: false,
             saving: false,
             editor: false,
+            inviteOpen: false,
             editLoading: false,
             form: {},
             fields: [],
@@ -609,6 +610,8 @@ module.exports = function (group) {
                 this.setData({ saving: false });
             }
         },
+        openInvite() { if (this.data.permissions.invite && !this.data.saving) this.setData({ inviteOpen: true, error: "" }); },
+        closeInvite() { if (!this.data.saving) this.setData({ inviteOpen: false }); },
         async invite() {
             if (!session.can("couple:invite") || this.data.saving)
                 return;
@@ -623,6 +626,7 @@ module.exports = function (group) {
             try {
                 await http.request(base + "/invitations", { method: "POST", data: this.invitation.data });
                 this.invitation = null;
+                this.setData({ inviteOpen: false });
                 await this.load();
             }
             catch (e) {

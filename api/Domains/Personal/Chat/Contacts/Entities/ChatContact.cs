@@ -23,6 +23,12 @@ public sealed class ChatContactRequest : AccountFeatureEntity
 [SugarIndex("ix_chat_contact_high", nameof(HighUserId), OrderByType.Asc)]
 public sealed class ChatContact : AccountFeatureEntity
 {
+    /// <summary>较小用户为对方设置的私有备注，仅向本人投影。</summary>
+    [System.Text.Json.Serialization.JsonIgnore, SugarColumn(Length = 50, DefaultValue = "''")]
+    public string LowRemark { get; set; } = "";
+    /// <summary>较大用户为对方设置的私有备注，仅向本人投影。</summary>
+    [System.Text.Json.Serialization.JsonIgnore, SugarColumn(Length = 50, DefaultValue = "''")]
+    public string HighRemark { get; set; } = "";
     /// <summary>双方中较小的用户标识。</summary>
     public long LowUserId { get; set; }
     /// <summary>双方中较大的用户标识。</summary>

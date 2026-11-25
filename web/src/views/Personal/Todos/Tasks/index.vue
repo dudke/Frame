@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { createUuid } from '@/api/Common/uuid'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
-import { h, ref } from 'vue'
+import { computed, h, onMounted, onBeforeUnmount, ref } from 'vue'
 import { ElButton } from 'element-plus'
 import { t } from '@/i18n'
 import ResourceList from '@/components/Common/Resource/ResourceList.vue'
@@ -16,6 +16,14 @@ import { tasksApi } from '@/api/Personal/Todos/Tasks'
 import type { TodoTask, TodoList, TodoChild, TodoReminder } from '@/api/Personal/Todos/Shared/types'
 import { useAccountWork } from '@/views/Personal/Shared/useAccountWork'
 const { auth, busy, error, run } = useAccountWork()
+const now = ref(Date.now())
+let deadlineTimer: ReturnType<typeof setInterval> | undefined
+onMounted(() => { deadlineTimer = setInterval(() => { now.value = Date.now() }, 1000) })
+onBeforeUnmount(() => { clearInterval(deadlineTimer) })
+function overdue(row: Row) {
+  return row.status === 'open' && !row.archived && !!row.dueAt && new Date(String(row.dueAt)).getTime() < now.value
+}
+function todoRowClass({ rowData }: { rowData: Row }) { return overdue(rowData) ? 'todo-overdue' : '' }
 const lists = ref<TodoList[]>([]),
   editor = ref(false),
   selected = ref<TodoTask>(),
@@ -98,6 +106,9 @@ const state = useResourceList(module, {
           ? t(value ? '是' : '否')
           : undefined,
   actionWidth: 245,
+  cell: (row, column) => column.key === 'status' && overdue(row)
+    ? h('span', { class: 'todo-overdue-label', role: 'status' }, t('已逾期'))
+    : undefined,
   actions: (row) => [
     ...(auth.can('todos-tasks:update')
       ? [h(ElButton, { link: true, type: 'primary', onClick: () => detail(row) }, () => [h(AppIcon,{name:'edit',size:15}),t('编辑')])]
@@ -141,6 +152,7 @@ const state = useResourceList(module, {
       ),
   ],
 })
+const overdueCount = computed(() => state.rows.value.filter(overdue).length)
 async function load() {
   await state.load()
 }
@@ -219,7 +231,7 @@ async function readReminder(id: string) {
 }
 </script>
 <template>
-  <ResourceList :state="state">
+  <ResourceList :state="state" :row-class="todoRowClass">
     <template #after-query
       ><el-button class="action-create" v-if="auth.can('todos-tasks:create')" type="success" @click="create"><AppIcon name="plus" :size="16" />{{
         t('新增')
@@ -230,6 +242,7 @@ async function readReminder(id: string) {
     >
     <template #context
       ><el-alert v-if="error" :title="error" type="error" :closable="false" />
+      <el-alert v-if="overdueCount" :title="t('当前页有 {0} 项待办超过截止时间，请及时处理', [overdueCount])" type="error" show-icon :closable="false" />
       <div v-if="auth.can('todos-tasks:create')" class="quick-add">
         <el-input
           v-model="quickTitle"
@@ -284,6 +297,10 @@ async function readReminder(id: string) {
   /></el-drawer>
 </template>
 <style scoped>
+:deep(.todo-overdue), :deep(.todo-overdue .el-table-v2__row-cell) {
+  background: var(--el-color-danger-light-9);
+}
+:deep(.todo-overdue-label) { color: var(--el-color-danger); font-weight: 600; }
 .quick-add {
   padding: 18px 20px !important;
   margin: 0 0 8px;

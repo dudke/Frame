@@ -55,6 +55,7 @@ export const accountingApi = {
     const params=new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])})
     return request<Page & {totals?:{kind:string;amount:number}[]}>('/personal/accounting'+(section==='entries'?'':'/'+section)+'?'+params,{headers:headers(),signal})
   },
+  defaultAccount: (id:string) => request('/personal/accounting/accounts/'+id+'/default',{method:'PUT',headers:headers()}),
   accountDetail: (id:string) => request<Row>('/personal/accounting/accounts/'+id,{headers:headers()}),
   createCategory: (input:object, entryId?:string) => request<Category>('/personal/accounting/capture'+(entryId?'/'+entryId:'')+'/categories',{method:'POST',body:input,headers:headers()}),
   context: () => request<Pick<EntryContext,'categories'|'currencies'>>('/personal/accounting/context', { headers: headers() }),

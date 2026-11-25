@@ -1,0 +1,2 @@
+@import "../login/index.wxss";
+.registration-actions{display:flex;gap:16rpx;margin-top:28rpx}.registration-actions button{flex:1;min-width:0;width:0;padding:24rpx 8rpx;font-size:25rpx}

@@ -1,6 +1,7 @@
 {
   "pages": [
     "pages/login/index",
+    "pages/register/index",
     "pages/modules/index",
     "pages/dashboard/index",
     "pages/mine/index",
@@ -11,6 +12,7 @@
     "pages/personal/notes/notebooks/index",
     "pages/personal/notes/history/index",
     "pages/personal/accounting/entries/index",
+    "pages/personal/accounting/capture/index",
     "pages/personal/accounting/overview/index",
     "pages/personal/accounting/accounts/index",
     "pages/personal/accounting/categories/index",
@@ -57,6 +59,10 @@
       }
     ],
     "custom": true
+  },
+  "usingComponents": {
+    "search-box": "/components/search-box/index",
+    "form-dialog": "/components/form-dialog/index"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",

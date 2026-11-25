@@ -6,7 +6,7 @@ import { language, t } from '@/i18n'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { messagesApi } from '@/api/Personal/Chat/Messages'
 import { chatConnected, onChatChanged, syncChat } from '@/api/Personal/Chat/Shared/realtime'
-import type { Conversation, ChatMessage, ChatAttachment } from '@/api/Personal/Chat/Shared/types'
+import type { Conversation, ChatMessage, ChatAttachment, ChatUser } from '@/api/Personal/Chat/Shared/types'
 import { useAccountWork } from '@/views/Personal/Shared/useAccountWork'
 import FieldQuery from '@/components/Common/Resource/FieldQuery.vue'
 import { queryField } from '@/components/Common/Resource/resource'
@@ -49,6 +49,9 @@ const currentConversation = computed(
     conversations.value.find((row) => row.id === active.value) ||
     (selectedConversation.value?.id === active.value ? selectedConversation.value : undefined),
 )
+function contactName(user?: ChatUser | null) {
+  return user?.remark || user?.name || user?.userName || t('账号不可用')
+}
 const historyFields = [queryField('body', '消息内容'), queryField('createdAt', '发送时间', 'date')]
 let historyFilters: FieldFilter[] = []
 let historyVersion = 0
@@ -387,7 +390,7 @@ function closeConversation() {
               :title="t('联系人')"
               @click="$router.push('/personal/chat/contacts')"
               ><AppIcon name="users" :size="19" /></el-button
-            ><RefreshButton :loading="conversationsLoading" @click="load" />
+            >
           </div>
         </header>
         <div class="conversation-search">
@@ -395,7 +398,7 @@ function closeConversation() {
             v-model="conversationKeyword"
             clearable
             maxlength="100"
-            :placeholder="t('搜索联系人名称')"
+            :placeholder="t('搜索昵称、备注或账号')"
             @keyup.enter="searchConversations"
             ><template #prefix><AppIcon name="search" :size="16" /></template
           ></el-input>
@@ -419,13 +422,13 @@ function closeConversation() {
             @keydown.enter.prevent="choose(row.id)"
           >
             <el-avatar :size="46" :src="row.user?.avatarData || undefined">{{
-              row.user?.name.slice(0, 1) || '?'
+              contactName(row.user).slice(0, 1)
             }}</el-avatar>
             <div class="conversation-summary">
               <div class="conversation-title">
                 <strong
                   >{{ row.member.pinned ? '★ ' : ''
-                  }}{{ row.user?.name || t('账号不可用') }}</strong
+                  }}{{ contactName(row.user) }}</strong
                 ><time>{{ conversationTime(row.last?.createdAt) }}</time>
               </div>
               <div class="conversation-snippet">
@@ -470,10 +473,10 @@ function closeConversation() {
             <el-button class="mobile-back" text :aria-label="t('返回')" @click="closeConversation"
               ><AppIcon name="arrow" :size="18" /></el-button
             ><el-avatar :size="42" :src="currentConversation?.user?.avatarData || undefined">{{
-              currentConversation?.user?.name.slice(0, 1) || '?'
+              contactName(currentConversation?.user).slice(0, 1)
             }}</el-avatar>
             <div>
-              <h3>{{ currentConversation?.user?.name || t('会话') }}</h3>
+              <h3>{{ contactName(currentConversation?.user) }}</h3>
               <small>{{ currentConversation?.user?.userName }}</small>
             </div>
           </div>
@@ -511,12 +514,12 @@ function closeConversation() {
               >{{
                 isMine(message)
                   ? auth.profile?.user.displayName?.slice(0, 1)
-                  : currentConversation?.user?.name.slice(0, 1) || '?'
+                  : contactName(currentConversation?.user).slice(0, 1)
               }}</el-avatar
             >
             <div class="message-content">
               <div class="message-meta">
-                <span>{{ isMine(message) ? t('我') : currentConversation?.user?.name }}</span
+                <span>{{ isMine(message) ? t('我') : contactName(currentConversation?.user) }}</span
                 ><time>{{
                   new Date(message.createdAt).toLocaleString(language, { hour12: false })
                 }}</time>
@@ -636,7 +639,7 @@ function closeConversation() {
         ><el-empty v-if="!historyRows.length && !historyBusy" :description="t('暂无消息')" />
         <article v-for="message in historyRows" :key="message.id" class="history-message">
           <small
-            >{{ isMine(message) ? t('我') : currentConversation?.user?.name }} ·
+            >{{ isMine(message) ? t('我') : contactName(currentConversation?.user) }} ·
             {{ new Date(message.createdAt).toLocaleString(language, { hour12: false }) }}</small
           ><el-button v-if="message.attachment" link type="primary" @click="viewFile(message)"><AppIcon name="arrow" :size="16" />{{
             message.attachment.fileName

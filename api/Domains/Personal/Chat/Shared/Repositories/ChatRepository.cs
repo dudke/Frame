@@ -21,7 +21,37 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
     /// <summary>聊天：提取可公开的用户信息。</summary>
     /// <param name="row">数据记录。</param>
     /// <returns>操作结果。</returns>
-    public static object Public(User row) => new { row.Id, row.UserName, name = row.DisplayName, row.AvatarData };
+    public static object Public(User row, string remark = "") => new { row.Id, row.UserName, name = row.DisplayName, row.AvatarData, remark };
+    /// <summary>仅获取当前账号参与的有效联系人关系。</summary>
+    public async Task<ChatContact> Contact(long id) => await store.Db.Queryable<ChatContact>()
+        .Where(x => x.Id == id && !x.IsDeleted && x.Active && (x.LowUserId == store.Actor || x.HighUserId == store.Actor))
+        .FirstAsync() ?? throw new BusinessException("联系人不存在或无权访问", HttpStatusCode.NotFound);
+
+    // 联系人列表与详情共用归属条件，仅投影当前账号的备注。
+    private ISugarQueryable<API.Domains.Personal.Chat.Dtos.ChatContactRow> ContactQuery()
+    {
+        var actor = store.Actor;
+        return store.Db.Queryable<ChatContact, User>((c, u) => new JoinQueryInfos(JoinType.Inner, u.Id == SqlFunc.IIF(c.LowUserId == actor, c.HighUserId, c.LowUserId)))
+            .Where((c, u) => !c.IsDeleted && c.Active && (c.LowUserId == actor || c.HighUserId == actor) && !u.IsDeleted)
+            .Select((c, u) => new API.Domains.Personal.Chat.Dtos.ChatContactRow
+            {
+                Id = c.Id, TargetUserId = u.Id, Name = u.DisplayName, UserName = u.UserName, AvatarData = u.AvatarData,
+                Remark = SqlFunc.IIF(c.LowUserId == actor, c.LowRemark, c.HighRemark),
+                Status = SqlFunc.IIF(SqlFunc.Subqueryable<ChatBlock>().Where(b => !b.IsDeleted && (b.OwnerUserId == actor && b.TargetUserId == u.Id || b.OwnerUserId == u.Id && b.TargetUserId == actor)).Any(), "blocked", "active"),
+                Incoming = false, BlockVersion = 0, Version = c.Version, CreatedAt = c.CreatedAt,
+                OwnBlocked = SqlFunc.Subqueryable<ChatBlock>().Where(b => !b.IsDeleted && b.OwnerUserId == actor && b.TargetUserId == u.Id).Any(),
+                Blocked = SqlFunc.Subqueryable<ChatBlock>().Where(b => !b.IsDeleted && (b.OwnerUserId == actor && b.TargetUserId == u.Id || b.OwnerUserId == u.Id && b.TargetUserId == actor)).Any()
+            }).MergeTable();
+    }
+    /// <summary>读取本人联系人详情及本人屏蔽版本。</summary>
+    public async Task<API.Domains.Personal.Chat.Dtos.ChatContactRow> ContactDetail(long id)
+    {
+        var row = await ContactQuery().Where(x => x.Id == id).FirstAsync()
+            ?? throw new BusinessException("联系人不存在或无权访问", HttpStatusCode.NotFound);
+        row.CreatedAt = UtcTime.FromDatabase(row.CreatedAt);
+        row.BlockVersion = await store.Db.Queryable<ChatBlock>().Where(x => x.OwnerUserId == store.Actor && x.TargetUserId == row.TargetUserId).Select(x => x.Version).FirstAsync();
+        return row;
+    }
     /// <summary>聊天：搜索可联系的用户。</summary>
     /// <param name="name">名称。</param>
     /// <returns>操作结果。</returns>
@@ -111,7 +141,7 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
         {
             var id = row.LowUserId == store.Actor ? row.HighUserId : row.LowUserId;
             if (users.TryGetValue(id, out var account) && !account.IsDeleted)
-                items.Add(new { contact = new { row.Id, row.Version }, user = Public(account), blocked = blockedTargets.Contains(id), blockVersion = blockVersions.GetValueOrDefault(id) });
+                items.Add(new { contact = new { row.Id, row.Version }, user = Public(account, row.LowUserId == store.Actor ? row.LowRemark : row.HighRemark), blocked = blockedTargets.Contains(id), blockVersion = blockVersions.GetValueOrDefault(id) });
         }
         var requests = new List<object>();
         foreach (var row in applications)
@@ -125,7 +155,7 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
         return new { items, total = await query.CountAsync(), requests, requestTotal = await requestQuery.CountAsync(), blocks, blockTotal = await blockQuery.CountAsync() };
     }
     /// <summary>联系人列表字段定义。</summary>
-    public static readonly FieldDefinition[] ContactFields=[new("name","显示名称","text",true,false),new("userName","登录账号","text",true,false),new("status","状态","text",true,false),new("createdAt","创建时间","date",true,false),new("incoming","收到的申请","boolean",true,false),new("blocked","已屏蔽","boolean",true,false)];
+    public static readonly FieldDefinition[] ContactFields=[new("name","昵称","text",true,false),new("remark","备注名称","text",true,false),new("userName","登录账号","text",true,false),new("status","状态","text",true,false),new("createdAt","创建时间","date",true,false),new("incoming","收到的申请","boolean",true,false),new("blocked","已屏蔽","boolean",true,false)];
     /// <summary>聊天：分页筛选联系人。</summary>
     /// <param name="page">页码。</param>
     /// <param name="size">每页条数。</param>
@@ -138,18 +168,15 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
         var actor=store.Actor;
         ISugarQueryable<API.Domains.Personal.Chat.Dtos.ChatContactRow> query;
         if(tab=="contacts")
-            query=store.Db.Queryable<ChatContact,User>((c,u)=>new JoinQueryInfos(JoinType.Inner,u.Id==SqlFunc.IIF(c.LowUserId==actor,c.HighUserId,c.LowUserId)))
-                .Where((c,u)=>!c.IsDeleted&&c.Active&&(c.LowUserId==actor||c.HighUserId==actor)&&!u.IsDeleted)
-                .Select((c,u)=>new API.Domains.Personal.Chat.Dtos.ChatContactRow{Id=c.Id,TargetUserId=u.Id,Name=u.DisplayName,UserName=u.UserName,AvatarData=u.AvatarData,Status=SqlFunc.IIF(SqlFunc.Subqueryable<ChatBlock>().Where(b=>!b.IsDeleted&&(b.OwnerUserId==actor&&b.TargetUserId==u.Id||b.OwnerUserId==u.Id&&b.TargetUserId==actor)).Any(),"blocked","active"),Incoming=false,BlockVersion=0,Version=c.Version,CreatedAt=c.CreatedAt,
-                    Blocked=SqlFunc.Subqueryable<ChatBlock>().Where(b=>!b.IsDeleted&&(b.OwnerUserId==actor&&b.TargetUserId==u.Id||b.OwnerUserId==u.Id&&b.TargetUserId==actor)).Any()}).MergeTable();
+            query=ContactQuery();
         else if(tab=="requests")
             query=store.Db.Queryable<ChatContactRequest,User>((r,u)=>new JoinQueryInfos(JoinType.Inner,u.Id==SqlFunc.IIF(r.OwnerUserId==actor,r.RecipientId,r.OwnerUserId)))
                 .Where((r,u)=>!r.IsDeleted&&(r.OwnerUserId==actor||r.RecipientId==actor)&&!u.IsDeleted)
-                .Select((r,u)=>new API.Domains.Personal.Chat.Dtos.ChatContactRow{Id=r.Id,TargetUserId=u.Id,Name=u.DisplayName,UserName=u.UserName,AvatarData=u.AvatarData,Status=r.Status,Blocked=false,BlockVersion=0,Incoming=r.RecipientId==actor,Version=r.Version,CreatedAt=r.CreatedAt}).MergeTable();
+                .Select((r,u)=>new API.Domains.Personal.Chat.Dtos.ChatContactRow{Id=r.Id,TargetUserId=u.Id,Name=u.DisplayName,Remark="",UserName=u.UserName,AvatarData=u.AvatarData,Status=r.Status,Blocked=false,OwnBlocked=false,BlockVersion=0,Incoming=r.RecipientId==actor,Version=r.Version,CreatedAt=r.CreatedAt}).MergeTable();
         else if(tab=="blocks")
             query=store.Db.Queryable<ChatBlock,User>((b,u)=>new JoinQueryInfos(JoinType.Inner,u.Id==b.TargetUserId))
                 .Where((b,u)=>!b.IsDeleted&&b.OwnerUserId==actor&&!u.IsDeleted)
-                .Select((b,u)=>new API.Domains.Personal.Chat.Dtos.ChatContactRow{Id=b.Id,TargetUserId=u.Id,Name=u.DisplayName,UserName=u.UserName,AvatarData=u.AvatarData,Status="blocked",Incoming=false,Blocked=true,Version=b.Version,BlockVersion=b.Version,CreatedAt=b.CreatedAt}).MergeTable();
+                .Select((b,u)=>new API.Domains.Personal.Chat.Dtos.ChatContactRow{Id=b.Id,TargetUserId=u.Id,Name=u.DisplayName,Remark="",UserName=u.UserName,AvatarData=u.AvatarData,Status="blocked",Incoming=false,Blocked=true,OwnBlocked=true,Version=b.Version,BlockVersion=b.Version,CreatedAt=b.CreatedAt}).MergeTable();
         else throw new BusinessException("查询参数无效");
         var predicate=FieldCatalog.Predicate<API.Domains.Personal.Chat.Dtos.ChatContactRow>(filters,options,definitions:ContactFields);
         if(predicate!=null)query=query.Where(predicate);
@@ -173,7 +200,8 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
             .Where(member => SqlFunc.Subqueryable<ChatConversation>().Where(c => c.Id == member.ConversationId && !c.IsDeleted
                 && (c.LowUserId == actor || c.HighUserId == actor)).Any())
             .WhereIF(search!="",member=>SqlFunc.Subqueryable<ChatConversation>().Where(conversation=>conversation.Id==member.ConversationId&&!conversation.IsDeleted&&(conversation.LowUserId==actor||conversation.HighUserId==actor)
-                &&SqlFunc.Subqueryable<User>().Where(user=>user.Id==SqlFunc.IIF(conversation.LowUserId==actor,conversation.HighUserId,conversation.LowUserId)&&(user.DisplayName.ToLower().Contains(search)||user.UserName.ToLower().Contains(search))).Any()).Any());
+                &&(SqlFunc.Subqueryable<User>().Where(user=>user.Id==SqlFunc.IIF(conversation.LowUserId==actor,conversation.HighUserId,conversation.LowUserId)&&(user.DisplayName.ToLower().Contains(search)||user.UserName.ToLower().Contains(search))).Any()
+                    ||SqlFunc.Subqueryable<ChatContact>().Where(contact=>!contact.IsDeleted&&contact.Active&&contact.LowUserId==conversation.LowUserId&&contact.HighUserId==conversation.HighUserId&&SqlFunc.IIF(contact.LowUserId==actor,contact.LowRemark,contact.HighRemark).ToLower().Contains(search)).Any())).Any());
         var members = await query.OrderBy(x => x.Pinned, OrderByType.Desc).OrderBy(x => x.LastMessageAt, OrderByType.Desc).OrderBy(x => x.Id).ToPageListAsync(page, size);
         var ids = members.Select(x => x.ConversationId).ToArray();
         // 仅加载当前页关联数据 摘要最多 120 字 完整消息仍从历史接口读取
@@ -183,11 +211,15 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
         var accounts = others.Length == 0 ? new List<User>() : await store.Db.Queryable<User>().Where(x => others.Contains(x.Id))
             .Select(x => new User { Id = x.Id, UserName = x.UserName, DisplayName = x.DisplayName, AvatarData = x.AvatarData }).ToListAsync();
         var users = accounts.ToDictionary(x => x.Id);
+        var remarks = others.Length == 0 ? new Dictionary<long, string>() : (await store.Db.Queryable<ChatContact>()
+            .Where(x => !x.IsDeleted && x.Active && (x.LowUserId == actor && others.Contains(x.HighUserId) || x.HighUserId == actor && others.Contains(x.LowUserId)))
+            .Select(x => new { TargetUserId = SqlFunc.IIF(x.LowUserId == actor, x.HighUserId, x.LowUserId), Remark = SqlFunc.IIF(x.LowUserId == actor, x.LowRemark, x.HighRemark) }).ToListAsync())
+            .ToDictionary(x => x.TargetUserId, x => x.Remark);
         var latest = ids.Length == 0 ? new List<ChatMessage>() : await store.Db.Queryable<ChatMessage>()
             .Where(message => ids.Contains(message.ConversationId) && !message.IsDeleted
                 && !SqlFunc.Subqueryable<ChatMessage>().Where(later => later.ConversationId == message.ConversationId
                     && !later.IsDeleted && later.Sequence > message.Sequence).Any())
-            .Select(x => new ChatMessage { Id = x.Id, ConversationId = x.ConversationId, Body = x.Body.Substring(0, 120), CreatedAt = x.CreatedAt }).ToListAsync();
+            .Select(x => new ChatMessage { Id = x.Id, ConversationId = x.ConversationId, Body = SqlFunc.IIF(x.Body == "" && SqlFunc.Subqueryable<ChatAttachment>().Where(a => a.MessageId == x.Id && a.ConversationId == x.ConversationId && !a.IsDeleted).Any(), "[附件]", x.Body.Substring(0, 120)), CreatedAt = x.CreatedAt }).ToListAsync();
         var lastMessages = Utc(latest).ToDictionary(x => x.ConversationId);
         var unreadCounts = ids.Length == 0 ? new Dictionary<long, int>() : (await store.Db.Queryable<ChatMessage>()
             .Where(message => ids.Contains(message.ConversationId) && !message.IsDeleted && message.OwnerUserId != actor
@@ -203,7 +235,7 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
             users.TryGetValue(conversation.LowUserId == actor ? conversation.HighUserId : conversation.LowUserId, out var user);
             lastMessages.TryGetValue(conversation.Id, out var last);
             items.Add(new { id = conversation.Id, member = new { member.Id, member.Version, member.Pinned, member.Hidden, member.ReadSequence },
-                user = user == null ? null : Public(user), last = last == null ? null : new { last.Body, last.CreatedAt }, unread = unreadCounts.GetValueOrDefault(conversation.Id) });
+                user = user == null ? null : Public(user, remarks.GetValueOrDefault(user.Id) ?? ""), last = last == null ? null : new { last.Body, last.CreatedAt }, unread = unreadCounts.GetValueOrDefault(conversation.Id) });
         }
         return new { items, total = await query.CountAsync() };
     }

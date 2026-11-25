@@ -18,6 +18,21 @@ namespace API.Authentication.Services;
 /// <param name="emails">邮箱验证服务。</param>
 public sealed class PersonalProfileService(CurrentUser current, IdentityRepository identity, DatabaseUnitOfWork unit, ValidationOptions rules, PhoneVerificationService phones, EmailVerificationService emails)
 {
+    /// <summary>读取本人小程序模块偏好。</summary>
+    public async Task<MiniProgramPreferencesDto?> GetMiniProgramPreferencesAsync()
+    {
+        var value = (await current.UserAsync()).MiniProgramPreferences;
+        return string.IsNullOrEmpty(value) ? null : System.Text.Json.JsonSerializer.Deserialize<MiniProgramPreferencesDto>(value);
+    }
+    /// <summary>保存本人小程序模块偏好。</summary>
+    public Task SaveMiniProgramPreferencesAsync(MiniProgramPreferencesDto input) => unit.ExecuteAsync(async () =>
+    {
+        string[] allowed = ["accounting", "notes", "todos", "chat", "couple", "games"];
+        if (input.Enabled is null || input.Enabled.Length > allowed.Length || input.Enabled.Any(x => !allowed.Contains(x)) || input.Enabled.Distinct().Count() != input.Enabled.Length || (input.Last != "" && !input.Enabled.Contains(input.Last)))
+            throw new BusinessException("小程序模块设置无效");
+        if (await identity.SaveMiniProgramPreferencesAsync(current.Id, System.Text.Json.JsonSerializer.Serialize(input)) != 1) throw new BusinessException("账号不可用");
+        return true;
+    }, "management:shared-accounts", catalog: true);
     /// <summary>
     /// 按认证身份读取本人完整资料 不扩大身份摘要响应
     /// </summary>

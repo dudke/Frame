@@ -28,6 +28,19 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
     /// <param name="filters">筛选条件。</param>
     /// <returns>操作结果。</returns>
     public Task<object> ContactPage(int page,int size,string tab,string? filters)=>repository.ContactPage(page,size,tab,filters);
+    /// <summary>读取本人联系人详情。</summary>
+    public Task<ChatContactRow> ContactDetail(long id) => repository.ContactDetail(id);
+    /// <summary>按当前账号归属更新备注，不允许覆盖另一方的备注。</summary>
+    public Task<long> Remark(long id, ChatRemarkInput input) => Write(async () => await Store.Command(input.ClientRequestId, "chat-contacts:remark:" + id, input, async () =>
+    {
+        var remark = AccountFeatureRepository.Text(input.Remark, 50);
+        var row = await repository.Contact(id);
+        AccountFeatureRepository.Check(row, input.Version);
+        if (row.LowUserId == Store.Actor) row.LowRemark = remark;
+        else row.HighRemark = remark;
+        await Store.Save(row);
+        return row.Id;
+    }));
     /// <summary>聊天：分页读取聊天会话。</summary>
     /// <param name="page">页码。</param>
     /// <param name="size">每页条数。</param>

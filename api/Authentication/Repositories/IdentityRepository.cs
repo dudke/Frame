@@ -30,6 +30,10 @@ public sealed class IdentityRepository(DatabaseConnections connections, IHttpCon
     /// 当前请求的主库身份目录连接
     /// </summary>
     private SqlSugarClient db => connections.Catalog;
+    /// <summary>只更新本人小程序偏好。</summary>
+    public Task<int> SaveMiniProgramPreferencesAsync(long id, string value) => db.Updateable<User>()
+        .SetColumns(x => new User { MiniProgramPreferences = value, UpdatedAt = DateTime.UtcNow, UpdateByUserId = id })
+        .Where(x => x.Id == id && !x.IsDeleted && x.Enabled).ExecuteCommandAsync();
     /// <summary>
     /// 手机号更换后撤销旧手机号证明 微信身份绑定本身保留
     /// </summary>

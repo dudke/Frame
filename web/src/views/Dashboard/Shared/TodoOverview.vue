@@ -12,6 +12,11 @@ const auth = useAuthStore(),
   total = ref(0),
   loading = ref(false),
   error = ref('')
+const now = ref(Date.now())
+let deadlineTimer: ReturnType<typeof setInterval> | undefined
+function overdue(row: TodoTask) {
+  return row.status === 'open' && !row.archived && !!row.dueAt && new Date(row.dueAt).getTime() < now.value
+}
 let version = 0,
   disposed = false
 async function refresh() {
@@ -50,9 +55,13 @@ function due(value: string | null) {
       })
     : '—'
 }
-onMounted(refresh)
+onMounted(() => {
+  void refresh()
+  deadlineTimer = setInterval(() => { now.value = Date.now() }, 1000)
+})
 watch(() => auth.profile?.user.id, refresh)
 onBeforeUnmount(() => {
+  clearInterval(deadlineTimer)
   disposed = true
   version++
 })
@@ -83,13 +92,14 @@ defineExpose({ refresh })
         v-for="row in rows"
         :key="row.id"
         type="button"
+        :class="{ 'todo-overdue': overdue(row) }"
         @click="router.push('/personal/todos/tasks')"
       >
         <span class="todo-marker" :class="{ urgent: row.priority === 3 }" /><strong>{{
           row.title
         }}</strong
-        ><time :class="{ overdue: row.dueAt && new Date(row.dueAt).getTime() < Date.now() }"
-          ><span>{{ t('结束时间') }}</span
+        ><time :class="{ overdue: overdue(row) }"
+          ><span>{{ t(overdue(row) ? '已逾期' : '截止时间') }}</span
           >{{ due(row.dueAt) }}</time
         ><AppIcon name="arrow" :size="14" />
       </button>
@@ -174,6 +184,10 @@ time span {
 }
 .overdue {
   color: var(--el-color-danger);
+}
+.todo-grid button.todo-overdue, .todo-grid button.todo-overdue:hover {
+  background: var(--el-color-danger-light-9);
+  border-color: var(--el-color-danger-light-5);
 }
 @media (max-width: 850px) {
   .todo-grid {

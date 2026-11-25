@@ -7,6 +7,8 @@ export const contactsApi = {
   notifications:()=>request<{total:number;items:PendingContactNotice[]}>(base+'/notifications'),
   list: (page: number) => request<ContactsPage>(base + "?page=" + page),
   find: (name: string) => request<ChatUser[]>(base + "/find?name=" + encodeURIComponent(name)),
+  remark: (id: string, version: number, remark: string, clientRequestId: string) =>
+    request(base + "/" + id + "/remark", { method: "PUT", body: { version, remark, clientRequestId } }),
   act: (action: string, targetUserId: string, version = 0) =>
     request(base + "/" + action, {
       method: "POST",

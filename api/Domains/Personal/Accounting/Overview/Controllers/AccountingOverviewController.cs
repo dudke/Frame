@@ -24,5 +24,5 @@ public sealed class AccountingOverviewController(AccountingService pageService) 
     /// <param name="accountId">记账账户标识。</param>
     /// <param name="contributorId">记录创建者用户标识。</param>
     [HttpGet("overview"), Permission("accounting-overview:read")]
-    public async Task<ApiResponse<object>> Overview(string month, DateTime from, DateTime until, long? accountId = null, long? contributorId = null) => ApiResponse<object>.Create(HttpContext, await pageService.WorkspaceAsync(from, until, month, accountId, contributorId));
+    public async Task<ApiResponse<object>> Overview(string month, DateTime from, DateTime until, long? accountId = null, long? contributorId = null, bool recurring = false, bool useDefaultAccount = false) => ApiResponse<object>.Create(HttpContext, await pageService.WorkspaceAsync(from, until, month, accountId, contributorId, recurring, useDefaultAccount));
 }

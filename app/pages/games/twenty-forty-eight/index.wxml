@@ -1,27 +1,31 @@
-<view class="page">
-<view class="title">2048</view>
-<view class="muted">滑动棋盘或点击方向键合并数字</view>
-<view wx:if="{{error}}" class="error">{{error}}<button class="small" bindtap="retry">重试未保存操作</button>
-<button class="small" bindtap="load">刷新存档</button>
-</view>
-<view class="row between">
-<text>分数 {{score}}</text>
-<text>{{moves}} 步 · {{seconds}} 秒</text>
-</view>
-<view wx:if="{{finished}}" class="card">{{resultLabel || '本局已结束'}}</view>
-<view class="board2048" bindtouchstart="touchStart" bindtouchend="touchEnd">
-<view wx:for="{{tiles}}" wx:key="index" class="tile {{item.value ? 'filled' : ''}} {{item.value >= 128 ? 'high' : ''}}">{{item.value || ''}}</view>
-</view>
-<view class="actions">
-<button wx:for="{{['left','up','down','right']}}" wx:key="*this" data-direction="{{item}}" bindtap="move" disabled="{{busy || !canPlay}}">{{item === 'left' ? '←' : item === 'right' ? '→' : item === 'up' ? '↑' : '↓'}}</button>
-</view>
-<view wx:if="{{victory}}" class="card">已达到 2048！<view class="actions">
-<button bindtap="continueGame">继续挑战</button>
-<button bindtap="finish">记录胜利</button>
-</view>
-</view>
-<view class="actions">
-<button class="primary" bindtap="start" loading="{{busy}}" disabled="{{busy || !canPlay}}">{{hasSession ? '重新开始' : '开始游戏'}}</button>
-</view>
-<view class="muted" style="margin-top:24rpx">每一步保存到账号存档，可在 Web 端继续。</view>
+<view class="page game-page">
+  <view class="game-heading">
+    <view><view class="game-title">2048<text class="title-dot">.</text></view></view>
+    <button class="restart-button" bindtap="start" loading="{{busy}}" disabled="{{busy || syncing || unsaved || !canPlay}}" aria-label="{{hasSession ? '重新开始2048' : '开始2048'}}">{{hasSession ? '↺ 新一局' : '▶ 开始'}}</button>
+  </view>
+  <view class="game-stats">
+    <view class="stat-main"><text class="stat-label">本局得分</text><view class="stat-value">{{score}}</view></view>
+    <view><text class="stat-label">最大数字</text><view class="stat-number">{{maxTile || '—'}}</view></view>
+    <view><text class="stat-label">已走步数</text><view class="stat-number">{{moves}}</view></view>
+  </view>
+  <view wx:if="{{error}}" class="error game-error"><view>{{error}}</view><view class="actions"><button size="mini" class="small retry-button" bindtap="retry" disabled="{{syncing || busy}}">↻ 重试同步</button><button size="mini" class="small read-button" bindtap="load" disabled="{{syncing || busy}}">↻ 读取云端</button></view></view>
+  <view class="board2048" aria-label="2048棋盘，滑动合并数字" bindtouchstart="touchStart" catchtouchmove="stopScroll" bindtouchend="touchEnd" bindtouchcancel="touchCancel">
+    <view class="board-background"><view wx:for="{{tiles}}" wx:key="index" class="empty-tile" /></view>
+    <view class="tile-layer">
+      <view wx:for="{{visualTiles}}" wx:key="id" class="tile-position" style="transform:translate({{(item.index % 4) * 100}}%,{{(item.index - item.index % 4) * 25}}%)">
+        <view class="number-tile value-{{item.value}} {{item.value > 2048 ? 'value-super' : ''}} {{item.value >= 1024 ? 'small-number' : ''}} {{item.fresh ? 'tile-new' : ''}} {{item.merged ? 'tile-merged' : ''}}">{{item.value}}</view>
+      </view>
+    </view>
+    <view wx:if="{{!hasSession}}" class="board-cover"><text class="cover-title">从两个数字开始</text><text class="cover-copy">点击右上角，开启一局新挑战</text></view>
+  </view>
+  <view class="board-caption"><text>{{finished ? resultLabel : victory ? '已达成 2048，选择继续或记录胜利' : '滑动合并 · 目标 2048'}}</text><text>{{seconds}} 秒</text></view>
+  <view class="direction-pad">
+    <button data-direction="left" bindtap="move" disabled="{{busy || !hasSession || finished || victory || !!error || !canPlay}}" aria-label="向左合并">←</button>
+    <button data-direction="up" bindtap="move" disabled="{{busy || !hasSession || finished || victory || !!error || !canPlay}}" aria-label="向上合并">↑</button>
+    <button data-direction="down" bindtap="move" disabled="{{busy || !hasSession || finished || victory || !!error || !canPlay}}" aria-label="向下合并">↓</button>
+    <button data-direction="right" bindtap="move" disabled="{{busy || !hasSession || finished || victory || !!error || !canPlay}}" aria-label="向右合并">→</button>
+  </view>
+  <view wx:if="{{victory}}" class="victory-card"><view class="victory-title">2048，达成。</view><view class="actions"><button class="continue-button" bindtap="continueGame" disabled="{{!!error}}">▶ 继续挑战</button><button class="finish-button" bindtap="finish" disabled="{{!!error}}">✓ 记录胜利</button></view></view>
+  <view class="sync-note {{error ? 'sync-error' : ''}}"><text class="sync-dot {{syncing || unsaved ? 'pending-dot' : ''}}" />{{error ? '同步暂停 · 请重试或读取云端' : busy ? '正在读取账号存档' : syncing || unsaved ? '进度正在同步，请稍候再离开' : hasSession ? '进度已保存到账号' : '账号存档 · 支持跨端继续'}}</view>
+  <view wx:if="{{!canPlay}}" class="game-subtitle permission-note">当前账号尚未获得开始游戏权限</view>
 </view>

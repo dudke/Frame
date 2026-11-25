@@ -1,1 +1,1 @@
-{"navigationBarTitleText":"联系人"}
+{"navigationBarTitleText":"联系人","enablePullDownRefresh":true,"usingComponents":{"search-box":"/components/search-box/index","form-dialog":"/components/form-dialog/index"}}

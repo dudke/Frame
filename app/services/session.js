@@ -1,6 +1,7 @@
 const http = require('./request')
 const preferenceCache = new Map()
 let loadingProfile
+let preferenceWrites = Promise.resolve()
 const definitions = [
   { id: 'accounting', name: '个人记账', description: '收支有迹 生活有数', icon: '¥', resources: ['accounting', 'accounting-overview', 'accounting-accounts', 'accounting-categories', 'accounting-currencies', 'accounting-templates'] },
   { id: 'notes', name: '每日便签', description: '留住灵感 整理日常', icon: '✎', resources: ['notes', 'notebooks', 'note-history'] },
@@ -13,7 +14,19 @@ function can(code) { const profile = getApp().globalData.profile; return !!profi
 function modules() { return definitions.map(item => Object.assign({}, item, { available: !item.unavailable && item.resources.some(resource => can(resource + ':read')) })) }
 function key() { const profile = getApp().globalData.profile; return profile ? 'frame.preferences.' + profile.user.id : '' }
 function preferences() { const id = key(); if (!preferenceCache.has(id)) preferenceCache.set(id, Object.assign({ autoLoad: true, enabled: [], last: '' }, id ? wx.getStorageSync(id) : {})); return Object.assign({}, preferenceCache.get(id)) }
-function savePreferences(value) { const id = key(); if (id) { const next = Object.assign(preferences(), value); preferenceCache.set(id, next); wx.setStorage({ key: id, data: next, fail: () => wx.showToast({ title: '偏好设置未保存，请重试', icon: 'none' }) }) } }
+function saveLocalPreferences(id, next) { wx.setStorageSync(id, next); preferenceCache.set(id, next) }
+function savePreferences(value) {
+  const id = key()
+  if (!id) return Promise.reject(new Error('请先登录'))
+  const next = Object.assign(preferences(), value)
+  const write = preferenceWrites.catch(() => {}).then(async () => {
+    if (key() !== id) throw new Error('账号已切换，请重新保存')
+    await http.request('/auth/mini-program-preferences', { method: 'PUT', data: next })
+    saveLocalPreferences(id, next)
+  })
+  preferenceWrites = write
+  return write
+}
 function loadProfile() {
   const credential = http.getTokens() && http.getTokens().accessToken
   if (!loadingProfile || loadingProfile.credential !== credential) {
@@ -25,12 +38,19 @@ function loadProfile() {
 function activate(id) {
   if (!modules().some(item => item.id === id && item.available)) throw new Error('此功能尚未开放或没有访问权限')
   getApp().globalData.activeModule = id
-  if (preferences().last !== id) savePreferences({ last: id })
+  if (preferences().last !== id) savePreferences({ last: id }).catch(() => wx.showToast({ title: '上次使用模块未同步', icon: 'none' }))
 }
-function enter() {
+async function enter() {
+  try {
+    const id = key()
+    const remote = await http.request('/auth/mini-program-preferences')
+    if (key() !== id) return
+    if (remote) saveLocalPreferences(id, remote)
+    else if (preferences().enabled.length) await savePreferences(preferences())
+  } catch (error) { wx.showToast({ title: '模块设置同步失败，使用本机设置', icon: 'none' }) }
   const prefs = preferences()
   const available = modules().filter(item => item.available && prefs.enabled.indexOf(item.id) >= 0)
-  if (prefs.autoLoad && available.some(item => item.id === prefs.last)) { activate(prefs.last); wx.switchTab({ url: '/pages/dashboard/index' }) }
+  if (prefs.autoLoad && available.length) { const active = available.find(item => item.id === prefs.last) || available[0]; activate(active.id); wx.switchTab({ url: '/pages/dashboard/index' }) }
   else wx.switchTab({ url: '/pages/mine/index' })
 }
 async function logout() { const tokens = http.getTokens(); if (tokens) await http.request('/auth/logout', { public: true, method: 'POST', data: { refreshToken: tokens.refreshToken } }); clear() }
@@ -40,5 +60,5 @@ function guard(permission) {
   if (permission && !can(permission)) { wx.showToast({ title: '没有访问权限', icon: 'none' }); return false }
   return true
 }
-function wxCode() { return new Promise((resolve, reject) => wx.login({ success: result => result.code ? resolve(result.code) : reject(new Error('微信登录失败')), fail: () => reject(new Error('微信授权未完成')) })) }
+function wxCode() { return new Promise((resolve, reject) => wx.login({ success: result => result.code ? resolve(result.code) : reject(new Error(result.errMsg || '微信未返回登录凭证')), fail: failure => reject(new Error(failure.errMsg || '微信授权未完成')) })) }
 module.exports = { restore: http.restore, can, modules, preferences, savePreferences, loadProfile, activate, enter, logout, clear, guard, wxCode }

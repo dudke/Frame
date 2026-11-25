@@ -15,6 +15,7 @@ const props = withDefaults(
     state: ReturnType<typeof useResourceList>
     scope?: ReturnType<typeof useManagementScope>
     createLabel?: string
+    rowClass?: (context: { rowData: Row; rowIndex: number }) => string
   }>(),
   { createLabel: '新增' },
 )
@@ -121,6 +122,7 @@ const {
               <el-table-v2
                 :columns="fittedColumns(width)"
                 :data="rows"
+                :row-class="props.rowClass"
                 :width="width"
                 :height="height"
                 :row-height="58"

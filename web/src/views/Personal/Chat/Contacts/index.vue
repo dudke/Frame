@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
+import { createUuid } from '@/api/Common/uuid'
 import { h, ref, reactive, onBeforeUnmount, watch } from 'vue'
 import { useRouter,useRoute } from 'vue-router'
 import { ElAvatar, ElButton, ElTag, ElMessage, ElMessageBox } from 'element-plus'
@@ -29,10 +30,11 @@ const module = reactive<Module>({
   description: '',
   readonly: true,
   fields: [],
-  queryFields: [{ key: 'name' }, { key: 'userName' }, { key: 'status' }],
+  queryFields: [{ key: 'name' }, { key: 'remark' }, { key: 'userName' }, { key: 'status' }],
   columns: [
     { key: 'name', label: '联系人', width: 230 },
     { key: 'userName', label: '登录账号', width: 180 },
+    { key: 'remark', label: '备注名称', width: 180 },
     { key: 'status', label: '状态', width: 130 },
     { key: 'createdAt', label: '创建时间', format: 'date', width: 190 },
   ],
@@ -44,6 +46,13 @@ try{Object.assign(preferences,JSON.parse(localStorage.getItem(preferenceKey())||
 watch(preferences,()=>{try{localStorage.setItem(preferenceKey(),JSON.stringify(preferences))}catch{/* 不影响当前设置 */}})
 watch(()=>auth.profile?.user.id,()=>{blocksVisible.value=false;tab.value='contacts';Object.assign(preferences,{showAvatars:true,confirmRemoval:true});try{Object.assign(preferences,JSON.parse(localStorage.getItem(preferenceKey())||'{}'))}catch{}})
 const baseColumns = [...module.columns]
+const requestColumns = baseColumns.filter(column => column.key !== 'remark')
+function updateColumns() {
+  module.columns = tab.value === 'settings' ? [{ key: 'name', label: '账号', width: 320 }]
+    : tab.value === 'requests' ? [...requestColumns.slice(0, 3), { key: 'incoming', label: '申请方向', width: 130 }, ...requestColumns.slice(3)]
+    : [...baseColumns]
+}
+updateColumns()
 const requests = accountRequests('/personal/chat/contacts', '/personal/chat/contacts/page')
 const labels: Record<string, string> = {
   active: '已添加',
@@ -54,7 +63,8 @@ const labels: Record<string, string> = {
 }
 const state = useResourceList(module, {
   organizationScope: false,
-  canRow: action=>action!=='detail'||tab.value!=='settings',
+  detailFromServer: true,
+  canRow: action=>action!=='detail'||tab.value==='contacts',
   maxPageSize: 100,
   requests: {
     ...requests,
@@ -82,7 +92,9 @@ const state = useResourceList(module, {
           preferences.showAvatars || tab.value === 'settings' ? h(ElAvatar, { size: 36, src: String(row.avatarData || '') }, () =>
             String(row.userName || row.name || '?').slice(0, 1),
           ) : null,
-          h('strong', String(tab.value === 'settings' ? row.userName : row.name || '')),
+          tab.value === 'contacts'
+            ? h('button', { type: 'button', class: 'contact-name-button', disabled: !!state.busy.value, onClick: () => state.detail(row) }, String(row.remark || row.name || row.userName || ''))
+            : h('strong', String(tab.value === 'settings' ? row.userName : row.name || '')),
         ])
       : col.key === 'status'
         ? h(
@@ -109,17 +121,19 @@ const state = useResourceList(module, {
       click: () => void,
     ) =>
       h(ElButton, { link: true, type, disabled: !!state.busy.value, onClick: click }, () =>
-        [h(AppIcon,{name:({'发消息':'mail','移除':'delete','屏蔽':'permissions','同意':'check','拒绝':'close','取消屏蔽':'logout'} as Record<string,string>)[label]||'settings',size:15}),t(label)],
+        [h(AppIcon,{name:({'发消息':'mail','备注':'edit','移除':'delete','屏蔽':'permissions','同意':'check','拒绝':'close','取消屏蔽':'logout'} as Record<string,string>)[label]||'settings',size:15}),t(label)],
       )
     if (tab.value === 'contacts') {
-      if (auth.can('chat-messages:send') && !row.blocked)
+      if (auth.can('chat-messages:read') && auth.can('chat-messages:send') && !row.blocked)
         buttons.push(button('发消息', 'primary', () => open(row)))
+      if (auth.can('chat-contacts:remark'))
+        buttons.push(button('备注', 'warning', () => state.detail(row)))
       if (auth.can('chat-contacts:remove'))
         buttons.push(button('移除', 'danger', () => remove(row)))
-      if (auth.can('chat-contacts:block') && !row.blocked)
+      if (auth.can('chat-contacts:block'))
         buttons.push(
-          button('屏蔽', 'warning', () =>
-            act('block', String(row.targetUserId), Number(row.blockVersion)),
+          button(row.ownBlocked ? '取消屏蔽' : '屏蔽', 'warning', () =>
+            row.ownBlocked ? unblock(row) : act('block', String(row.targetUserId), Number(row.blockVersion)),
           ),
         )
     } else if (
@@ -139,14 +153,35 @@ const state = useResourceList(module, {
     return buttons
   },
 })
+const { detailVisible, detailRecord } = state
+const remark = ref('')
+let pendingRemark: { fingerprint: string; id: string } | undefined
+watch(detailRecord, row => { remark.value = String(row?.remark || '') })
+async function saveRemark() {
+  const row = detailRecord.value
+  if (!row || !auth.can('chat-contacts:remark') || state.busy.value) return
+  const value = remark.value.trim()
+  if (value === String(row.remark || '')) return
+  const fingerprint = JSON.stringify([row.id, row.version, value])
+  if (pendingRemark?.fingerprint !== fingerprint) pendingRemark = { fingerprint, id: createUuid() }
+  const requestId = pendingRemark.id
+  await state.run('remark', async () => {
+    await contactsApi.remark(row.id, Number(row.version), value, requestId)
+    pendingRemark = undefined
+    detailVisible.value = false
+    ElMessage.success(t('备注已保存'))
+    await state.load()
+    await syncChat(true).catch(() => {})
+  })
+}
 watch(()=>route.query.tab,value=>{if(value==='requests')tab.value='requests'})
 watch(tab, () => {
-  module.columns = tab.value === 'settings' ? [{key:'name',label:'账号',width:320}] : tab.value === 'requests'
-    ? [...baseColumns.slice(0,3),{key:'incoming',label:'申请方向',width:130},...baseColumns.slice(3)]
-    : [...baseColumns]
+  updateColumns()
+  detailVisible.value = false
   state.search([])
 })
 async function find() {
+  if (!name.value.trim() || !auth.can('chat-contacts:apply')) return
   await state.run('find', async () => {
     found.value = await contactsApi.find(name.value.trim())
   })
@@ -154,6 +189,7 @@ async function find() {
 async function act(action: string, id: string, version = 0) {
   await state.run(action, async () => {
     await contactsApi.act(action, id, version)
+    detailVisible.value = false
     if (action === 'apply') {
       ElMessage.success(t('申请已发送'))
       adding.value = false
@@ -213,8 +249,22 @@ onBeforeUnmount(stop)
       ><template #after-query
         ><el-button class="action-create" v-if="tab!=='settings' && auth.can('chat-contacts:apply')" type="success" @click="add"><AppIcon name="plus" :size="16" />{{
           t('添加联系人')
-        }}</el-button></template
-      ></ResourceList
+        }}</el-button></template>
+      <template #detail-dialog>
+        <el-dialog v-model="detailVisible" :title="t('联系人详情')" width="min(520px,95vw)" align-center append-to-body :close-on-click-modal="false" :close-on-press-escape="!state.busy.value" :show-close="!state.busy.value">
+          <template v-if="detailRecord">
+            <div class="contact-profile"><el-avatar :size="72" :src="String(detailRecord.avatarData || '')">{{ String(detailRecord.remark || detailRecord.name || detailRecord.userName || '?').slice(0,1) }}</el-avatar><h3>{{ detailRecord.remark || detailRecord.name || detailRecord.userName }}</h3><p>{{ t('昵称') }}：{{ detailRecord.name || detailRecord.userName }}</p><p>{{ t('登录账号') }}：{{ detailRecord.userName }}</p></div>
+            <el-alert v-if="state.loadError.value" :title="state.loadError.value" type="error" :closable="false" />
+            <el-form label-position="top" @submit.prevent="saveRemark"><el-form-item :label="t('备注名称')"><el-input v-model="remark" maxlength="50" show-word-limit clearable :disabled="!auth.can('chat-contacts:remark') || !!state.busy.value" :placeholder="t('设置备注，仅自己可见')" /></el-form-item><p class="find-hint">{{ t('留空保存可恢复显示昵称。') }}</p></el-form>
+          </template>
+          <template #footer><div v-if="detailRecord" class="contact-detail-actions">
+            <el-button v-if="auth.can('chat-contacts:remove')" type="danger" plain :disabled="!!state.busy.value" @click="remove(detailRecord)"><AppIcon name="delete" :size="16" />{{ t('删除联系人') }}</el-button>
+            <el-button v-if="auth.can('chat-messages:read') && auth.can('chat-messages:send') && !detailRecord.blocked" type="primary" plain :disabled="!!state.busy.value" @click="open(detailRecord)"><AppIcon name="mail" :size="16" />{{ t('发消息') }}</el-button>
+            <el-button v-if="auth.can('chat-contacts:remark')" type="warning" :loading="state.busy.value === 'remark'" :disabled="!!state.busy.value || remark.trim() === String(detailRecord.remark || '')" @click="saveRemark"><AppIcon name="edit" :size="16" />{{ t('保存备注') }}</el-button>
+          </div></template>
+        </el-dialog>
+      </template>
+      </ResourceList
     ><el-dialog
       v-model="adding"
       :title="t('添加联系人')"
@@ -252,6 +302,7 @@ onBeforeUnmount(stop)
   </section>
 </template>
 <style scoped>
+.contacts-workspace :deep(.contact-name-button){border:0;background:transparent;padding:0;color:var(--el-text-color-primary);font:inherit;font-weight:600;cursor:pointer;text-align:left}.contacts-workspace :deep(.contact-name-button:hover){color:var(--el-color-primary)}.contact-profile{text-align:center;margin-bottom:24px}.contact-profile h3{margin:12px 0}.contact-profile p{margin:8px 0;color:var(--el-text-color-secondary);font-size:13px}.contact-detail-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px}.contact-detail-actions .el-button{margin:0}
 .contact-settings{padding:24px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 0;border-bottom:1px solid var(--el-border-color-lighter)}.setting-row p{font-size:13px;color:var(--el-text-color-secondary);margin:8px 0}.blocked-entry{margin-top:24px}
 
 .contacts-workspace {

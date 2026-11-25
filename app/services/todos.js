@@ -5,6 +5,14 @@ module.exports = function (kind) {
         data: {
             rows: [],
             page: 1,
+            hasMore: false,
+            loadMoreError: false,
+            quickTitle: "",
+            filterLists: [{ id: "", name: "全部清单" }],
+            filterListIndex: 0,
+            filterListId: "",
+            historyAction: "",
+            overdueCount: 0,
             total: 0,
             error: "",
             loading: false,
@@ -33,15 +41,34 @@ module.exports = function (kind) {
                 update: "已更新"
             }
         },
-        onLoad() {
+        onLoad(options) {
             if (!session.guard(code + ":read"))
                 return;
             const permissions = {};
-            ["create", "update", "delete", "complete", "reopen", "archive", "reminders"].forEach(a => permissions[a] = session.can(code + ":" + a));
+            ["create", "update", "delete", "complete", "reopen", "archive"].forEach(a => permissions[a] = session.can(code + ":" + a));
             this.setData({ permissions });
             this.load();
+            if (kind === "tasks" && options && options.mode === "editor") this.edit();
+        },
+        onShow() {
+            if (!session.can(code + ":read")) return;
+            if (kind === "tasks") {
+                this.updateDeadlines();
+                clearInterval(this.deadlineTimer);
+                this.deadlineTimer = setInterval(() => this.updateDeadlines(), 1000);
+            }
+        },
+        onHide() {
+            clearInterval(this.deadlineTimer);
+        },
+        onReachBottom() {
+            this.more();
+        },
+        async onPullDownRefresh() {
+            try { await this.load(); } finally { wx.stopPullDownRefresh(); }
         },
         onUnload() {
+            clearInterval(this.deadlineTimer);
             this.disposed = true;
             this.editRevision = (this.editRevision || 0) + 1;
             this.detailRevision = (this.detailRevision || 0) + 1;
@@ -66,38 +93,90 @@ module.exports = function (kind) {
             this.setData({ page: 1 });
             this.load();
         },
+        filterList(e) {
+            const index = Number(e.detail.value);
+            this.setData({ filterListIndex: index, filterListId: this.data.filterLists[index].id, page: 1 });
+            this.load();
+        },
+        historyFilter(e) {
+            this.setData({ historyAction: e.currentTarget.dataset.action, page: 1 });
+            this.load();
+        },
+        quickInput(e) { this.setData({ quickTitle: e.detail.value }); },
+        async quickAdd() {
+            const title = this.data.quickTitle.trim();
+            if (!title || this.data.saving || this.data.editLoading || !session.can("todos-tasks:create")) return;
+            await this.edit({ currentTarget: { dataset: {} } });
+            if (this.data.editor) this.setData({ "form.title": title, quickTitle: "" });
+        },
+        updateDeadlines() {
+            if (this.disposed || kind !== "tasks") return;
+            const now = Date.now(), patch = {};
+            this.data.rows.forEach((row, index) => {
+                const overdue = row.status === "open" && !row.archived && !!row.dueAt && Date.parse(row.dueAt) < now;
+                const reminderDue = row.status === "open" && !row.archived && !!row.remindAt && Date.parse(row.remindAt) <= now;
+                if (row.overdue !== overdue) patch["rows[" + index + "].overdue"] = overdue;
+                if (row.reminderDue !== reminderDue) patch["rows[" + index + "].reminderDue"] = reminderDue;
+            });
+            const count = this.data.rows.filter(row => row.status === "open" && !row.archived && row.dueAt && Date.parse(row.dueAt) < now).length;
+            if (count !== this.data.overdueCount) patch.overdueCount = count;
+            if (Object.keys(patch).length) this.setData(patch);
+        },
         filter(e) {
             this.setData({ quick: e.currentTarget.dataset.quick, page: 1, archived: e.currentTarget.dataset.quick === "archived" });
             this.load();
         },
-        async load() {
-            if (this.disposed)
+        async load(append = false) {
+            append = append === true;
+            if (this.disposed || !session.can(code + ":read"))
                 return;
             if (this.data.loading) {
-                this.reloadRequested = true;
+                if (!append) this.reloadRequested = true;
                 return;
             }
             this.reloadRequested = false;
+            const requestedPage = append ? this.data.page + 1 : 1;
             const query = () => http.query({
-                page: this.data.page,
                 pageSize: 20,
                 keyword: this.data.keyword,
                 quick: this.data.quick === "archived" ? "all" : this.data.quick,
                 archived: this.data.archived,
                 timeZone: "Asia/Shanghai",
                 status: this.data.status || undefined,
-                priority: this.data.priorityFilter === "" ? undefined : this.data.priorityFilter
+                priority: this.data.priorityFilter === "" ? undefined : this.data.priorityFilter,
+                listId: this.data.filterListId || undefined,
+                filters: kind === "history" ? JSON.stringify([
+                    ...(this.data.keyword.trim() ? [{ field: "title", operator: "contains", values: [this.data.keyword.trim()] }] : []),
+                    ...(this.data.historyAction ? [{ field: "action", operator: "eq", values: [this.data.historyAction] }] : [])
+                ]) : undefined
             });
             const key = query();
-            this.setData({ loading: true, error: "" });
+            this.setData({ loading: true, error: "", loadMoreError: false });
             try {
-                const [r, options] = await Promise.all([http.request(base + kind + (kind === "lists" ? "" : "?" + key)), kind === "tasks" ? http.request(base + "tasks/list-options").catch(() => null) : Promise.resolve(null)]);
-                if (!this.disposed && key === query())
-                    this.setData({ rows: kind === "lists" ? r : kind === "tasks" ? r.items.map(row => Object.assign({}, row, { listName: row.listId ? ((options || []).find(item => item.id === row.listId) || {}).name || "" : "未分类", dueText: row.dueAt ? ui.dateTime(row.dueAt) : "", remindText: row.remindAt ? ui.dateTime(row.remindAt) : "" })) : r.items, total: kind === "lists" ? r.length : r.total });
+                const [r, options] = await Promise.all([http.request(base + kind + (kind === "lists" ? "" : "?" + key + "&page=" + requestedPage)), kind === "tasks" && !append ? this.listOptions() : Promise.resolve(null)]);
+                if (!this.disposed && key === query()) {
+                    if (options && this.data.filterListId && !options.some(item => item.id === this.data.filterListId)) {
+                        this.setData({ filterListId: "", filterListIndex: 0 });
+                        this.reloadRequested = true;
+                        return;
+                    }
+                    const lists = options || this.data.filterLists.slice(1);
+                    const items = (kind === "lists" ? r : r.items).map(row => Object.assign({}, row, {
+                        listName: kind === "tasks" ? (row.listId ? (lists.find(item => item.id === row.listId) || {}).name || "未分类" : "未分类") : row.listName,
+                        dueText: ui.dateTime(row.dueAt), remindText: ui.dateTime(row.remindAt),
+                        createdText: ui.dateTime(row.createdAt), completedText: ui.dateTime(row.completedAt)
+                    }));
+                    const existingIds = new Set(this.data.rows.map(row => row.id));
+                    const rows = append ? this.data.rows.concat(items.filter(row => !existingIds.has(row.id))) : items;
+                    this.setData({ rows, total: kind === "lists" ? r.length : r.total, page: requestedPage,
+                        hasMore: kind !== "lists" && requestedPage * 20 < r.total,
+                        ...(options ? { filterLists: [{ id: "", name: "全部清单" }].concat(options), filterListIndex: this.data.filterListId ? options.findIndex(item => item.id === this.data.filterListId) + 1 : 0 } : {}) });
+                    this.updateDeadlines();
+                }
             }
             catch (e) {
                 if (!this.disposed && key === query())
-                    this.setData({ error: e.message || "加载失败，请重试" });
+                    this.setData({ error: e.message || "加载失败，请重试", loadMoreError: append });
             }
             finally {
                 if (!this.disposed) {
@@ -107,36 +186,16 @@ module.exports = function (kind) {
                 }
             }
         },
-        async reminders(e) {
-            if (!session.can("todos-tasks:reminders"))
-                return;
-            const page = e?.currentTarget?.dataset?.next ? this.data.reminderPage + 1 : 1;
-            try {
-                const r = await http.request(base + "tasks/reminders?page=" + page + "&pageSize=20");
-                this.setData({ reminderRows: r.items, reminderPage: page, reminderTotal: r.total, showReminders: true });
-            }
-            catch (e) {
-                ui.error(this, e);
-            }
-        },
-        async readReminder(e) {
-            if (!session.can("todos-tasks:reminders"))
-                return;
-            try {
-                await http.request(base + "tasks/reminders/" + e.currentTarget.dataset.id + "/read", { method: "POST" });
-                this.reminders();
-            }
-            catch (e) {
-                ui.error(this, e);
-            }
-        },
-        closeReminders() {
-            this.setData({ showReminders: false });
+        listOptions() {
+            // 列表与首页新增并发进入时共用请求，完成后释放，不缓存权限或清单。
+            if (!this.listOptionsRequest)
+                this.listOptionsRequest = http.request(base + "tasks/list-options").finally(() => { this.listOptionsRequest = null; });
+            return this.listOptionsRequest;
         },
         async edit(e) {
             if (this.data.saving || this.data.editLoading)
                 return;
-            const id = e.currentTarget.dataset.id || "";
+            const id = e && e.currentTarget ? e.currentTarget.dataset.id || "" : "";
             if (!session.can(code + ":" + (id ? "update" : "create")))
                 return;
             const revision = this.editRevision = (this.editRevision || 0) + 1;
@@ -157,7 +216,7 @@ module.exports = function (kind) {
                     children: []
                 }, lists = [];
                 if (kind === "tasks") {
-                    lists = [{ id: null, name: "未分类" }].concat(await http.request(base + "tasks/list-options"));
+                    lists = [{ id: null, name: "未分类" }].concat(await this.listOptions());
                     if (id) {
                         const r = await http.request(base + "tasks/" + id);
                         form = Object.assign({}, r.task, { children: r.children });
@@ -230,7 +289,11 @@ module.exports = function (kind) {
             if (!session.can(code + ":" + (f.id ? "update" : "create")))
                 return;
             if (!(kind === "lists" ? f.name : f.title)?.trim())
-                return this.setData({ error: "请填写标题" });
+                return this.setData({ error: kind === "lists" ? "请填写清单名称" : "请填写标题" });
+            if (kind === "tasks" && f.children.some(child => !child.title.trim()))
+                return this.setData({ error: "请填写子任务标题或移除空白子任务" });
+            if (kind === "lists" && !Number.isInteger(Number(f.sort)))
+                return this.setData({ error: "排序必须为整数" });
             const data = kind === "lists" ? { name: f.name, sort: Number(f.sort), version: f.version } : {
                 title: f.title,
                 notes: f.notes,
@@ -283,9 +346,12 @@ module.exports = function (kind) {
             }
         },
         async view(e) {
+            if (!session.can(code + ":read")) return;
             const revision = this.detailRevision = (this.detailRevision || 0) + 1;
             try {
                 const detail = await http.request(base + kind + "/" + e.currentTarget.dataset.id);
+                const row = detail.history || detail.task;
+                detail.record = Object.assign({}, row, { listName: detail.history ? row.listName : (this.data.rows.find(item => item.id === row.id) || {}).listName, dueText: ui.dateTime(row.dueAt), remindText: ui.dateTime(row.remindAt), createdText: ui.dateTime(row.createdAt), completedText: ui.dateTime(row.completedAt) });
                 if (!this.disposed && revision === this.detailRevision)
                     this.setData({ detail });
             }
@@ -298,17 +364,8 @@ module.exports = function (kind) {
             this.detailRevision = (this.detailRevision || 0) + 1;
             this.setData({ detail: null });
         },
-        prev() {
-            if (this.data.page > 1) {
-                this.setData({ page: this.data.page - 1 });
-                this.load();
-            }
-        },
-        next() {
-            if (this.data.page * 20 < this.data.total) {
-                this.setData({ page: this.data.page + 1 });
-                this.load();
-            }
+        more() {
+            if (this.data.hasMore && !this.data.loading) return this.load(true);
         }
     };
 };

@@ -33,7 +33,7 @@ public static class AccountFeatureMenus
         Page(todos, "todos-lists", "待办清单", "/personal/todos/lists", ["create", "update", "delete"]);
         Page(todos, "todos-history", "完成记录", "/personal/todos/history", []);
         Page(chat, "chat-messages", "我的消息", "/personal/chat/messages", ["send", "read-state", "preferences"]);
-        Page(chat, "chat-contacts", "联系人", "/personal/chat/contacts", ["apply", "handle", "remove", "block"]);
+        Page(chat, "chat-contacts", "联系人", "/personal/chat/contacts", ["apply", "handle", "remark", "remove", "block"]);
         Page(games, "games-lobby", "游戏大厅", "/games/lobby", []);
         Page(games, "games-twenty-forty-eight", "2048", "/games/twenty-forty-eight", ["play"]);
         Page(games, "games-gomoku", "五子棋", "/games/gomoku", ["play"]);
@@ -43,6 +43,6 @@ public static class AccountFeatureMenus
     private static readonly Dictionary<string, string> Labels = new()
     {
         ["create"] = "新增", ["update"] = "编辑", ["delete"] = "删除", ["complete"] = "完成", ["reopen"] = "重新打开", ["archive"] = "归档与取消归档", ["reminders"] = "查看与已读提醒",
-        ["send"] = "发送消息", ["read-state"] = "标记已读", ["preferences"] = "置顶与隐藏", ["apply"] = "申请联系人", ["handle"] = "处理申请", ["remove"] = "移除联系人", ["block"] = "屏蔽与取消屏蔽", ["play"] = "开始与提交对局", ["view-others"] = "查看他人"
+        ["send"] = "发送消息", ["read-state"] = "标记已读", ["preferences"] = "置顶与隐藏", ["apply"] = "申请联系人", ["handle"] = "处理申请", ["remark"] = "设置联系人备注", ["remove"] = "移除联系人", ["block"] = "屏蔽与取消屏蔽", ["play"] = "开始与提交对局", ["view-others"] = "查看他人"
     };
 }

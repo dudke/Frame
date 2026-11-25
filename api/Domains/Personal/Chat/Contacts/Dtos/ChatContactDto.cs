@@ -10,6 +10,9 @@ public sealed record ChatContactInput(string ClientRequestId, long TargetUserId,
 /// <param name="Accept">是否接受申请。</param>
 public sealed record ChatHandleInput(string ClientRequestId, int Version, bool Accept);
 
+/// <summary>修改本人联系人备注；空字符串表示清除备注。</summary>
+public sealed record ChatRemarkInput(string ClientRequestId, int Version, string Remark);
+
 // 标准查询列表只公开联系人展示字段 不开放账号内部字段
 /// <summary>联系人列表展示数据</summary>
 public sealed class ChatContactRow
@@ -21,6 +24,8 @@ public sealed class ChatContactRow
     public long TargetUserId {get;set;}
     /// <summary>名称。</summary>
     public string Name {get;set;}="";
+    /// <summary>当前账号为该联系人设置的备注。</summary>
+    public string Remark {get;set;}="";
     /// <summary>用户账号。</summary>
     [SqlSugar.SugarColumn(ColumnName="username")]
     public string UserName {get;set;}="";
@@ -33,6 +38,9 @@ public sealed class ChatContactRow
     public bool Incoming {get;set;}
     /// <summary>是否已屏蔽。</summary>
     public bool Blocked {get;set;}
+    /// <summary>当前账号是否主动屏蔽了该联系人。</summary>
+    [SqlSugar.SugarColumn(ColumnName="ownblocked")]
+    public bool OwnBlocked {get;set;}
     /// <summary>并发版本号。</summary>
     public int Version {get;set;}
     /// <summary>屏蔽记录版本号。</summary>

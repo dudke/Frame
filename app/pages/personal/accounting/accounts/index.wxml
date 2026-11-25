@@ -1,1 +1,2 @@
+<import src="../shared/management.wxml"/>
 <include src="../shared/management.wxml"/>

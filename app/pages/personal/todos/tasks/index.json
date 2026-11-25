@@ -1,1 +1,9 @@
-{"navigationBarTitleText":"我的待办"}
+{
+  "navigationBarTitleText": "我的待办",
+  "enablePullDownRefresh": true,
+  "onReachBottomDistance": 120,
+  "usingComponents": {
+    "form-dialog": "/components/form-dialog/index",
+    "search-box": "/components/search-box/index"
+  }
+}

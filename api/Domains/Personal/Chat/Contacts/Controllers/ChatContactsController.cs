@@ -33,6 +33,12 @@ public sealed class ChatContactsController(ChatService service) : ControllerBase
     /// <param name="name">名称。</param>
     /// <returns>操作结果。</returns>
     [HttpGet("find"), ResourceAction("apply")] public async Task<ApiResponse<object>> Find(string name) => ApiResponse<object>.Create(HttpContext, await service.Find(name));
+    /// <summary>读取当前账号的联系人详情。</summary>
+    [HttpGet("{id:long}"), ResourceAction("read")]
+    public async Task<ApiResponse<ChatContactRow>> Detail(long id) => ApiResponse<ChatContactRow>.Create(HttpContext, await service.ContactDetail(id));
+    /// <summary>仅修改当前账号为该联系人设置的备注。</summary>
+    [HttpPut("{id:long}/remark"), ResourceAction("remark")]
+    public async Task<ApiResponse<object>> Remark(long id, ChatRemarkInput input) => ApiResponse<object>.Create(HttpContext, await service.Remark(id, input));
     /// <summary>聊天联系人：提交联系人申请。</summary>
     /// <param name="input">请求数据。</param>
     /// <returns>操作结果。</returns>

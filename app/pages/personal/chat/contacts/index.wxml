@@ -1,38 +1,33 @@
-<view class="page">
-<view class="title">联系人</view>
-<view wx:if="{{error}}" class="error">{{error}}</view>
-<view wx:if="{{permissions.apply}}" class="card">
-<input class="field" placeholder="输入账号查找好友" value="{{keyword}}" bindinput="input" bindconfirm="find"/>
-<button class="small" bindtap="find">查找</button>
-<view wx:for="{{found}}" wx:key="id">{{item.name || item.userName}}<button class="small" data-action="apply" data-user="{{item.id}}" bindtap="act">申请添加</button>
+<view class="page contacts-page">
+  <view class="contacts-heading"><view class="title">联系人</view><button size="mini" wx:if="{{permissions.apply}}" class="small create-button" bindtap="add">＋ 添加</button></view>
+  <view class="chips"><view wx:for="{{tabs}}" wx:key="id" class="chip {{tab === item.id ? 'active' : ''}}" data-tab="{{item.id}}" bindtap="tab">{{item.icon}} {{item.name}}</view></view>
+  <view class="contact-search"><picker range="{{searchFields}}" value="{{searchIndex}}" bindchange="searchField"><view class="search-kind">{{searchFields[searchIndex]}} ▾</view></picker><view class="grow"><search-box value="{{keyword}}" placeholder="搜索{{searchFields[searchIndex]}}" bind:input="input" bind:search="search" loading="{{loading}}"/></view></view>
+  <view wx:if="{{error && !adding && !detail}}" class="error">{{error}}</view>
+  <view class="contact-list">
+    <view class="contact-row" wx:for="{{rows}}" wx:key="id">
+      <view class="contact-person" data-id="{{item.id}}" bindtap="openContact" role="button" aria-label="查看{{item.displayName}}详情">
+        <image wx:if="{{item.avatarData}}" class="contact-avatar" src="{{item.avatarData}}" mode="aspectFill"/><view wx:else class="contact-avatar avatar-fallback">{{item.initial}}</view>
+        <view class="grow"><view class="contact-name">{{item.displayName}}</view><view class="contact-caption">{{tab === 'requests' ? (item.incoming ? '收到的申请 · ' : '发出的申请 · ') + item.statusText : item.remark ? '昵称：' + (item.name || item.userName) : item.userName}}</view></view><text wx:if="{{tab === 'contacts'}}" class="contact-chevron">›</text>
+      </view>
+      <view wx:if="{{tab === 'requests' && item.incoming && item.status === 'pending' && permissions.handle}}" class="actions request-actions"><button size="mini" class="small create-button" data-action="handle" data-id="{{item.id}}" data-version="{{item.version}}" data-accept="yes" bindtap="act" disabled="{{saving}}">✓ 同意</button><button size="mini" class="small danger" data-action="handle" data-id="{{item.id}}" data-version="{{item.version}}" data-accept="no" bindtap="act" disabled="{{saving}}">× 拒绝</button></view>
+      <button size="mini" wx:if="{{tab === 'blocks' && permissions.block}}" class="small edit-button unblock-button" data-user="{{item.targetUserId}}" data-version="{{item.blockVersion}}" data-action="unblock" bindtap="act" disabled="{{saving}}">⊘ 取消屏蔽</button>
+    </view>
+  </view>
+  <view wx:if="{{!rows.length}}" class="empty">{{loading ? '正在加载联系人…' : searchValue ? '没有找到相关联系人' : tab === 'requests' ? '暂无联系人申请' : tab === 'blocks' ? '暂无屏蔽联系人' : '暂无联系人，点击右上角添加朋友'}}</view>
+  <view wx:if="{{total > 20}}" class="actions pagination"><button size="mini" class="small" bindtap="prev" disabled="{{page <= 1 || loading}}">← 上一页</button><text>{{page}}</text><button size="mini" class="small" bindtap="next" disabled="{{page * 20 >= total || loading}}">下一页 →</button></view>
 </view>
-</view>
-<view class="chips">
-<view wx:for="{{tabs}}" wx:key="*this" class="chip {{tab === item ? 'active' : ''}}" data-tab="{{item}}" bindtap="tab">{{item === 'contacts' ? '好友' : item === 'requests' ? '申请' : '屏蔽'}}</view>
-</view>
-<button class="small" bindtap="load" aria-label="刷新联系人" loading="{{loading}}">刷新</button>
-<view class="card" wx:for="{{rows}}" wx:key="id">
-<view class="name">{{item.name || item.userName}}</view>
-<view class="actions">
-<block wx:if="{{tab === 'contacts'}}">
-<button wx:if="{{permissions.send}}" class="small primary" data-user="{{item.targetUserId}}" bindtap="chat">聊天</button>
-<button wx:if="{{permissions.remove}}" class="small danger" data-user="{{item.targetUserId}}" data-version="{{item.version}}" data-action="remove" bindtap="act">移除</button>
-<button wx:if="{{permissions.block}}" class="small" data-user="{{item.targetUserId}}" data-version="{{item.blockVersion}}" data-action="{{item.blocked ? 'unblock' : 'block'}}" bindtap="act">{{item.blocked ? '取消屏蔽' : '屏蔽'}}</button>
-</block>
-<block wx:if="{{tab === 'requests'}}">
-<text>{{item.status}}</text>
-<block wx:if="{{item.incoming && item.status === 'pending' && permissions.handle}}">
-<button class="small" data-action="handle" data-id="{{item.id}}" data-version="{{item.version}}" data-accept="yes" bindtap="act">接受</button>
-<button class="small" data-action="handle" data-id="{{item.id}}" data-version="{{item.version}}" data-accept="no" bindtap="act">拒绝</button>
-</block>
-</block>
-<button wx:if="{{tab === 'blocks' && permissions.block}}" class="small" data-user="{{item.targetUserId}}" data-version="{{item.version}}" data-action="unblock" bindtap="act">取消屏蔽</button>
-</view>
-</view>
-<view wx:if="{{!rows.length && !loading}}" class="empty">暂无记录</view>
-<view class="actions">
-<button bindtap="prev" disabled="{{page <= 1}}">上一页</button>
-<text>{{page}} · {{total}} 条</text>
-<button bindtap="next" disabled="{{page * 20 >= total}}">下一页</button>
-</view>
-</view>
+<form-dialog wx:if="{{adding}}" title="添加联系人" busy="{{saving || finding}}" bind:close="closeAdd">
+  <view class="muted">输入完整账号，查找后发送好友申请。</view><view class="dialog-search"><search-box value="{{findName}}" placeholder="输入完整账号" data-field="findName" bind:input="input" bind:search="find" loading="{{finding || saving}}"/></view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:for="{{found}}" wx:key="id" class="found-contact"><image wx:if="{{item.avatarData}}" class="contact-avatar" src="{{item.avatarData}}" mode="aspectFill"/><view wx:else class="contact-avatar avatar-fallback">{{item.initial}}</view><view class="grow"><view class="contact-name">{{item.displayName}}</view><view class="contact-caption">{{item.userName}}</view></view><button size="mini" class="small create-button" data-action="apply" data-user="{{item.id}}" bindtap="act" disabled="{{saving || item.requested}}">{{item.requested ? '✓ 已发送' : '＋ 添加'}}</button></view>
+  <view wx:if="{{!found.length}}" class="empty">{{finding ? '正在查找…' : searched ? '未找到该账号，请确认后重试' : '查找后在这里显示结果'}}</view>
+</form-dialog>
+<form-dialog wx:if="{{detail}}" title="联系人详情" busy="{{saving}}" bind:close="closeDetail">
+  <view class="contact-profile"><image wx:if="{{detail.avatarData}}" class="contact-avatar profile-avatar" src="{{detail.avatarData}}" mode="aspectFill"/><view wx:else class="contact-avatar profile-avatar avatar-fallback">{{detail.initial}}</view><view class="contact-name">{{detail.displayName}}</view><view class="muted">昵称：{{detail.name || detail.userName}}</view><view class="muted">账号：{{detail.userName}}</view></view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view class="label">备注名称</view><input class="field" value="{{remark}}" placeholder="设置备注，仅自己可见" maxlength="50" data-field="remark" bindinput="input" disabled="{{!permissions.remark || saving}}"/>
+  <view class="muted remark-hint">留空保存可恢复显示昵称。</view>
+  <button size="mini" wx:if="{{permissions.remark}}" class="small edit-button save-remark" bindtap="saveRemark" loading="{{saving}}" disabled="{{saving || remark === detail.remark}}">✎ 保存备注</button>
+  <view class="actions"><button size="mini" wx:if="{{permissions.send && !detail.blocked}}" class="small chat-button" data-user="{{detail.targetUserId}}" bindtap="chat" disabled="{{saving}}">✉ 发消息</button><button size="mini" wx:if="{{permissions.block}}" class="small edit-button" data-user="{{detail.targetUserId}}" data-version="{{detail.blockVersion}}" data-action="{{detail.ownBlocked ? 'unblock' : 'block'}}" bindtap="act" disabled="{{saving}}">⊘ {{detail.ownBlocked ? '取消屏蔽' : '屏蔽'}}</button></view>
+  <button size="mini" wx:if="{{permissions.remove}}" class="small danger delete-contact" data-user="{{detail.targetUserId}}" data-version="{{detail.version}}" data-action="remove" bindtap="act" disabled="{{saving}}">⌫ 删除联系人</button>
+</form-dialog>

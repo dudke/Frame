@@ -1,7 +1,9 @@
 <view class="page tab-page">
-  <view class="home-header"><view class="home-greeting"><view class="eyebrow">YOUR SPACE</view><view class="title">你好，{{name || '朋友'}}</view><view class="subtitle">欢迎来到你的空间</view></view><picker wx:if="{{modules.length}}" range="{{modules}}" range-key="name" value="{{moduleIndex}}" bindchange="switchModule"><view class="module-picker"><text>{{active.name}}</text><view class="picker-chevron"></view></view></picker></view>
+  <view class="home-header"><view class="home-greeting"><view class="title">你好，{{name || '朋友'}}</view></view><picker wx:if="{{modules.length}}" range="{{modules}}" range-key="name" value="{{moduleIndex}}" bindchange="switchModule"><view class="module-picker"><text>{{active.name}}</text><view class="picker-chevron"></view></view></picker></view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
-  <view class="card hero"><view class="hero-label">YOUR WORKSPACE <text>✳</text></view><view class="hero-title">{{active.name}}</view><view class="subtitle">{{active.description}}</view><view class="actions" wx:if="{{canCreate}}"><button class="primary" bindtap="create">{{active.id === 'notes' ? '＋ 写一篇便签' : '＋ 记一笔'}}</button></view></view>
-  <view class="section-heading"><view class="section">探索功能</view><text>为你的日常准备</text></view>
-  <view class="grid"><view class="card" wx:for="{{sections}}" wx:key="path" data-path="{{item.path}}" bindtap="open"><view class="icon {{active.id === 'notes' ? 'amber' : ''}}">{{item.icon}}</view><view class="name">{{item.name}}</view><view class="muted">{{item.description}}</view><view class="card-arrow">↗</view></view></view>
+  <view class="card hero"><view class="row between hero-heading"><view class="hero-title">{{active.id === 'accounting' ? '记一笔' : active.name}}</view><button size="mini" wx:if="{{canCreate}}" class="small primary" bindtap="create">{{active.id === 'notes' ? '＋ 写一篇便签' : active.id === 'todos' ? '＋ 新增待办' : '＋ 添加'}}</button></view></view>
+  <view class="section-heading"><view class="section">功能列表</view></view>
+  <view class="grid"><view class="card" wx:for="{{sections}}" wx:key="path" data-path="{{item.path}}" bindtap="open"><view class="icon {{active.id === 'notes' ? 'amber' : ''}}">{{item.icon}}</view><view class="name">{{item.name}}</view><view class="card-arrow">↗</view></view></view>
 </view>
+
+<notes-editor wx:if="{{notesEditorOpen}}" bind:close="closeNotesEditor" bind:saved="closeNotesEditor"/>

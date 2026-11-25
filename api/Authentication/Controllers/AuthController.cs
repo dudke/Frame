@@ -143,6 +143,16 @@ public sealed class AuthController(AuthService service, CurrentUser current, ICo
     /// <returns>本人资料</returns>
     [HttpGet("profile")]
     public async Task<ApiResponse<PersonalProfileDto>> ProfileAsync() => ApiResponse<PersonalProfileDto>.Create(HttpContext, await profile.GetAsync());
+    /// <summary>读取本人小程序模块偏好。</summary>
+    [HttpGet("mini-program-preferences")]
+    public async Task<ApiResponse<MiniProgramPreferencesDto?>> MiniProgramPreferencesAsync() => ApiResponse<MiniProgramPreferencesDto?>.Create(HttpContext, await profile.GetMiniProgramPreferencesAsync());
+    /// <summary>保存本人小程序模块偏好。</summary>
+    [HttpPut("mini-program-preferences")]
+    public async Task<ApiResponse<object>> SaveMiniProgramPreferencesAsync(MiniProgramPreferencesDto input)
+    {
+        await profile.SaveMiniProgramPreferencesAsync(input);
+        return ApiResponse<object>.Create(HttpContext, null);
+    }
     /// <summary>
     /// 保存本人基础资料 身份来自认证上下文
     /// </summary>

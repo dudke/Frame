@@ -48,7 +48,7 @@ public sealed class AccountingCategoriesController(AccountingService pageService
     /// <param name="until">业务参数</param>
     /// <returns>本人业务结果</returns>
     [HttpGet("budgets"), Permission("accounting-categories:read")]
-    public async Task<ApiResponse<object>> Budget(string month, DateTime from, DateTime until) => ApiResponse<object>.Create(HttpContext, await pageService.BudgetAsync(month, from, until));
+    public async Task<ApiResponse<object>> Budget(string month, DateTime from, DateTime until, bool recurring = false) => ApiResponse<object>.Create(HttpContext, await pageService.BudgetAsync(month, from, until, recurring));
     /// <summary>
     /// 保存月度预算历史快照
     /// </summary>

@@ -17,9 +17,9 @@ Page({
     const selected = this.data.selected.indexOf(id) >= 0 ? this.data.selected.filter(value => value !== id) : this.data.selected.concat(id)
     this.setData({ selected, error: '', modules: this.data.modules.map(item => Object.assign({}, item, { selected: selected.indexOf(item.id) >= 0 })) })
   },
-  enter() {
+  async enter() {
     if (!this.data.selected.length) return this.setData({ error: '请至少选择一个可用功能' })
-    session.savePreferences({ enabled: this.data.selected })
+    try { await session.savePreferences({ enabled: this.data.selected, last: this.data.selected[0] }) } catch (error) { return this.setData({ error: error.message || '设置同步失败，请重试' }) }
     session.activate(this.data.selected[0])
     wx.switchTab({ url: '/pages/dashboard/index' })
   },

@@ -3,6 +3,7 @@ export interface ChatUser {
   userName: string
   name: string
   avatarData: string | null
+  remark?: string
   blockVersion?: number
 }
 export interface ChatAttachment {

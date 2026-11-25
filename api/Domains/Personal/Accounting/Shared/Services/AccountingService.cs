@@ -205,6 +205,22 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
                     if (stored.Length <= 0 || stored.Length > limits.MaxUploadBytes) throw new BusinessException("记账附件为空或超过数量及大小限制");
                     await repository.InsertAsync(file);
                 }
+                // 正文只保存当前流水的私有附件引用，不保存客户端临时地址。
+                var content = row.Content ?? "";
+                content = System.Text.RegularExpressions.Regex.Replace(content, @"!\[([^\]]*)\]\(attachment-upload://(\d+)\)", match =>
+                {
+                    if (!int.TryParse(match.Groups[2].Value, out var index) || index < 0 || index >= added.Count)
+                        throw new BusinessException("正文图片引用无效");
+                    return $"![{match.Groups[1].Value}](attachment://{added[index].Id})";
+                });
+                foreach (System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(content, @"!\[[^\]]*\]\(attachment://(\d+)\)"))
+                    if (!long.TryParse(match.Groups[1].Value, out var attachmentId) || !retained.Contains(attachmentId) && added.All(file => file.Id != attachmentId))
+                        throw new BusinessException("正文图片不属于当前流水");
+                if (row.Content != content)
+                {
+                    row.Content = content;
+                    await repository.UpdateAsync(row, row.UpdatedAt);
+                }
                 foreach (var file in existing.Where(f => !retained.Contains(f.Id)))
                 {
                     var old = file.UpdatedAt; file.IsDeleted = true; Stamp(file, false); await repository.UpdateAsync(file, old);
@@ -319,10 +335,12 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         Stamp(row, !id.HasValue);
         if (id.HasValue) { if (await repository.UpdateAsync(row, old) != 1) throw new BusinessException("记账记录已变更 请刷新后重试", HttpStatusCode.Conflict); }
         else await repository.InsertAsync(row);
-        if (profile.DefaultAccountId != input.AccountId || profile.DefaultCurrency != input.Currency)
+        var defaultAvailable = profile.DefaultAccountId != 0 && await repository.Owned<PersonalAccount>().Where(x => x.Id == profile.DefaultAccountId).AnyAsync();
+        if (!defaultAvailable || profile.DefaultCurrency != input.Currency)
         {
             var profileVersion = profile.UpdatedAt;
-            profile.DefaultAccountId = input.AccountId; profile.DefaultCurrency = input.Currency; Stamp(profile, false);
+            if (!defaultAvailable) profile.DefaultAccountId = input.AccountId;
+            profile.DefaultCurrency = input.Currency; Stamp(profile, false);
             await repository.UpdateAsync(profile, profileVersion);
         }
         return row;
@@ -340,11 +358,18 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         var categories = await repository.VisibleCategories().Select(x => new { x.Id, x.Name, x.Kind, x.ParentId, x.SharedSpaceId }).ToListAsync();
         var currencies = await CurrencyOptionsAsync();
         if (!capture) return new { categories, currencies };
+        var accounts = await repository.Owned<PersonalAccount>().OrderBy(x => x.CreatedAt).OrderBy(x => x.Id).Select(x => new { x.Id, x.Name, x.SharedSpaceId }).ToListAsync();
+        var closed = await repository.ReadOnlySpacesAsync();
+        var writableAccounts = accounts.Where(x => x.SharedSpaceId is not long sid || !closed.Contains(sid)).ToArray();
+        var recentTags = await repository.Owned<AccountingEntry>().Where(x => x.Tags != "")
+            .OrderByDescending(x => x.OccurredAt).OrderByDescending(x => x.Id).Take(200).Select(x => x.Tags).ToListAsync();
+        var historyTags = recentTags.SelectMany(value => (value ?? "").Split(new[] { ',', '，', ';', '；', ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(30).ToArray();
+        var selectedAccountId = writableAccounts.FirstOrDefault(x => x.Id == profile.DefaultAccountId)?.Id ?? writableAccounts.FirstOrDefault()?.Id;
         return new
         {
-            categories, currencies,
-            accounts = await repository.Owned<PersonalAccount>().OrderBy(x => x.CreatedAt).OrderBy(x => x.Id).Select(x => new { x.Id, x.Name, x.SharedSpaceId }).ToListAsync(),
-            selectedAccountId = profile.DefaultAccountId, selectedCurrency = profile.DefaultCurrency,
+            categories, currencies, accounts = writableAccounts,
+            selectedAccountId, selectedCurrency = profile.DefaultCurrency, historyTags,
             templates = await TemplatesAsync("entry", true), maxUploadMB = limits.MaxUploadBytes / 1048576m
         };
     }
@@ -357,15 +382,18 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
     /// <returns>页面所需数据</returns>
     /// <param name="accountId">记账账户标识。</param>
     /// <param name="contributorId">记录创建者用户标识。</param>
-    public async Task<object> WorkspaceAsync(DateTime from, DateTime until, string month, long? accountId = null, long? contributorId = null)
+    public async Task<object> WorkspaceAsync(DateTime from, DateTime until, string month, long? accountId = null, long? contributorId = null, bool recurring = false, bool useDefaultAccount = false)
     {
-        await defaults.EnsureAsync();
+        var profile = await defaults.EnsureAsync();
         BudgetMonth(month);
         if (from.Kind != DateTimeKind.Utc || until.Kind != DateTimeKind.Utc || until <= from || (until - from).TotalDays > 32) throw new BusinessException("记账统计月份无效");
         if (accountId.HasValue) await Required<PersonalAccount>(accountId.Value);
         ISugarQueryable<AccountingEntry> Entries() => repository.Owned<AccountingEntry>().WhereIF(accountId.HasValue, x => x.AccountId == accountId || x.ToAccountId == accountId).WhereIF(contributorId.HasValue, x => x.CreatedByUserId == contributorId);
         var categories = await repository.VisibleCategories(true).Select(x => new { x.Id, x.Name, x.ParentId }).ToListAsync();
         var accounts = await repository.Owned<PersonalAccount>(true).Select(x => new { x.Id, x.Name, x.OpeningBalance, x.IsDeleted, x.SharedSpaceId }).ToListAsync();
+        if (useDefaultAccount && !accountId.HasValue)
+            accountId = accounts.FirstOrDefault(x => !x.IsDeleted && x.Id == profile.DefaultAccountId)?.Id
+                ?? accounts.Where(x => !x.IsDeleted).OrderBy(x => x.Id).Select(x => (long?)x.Id).FirstOrDefault();
         var ids = accounts.Where(x => !x.IsDeleted && (!accountId.HasValue || x.Id == accountId)).Select(x => x.Id).ToArray();
         decimal assets = accounts.Where(x => !x.IsDeleted && (!accountId.HasValue || x.Id == accountId)).Sum(x => x.OpeningBalance);
         if (ids.Length > 0)
@@ -384,9 +412,11 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         var spending = expenses.Take(10).Select(x => new { categoryId = x.CategoryId?.ToString() ?? "transfer",
             name = OverviewCategory(x.CategoryId, categories.Select(c => (c.Id, c.Name, c.ParentId))), x.amount }).ToList();
         if (expenses.Length > 10) spending.Add(new { categoryId = "other", name = "其他", amount = expenses.Skip(10).Sum(x => x.amount) });
-        var budget = await repository.Owned<AccountingBudget>().Where(x => x.Month == month).OrderBy(x => x.Id, OrderByType.Desc).Select(x => x.Payload).FirstAsync();
-        var budgetRows = (string.IsNullOrEmpty(budget) ? [] : JsonSerializer.Deserialize<List<AccountingBudgetItem>>(budget)!)
-            .Where(x => x.Amount > 0).Select(item => new { id = item.CategoryId.ToString(), item.Name, amount = item.Amount,
+        var budgetSnapshot = await BudgetSnapshotAsync(month, recurring, until);
+        var budget = budgetSnapshot?.Payload;
+        var configuredBudget = string.IsNullOrEmpty(budget) ? new List<AccountingBudgetItem>() : JsonSerializer.Deserialize<List<AccountingBudgetItem>>(budget)!;
+        var budgetRows = configuredBudget
+            .Where(x => x.CategoryId != 0 && x.Amount > 0).Select(item => new { id = item.CategoryId.ToString(), item.Name, amount = item.Amount,
                 spent = totals.Where(x => x.Kind == "expense" && (x.CategoryId == item.CategoryId || categories.Any(c => c.Id == x.CategoryId && c.ParentId == item.CategoryId))).Sum(x => x.amount) }).ToArray();
         var recent = await Entries().Where(x => x.OccurredAt >= from && x.OccurredAt < until)
             .OrderBy(x => x.OccurredAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc)
@@ -397,11 +427,11 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         var memberIds = spaces.Length == 0 ? [] : await repository.MemberIdsAsync(spaces);
         var availablePeople = await repository.Owned<AccountingEntry>().Where(x => x.OccurredAt >= from && x.OccurredAt < until).WhereIF(accountId.HasValue, x => x.AccountId == accountId || x.ToAccountId == accountId).Select(x => x.CreatedByUserId).Distinct().ToListAsync();
         var names = await repository.NamesAsync(availablePeople.Where(x => x != null).Select(x => x!.Value).Concat(memberIds).Distinct().ToArray());
-        return new { accounts = accounts.Where(x => !x.IsDeleted).Select(x => new { x.Id, x.Name, x.SharedSpaceId }),
+        return new { selectedAccountId = accountId?.ToString(), defaultAccountId = profile.DefaultAccountId.ToString(), accounts = accounts.Where(x => !x.IsDeleted).Select(x => new { x.Id, x.Name, x.SharedSpaceId }),
             contributorOptions = names.Select(x => new { userId = x.Id.ToString(), name = x.DisplayName }),
             contributors = names.Where(x => !contributorId.HasValue || x.Id == contributorId).Select(user => new { userId = user.Id.ToString(), name = user.DisplayName,
                 count = people.Where(x => x.userId == user.Id).Sum(x => x.count), income = people.Where(x => x.userId == user.Id && x.Kind == "income").Sum(x => x.amount), expense = people.Where(x => x.userId == user.Id && x.Kind == "expense").Sum(x => x.amount), transfer = people.Where(x => x.userId == user.Id && x.Kind == "transfer").Sum(x => x.amount) }), income, expense, netAssets = assets, accountCount = ids.Length, spending,
-            budget = new { total = budgetRows.Sum(x => x.amount), spent = budgetRows.Sum(x => x.spent), items = budgetRows.Take(3) },
+            budget = new { total = configuredBudget.FirstOrDefault(x => x.CategoryId == 0)?.Amount ?? budgetRows.Sum(x => x.amount), spent = recurring ? totals.Where(x => x.Kind == "expense").Sum(x => x.amount) : budgetRows.Sum(x => x.spent), items = budgetRows.Take(3) },
             recent = recent.Select(row => new { row.Id, row.Kind, row.Amount, row.Currency, occurredAt = DateTime.SpecifyKind(row.OccurredAt, DateTimeKind.Utc),
                 categoryName = OverviewCategory(row.CategoryId, categories.Select(c => (c.Id, c.Name, c.ParentId))), accountName = accounts.FirstOrDefault(a => a.Id == row.AccountId)?.Name ?? "" }),
             currencies = await CurrencyOptionsAsync() };
@@ -427,7 +457,10 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         var incoming = ids.Length == 0 ? [] : await repository.Owned<AccountingEntry>().Where(x => x.ToAccountId.HasValue && ids.Contains(x.ToAccountId.Value) && x.Kind == "transfer")
             .GroupBy(x => x.ToAccountId).Select(x => new { accountId = x.ToAccountId, amount = SqlFunc.AggregateSum(x.BaseAmount) }).ToListAsync();
         var closed = await repository.ReadOnlySpacesAsync();
-        return new { items = rows.Select(row => new { row.Id, row.Name, row.OpeningBalance, row.CreatedAt, row.UpdatedAt, row.SharedSpaceId, readOnly = row.SharedSpaceId is long sid && closed.Contains(sid),
+        var profile = await defaults.EnsureAsync();
+        var defaultId = await repository.Owned<PersonalAccount>().Where(x => x.Id == profile.DefaultAccountId).AnyAsync()
+            ? profile.DefaultAccountId : await repository.Owned<PersonalAccount>().OrderBy(x => x.CreatedAt).OrderBy(x => x.Id).Select(x => x.Id).FirstAsync();
+        return new { items = rows.Select(row => new { isDefault = row.Id == defaultId, row.Id, row.Name, row.OpeningBalance, row.CreatedAt, row.UpdatedAt, row.SharedSpaceId, readOnly = row.SharedSpaceId is long sid && closed.Contains(sid),
             balance = row.OpeningBalance + flows.Where(f => f.AccountId == row.Id).Sum(f => f.Kind == "income" ? f.amount : -f.amount) + incoming.Where(f => f.accountId == row.Id).Sum(f => f.amount) }), total = count, query.Page, query.PageSize };
     }
     /// <summary>
@@ -436,6 +469,17 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
     /// <param name="id">本人主键</param>
     /// <returns>维护记录</returns>
     public async Task<object> AccountDetailAsync(long id) => await Required<PersonalAccount>(id);
+    /// <summary>默认账本偏好归当前账号，跨端共用。</summary>
+    public Task<object> SetDefaultAccountAsync(long id) => unit.ExecuteAsync<object>(async () =>
+    {
+        var account = await Required<PersonalAccount>(id);
+        await repository.EnsureWritableAsync(account);
+        var profile = await defaults.EnsureAsync();
+        var version = profile.UpdatedAt;
+        profile.DefaultAccountId = id; Stamp(profile, false);
+        await repository.UpdateAsync(profile, version);
+        return new { defaultAccountId = id.ToString() };
+    }, LockKey, catalog: true);
     /// <summary>
     /// 作为已获权录入动作的内部步骤创建大类或子分类
     /// </summary>
@@ -791,25 +835,31 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         if (!DateTime.TryParseExact(month, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) || date.Year < 1900)
             throw new BusinessException("记账统计月份无效");
     }
-    /// <summary>
-    /// 读取月度预算及一级分类实际支出 历史保存时名称保持原样
-    /// </summary>
-    /// <param name="month">业务月份</param>
-    /// <param name="from">UTC 起点</param>
-    /// <param name="until">UTC 终点</param>
-    /// <returns>预算快照及分类统计</returns>
-    public async Task<object> BudgetAsync(string month, DateTime from, DateTime until)
+    /// <summary>固定预算复用已有快照存储，保留修改历史；不改变 Web 月度快照。</summary>
+    private async Task<AccountingBudget?> BudgetSnapshotAsync(string month, bool recurring, DateTime? until = null)
+    {
+        if (recurring)
+        {
+            // 当月修改向后沿用，查看过去月份时不采用未来修改的额度。
+            var saved = await repository.Owned<AccountingBudget>().Where(x => x.Month == "default")
+                .WhereIF(until.HasValue, x => x.CreatedAt < until!.Value).OrderBy(x => x.Id, OrderByType.Desc).FirstAsync();
+            if (saved is not null) return BaseRepository<AccountingBudget>.NormalizeUtc(saved);
+        }
+        return BaseRepository<AccountingBudget>.NormalizeUtc(await repository.Owned<AccountingBudget>().Where(x => x.Month == month).OrderBy(x => x.Id, OrderByType.Desc).FirstAsync());
+    }
+    /// <summary>读取预算及一级分类的当月实际支出。</summary>
+    public async Task<object> BudgetAsync(string month, DateTime from, DateTime until, bool recurring = false)
     {
         BudgetMonth(month);
         if (from.Kind != DateTimeKind.Utc || until.Kind != DateTimeKind.Utc || until <= from || (until - from).TotalDays > 32) throw new BusinessException("记账统计月份无效");
         await defaults.EnsureAsync();
         var categories = await repository.Owned<AccountingCategory>().OrderBy(x => x.CreatedAt).ToListAsync();
         foreach (var category in categories) BaseRepository<AccountingCategory>.NormalizeUtc(category);
-        var saved = BaseRepository<AccountingBudget>.NormalizeUtc(await repository.Owned<AccountingBudget>().Where(x => x.Month == month).OrderBy(x => x.Id, OrderByType.Desc).FirstAsync());
+        var saved = await BudgetSnapshotAsync(month, recurring, until);
         var items = saved is null ? new List<AccountingBudgetItem>() : JsonSerializer.Deserialize<List<AccountingBudgetItem>>(saved.Payload)!;
         var totals = await repository.Owned<AccountingEntry>().Where(x => x.Kind == "expense" && x.OccurredAt >= from && x.OccurredAt < until)
             .GroupBy(x => x.CategoryId).Select(x => new { x.CategoryId, amount = SqlFunc.AggregateSum(x.BaseAmount) }).ToListAsync();
-        return new { categories, items, version = saved?.UpdatedAt, spent = categories.Where(c => c.ParentId == null && c.Kind == "expense").Select(c => new {
+        return new { categories, items = items.Where(x => x.CategoryId != 0), total = items.FirstOrDefault(x => x.CategoryId == 0)?.Amount ?? items.Sum(x => x.Amount), version = saved?.UpdatedAt, spent = categories.Where(c => c.ParentId == null && c.Kind == "expense").Select(c => new {
             categoryId = c.Id, amount = totals.Where(x => x.CategoryId == c.Id || categories.Any(child => child.ParentId == c.Id && child.Id == x.CategoryId)).Sum(x => x.amount) }) };
     }
     /// <summary>
@@ -820,10 +870,17 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
     public Task<object> SaveBudgetAsync(AccountingBudgetInput input) => unit.ExecuteAsync<object>(async () =>
     {
         BudgetMonth(input.Month);
-        var latest = BaseRepository<AccountingBudget>.NormalizeUtc(await repository.Owned<AccountingBudget>().Where(x => x.Month == input.Month).OrderBy(x => x.Id, OrderByType.Desc).FirstAsync());
+        var latest = await BudgetSnapshotAsync(input.Month, input.Recurring);
         if (latest is not null) Version(latest, input.Version);
         else if (input.Version.HasValue) throw new BusinessException("记账记录已变更 请刷新后重试");
-        var row = new AccountingBudget { Month = input.Month, Payload = JsonSerializer.Serialize(await BudgetItems(input.Items)) }; Stamp(row, true);
+        var items = await BudgetItems(input.Items);
+        if (input.Recurring)
+        {
+            var total = input.Total ?? items.Sum(x => x.Amount);
+            if (!Money(total) || total < items.Sum(x => x.Amount)) throw new BusinessException("总预算不能小于分类预算之和");
+            items.Insert(0, new AccountingBudgetItem { CategoryId = 0, Name = "月度总预算", Amount = total });
+        }
+        var row = new AccountingBudget { Month = input.Recurring ? "default" : input.Month, Payload = JsonSerializer.Serialize(items) }; Stamp(row, true);
         await repository.InsertAsync(row); return new { version = row.UpdatedAt };
     }, LockKey, catalog: true);
     /// <summary>
@@ -835,7 +892,7 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
     {
         query.EnsureValid(); if (query.PageSize > current.Options.MaxPageSize) throw new BusinessException("每页不能超过 {0} 条", HttpStatusCode.BadRequest, current.Options.MaxPageSize);
         var filter = FieldCatalog.Predicate<AccountingBudget>(query.Filters, current.Options, definitions: AccountingFields.BudgetHistory);
-        var records = repository.Owned<AccountingBudget>().WhereIF(filter is not null, filter!); var total = await records.CountAsync();
+        var records = repository.Owned<AccountingBudget>().Where(x => x.Month != "default").WhereIF(filter is not null, filter!); var total = await records.CountAsync();
         var rows = await records.OrderBy(x => x.Id, OrderByType.Desc).ToPageListAsync(query.Page, query.PageSize);
         return new { items = rows.Select(row => { BaseRepository<AccountingBudget>.NormalizeUtc(row); return new { row.Id, row.Month, row.CreatedAt,
             items = JsonSerializer.Deserialize<List<AccountingBudgetItem>>(row.Payload)! }; }), total, query.Page, query.PageSize };

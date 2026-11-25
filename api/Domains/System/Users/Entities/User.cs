@@ -11,6 +11,9 @@ namespace API.Domains.SystemManagement.Entities;
 [SugarIndex("ux_sys_user_code", nameof(NormalizedUserName), OrderByType.Asc, true)]
 public sealed class User : BaseEntity
 {
+    /// <summary>小程序功能模块偏好，仅供本人读取。</summary>
+    [SugarColumn(ColumnDescription = "小程序模块偏好", ColumnDataType = "text", IsNullable = true)]
+    public string? MiniProgramPreferences { get; set; }
     /// <summary>
     /// 小程序是否允许在本人有效组织之间切换
     /// </summary>

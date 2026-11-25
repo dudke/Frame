@@ -21,7 +21,7 @@ const sections = [
 ].map(item => ({ module:item[0], name:item[1], description:item[2], code:item[3], path:(item[0] === 'games' ? 'games/' : 'personal/'+item[0]+'/')+item[4]+'/index', icon:item[5] }))
 sections.push(...require('../../services/couple-sections').map(item => ({ module: 'couple', name: item.name, description: '一起记录生活', code: item.code, path: item.path, icon: '∞' })))
 Page({
-  data: { modules: [], moduleIndex:0, active: {}, sections: [], name: '', canCreate: false,refreshing:false,error:'' },
+  data: { modules: [], moduleIndex:0, active: {}, sections: [], name: '', canCreate: false,refreshing:false,error:'', notesEditorOpen:false },
   onShow() {
     if(this.getTabBar&&this.getTabBar())this.getTabBar().setData({selected:0})
     if (!session.guard()) return
@@ -30,7 +30,7 @@ Page({
     if (!modules.length) { wx.switchTab({ url: '/pages/mine/index' }); wx.showToast({title:'请在设置中启用功能',icon:'none'}); return }
     const active = modules.find(item => item.id === getApp().globalData.activeModule) || modules[0]
     session.activate(active.id)
-    this.setData({ modules, moduleIndex:modules.findIndex(item=>item.id===active.id), active, name: getApp().globalData.profile.user.displayName, canCreate: ['notes', 'accounting'].includes(active.id) && session.can((active.id === 'notes' ? 'notes' : 'accounting') + ':create'), sections: sections.filter(item => item.module === active.id && session.can(item.code + ':read')) })
+    this.setData({ modules, moduleIndex:modules.findIndex(item=>item.id===active.id), active, name: getApp().globalData.profile.user.displayName, canCreate: ['notes', 'accounting', 'todos'].includes(active.id) && session.can((active.id === 'todos' ? 'todos-tasks' : active.id) + ':create') && (active.id !== 'todos' || session.can('todos-tasks:read')), sections: sections.filter(item => item.module === active.id && session.can(item.code + ':read')) })
   },
   switchModule(event) { const selected=this.data.modules[Number(event.detail.value)]; if(selected){session.activate(selected.id);this.onShow()} },
   async refresh(){
@@ -40,5 +40,11 @@ Page({
     catch(error){this.setData({error:error.message})}finally{this.setData({refreshing:false})}
   },
   open(event) { wx.navigateTo({ url: '/pages/' + event.currentTarget.dataset.path }) },
-  create() { wx.navigateTo({ url: '/pages/personal/' + this.data.active.id + '/entries/index?mode=editor' }) },
+  create() {
+    if (!this.data.canCreate) return
+    if (this.data.active.id === 'accounting') wx.navigateTo({ url: '/pages/personal/accounting/capture/index', fail: failure => wx.showModal({ title: '无法打开记账页面', content: failure.errMsg || '请重新编译小程序后重试', showCancel: false }) })
+    else if (this.data.active.id === 'notes') this.setData({ notesEditorOpen:true })
+    else if (this.data.active.id === 'todos') wx.navigateTo({ url: '/pages/personal/todos/tasks/index?mode=editor' })
+  },
+  closeNotesEditor() { this.setData({ notesEditorOpen:false }) },
 })

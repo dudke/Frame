@@ -1,93 +1,16 @@
-<view class="page">
-<view class="title">我的待办</view>
-<button wx:if="{{permissions.reminders}}" class="small" bindtap="reminders">提醒中心</button>
-<view wx:if="{{showReminders}}" class="card">
-<view wx:for="{{reminderRows}}" wx:key="id">
-<view class="name">{{item.title}}</view>
-<view class="muted">{{item.deliveredAt}}</view>
-<button wx:if="{{!item.readAt}}" class="small" data-id="{{item.id}}" bindtap="readReminder">标为已读</button>
-</view>
-<button wx:if="{{reminderPage * 20 < reminderTotal}}" class="small" data-next="yes" bindtap="reminders">下一页</button>
-<button class="small" bindtap="closeReminders">关闭提醒</button>
-</view>
-<view wx:if="{{error}}" class="error">{{error}}</view>
-<block wx:if="{{editor}}">
-<view class="card">
-<view class="label">标题</view>
-<input class="field" value="{{form.title}}" data-field="title" bindinput="input" maxlength="200"/>
-<view class="label">备注</view>
-<textarea class="field" value="{{form.notes}}" data-field="notes" bindinput="input" maxlength="4000"/>
-<view class="label">清单</view>
-<picker range="{{lists}}" range-key="name" value="{{listIndex}}" bindchange="list">
-<view class="field">{{lists[listIndex].name}}</view>
-</picker>
-<view class="label">优先级</view>
-<picker range="{{['无','低','中','高']}}" value="{{form.priority}}" bindchange="priority">
-<view class="field">{{form.priority === 0 ? '无优先级' : form.priority === 1 ? '低' : form.priority === 2 ? '中' : '高'}}</view>
-</picker>
-<block wx:for="{{[{id:'dueAt',name:'截止时间'},{id:'remindAt',name:'提醒时间'}]}}" wx:key="id">
-<view class="label">{{item.name}}</view>
-<picker mode="date" value="{{form[item.id + 'Date']}}" data-field="{{item.id}}" bindchange="date">
-<view class="field">{{form[item.id + 'Date'] || '选择日期'}}</view>
-</picker>
-<picker mode="time" value="{{form[item.id + 'Time']}}" data-field="{{item.id}}" bindchange="time">
-<view class="field">{{form[item.id + 'Time'] || '09:00'}}</view>
-</picker>
-<button class="small" data-field="{{item.id}}" bindtap="clearDate">清除</button>
-</block>
-<view class="label">子任务</view>
-<view wx:for="{{form.children}}" wx:key="index" class="row">
-<switch checked="{{item.completed}}" data-index="{{index}}" bindchange="childDone"/>
-<input class="field grow" value="{{item.title}}" data-index="{{index}}" bindinput="child"/>
-<button class="small danger" data-index="{{index}}" bindtap="removeChild">移除</button>
-</view>
-<button class="small" bindtap="addChild">添加子任务</button>
-<view class="actions">
-<button bindtap="cancel" disabled="{{saving}}">取消</button>
-<button class="primary" bindtap="save" loading="{{saving}}" disabled="{{saving}}">保存</button>
-</view>
-</view>
-</block>
-<block wx:else>
-<view class="actions">
-<button class="small" bindtap="load" loading="{{loading}}" aria-label="刷新我的待办">刷新</button>
-<button wx:if="{{permissions.create}}" class="primary small" bindtap="edit">新增</button>
-</view>
-<input class="field" placeholder="搜索待办" value="{{keyword}}" bindinput="searchInput" bindconfirm="search"/>
-<view class="chips">
-<view wx:for="{{['all','today','week','overdue','archived']}}" wx:key="*this" class="chip {{quick === item ? 'active' : ''}}" data-quick="{{item}}" bindtap="filter">{{item === 'all' ? '全部' : item === 'today' ? '今天' : item === 'week' ? '未来七天' : item === 'overdue' ? '已逾期' : '归档'}}</view>
-</view>
-<view class="row" style="margin-bottom:24rpx">
-<picker range="{{['全部状态','待完成','已完成']}}" value="{{statusIndex}}" bindchange="statusFilter">
-<view class="field">{{statusIndex === 0 ? '全部状态' : statusIndex === 1 ? '待完成' : '已完成'}}</view>
-</picker>
-<picker range="{{['全部优先级','无优先级','低','中','高']}}" value="{{priorityIndex}}" bindchange="filterPriority">
-<view class="field">{{priorityIndex === 0 ? '全部优先级' : priorityIndex === 1 ? '无优先级' : priorityIndex === 2 ? '低' : priorityIndex === 3 ? '中' : '高'}}</view>
-</picker>
-</view>
-<view class="card" wx:for="{{rows}}" wx:key="id">
-<view class="name">{{item.title || item.name}}</view>
-<view class="body">{{item.notes}}</view>
-<view class="muted">{{item.status === 'completed' ? '已完成' : '待完成'}} · {{item.priority === 3 ? '高优先级' : item.priority === 2 ? '中优先级' : item.priority === 1 ? '低优先级' : '普通优先级'}}{{item.listName ? ' · ' + item.listName : ''}}{{item.archived ? ' · 已归档' : ''}}</view>
-<view class="muted" wx:if="{{item.dueText || item.remindText}}">{{item.dueText ? '截止 ' + item.dueText : ''}}{{item.remindText ? '　提醒 ' + item.remindText : ''}}</view>
-<view class="actions">
-<button wx:if="{{permissions.update}}" class="small" data-id="{{item.id}}" bindtap="edit">编辑</button>
-<button wx:if="{{item.status === 'open' ? permissions.complete : permissions.reopen}}" class="small" data-id="{{item.id}}" data-action="{{item.status === 'open' ? 'complete' : 'reopen'}}" bindtap="action">{{item.status === 'open' ? '完成' : '重开'}}</button>
-<button wx:if="{{permissions.archive}}" class="small" data-id="{{item.id}}" data-action="{{item.archived ? 'unarchive' : 'archive'}}" bindtap="action">{{item.archived ? '取消归档' : '归档'}}</button>
-<button wx:if="{{permissions.delete}}" class="small danger" data-id="{{item.id}}" data-action="delete" bindtap="action">删除</button>
-</view>
-</view>
-<view wx:if="{{!rows.length && !loading}}" class="empty">暂无记录</view>
-<view class="actions">
-<button bindtap="prev" disabled="{{page <= 1 || loading}}">上一页</button>
-<text>{{page}} · 共 {{total}} 条</text>
-<button bindtap="next" disabled="{{page * 20 >= total || loading}}">下一页</button>
-</view>
-</block>
-<view wx:if="{{detail}}" class="card">
-<view class="name">{{detail.history.title}}</view>
-<view class="body">{{detail.history.notes}}</view>
-<view wx:for="{{detail.children}}" wx:key="id">{{item.completed ? '✓' : '○'}} {{item.title}}</view>
-<button bindtap="close">关闭快照</button>
-</view>
+<view class="page todo-page">
+<view class="row between page-heading"><view><view class="title">我的待办</view></view><button size="mini" wx:if="{{permissions.create}}" class="primary small" bindtap="edit" loading="{{editLoading}}" disabled="{{saving || editLoading}}">＋ 新增待办</button></view>
+<view wx:if="{{!permissions.create}}" class="muted">当前账号未获新增待办权限</view>
+<view wx:if="{{permissions.create}}" class="quick-add"><input class="field grow" value="{{quickTitle}}" bindinput="quickInput" bindconfirm="quickAdd" maxlength="200" placeholder="添加一件待办事项" confirm-type="done"/><button size="mini" class="primary small" bindtap="quickAdd" loading="{{saving}}" disabled="{{saving || !quickTitle}}" aria-label="快速添加待办">＋</button></view>
+<search-box value="{{keyword}}" placeholder="搜索标题或备注" loading="{{loading}}" bind:input="searchInput" bind:search="search"/>
+<view class="chips"><view wx:for="{{[{id:'all',name:'≡ 全部'},{id:'today',name:'◷ 今天'},{id:'week',name:'▦ 未来七天'},{id:'overdue',name:'! 已逾期'},{id:'archived',name:'▤ 已归档'}]}}" wx:key="id" class="chip {{quick === item.id ? 'active' : ''}}" data-quick="{{item.id}}" bindtap="filter">{{item.name}}</view></view>
+<view class="filter-grid"><picker range="{{filterLists}}" range-key="name" value="{{filterListIndex}}" bindchange="filterList"><view class="field">▤ {{filterLists[filterListIndex].name}}⌄</view></picker><picker range="{{['全部状态','待完成','已完成']}}" value="{{statusIndex}}" bindchange="statusFilter"><view class="field">✓ {{statusIndex === 0 ? '全部状态' : statusIndex === 1 ? '待完成' : '已完成'}}⌄</view></picker><picker range="{{['全部优先级','无优先级','低优先级','中优先级','高优先级']}}" value="{{priorityIndex}}" bindchange="filterPriority"><view class="field">⚑ {{priorityIndex === 0 ? '全部优先级' : priorityIndex === 1 ? '无优先级' : priorityIndex === 2 ? '低优先级' : priorityIndex === 3 ? '中优先级' : '高优先级'}}⌄</view></picker></view>
+<view wx:if="{{overdueCount}}" class="overdue-notice" role="alert">! 已加载的待办中有 {{overdueCount}} 项超过截止时间，请及时处理</view>
+<view class="section">共 {{total}} 项待办</view>
+<view wx:if="{{error}}" class="error">{{error}}<button size="mini" wx:if="{{!loadMoreError}}" class="small query-button" bindtap="load" disabled="{{loading}}">↻ 重试加载</button></view>
+<view class="card task-card {{item.overdue ? 'is-overdue' : ''}} {{item.status === 'completed' ? 'is-completed' : ''}}" wx:for="{{rows}}" wx:key="id"><view class="row between"><view class="name grow">{{item.title}}</view><text class="status-badge {{item.overdue ? 'overdue-badge' : ''}}">{{item.overdue ? '已逾期' : item.status === 'completed' ? '已完成' : '待完成'}}</text></view><view wx:if="{{item.notes}}" class="preview">{{item.notes}}</view><view class="task-meta"><text>▤ {{item.listName}}</text><text class="priority-{{item.priority}}">⚑ {{item.priority === 3 ? '高优先级' : item.priority === 2 ? '中优先级' : item.priority === 1 ? '低优先级' : '普通优先级'}}</text><text wx:if="{{item.archived}}">已归档</text></view><view wx:if="{{item.dueText}}" class="deadline {{item.overdue ? 'overdue-text' : ''}}">◷ 截止 {{item.dueText}}{{item.overdue ? ' · 已超过截止时间' : ''}}</view><view wx:if="{{item.remindText}}" class="muted">♧ 提醒 {{item.remindText}}{{item.reminderDue ? ' · 已到提醒时间' : ''}}</view><view class="actions task-actions"><button size="mini" class="small query-button" data-id="{{item.id}}" bindtap="view">☷ 详情</button><button size="mini" wx:if="{{permissions.update}}" class="small edit-button" data-id="{{item.id}}" bindtap="edit" disabled="{{saving || editLoading}}">✎ 编辑</button><button size="mini" wx:if="{{item.status === 'open' ? permissions.complete : permissions.reopen}}" class="small {{item.status === 'open' ? 'complete-button' : 'query-button'}}" data-id="{{item.id}}" data-action="{{item.status === 'open' ? 'complete' : 'reopen'}}" bindtap="action" disabled="{{saving}}">{{item.status === 'open' ? '✓ 完成' : '↶ 重开'}}</button><button size="mini" wx:if="{{permissions.archive}}" class="small archive-button" data-id="{{item.id}}" data-action="{{item.archived ? 'unarchive' : 'archive'}}" bindtap="action" disabled="{{saving}}">▤ {{item.archived ? '取消归档' : '归档'}}</button><button size="mini" wx:if="{{permissions.delete}}" class="small danger" data-id="{{item.id}}" data-action="delete" bindtap="action" disabled="{{saving}}">× 删除</button></view></view>
+<view wx:if="{{!rows.length && !loading && !error}}" class="empty">暂无待办<view class="muted">{{permissions.create ? '点击右上角新增，安排下一件事' : '可以调整筛选条件查看其他待办'}}</view></view>
+<include src="../shared/load-more.wxml"/>
+<form-dialog wx:if="{{editor}}" title="{{form.id ? '编辑待办' : '新增待办'}}" busy="{{saving}}" bind:close="cancel"><include src="../shared/editor.wxml"/></form-dialog>
+<include src="../shared/detail.wxml"/>
 </view>

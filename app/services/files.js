@@ -1,7 +1,7 @@
 const http = require('./request')
 let revision = 0
 let clearing
-async function open(path, name) {
+async function local(path, name) {
   const version = revision
   const data = await http.request(path, { responseType: 'arraybuffer', timeout: 120000 })
   if (version !== revision) throw new Error('登录状态已改变')
@@ -11,6 +11,10 @@ async function open(path, name) {
   if (version !== revision) { wx.getFileSystemManager().unlink({ filePath }); throw new Error('登录状态已改变') }
   const previews = wx.getStorageSync('frame.previews') || []
   wx.setStorageSync('frame.previews', previews.concat(filePath))
+  return filePath
+}
+async function open(path, name) {
+  const filePath = await local(path, name)
   if (/\.(png|jpg|jpeg|gif|webp)$/i.test(name)) await new Promise((resolve, reject) => wx.previewImage({ urls: [filePath], success: resolve, fail: reject }))
   else await new Promise((resolve, reject) => wx.openDocument({ filePath, showMenu: true, success: resolve, fail: () => reject(new Error('此文件暂不支持预览')) }))
 }
@@ -28,4 +32,4 @@ function clear() {
   }).finally(() => { clearing = null })
   return clearing
 }
-module.exports = { open, clear }
+module.exports = { open, local, clear }

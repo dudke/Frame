@@ -17,7 +17,7 @@ namespace API.Domains.Personal.Entities;
 public sealed class AccountingProfile : BaseEntity
 {
     /// <summary>
-    /// 最近一次成功记账选择的账户
+    /// 账号主动设置的默认账本；未设置时沿用首次记账账户
     /// </summary>
     public long DefaultAccountId { get; set; }
     /// <summary>

@@ -12,6 +12,7 @@ Page({
         loading: false,
         saving: false,
         keyword: "",
+        searchKeyword: "",
         canSend: false,
         canPreferences: false,
         sendError: ""
@@ -20,6 +21,7 @@ Page({
         if (!session.guard("chat-messages:read"))
             return;
         this.setData({ conversation: o.id || "", canSend: session.can("chat-messages:send"), canPreferences: session.can("chat-messages:preferences") });
+        if (o.id) wx.setNavigationBarTitle({ title: o.name || "会话" });
     },
     onShow() {
         if (!session.guard("chat-messages:read"))
@@ -48,7 +50,8 @@ Page({
         this.setData({ [e.currentTarget.dataset.field]: e.detail.value });
     },
     search() {
-        this.setData({ page: 1 });
+        if (this.data.loading || this.data.saving) return;
+        this.setData({ page: 1, searchKeyword: this.data.keyword.trim() });
         this.load();
     },
     async load() {
@@ -71,9 +74,13 @@ Page({
                 }
             }
             else {
-                const r = await http.request(base + "?" + http.query({ page: this.data.page, keyword: this.data.keyword }));
+                const r = await http.request(base + "?" + http.query({ page: this.data.page, keyword: this.data.searchKeyword }));
                 if (!this.disposed)
-                    this.setData({ rows: r.items, total: r.total });
+                    this.setData({ rows: r.items.map(row => {
+                        const user = row.user || {};
+                        const displayName = user.remark || user.name || user.userName || "账号不可用";
+                        return Object.assign({}, row, { displayName, initial: displayName.slice(0, 1), preview: row.last ? (row.last.body || "[附件]") : "开始聊天", unreadText: row.unread > 99 ? "99+" : String(row.unread) });
+                    }), total: r.total });
             }
         }
         catch (e) {
@@ -90,6 +97,9 @@ Page({
             return;
         this.pending = null;
         this.pendingFile = null;
+        this.lastRead = null;
+        const row = this.data.rows.find(x => x.id === e.currentTarget.dataset.id);
+        wx.setNavigationBarTitle({ title: row ? row.displayName : "会话" });
         this.setData({
             filePending: false,
             sendError: "",
@@ -107,7 +117,17 @@ Page({
         this.pendingFile = null;
         this.setData({ filePending: false, sendError: "" });
         this.setData({ conversation: "", messages: [], body: "", error: "" });
+        wx.setNavigationBarTitle({ title: "我的消息" });
         this.load();
+    },
+    menu(e) {
+        if (!this.data.canPreferences || this.data.loading || this.data.saving) return;
+        const row = this.data.rows.find(x => x.id === e.currentTarget.dataset.id);
+        if (!row) return;
+        wx.showActionSheet({
+            itemList: [row.member.pinned ? "取消置顶" : "置顶会话", "隐藏会话"],
+            success: result => this.preferences({ currentTarget: { dataset: { id: row.id, action: result.tapIndex === 0 ? "pin" : "hide" } } })
+        });
     },
     async older() {
         if (this.data.loading || !this.data.messages.length)
@@ -151,7 +171,7 @@ Page({
         this.setData({ saving: true, error: "", sendError: "" });
         try {
             if (!this.pendingFile) {
-                const selected = await ui.chooseFiles(1);
+                const selected = await ui.chooseAttachments(1);
                 if (!selected.length)
                     return;
                 this.pendingFile = { file: selected[0], uploadKey: ui.uuid(), sendKey: ui.uuid(), conversation: this.data.conversation };
@@ -198,12 +218,14 @@ Page({
         }
     },
     prev() {
+        if (this.data.loading || this.data.saving) return;
         if (this.data.page > 1) {
             this.setData({ page: this.data.page - 1 });
             this.load();
         }
     },
     next() {
+        if (this.data.loading || this.data.saving) return;
         if (this.data.page * 20 < this.data.total) {
             this.setData({ page: this.data.page + 1 });
             this.load();
