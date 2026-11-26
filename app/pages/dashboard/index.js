@@ -30,7 +30,7 @@ Page({
     const modules = session.modules().filter(item => item.available && enabled.indexOf(item.id) >= 0)
     if (!modules.length) { wx.switchTab({ url: '/pages/mine/index' }); wx.showToast({title:'请在设置中启用功能',icon:'none'}); return }
     const active = modules.find(item => item.id === getApp().globalData.activeModule) || modules[0]
-    session.activate(active.id)
+    if (getApp().globalData.activeModule !== active.id) session.activate(active.id)
     this.setData({ modules, moduleIndex:modules.findIndex(item=>item.id===active.id), active, name: getApp().globalData.profile.user.displayName, canCreate: ['notes', 'accounting', 'todos'].includes(active.id) && session.can((active.id === 'todos' ? 'todos-tasks' : active.id) + ':create') && (active.id !== 'todos' || session.can('todos-tasks:read')), sections: sections.filter(item => item.module === active.id && session.can(item.code + ':read')) })
   },
   switchModule(event) { const selected=this.data.modules[Number(event.detail.value)]; if(selected){session.activate(selected.id);this.onShow()} },

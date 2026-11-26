@@ -15,7 +15,9 @@ Page({
       session.can('games-gomoku:read') ? http.request('/games/gomoku/online/invitations') : Promise.resolve([]),
     ])
     const home = results[3].status === 'fulfilled' ? results[3].value : null
-    this.setData({ notices: results[0].status === 'fulfilled' ? results[0].value : [], contacts: results[1].status === 'fulfilled' ? results[1].value.items : [], invitations: results[2].status === 'fulfilled' ? results[2].value : [], couples: home ? home.invites.filter(item => item.secondUserId === home.userId) : [], games: results[4].status === 'fulfilled' ? results[4].value : [], more: results[0].status === 'fulfilled' && results[0].value.length === 100, error: results.some(item => item.status === 'rejected') ? '部分通知加载失败，请刷新重试' : '', busy: false })
+    const names = ['系统通知', '联系人通知', '共同记账邀请', '共享空间邀请', '游戏邀请']
+    const failures = results.map((result, index) => result.status === 'rejected' ? names[index] + '：' + (result.reason && result.reason.message || '加载失败') : '').filter(Boolean)
+    this.setData({ notices: results[0].status === 'fulfilled' ? results[0].value : [], contacts: results[1].status === 'fulfilled' ? results[1].value.items : [], invitations: results[2].status === 'fulfilled' ? results[2].value : [], couples: home ? home.invites.filter(item => item.secondUserId === home.userId) : [], games: results[4].status === 'fulfilled' ? results[4].value : [], more: results[0].status === 'fulfilled' && results[0].value.length === 100, error: failures.length ? failures.join('；') + '，请刷新重试' : '', busy: false })
   },
   async more() { if (this.data.busy || !this.data.notices.length) return; this.setData({ busy: true }); try { const rows = await http.request('/notifications?before=' + this.data.notices[this.data.notices.length - 1].id); this.setData({ notices: this.data.notices.concat(rows), more: rows.length === 100 }) } catch (e) { this.setData({ error: e.message }) } finally { this.setData({ busy: false }) } },
   async read(e) { try { await http.request('/notifications/' + e.currentTarget.dataset.id + '/read', { method: 'PUT' }); await this.load() } catch (error) { this.setData({ error: error.message }) } },

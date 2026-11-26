@@ -66,8 +66,10 @@ function selectAll(selected: boolean) {
   tree.value?.setCheckedKeys(selected ? collect(options.value) : [])
 }
 // 仅角色菜单分配在手动勾选时同步子级，回显已有授权不改变其内容。
-function checkNode(node: TreeRow, state: { checkedKeys: (string | number)[] }) {
+function checkNode(data: unknown, state: { checkedKeys: (string | number)[] }) {
   if (props.module.resource !== 'roles' || props.assignment?.kind !== 'menus') return
+  // 节点来自本组件传给树的 buildTree 结果；事件签名本身使用通用节点类型。
+  const node = data as TreeRow
   const checked = new Set(state.checkedKeys.map(String))
   const selected = checked.has(node.id)
   const apply = (children: TreeRow[]) => children.forEach(child => {

@@ -3,7 +3,6 @@
       <view class="label">密码</view><view class="password-field"><view class="password-input"><input password="{{!showPassword}}" maxlength="200" disabled="{{busy}}" value="{{password}}" data-field="password" bindinput="input" placeholder="请输入密码" bindconfirm="login"/></view><button class="password-toggle" disabled="{{busy}}" bindtap="togglePassword" aria-label="{{showPassword ? '隐藏密码' : '显示密码'}}"><view class="eye {{showPassword ? 'eye-open' : ''}}"><view class="eye-pupil"></view></view></button></view>
       <button class="primary auth-submit" loading="{{busy}}" disabled="{{busy}}" bindtap="login">登录 →</button>
       <view class="auth-divider"></view>
-      <button wx:if="{{phoneEnabled}}" class="wechat-button" loading="{{busy}}" disabled="{{busy}}" open-type="getPhoneNumber" bindgetphonenumber="phone"><text class="button-icon">◉</text>授权手机号登录</button>
-      <button wx:else class="wechat-button secondary" bindtap="prepareWechat" loading="{{wechatLoading}}" disabled="{{busy || wechatLoading}}"><text class="button-icon">◉</text>微信快捷登录</button>
+      <button class="wechat-button secondary" bindtap="prepareWechat" loading="{{wechatLoading || busy}}" disabled="{{busy || wechatLoading}}"><text class="button-icon">◉</text>微信快捷登录</button>
       <view wx:if="{{wechatLoading}}" class="muted">正在确认微信登录能力…</view>
 <view class="registration-link"><button size="mini" class="text-button" bindtap="register" disabled="{{busy || wechatLoading}}">注册账号</button></view></view></view>
