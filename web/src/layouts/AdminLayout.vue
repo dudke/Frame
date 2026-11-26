@@ -67,7 +67,7 @@ const expandedGroups = ref<string[]>([])
 function toggleGroup(group: string) {
   expandedGroups.value = expandedGroups.value.includes(group)
     ? expandedGroups.value.filter((value) => value !== group)
-    : [...expandedGroups.value, group]
+    : [group]
 }
 const profileVisible = ref(false)
 const avatarData = ref('')
@@ -106,7 +106,7 @@ watch(
   (path) => {
     const current = entries.value.find((entry) => entry.path.split('?')[0] === path)
     if (current && !expandedGroups.value.includes(current.group))
-      expandedGroups.value.push(current.group)
+      expandedGroups.value = [current.group]
   },
   { immediate: true },
 )

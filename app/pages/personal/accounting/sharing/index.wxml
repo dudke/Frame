@@ -1,0 +1,20 @@
+<view class="page sharing-page">
+  <view class="accounting-heading"><view class="title">共同记账</view><button wx:if="{{canShare && !sharing}}" size="mini" class="small create-button" bindtap="openSharing"><text class="button-icon">＋</text>分享账本</button></view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <block wx:if="{{!sharing}}">
+    <view class="sharing-intro card"><view class="name">一起记录，共同管理</view><view class="muted">选择账本并邀请对方，接受后即可共同记账。</view></view>
+    <view class="section">收到的邀请</view><view wx:if="{{loadingInvitations}}" class="empty">正在读取邀请…</view><view wx:if="{{!loadingInvitations && !invitations.length}}" class="empty">暂无邀请</view>
+    <view wx:for="{{invitations}}" wx:key="id" class="card invitation-card"><view class="name">{{item.inviter}} 邀请你共同记账</view><view class="muted">账本：{{item.accountName}}</view><view wx:if="{{canShare}}" class="actions"><button size="mini" class="small primary" data-id="{{item.id}}" data-action="accept" bindtap="replyInvitation" disabled="{{busy}}"><text class="button-icon">✓</text>接受</button><button size="mini" class="small danger" data-id="{{item.id}}" data-action="reject" bindtap="replyInvitation" disabled="{{busy}}"><text class="button-icon">×</text>拒绝</button></view><view wx:else class="muted">请联系管理员开通共同记账权限后处理邀请。</view></view>
+    <view wx:if="{{!canShare}}" class="muted">如需分享账本，请联系管理员开通共同记账权限。</view>
+  </block>
+  <block wx:else>
+    <view class="section">① 选择账本</view><view wx:if="{{loadingAccounts && !accounts.length}}" class="empty">正在读取账本…</view><view wx:if="{{!loadingAccounts && !accounts.length}}" class="empty">暂无可分享的账本</view>
+    <view wx:for="{{accounts}}" wx:key="id" class="card sharing-choice {{selectedAccount.id === item.id ? 'is-selected' : ''}}" data-id="{{item.id}}" bindtap="selectAccount"><view class="grow"><view class="name">{{item.name}}</view><view class="muted">{{item.sharedSpaceId ? '共享账本' : '个人账本'}}</view></view><text class="choice-mark">{{selectedAccount.id === item.id ? '✓' : '›'}}</text></view>
+    <button wx:if="{{accountsPage * 20 < accountsTotal}}" class="secondary more-accounts" bindtap="moreAccounts" loading="{{loadingAccounts}}" disabled="{{loadingAccounts}}"><text class="button-icon">↓</text>加载更多账本</button>
+    <view wx:if="{{selectedAccount && group && !owner}}" class="notice-card">只有账本创建人可以邀请其他用户。</view><view wx:if="{{group.endedAt}}" class="notice-card">共享已结束，不能再邀请。</view>
+    <block wx:if="{{selectedAccount && group && owner && !group.endedAt}}">
+      <view class="section">② 搜索并选择账号</view><invite-user-search keyword="{{keyword}}" users="{{users}}" selected-user="{{selectedUser}}" searching="{{searching}}" searched="{{searched}}" disabled="{{busy}}" bind:input="keywordInput" bind:search="searchUsers" bind:select="selectUser"/>
+    </block><block wx:if="{{group}}"><view class="section">当前成员</view><view wx:for="{{group.members}}" wx:key="userId" class="sharing-member"><view class="grow"><text>{{item.name}}</text><text class="muted member-status">{{item.statusName}}</text></view><button wx:if="{{!group.endedAt && item.userId !== group.ownerUserId && (owner || item.userId === userId) && (item.status === 'active' || item.status === 'pending')}}" size="mini" class="small danger" data-user="{{item.userId}}" bindtap="removeMember" disabled="{{busy}}"><text class="button-icon">×</text>{{item.status === 'pending' ? '撤销邀请' : '结束共享'}}</button></view><view wx:if="{{!group.members.length}}" class="muted">发送邀请后可在此查看成员状态。</view></block>
+    <view class="actions form-actions"><button class="secondary" bindtap="closeSharing" disabled="{{busy}}"><text class="button-icon">×</text>取消</button><button class="primary" bindtap="sendInvitation" loading="{{busy}}" disabled="{{busy || !owner || !group || group.endedAt || !selectedUser}}"><text class="button-icon">➤</text>发送邀请</button></view>
+  </block>
+</view>

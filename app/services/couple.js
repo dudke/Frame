@@ -143,7 +143,7 @@ module.exports = function (group) {
             keyword: "",
             home: null,
             users: [],
-            userIndex: 0,
+            userIndex: -1,
             togetherDate: ui.date(),
             detail: null,
             interactions: [],
@@ -585,7 +585,8 @@ module.exports = function (group) {
             if (!session.can("couple:invite"))
                 return;
             try {
-                this.setData({ users: await http.request(base + "/users?keyword=" + encodeURIComponent(this.data.keyword)), userIndex: 0 });
+                const users = await http.request(base + "/users?keyword=" + encodeURIComponent(this.data.keyword));
+                this.setData({ users: users.map(user => Object.assign({}, user, { label: user.name + ' (' + user.userName + ') · ' + user.organizations.join('、') })), userIndex: -1 });
             }
             catch (e) {
                 ui.error(this, e);
@@ -610,7 +611,7 @@ module.exports = function (group) {
                 this.setData({ saving: false });
             }
         },
-        openInvite() { if (this.data.permissions.invite && !this.data.saving) this.setData({ inviteOpen: true, error: "" }); },
+        openInvite() { if (this.data.permissions.invite && !this.data.saving) this.setData({ inviteOpen: true, error: "", keyword: "", users: [], userIndex: -1 }); },
         closeInvite() { if (!this.data.saving) this.setData({ inviteOpen: false }); },
         async invite() {
             if (!session.can("couple:invite") || this.data.saving)

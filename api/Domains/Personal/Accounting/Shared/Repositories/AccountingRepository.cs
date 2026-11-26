@@ -28,6 +28,9 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
     /// 平台个人数据数据库
     /// </summary>
     private SqlSugarClient Db => connections.Catalog;
+    /// <summary>检查账本是否被任何流水引用，包括已软删除的历史流水。</summary>
+    public Task<bool> AccountHasEntriesAsync(long accountId) => Db.Queryable<AccountingEntry>()
+        .Where(x => x.AccountId == accountId || x.ToAccountId == accountId).AnyAsync();
     /// <summary>
     /// 构造本人查询 可在幂等检查时读取软删除记录
     /// </summary>

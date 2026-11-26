@@ -19,6 +19,35 @@
   --el-border-color-light: #eaf0f5;
   --el-fill-color-light: #f6f8fb;
 }
+
+/* 管理页面共用的内容表面和控件层次 */
+.workspace-main .content-card,
+.workspace-main .field-query {
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  box-shadow: 0 2px 10px rgba(20, 38, 60, .04);
+}
+.workspace-main .field-query { padding: 18px 20px; }
+.workspace-main .query-actions {
+  padding-top: 14px;
+  border-top: 1px solid var(--el-border-color-lighter);
+  flex-wrap: wrap;
+}
+.workspace-main .query-operator-trigger { border-radius: 7px; border-color: var(--el-border-color); }
+.workspace-main .table-footer {
+  min-height: 64px;
+  color: var(--el-text-color-secondary);
+  border-color: var(--el-border-color-lighter);
+}
+.workspace-main .el-table-v2__header-cell {
+  background: var(--el-fill-color-light);
+  color: var(--el-text-color-secondary);
+}
+.workspace-main .el-table-v2__row:hover { background: var(--el-fill-color-light); }
+.workspace-main .el-alert { border-radius: 10px; }
+.el-dialog { box-shadow: 0 18px 56px rgba(20, 38, 60, .16); }
+.el-dialog__header, .el-dialog__footer { border-color: var(--el-border-color-lighter); }
 * {
   box-sizing: border-box;
 }

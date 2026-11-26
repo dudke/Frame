@@ -1,12 +1,14 @@
 using API.Authentication.Services;
+using API.Authentication.Repositories;
 using API.Common.Repositories;
 using API.Domains.Personal.Entities;
 using API.Domains.Personal.Repositories;
 using API.Tools.Common;
 namespace API.Domains.Personal.Services;
 /// <summary>权限和成员关系双重校验 退出后保留共同记录与审计</summary>
-public sealed class AccountingSharingService(AccountingSharingRepository repository, DatabaseUnitOfWork unit, CurrentUser current)
+public sealed class AccountingSharingService(AccountingSharingRepository repository, DatabaseUnitOfWork unit, CurrentUser current, IdentityRepository identity)
 {
+    public Task<List<SharedParticipant>> UsersAsync(string keyword) => identity.SearchSharedParticipantsAsync(current.Id, current.IsAdministrator, keyword);
     private async Task<(PersonalAccount Account, AccountingLedgerSpace? Space)> Access(long id, bool owner = false)
     {
         var account = await repository.AccountAsync(id) ?? throw new BusinessException("账本不存在", HttpStatusCode.NotFound);
@@ -25,6 +27,7 @@ public sealed class AccountingSharingService(AccountingSharingRepository reposit
         var (account, space) = await Access(id, true);
         if (space?.EndedAt != null) throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
         var target = await repository.UserAsync((name ?? "").Trim().ToUpperInvariant()) ?? throw new BusinessException("受邀账号不存在或不可用");
+        if (!(await identity.SearchSharedParticipantsAsync(current.Id, current.IsAdministrator, name, true)).Any(x => x.Id == target.Id.ToString())) throw new BusinessException("受邀账号不存在或不在可邀请范围内");
         if (target.Id == current.Id) throw new BusinessException("不能邀请自己");
         if (space == null) { await repository.CreateSpaceAsync(account, current.Id); space = await repository.SpaceAsync(account.SharedSpaceId!.Value); }
         var row = await repository.MemberAsync(space!.Id, target.Id);

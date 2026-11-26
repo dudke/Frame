@@ -30,7 +30,7 @@ function savePreferences(value) {
 function loadProfile() {
   const credential = http.getTokens() && http.getTokens().accessToken
   if (!loadingProfile || loadingProfile.credential !== credential) {
-    const pending = http.request('/auth/me').then(result => { getApp().globalData.profile = result; return result }).finally(() => { if (loadingProfile && loadingProfile.pending === pending) loadingProfile = null })
+    const pending = http.request('/auth/me').then(result => { const app = getApp(); const wasLoaded = !!app.globalData.profile; app.globalData.profile = result; if (!wasLoaded) require('./presence').changed(); return result }).finally(() => { if (loadingProfile && loadingProfile.pending === pending) loadingProfile = null })
     loadingProfile = { credential, pending }
   }
   return loadingProfile.pending

@@ -5,6 +5,7 @@
     "pages/modules/index",
     "pages/dashboard/index",
     "pages/mine/index",
+    "pages/notifications/index",
     "pages/settings/index",
     "pages/settings/modules/index",
     "pages/personal/profile/index",
@@ -15,6 +16,7 @@
     "pages/personal/accounting/capture/index",
     "pages/personal/accounting/overview/index",
     "pages/personal/accounting/accounts/index",
+    "pages/personal/accounting/sharing/index",
     "pages/personal/accounting/categories/index",
     "pages/personal/accounting/currencies/index",
     "pages/personal/accounting/templates/index",
@@ -59,10 +61,6 @@
       }
     ],
     "custom": true
-  },
-  "usingComponents": {
-    "search-box": "/components/search-box/index",
-    "form-dialog": "/components/form-dialog/index"
   },
   "style": "v2",
   "sitemapLocation": "sitemap.json",

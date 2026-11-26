@@ -32,6 +32,11 @@ public sealed class GomokuOnlineRepository(AccountFeatureRepository store, ChatR
     /// <param name="other">另一方用户标识。</param>
     /// <returns>操作结果。</returns>
     public Task<bool> Exists(long other) => Accessible().Where(x=>(x.OwnerUserId==other||x.OpponentId==other)&&(x.Status=="active"||x.Status=="pending"&&x.ExpiresAt>DateTime.UtcNow)).AnyAsync();
+    public async Task<object> Invitations() => await store.Db.Queryable<GomokuMatch>()
+        .InnerJoin<API.Domains.SystemManagement.Entities.User>((m, u) => m.OwnerUserId == u.Id)
+        .Where((m, u) => !m.IsDeleted && m.OpponentId == store.Actor && m.Status == "pending" && m.ExpiresAt > DateTime.UtcNow)
+        .OrderBy((m, u) => m.CreatedAt, OrderByType.Desc)
+        .Select((m, u) => new { m.Id, m.Version, name = u.DisplayName, m.ExpiresAt }).Take(100).ToListAsync();
     /// <summary>在线五子棋：构造对局展示数据。</summary>
     /// <param name="row">数据记录。</param>
     /// <returns>操作结果。</returns>

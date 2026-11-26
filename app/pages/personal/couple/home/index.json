@@ -1,1 +1,7 @@
-{"navigationBarTitleText":"空间概览"}
+{
+  "navigationBarTitleText": "空间概览",
+  "usingComponents": {
+    "search-box": "/components/search-box/index",
+    "form-dialog": "/components/form-dialog/index"
+  }
+}

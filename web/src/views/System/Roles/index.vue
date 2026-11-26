@@ -116,7 +116,7 @@ const state: ReturnType<typeof useResourceList> = useResourceList(module, {
     @saved="state.saved"
     ><template #hint
       ><p class="field-hint">
-        {{ t('目录、菜单、按钮分别授权；勾选目录不会自动授予全部按钮。') }}
+        {{ t('勾选或取消上级菜单时，同步更新其下级菜单和按钮。') }}
       </p></template
     ></AssignmentDialog
   >

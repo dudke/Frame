@@ -213,9 +213,9 @@ public sealed class UserService(IRepository<User> repository, IValidator<UserDto
     /// <returns>保存任务</returns>
     protected override async Task PersistCreateAsync(User entity, UserDto input)
     {
-        if (string.IsNullOrWhiteSpace(input.Password)) throw new BusinessException("新建用户必须提供初始密码");
-        AuthService.ValidatePassword(input.Password, Current.Options);
-        AuthService.Ensure(await manager.CreateAsync(entity, input.Password));
+        var password = string.IsNullOrWhiteSpace(input.Password) ? "123456" : input.Password;
+        AuthService.ValidatePassword(password, Current.Options);
+        AuthService.Ensure(await manager.CreateAsync(entity, password));
         foreach (var id in await TargetsAsync(input)) await SaveMembershipAsync(entity, input, id, true);
     }
     /// <summary>

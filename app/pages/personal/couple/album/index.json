@@ -1,1 +1,7 @@
-{"navigationBarTitleText":"回忆册"}
+{
+  "navigationBarTitleText": "回忆册",
+  "usingComponents": {
+    "search-box": "/components/search-box/index",
+    "form-dialog": "/components/form-dialog/index"
+  }
+}

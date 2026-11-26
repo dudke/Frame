@@ -1,1 +1,7 @@
-{"navigationBarTitleText":"生理周期"}
+{
+  "navigationBarTitleText": "生理周期",
+  "usingComponents": {
+    "search-box": "/components/search-box/index",
+    "form-dialog": "/components/form-dialog/index"
+  }
+}

@@ -11,6 +11,8 @@ namespace API.Domains.Personal.Controllers;
 [ApiController, Authorize, Route("api/personal/accounting/accounts"), ResourcePermission("accounting")]
 public sealed class AccountingSharingController(AccountingSharingService service) : ControllerBase
 {
+    [HttpGet("users"), Permission("accounting-accounts:share")]
+    public async Task<ApiResponse<object>> Users([FromQuery] string keyword = "") => ApiResponse<object>.Create(HttpContext, await service.UsersAsync(keyword));
     /// <summary>共享账本：读取收到的共享邀请。</summary>
     /// <returns>操作结果。</returns>
     [HttpGet("invitations"), Permission("accounting-accounts:read")]

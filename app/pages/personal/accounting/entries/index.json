@@ -1,1 +1,6 @@
-{"navigationBarTitleText":"收支流水"}
+{
+  "navigationBarTitleText": "收支流水",
+  "usingComponents": {
+    "search-box": "/components/search-box/index"
+  }
+}

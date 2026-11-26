@@ -50,7 +50,7 @@ export const coupleApi={
   lifecycle:(row:CoupleRecord,action:string)=>request<CoupleRecord>('/personal/couple/records/'+row.id+'/lifecycle/'+action+'?revision='+row.revision,{method:'POST',headers:headers()}),
   memories:(from:string,until:string,albumId?:string,printing=false)=>request<CoupleRecord[]>('/personal/couple/memories'+(printing?'/print':'')+'?'+new URLSearchParams({from,until,...(albumId?{albumId}:{})}),{headers:headers()}),
   home:()=>request<CoupleHome>('/personal/couple',{headers:headers()}),
-  users:(keyword:string)=>request<{id:string;name:string;userName:string}[]>('/personal/couple/users?keyword='+encodeURIComponent(keyword),{headers:headers()}),
+  users:(keyword:string)=>request<{id:string;name:string;userName:string;organizations:string[]}[]>('/personal/couple/users?keyword='+encodeURIComponent(keyword),{headers:headers()}),
   invite:(body:unknown)=>request('/personal/couple/invitations',{method:'POST',body,headers:headers()}),
   together:(id:string,date:string)=>request('/personal/couple/relationships/'+id+'/date',{method:'PUT',body:{togetherDate:date,clientRequestId:createUuid(),source:'web'},headers:headers()}),
   relation:(id:string,action:string)=>request('/personal/couple/'+(action==='unbind'?'relationships/':'invitations/')+id+'/'+action,{method:'POST',body:action==='accept'?{source:'web',clientRequestId:createUuid()}:undefined,headers:headers()}),

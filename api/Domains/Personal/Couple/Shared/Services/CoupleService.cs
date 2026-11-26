@@ -76,8 +76,7 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     /// </summary>
     /// <param name="keyword">搜索</param>
     /// <returns>选项</returns>
-    public async Task<object> Users(string keyword) => (await identity.SharedParticipantsAsync(keyword))
-        .Where(x => x.Id != current.Id).Select(x => new { id = x.Id.ToString(), name = x.DisplayName, x.UserName });
+    public async Task<object> Users(string keyword) => await identity.SearchSharedParticipantsAsync(current.Id, current.IsAdministrator, keyword);
     /// <summary>
     /// 读取本人关系和定向邀请 不返回其他组织关系详情
     /// </summary>
@@ -124,7 +123,8 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
             if (previous.SecondUserId != input.UserId || previous.TogetherDate != input.TogetherDate || previous.Source != input.Source || previous.TimeZone != input.TimeZone) throw new BusinessException("请求标识已用于其他内容");
             return previous;
         }
-        if (input.UserId == current.Id || !await Member(input.UserId)) throw new BusinessException("请选择有效账号");
+        var target = await identity.AccountAsync(input.UserId);
+        if (input.UserId == current.Id || target is not { Enabled: true, IsDeleted: false } || !(await identity.SearchSharedParticipantsAsync(current.Id, current.IsAdministrator, target.UserName, true)).Any(x => x.Id == input.UserId.ToString())) throw new BusinessException("请选择可邀请范围内的有效账号");
         if (await repository.Db.Queryable<CoupleRelationship>().Where(x => x.Status == "active" && !x.IsDeleted
             && (x.FirstUserId == current.Id || x.SecondUserId == current.Id || x.FirstUserId == input.UserId || x.SecondUserId == input.UserId)).AnyAsync()) throw new BusinessException("账号已有有效情侣关系");
         var pending = await repository.Db.Queryable<CoupleRelationship>().Where(x => !x.IsDeleted && x.Status == "pending" && x.ExpiresAt > DateTime.UtcNow

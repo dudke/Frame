@@ -3,6 +3,7 @@ const sections = [
   ['accounting','收支概览','看看这个月的生活','accounting-overview','overview','◴'],
   ['accounting','全部流水','每一笔都有记录','accounting','entries','≡'],
   ['accounting','我的账户','余额与资产','accounting-accounts','accounts','▣'],
+  ['accounting','共同记账','邀请与共享账本','accounting-accounts','sharing','♧'],
   ['accounting','分类与预算','为花费留一点计划','accounting-categories','categories','◷'],
   ['accounting','快捷模板','常用记录 一触即达','accounting-templates','templates','⚡'],
   ['accounting','汇率维护','不同币种 统一管理','accounting-currencies','currencies','↔'],

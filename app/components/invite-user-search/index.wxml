@@ -1,0 +1,4 @@
+<view class="search-row"><input class="field search-input" value="{{keyword}}" bindinput="input" bindconfirm="search" placeholder="输入对方的登录账号" maxlength="100" confirm-type="search" disabled="{{disabled}}"/><button size="mini" class="query-user-button" bindtap="search" loading="{{searching}}" disabled="{{searching || disabled}}">⌕ 搜索</button></view>
+<view wx:if="{{searched && !users.length}}" class="search-empty">没有找到可邀请的账号</view>
+<view wx:for="{{users}}" wx:key="id" class="user-choice {{selectedUser.id === item.id ? 'is-selected' : ''}}" data-id="{{item.id}}" bindtap="select"><view class="user-info"><view class="user-name">{{item.name}} · {{item.userName}}</view><view class="user-organization">组织：{{item.organizationText}}</view></view><text class="choice-mark">{{selectedUser.id === item.id ? '✓' : '○'}}</text></view>
+<view wx:if="{{selectedUser}}" class="selected-summary">已选择：{{selectedUser.name}}（{{selectedUser.userName}}）</view>

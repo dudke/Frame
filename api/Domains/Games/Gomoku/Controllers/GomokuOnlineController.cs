@@ -15,6 +15,7 @@ public sealed class GomokuOnlineController(GomokuOnlineService service):Controll
     /// <param name="pageSize">每页条数。</param>
     /// <returns>操作结果。</returns>
     [HttpGet,AuthenticatedOnly] public async Task<ApiResponse<object>> List(int page=1,int pageSize=20)=>ApiResponse<object>.Create(HttpContext,await service.List(page,pageSize));
+    [HttpGet("invitations"),AuthenticatedOnly] public async Task<ApiResponse<object>> Invitations()=>ApiResponse<object>.Create(HttpContext,await service.Invitations());
     /// <summary>在线五子棋：读取详情。</summary>
     /// <param name="id">标识。</param>
     /// <returns>操作结果。</returns>

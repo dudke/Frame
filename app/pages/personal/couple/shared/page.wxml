@@ -74,8 +74,8 @@
 <button size="mini" wx:if="{{permissions.invite}}" class="primary small" bindtap="openInvite"><text class="button-icon">＋</text>邀请伙伴</button>
 <form-dialog wx:if="{{inviteOpen}}" title="邀请伙伴" busy="{{saving}}" bind:close="closeInvite"><view wx:if="{{error}}" class="error">{{error}}</view><view class="label">查找邀请对象</view>
 <search-box value="{{keyword}}" placeholder="查找组织内账号" data-field="keyword" bind:input="input" bind:search="users"/>
-<picker range="{{users}}" range-key="name" value="{{userIndex}}" bindchange="pickUser">
-<view class="field">{{users[userIndex].name || '选择邀请对象'}}</view>
+<picker range="{{users}}" range-key="label" value="{{userIndex}}" bindchange="pickUser">
+<view class="field">{{userIndex >= 0 ? users[userIndex].label : '选择邀请对象'}}</view>
 </picker>
 <picker mode="date" value="{{togetherDate}}" data-field="togetherDate" bindchange="input">
 <view class="field">{{togetherDate}}</view>

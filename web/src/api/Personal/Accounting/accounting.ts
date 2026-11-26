@@ -32,6 +32,7 @@ function headers() {
 }
 export const accountingApi = {
   invitations: () => request<{id:string;accountName:string;inviter:string}[]>('/personal/accounting/accounts/invitations',{headers:headers()}),
+  shareUsers: (keyword:string) => request<{id:string;userName:string;name:string;organizations:string[]}[]>('/personal/accounting/accounts/users?keyword='+encodeURIComponent(keyword)),
   replyInvitation: (id:string,accept:boolean) => request('/personal/accounting/accounts/invitations/'+id+'/reply',{method:'POST',body:{accept},headers:headers()}),
   members: (id:string) => request<{ownerUserId:string;endedAt:string|null;members:{id:string;userId:string;name:string;status:string}[]}>('/personal/accounting/accounts/'+id+'/members',{headers:headers()}),
   invite: (id:string,userName:string) => request('/personal/accounting/accounts/'+id+'/invitations',{method:'POST',body:{userName},headers:headers()}),
@@ -51,16 +52,18 @@ export const accountingApi = {
   saveBudget: (body:object) => request<{version:string}>('/personal/accounting/budgets',{method:'POST',body,headers:headers()}),
   budgetHistory: (query:Query) => request<{items:BudgetHistory[];total:number}>('/personal/accounting/budgets/history?'+new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])}),{headers:headers()}),
   fields: (section:string) => request<FieldDefinition[]>('/personal/accounting/'+(section==='entries'?'':section+'/')+'fields',{headers:headers()}),
-  page: (section:string, query:Query, signal?:AbortSignal) => {
+  page: (section:string, query:Query, signal?:AbortSignal, accountId?:string) => {
     const params=new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(query.filters||[])})
+    if(section==='entries'&&accountId)params.set('accountId',accountId)
     return request<Page & {totals?:{kind:string;amount:number}[]}>('/personal/accounting'+(section==='entries'?'':'/'+section)+'?'+params,{headers:headers(),signal})
   },
   defaultAccount: (id:string) => request('/personal/accounting/accounts/'+id+'/default',{method:'PUT',headers:headers()}),
   accountDetail: (id:string) => request<Row>('/personal/accounting/accounts/'+id,{headers:headers()}),
   createCategory: (input:object, entryId?:string) => request<Category>('/personal/accounting/capture'+(entryId?'/'+entryId:'')+'/categories',{method:'POST',body:input,headers:headers()}),
-  context: () => request<Pick<EntryContext,'categories'|'currencies'>>('/personal/accounting/context', { headers: headers() }),
+  context: () => request<Pick<EntryContext,'accounts'|'categories'|'currencies'>>('/personal/accounting/context', { headers: headers() }),
   captureContext: (id?:string) => request<EntryContext>('/personal/accounting/capture-context'+(id?'/'+id:''),{headers:headers()}),
-  workspace: (from: string, until: string, signal?: AbortSignal, accountId?: string, contributorId?: string) => request<Workspace>('/personal/accounting/overview?' + new URLSearchParams({ from, until,...(accountId?{accountId}:{}),...(contributorId?{contributorId}:{}),month:new Date(from).getFullYear()+'-'+String(new Date(from).getMonth()+1).padStart(2,'0') }), { headers: headers(), signal }),
+  workspace: (from: string, until: string, signal?: AbortSignal, accountId?: string, contributorId?: string, includeBudget = true) => request<Workspace>('/personal/accounting/overview?' + new URLSearchParams({ from, until,...(accountId?{accountId}:{}),...(contributorId?{contributorId}:{}),includeBudget:String(includeBudget),includeRecent:'false',recurring:'true',month:new Date(from).getFullYear()+'-'+String(new Date(from).getMonth()+1).padStart(2,'0') }), { headers: headers(), signal }),
+  summary: (from: string, until: string, signal?: AbortSignal, accountId?: string, contributorId?: string) => request<Pick<Workspace,'income'|'expense'>>('/personal/accounting/overview?' + new URLSearchParams({ from, until, ...(accountId?{accountId}:{}), ...(contributorId?{contributorId}:{}), summary:'true', includeBudget:'false', month:new Date(from).getFullYear()+'-'+String(new Date(from).getMonth()+1).padStart(2,'0') }), { headers: headers(), signal }),
   detail: (id: string) => request<Entry>('/personal/accounting/'+id, { headers: headers() }),
   file: (file: {id:string}, signal?: AbortSignal) => authenticatedBlob('/personal/accounting/attachments/'+file.id, { headers: headers(), signal }),
   capture: (input: object, files: File[], retained: string[], id?: string) => {

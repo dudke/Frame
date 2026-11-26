@@ -34,7 +34,7 @@ const props=defineProps<{section:string}>()
 const tab=computed(()=>props.section)
 const pageTitle=computed(()=>coupleSections.find(item=>item.section===props.section)?.title||'共享空间')
 const auth=useAuthStore(),home=ref<CoupleHome|null>(null),loading=ref(false),error=ref(''),busy=ref(false)
-const invitations=ref(false),selectedUser=ref(''),togetherDate=ref(''),requestId=ref(createUuid()),users=ref<{id:string;name:string;userName:string}[]>([])
+const invitations=ref(false),selectedUser=ref(''),togetherDate=ref(''),requestId=ref(createUuid()),users=ref<{id:string;name:string;userName:string;organizations:string[]}[]>([])
 const sections=coupleSections.filter(item=>!['home','calendar','reminders'].includes(item.section)).map(item=>({kind:item.section,title:item.title}))
 const upcoming=ref<CoupleRecord[]>([]),wishes=ref<CoupleRecord[]>([]),todayRecords=ref<CoupleRecord[]>([])
 const participants=computed(()=>home.value?.pair?[{id:home.value.pair.firstUserId,name:home.value.pair.firstName,avatar:home.value.pair.firstAvatar},{id:home.value.pair.secondUserId,name:home.value.pair.secondName,avatar:home.value.pair.secondAvatar}]:[{id:home.value?.userId||'',name:home.value?.selfName||'',avatar:home.value?.selfAvatar||''}])
@@ -98,7 +98,7 @@ onBeforeUnmount(()=>{generation++;window.removeEventListener('frame:profile-upda
       <CoupleReminders v-if="tab==='reminders'" :enabled="home.schedulerEnabled"/>
     </template>
     <el-dialog v-model="invitations" :title="t('邀请伴侣')" width="min(480px, 94vw)" :close-on-click-modal="!busy" :show-close="!busy">
-      <el-form label-position="top"><el-form-item :label="t('现有用户')"><el-select v-model="selectedUser" filterable remote :remote-method="searchUsers"><el-option v-for="user in users" :key="user.id" :value="user.id" :label="user.name+' · '+user.userName"/></el-select></el-form-item><el-form-item :label="t('在一起日期')"><el-date-picker v-model="togetherDate" type="date" value-format="YYYY-MM-DD" /></el-form-item></el-form>
+      <el-form label-position="top"><el-form-item :label="t('现有用户')"><el-select v-model="selectedUser" filterable remote :remote-method="searchUsers"><el-option v-for="user in users" :key="user.id" :value="user.id" :label="user.name+' · '+user.userName+' · '+user.organizations.join('、')"/></el-select></el-form-item><el-form-item :label="t('在一起日期')"><el-date-picker v-model="togetherDate" type="date" value-format="YYYY-MM-DD" /></el-form-item></el-form>
       <p>{{t('邀请七天有效 需要对方明确接受 个人记录不会自动公开')}}</p>
       <template #footer><el-button class="action-send" type="primary" :loading="busy" :disabled="!selectedUser||!togetherDate" @click="invite"><AppIcon name="mail" :size="16" />{{t('发送邀请')}}</el-button></template>
     </el-dialog>

@@ -1,1 +1,7 @@
-{"navigationBarTitleText":"个人档案"}
+{
+  "navigationBarTitleText": "个人档案",
+  "usingComponents": {
+    "search-box": "/components/search-box/index",
+    "form-dialog": "/components/form-dialog/index"
+  }
+}

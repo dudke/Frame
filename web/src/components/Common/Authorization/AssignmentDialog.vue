@@ -9,7 +9,7 @@ import { ElMessage, ElTreeV2 } from 'element-plus'
 import { type Row } from '@/api/Common/admin'
 import type { Assignment, Module } from '@/components/Common/Resource/resource'
 import { useAuthStore } from '@/stores/auth'
-import { buildTree } from '@/components/Common/tree'
+import { buildTree, type TreeRow } from '@/components/Common/tree'
 const props = defineProps<{
   module: Module
   record: Row | null
@@ -43,7 +43,7 @@ watch(visible, async (value) => {
     await nextTick()
     if (current !== version) return
     tree.value?.setCheckedKeys(ids)
-    tree.value?.setExpandedKeys(rows.map((row) => row.id))
+    tree.value?.setExpandedKeys(props.module.resource === 'roles' && props.assignment.kind === 'menus' ? [] : rows.map(row => row.id))
     ready.value = true
   } catch (cause) {
     if (current === version) error.value = cause instanceof Error ? cause.message : t('加载失败')
@@ -64,6 +64,18 @@ function selectAll(selected: boolean) {
   const collect = (rows: ReturnType<typeof buildTree>): string[] =>
     rows.flatMap((row) => [row.id, ...collect(row.children || [])])
   tree.value?.setCheckedKeys(selected ? collect(options.value) : [])
+}
+// 仅角色菜单分配在手动勾选时同步子级，回显已有授权不改变其内容。
+function checkNode(node: TreeRow, state: { checkedKeys: (string | number)[] }) {
+  if (props.module.resource !== 'roles' || props.assignment?.kind !== 'menus') return
+  const checked = new Set(state.checkedKeys.map(String))
+  const selected = checked.has(node.id)
+  const apply = (children: TreeRow[]) => children.forEach(child => {
+    if (selected) checked.add(child.id); else checked.delete(child.id)
+    apply(child.children || [])
+  })
+  apply(node.children || [])
+  tree.value?.setCheckedKeys([...checked])
 }
 // 提交当前编辑内容并处理保存结果
 async function save() {
@@ -117,6 +129,7 @@ async function save() {
         :height="400"
         show-checkbox
         check-strictly
+        @check="checkNode"
         :filter-method="filter"
       />
     </div>

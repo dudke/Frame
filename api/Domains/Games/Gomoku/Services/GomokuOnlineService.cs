@@ -17,6 +17,7 @@ public sealed class GomokuOnlineService(GomokuOnlineRepository repository,Curren
     /// <param name="size">每页条数。</param>
     /// <returns>操作结果。</returns>
     public async Task<object> List(int page,int size){await Permission();return await repository.List(page,size);}
+    public async Task<object> Invitations(){await Permission();return await repository.Invitations();}
     /// <summary>在线五子棋：读取详情。</summary>
     /// <param name="id">标识。</param>
     /// <returns>操作结果。</returns>

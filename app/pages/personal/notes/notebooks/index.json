@@ -1,1 +1,6 @@
-{"navigationBarTitleText":"便签本"}
+{
+  "navigationBarTitleText": "便签本",
+  "usingComponents": {
+    "form-dialog": "/components/form-dialog/index"
+  }
+}

@@ -12,6 +12,7 @@ using API.Domains.SystemManagement.Entities;
 using API.Infrastructure;
 using SqlSugar;
 namespace API.Authentication.Repositories;
+public sealed record SharedParticipant(string Id, string UserName, string Name, string[] Organizations);
 /// <summary>
 /// 身份认证专用仓储 匿名认证只开放精确账号和令牌查找 授权关系遵守组织边界
 /// </summary>
@@ -19,6 +20,27 @@ namespace API.Authentication.Repositories;
 /// <param name="http">审计上下文</param>
 public sealed class IdentityRepository(DatabaseConnections connections, IHttpContextAccessor http)
 {
+    /// <summary>按账号搜索本人所属组织内的有效用户，平台管理员可搜索全部组织。</summary>
+    public async Task<List<SharedParticipant>> SearchSharedParticipantsAsync(long actor, bool administrator, string keyword, bool exact = false)
+    {
+        var name = (keyword ?? "").Trim().ToUpperInvariant();
+        if (name.Length == 0 || name.Length > 100) return [];
+        var organizations = administrator ? null : await db.Queryable<OrganizationMember>().InnerJoin<Organization>((m, o) => m.OrganizationId == o.Id)
+            .Where((m, o) => m.UserId == actor && !m.IsDeleted && m.Enabled && !o.IsDeleted && o.Enabled && o.IsReady)
+            .Select((m, o) => o.Id).ToListAsync();
+        if (organizations is { Count: 0 }) return [];
+        var query = db.Queryable<User>().Where(x => !x.IsDeleted && x.Enabled && x.Id != actor)
+            .WhereIF(exact, x => x.NormalizedUserName == name).WhereIF(!exact, x => x.NormalizedUserName.Contains(name));
+        if (organizations != null) query = query.Where(x => SqlFunc.Subqueryable<OrganizationMember>().Where(m => m.UserId == x.Id && !m.IsDeleted && m.Enabled && m.OrganizationId != null && organizations.Contains(m.OrganizationId.Value)).Any());
+        var users = await query.OrderBy(x => x.UserName).Select(x => new User { Id = x.Id, UserName = x.UserName, DisplayName = x.DisplayName }).Take(30).ToListAsync();
+        var ids = users.Select(x => x.Id).ToArray();
+        if (ids.Length == 0) return [];
+        var memberships = await db.Queryable<OrganizationMember>().InnerJoin<Organization>((m, o) => m.OrganizationId == o.Id)
+            .Where((m, o) => ids.Contains(m.UserId) && !m.IsDeleted && m.Enabled && !o.IsDeleted && o.Enabled && o.IsReady)
+            .WhereIF(organizations != null, (m, o) => organizations!.Contains(o.Id))
+            .Select((m, o) => new { m.UserId, o.Name }).ToListAsync();
+        return users.Select(x => new SharedParticipant(x.Id.ToString(), x.UserName, x.DisplayName, memberships.Where(m => m.UserId == x.Id).Select(m => m.Name).Distinct().ToArray())).ToList();
+    }
     /// <summary>
     /// 默认组织补齐前检查编码占用 包括已删除组织 不自动恢复用户删除的数据
     /// </summary>

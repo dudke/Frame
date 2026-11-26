@@ -12,6 +12,12 @@ import { language, t } from '@/i18n'
 import DictionarySelect from '@/components/Common/Resource/DictionarySelect.vue'
 import { getRuntimeResources } from '@/stores/appearance'
 import { optionsApi } from '@/api/Common/options'
+import { accountingApi } from '@/api/Personal/Accounting/accounting'
+import { contactsApi } from '@/api/Personal/Chat/Contacts'
+import { syncChat } from '@/api/Personal/Chat/Shared/realtime'
+import { createUuid } from '@/api/Common/uuid'
+import InvitationCard from './InvitationCard.vue'
+import SurfaceCard from '@/components/Common/Ui/SurfaceCard.vue'
 
 interface Notice { id: string; title: string; content: string; createdAt: string; readAt: string | null; category: string; categoryName?: string }
 interface Recipient { id: string; name: string; userName: string }
@@ -29,7 +35,34 @@ const categoryNames = ref<Record<string, string>>({ system: '系统消息', busi
 const displayed = computed(() => rows.value.filter(row => !onlyUnread.value || !row.readAt))
 const popupEnabled = ref(true)
 const pendingContacts=computed(()=>auth.can('chat-contacts:read')&&chatActor.value===String(auth.profile?.user.id||'')?contactRequestTotal.value:0)
-const bellUnread=computed(()=>unread.value+pendingContacts.value)
+const accountingInvites=ref<Awaited<ReturnType<typeof accountingApi.invitations>>>([])
+const coupleInvites=ref<{id:string;firstUserId:string;secondUserId:string;firstName:string}[]>([])
+const gameInvites=ref<{id:string;version:number;name:string}[]>([])
+const bellUnread=computed(()=>unread.value+pendingContacts.value+accountingInvites.value.length+coupleInvites.value.length+gameInvites.value.length)
+async function loadInvites(){
+  const results=await Promise.allSettled([
+    auth.can('accounting-accounts:read')?request<typeof accountingInvites.value>('/personal/accounting/accounts/invitations',{loginOrganization:true}):Promise.resolve([]),
+    auth.can('couple:read')?request<{userId:string;invites:typeof coupleInvites.value}>('/personal/couple',{loginOrganization:true}):Promise.resolve(null),
+    auth.can('games-gomoku:read')?request<typeof gameInvites.value>('/games/gomoku/online/invitations',{loginOrganization:true}):Promise.resolve([]),
+  ])
+  if(results[0].status==='fulfilled')accountingInvites.value=results[0].value
+  if(results[1].status==='fulfilled'){const home=results[1].value;coupleInvites.value=home?.invites.filter(item=>item.secondUserId===home.userId)||[]}
+  if(results[2].status==='fulfilled')gameInvites.value=results[2].value
+  if(results.some(result=>result.status==='rejected'))error.value=t('部分邀请加载失败，请刷新重试')
+}
+async function replyAccounting(id:string,accept:boolean){
+  try { await request('/personal/accounting/accounts/invitations/'+id+'/reply',{method:'POST',body:{accept},loginOrganization:true}); await loadInvites(); ElMessage.success(t(accept?'已加入账本':'已拒绝邀请')) } catch(cause){ ElMessage.error(message(cause)) }
+}
+async function replyOther(kind:'couple'|'game',id:string,accept:boolean,version=0){
+  try {
+    if(kind==='couple')await request('/personal/couple/invitations/'+id+'/'+(accept?'accept':'revoke'),{method:'POST',body:accept?{clientRequestId:createUuid(),source:'web'}:undefined,loginOrganization:true})
+    else await request('/games/gomoku/online/'+id+'/respond',{method:'POST',body:{accept,version,clientRequestId:createUuid()},loginOrganization:true})
+    await loadInvites();ElMessage.success(t(accept?'已同意':'已拒绝'))
+  }catch(cause){ElMessage.error(message(cause))}
+}
+async function replyContact(id:string,version:number,accept:boolean){
+  try { await contactsApi.handle(id,version,accept); await syncChat(true); ElMessage.success(t(accept?'已同意':'已拒绝')) } catch(cause){ ElMessage.error(message(cause)) }
+}
 let announcedActor='',announcedContacts=new Set<string>()
 function openContactRequests(){visible.value=false;void router.push({path:'/personal/chat/contacts',query:{tab:'requests'}})}
 watch([()=>auth.profile?.user.id,()=>contactRequests.value.map(item=>item.id+':'+item.version).join('|'),preferencesLoaded],([actor])=>{
@@ -93,6 +126,7 @@ function merge(items: Notice[]) {
 }
 // 同步通知未读数量和最新消息
 async function synchronize() {
+  void loadInvites()
   if(!hasOrganization.value)return
   if (syncing) { syncAgain = true; return syncing }
   syncing = (async () => {
@@ -234,7 +268,7 @@ async function checkSession() {
   try { await request('/auth/settings', {loginOrganization:true}) } catch { /* 统一客户端处理会话失效 网络故障不误退出 */ }
   finally { probingSession = false }
 }
-onMounted(() => { presenceTimer = setInterval(() => void heartbeat(), 15000); sessionProbe = setInterval(() => void checkSession(), 15000); void loadPreferences().then(() => start()); window.addEventListener('focus', focus); window.addEventListener('frame:settings-saved', settingsSaved) })
+onMounted(() => { presenceTimer = setInterval(() => void heartbeat(), 15000); sessionProbe = setInterval(() => void checkSession(), 15000); void loadInvites(); void loadPreferences().then(() => start()); window.addEventListener('focus', focus); window.addEventListener('frame:settings-saved', settingsSaved) })
 onBeforeUnmount(() => { disposed = true; clearTimeout(retry); clearInterval(sessionProbe); clearInterval(presenceTimer); window.removeEventListener('focus', focus); window.removeEventListener('frame:settings-saved', settingsSaved); void hub.stop() })
 </script>
 
@@ -248,27 +282,33 @@ onBeforeUnmount(() => { disposed = true; clearTimeout(retry); clearInterval(sess
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M14 7c4-1 5 4 1 5l-6 2c-4 1-3 6 1 5M10 17c-4 1-5-4-1-5l6-2c4-1 3-6-1-5"/></svg>
   </span></el-tooltip>
   <el-drawer v-model="visible" :title="t('通知中心')" size="min(480px, 100vw)">
-    <section v-if="pendingContacts" class="contact-notices"><div class="notice-heading"><strong>{{t('联系人申请')}} · {{pendingContacts}}</strong><el-button class="action-view" link @click="openContactRequests"><AppIcon name="chat-contacts" :size="16"/>{{t('查看申请')}}</el-button></div><p class="notice-hint">{{t('账号通知，不随组织切换；同意或拒绝后自动移除提醒。')}}</p><article v-for="item in contactRequests" :key="item.id+':'+item.version" class="notice-item"><strong>{{item.name||item.userName}}</strong><p>{{t('申请添加你为联系人')}}</p><small>{{new Date(item.createdAt).toLocaleString()}}</small></article></section>
     <template v-if="hasOrganization">
-    <div class="notice-toolbar">
-      <el-tag :type="connected ? 'success' : 'warning'">{{ t(connected ? '实时通知已连接' : '实时通知连接中') }}</el-tag>
-      <RefreshButton class="action-refresh" :loading="busy" @click="synchronize()" label="刷新" />
-      <el-button class="action-send" v-if="canSend" type="primary" @click="openCompose"><AppIcon name="mail" :size="16" />{{ t('发送通知') }}</el-button>
-    </div>
-    <p class="notice-hint">{{ t('当前登录组织的通知') }} · {{ t('未读') }} {{ unread }}</p>
-    <p class="notice-hint">{{ t('消息已保存，离线和重启后仍可查看；阅读状态也会保留。') }}</p>
-    <div class="notice-toolbar"><el-checkbox v-model="onlyUnread">{{ t('仅看未读') }}</el-checkbox><el-button link type="primary" :disabled="busy || unread === 0" @click="readAll"><AppIcon name="arrow" :size="16" />{{ t('全部标为已读') }}</el-button></div>
+    <SurfaceCard class="notice-overview">
+      <div class="notice-toolbar"><span class="connection-state" :class="{connected}"><i></i>{{ t(connected ? '实时通知已连接' : '实时通知连接中') }}</span><div class="notice-overview-actions"><RefreshButton class="action-refresh" :loading="busy" @click="synchronize()" label="刷新" /><el-button class="action-send" v-if="canSend" type="primary" @click="openCompose"><AppIcon name="mail" :size="16" />{{ t('发送通知') }}</el-button></div></div>
+      <div class="notice-summary"><div><strong>{{ t('当前登录组织的通知') }}</strong><p>{{ t('消息已保存，离线和重启后仍可查看；阅读状态也会保留。') }}</p></div><div class="unread-count"><strong>{{ unread }}</strong><span>{{ t('未读') }}</span></div></div>
+    </SurfaceCard>
+    <div class="notice-filter"><el-checkbox v-model="onlyUnread">{{ t('仅看未读') }}</el-checkbox><el-button link type="primary" :disabled="busy || unread === 0" @click="readAll"><AppIcon name="check" :size="16" />{{ t('全部标为已读') }}</el-button></div>
     <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
-    <el-empty v-if="!rows.length && !pendingContacts && !busy && !error" :description="t('暂无通知')" />
-    <el-empty v-if="onlyUnread && rows.length && !displayed.length" :description="t('当前已加载的通知没有未读消息')" />
-    <article v-for="row in displayed" :key="row.id" class="notice-item" :class="{ unread: !row.readAt }">
+    </template>
+    <section v-if="pendingContacts || accountingInvites.length || coupleInvites.length || gameInvites.length" class="invitation-list" :aria-label="t('待处理邀请')">
+      <div class="invitation-list-heading"><strong>{{t('待处理邀请')}}</strong><span>{{pendingContacts + accountingInvites.length + coupleInvites.length + gameInvites.length}}</span></div>
+      <InvitationCard v-for="item in contactRequests" :key="'contact:'+item.id+':'+item.version" :title="t('联系人申请')" icon="chat-contacts" :actionable="auth.can('chat-contacts:handle')" @reply="replyContact(item.id,item.version,$event)"><b>{{item.name||item.userName}}</b> {{t('申请添加你为联系人')}}<template #detail><small>{{new Date(item.createdAt).toLocaleString()}}</small></template></InvitationCard>
+      <InvitationCard v-for="item in accountingInvites" :key="'accounting:'+item.id" :title="t('记账邀请')" icon="accounting-group" :actionable="auth.can('accounting-accounts:share')" @reply="replyAccounting(item.id,$event)"><b>{{item.inviter}}</b> {{t('邀请你共同编辑')}} <b>{{item.accountName}}</b></InvitationCard>
+      <InvitationCard v-for="item in coupleInvites" :key="'couple:'+item.id" :title="t('共享空间邀请')" icon="shared-space" :actionable="auth.can('couple:invite')" @reply="replyOther('couple',item.id,$event)"><b>{{item.firstName}}</b> {{t('邀请你加入共享空间')}}</InvitationCard>
+      <InvitationCard v-for="item in gameInvites" :key="'game:'+item.id" :title="t('对局邀请')" icon="games-gomoku" :actionable="auth.can('games-gomoku:play')" @reply="replyOther('game',item.id,$event,item.version)"><b>{{item.name}}</b> {{t('邀请你进行五子棋对局')}}</InvitationCard>
+      <el-button v-if="pendingContacts > contactRequests.length" class="action-view" link @click="openContactRequests"><AppIcon name="chat-contacts" :size="16"/>{{t('查看全部联系人申请')}}</el-button>
+    </section>
+    <template v-if="hasOrganization">
+    <el-empty v-if="!rows.length && !pendingContacts && !accountingInvites.length && !coupleInvites.length && !gameInvites.length && !busy && !error" :description="t('暂无通知')" />
+    <el-empty v-if="onlyUnread && rows.length && !displayed.length && !pendingContacts && !accountingInvites.length && !coupleInvites.length && !gameInvites.length" :description="t('当前已加载的通知没有未读消息')" />
+    <SurfaceCard v-for="row in displayed" :key="row.id" as="article" class="notice-item" :class="{ unread: !row.readAt }">
       <div class="notice-heading"><strong>{{ row.title }}</strong><el-tag v-if="!row.readAt" size="small">{{ t('未读') }}</el-tag></div>
       <small>{{ t(row.categoryName || categoryNames[row.category] || row.category || '系统消息') }}</small>
       <p class="notice-content">{{ row.content }}</p>
       <div class="notice-heading"><time>{{ new Date(row.createdAt).toLocaleString() }}</time><el-button v-if="!row.readAt" link type="primary" @click="read(row)"><AppIcon name="arrow" :size="16" />{{ t('标为已读') }}</el-button></div>
-    </article>
+    </SurfaceCard>
     <el-button class="action-reset" v-if="more" :loading="busy" @click="loadMore()"><AppIcon name="refresh" :size="16" />{{ t('加载更多') }}</el-button>
-    </template><el-empty v-else-if="!pendingContacts" :description="t('暂无通知')"/>
+    </template><el-empty v-else-if="!pendingContacts && !accountingInvites.length && !coupleInvites.length && !gameInvites.length" :description="t('暂无通知')"/>
   </el-drawer>
   <el-dialog v-if="hasOrganization" v-model="compose" :title="t('发送通知')" width="min(520px, 94vw)" :close-on-click-modal="false">
     <el-form label-position="top" @submit.prevent="send">
@@ -284,8 +324,10 @@ onBeforeUnmount(() => { disposed = true; clearTimeout(retry); clearInterval(sess
 <style scoped>
 .mini-program-status{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;color:var(--el-text-color-placeholder);cursor:help}.mini-program-status.online{color:#07c160}
 .notice-toolbar,.notice-heading{display:flex;align-items:center;gap:10px;justify-content:space-between}
-.notice-hint,time{font-size:12px;color:var(--el-text-color-secondary)}
-.notice-item{padding:0px 0px;border-bottom:1px solid var(--el-border-color-lighter)}
-.notice-item.unread{background:var(--el-color-primary-light-9)}
+.notice-overview{padding:16px}.notice-overview-actions{display:flex;align-items:center;gap:8px}.notice-overview-actions :deep(.el-button+.el-button){margin-left:0}.connection-state{display:inline-flex;align-items:center;gap:7px;color:var(--el-color-warning);font-size:12px;font-weight:600}.connection-state.connected{color:var(--el-color-success)}.connection-state i{width:7px;height:7px;border-radius:50%;background:currentColor}.notice-summary{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:18px;padding-top:15px;border-top:1px solid var(--el-border-color-lighter)}.notice-summary strong{font-size:13px}.notice-summary p{margin-top:6px;line-height:1.6;font-size:12px;color:var(--el-text-color-secondary)}.unread-count{display:grid;gap:2px;flex:none;min-width:52px;text-align:center;color:var(--el-text-color-secondary);font-size:12px}.unread-count strong{font-size:22px;line-height:1.1;color:var(--el-text-color-primary)}.notice-filter{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 2px 0}.notice-filter :deep(.el-checkbox){margin-right:0}time{font-size:12px;color:var(--el-text-color-secondary)}
+.notice-item{margin:10px 0;padding:16px}
+.notice-item.unread{border-color:var(--el-color-primary-light-7);background:var(--el-color-primary-light-9)}
 .notice-heading strong{overflow-wrap:anywhere}.notice-content{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.invitation-list{display:grid;gap:10px;margin:16px 0 20px}.invitation-list-heading{display:flex;align-items:center;gap:8px;color:var(--el-text-color-primary);font-size:14px}.invitation-list-heading span{min-width:20px;padding:2px 6px;border-radius:10px;background:var(--el-fill-color);color:var(--el-text-color-secondary);font-size:12px;text-align:center}
+@media(max-width:420px){.notice-overview>.notice-toolbar{flex-wrap:wrap}.notice-overview-actions{margin-left:auto}.notice-summary{align-items:flex-start}}
 </style>

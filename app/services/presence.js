@@ -22,6 +22,8 @@ function close() {
 async function tick() {
   const tokens = http.getTokens()
   if (!visible || !tokens) { if (socket || connecting) close(); return }
+  const app = getApp()
+  if (!app || !app.globalData || !app.globalData.profile) return
   if (socket && (credential !== tokens.accessToken || Date.now() - receivedAt > 45000)) close()
   if (socket) {
     const current = socket
