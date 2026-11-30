@@ -41,7 +41,11 @@ public sealed partial class AccountingMigrationRepository
             {
                 var valid=reference.Kind=="account"
                     ? await db.Queryable<PersonalAccount>().Where(x=>x.Id==reference.Id&&(x.CreatedByUserId==template.CreatedByUserId || x.SharedSpaceId!=null&&SqlFunc.Subqueryable<AccountingLedgerMember>().Where(m=>m.SpaceId==x.SharedSpaceId&&m.UserId==template.CreatedByUserId&&!m.IsDeleted).Any())).AnyAsync()
-                    : await db.Queryable<AccountingCategory>().Where(x=>x.Id==reference.Id&&(x.CreatedByUserId==template.CreatedByUserId || x.SharedSpaceId!=null&&SqlFunc.Subqueryable<AccountingLedgerMember>().Where(m=>m.SpaceId==x.SharedSpaceId&&m.UserId==template.CreatedByUserId&&!m.IsDeleted).Any())).AnyAsync();
+                    : await db.Queryable<AccountingCategory>().Where(x => x.Id == reference.Id
+                        && (x.CreatedByUserId == template.CreatedByUserId || SqlFunc.Subqueryable<AccountingLedgerSpace>()
+                            .Where(s => (s.Id == x.SharedSpaceId || s.OwnerUserId == x.CreatedByUserId
+                                || SqlFunc.Subqueryable<AccountingEntry>().Where(e => e.SharedSpaceId == s.Id && e.CategoryId == x.Id).Any())
+                                && SqlFunc.Subqueryable<AccountingLedgerMember>().Where(m => m.SpaceId == s.Id && m.UserId == template.CreatedByUserId).Any()).Any())).AnyAsync();
                 if(!valid)throw new BusinessException("历史数据关联不完整或账号归属冲突，请核对后迁移",HttpStatusCode.Conflict);
             }
         }

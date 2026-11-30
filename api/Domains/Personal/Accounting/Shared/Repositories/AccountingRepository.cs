@@ -28,9 +28,67 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
     /// 平台个人数据数据库
     /// </summary>
     private SqlSugarClient Db => connections.Catalog;
-    /// <summary>检查账本是否被任何流水引用，包括已软删除的历史流水。</summary>
+    /// <summary>检查账本是否被有效流水引用。</summary>
     public Task<bool> AccountHasEntriesAsync(long accountId) => Db.Queryable<AccountingEntry>()
-        .Where(x => x.AccountId == accountId || x.ToAccountId == accountId).AnyAsync();
+        .Where(x => !x.IsDeleted && (x.AccountId == accountId || x.ToAccountId == accountId)).AnyAsync();
+
+    /// <summary>合并正常流水和通过共享账本看到的历史转账摘要。</summary>
+    public ISugarQueryable<AccountingEntry> ReadableEntries()
+    {
+        var owned = Owned<AccountingEntry>();
+        if (reader.ViewingOthers) return owned;
+
+        var sharedAccounts = Owned<PersonalAccount>().Where(x => x.SharedSpaceId != null)
+            .Select(x => new { x.Id }).MergeTable();
+        var summaries = Db.Queryable<AccountingEntry>()
+            .LeftJoin(sharedAccounts, (entry, source) => entry.AccountId == source.Id)
+            .LeftJoin(sharedAccounts, (entry, source, destination) => entry.ToAccountId == destination.Id)
+            .Where((entry, source, destination) => !entry.IsDeleted && entry.Kind == "transfer"
+                && entry.SharedSpaceId == null && entry.CreatedByUserId != current.Id
+                && (SqlFunc.IsNull(source.Id, 0L) != 0 || SqlFunc.IsNull(destination.Id, 0L) != 0))
+            .Select<AccountingEntry>(
+                "entry.id, entry.kind, entry.amount, entry.currency, entry.base_amount AS baseamount, 0 AS exchangerate, " +
+                "COALESCE(source.id, 0) AS accountid, destination.id AS toaccountid, entry.occurred_at AS occurredat, entry.occurred_at AS createdat, " +
+                "'' AS remark, '' AS content, '' AS merchant, '' AS tags, '' AS capturefingerprint, '' AS source, '' AS clientrequestid, " +
+                "false AS isdeleted, CAST(NULL AS bigint) AS categoryid, CAST(NULL AS bigint) AS createdbyuserid, " +
+                "CAST(NULL AS bigint) AS updatebyuserid, CAST(NULL AS timestamptz) AS updatedat, " +
+                "CAST(NULL AS bigint) AS sharedspaceid, CAST(NULL AS bigint) AS organizationid");
+        var full = owned.Select(entry => new AccountingEntry
+        {
+            Id = entry.Id, Kind = entry.Kind, Amount = entry.Amount, Currency = entry.Currency,
+            BaseAmount = entry.BaseAmount, ExchangeRate = entry.ExchangeRate,
+            AccountId = entry.AccountId, ToAccountId = entry.ToAccountId,
+            OccurredAt = entry.OccurredAt, CreatedAt = entry.CreatedAt,
+            Remark = entry.Remark, Content = entry.Content, Merchant = entry.Merchant, Tags = entry.Tags,
+            CaptureFingerprint = entry.CaptureFingerprint, Source = entry.Source,
+            ClientRequestId = entry.ClientRequestId, IsDeleted = entry.IsDeleted,
+            CategoryId = entry.CategoryId, CreatedByUserId = entry.CreatedByUserId,
+            UpdateByUserId = entry.UpdateByUserId, UpdatedAt = entry.UpdatedAt,
+            SharedSpaceId = entry.SharedSpaceId, OrganizationId = entry.OrganizationId
+        });
+        // SqlSugar uses CLR names for UNION projections; restore the entity column names before filtering.
+        return Db.UnionAll(full, summaries).Select<AccountingEntry>(
+            "id, kind, amount, currency, baseamount AS base_amount, exchangerate AS exchange_rate, " +
+            "accountid AS account_id, toaccountid AS to_account_id, occurredat AS occurred_at, createdat AS created_at, " +
+            "remark, content, merchant, tags, capturefingerprint AS capture_fingerprint, source, clientrequestid AS client_request_id, " +
+            "isdeleted AS is_deleted, categoryid AS category_id, createdbyuserid AS created_by_user_id, " +
+            "updatebyuserid AS update_by_user_id, updatedat AS updated_at, sharedspaceid AS shared_space_id, organizationid AS organization_id"
+        ).MergeTable();
+    }
+
+    /// <summary>共享账本关联的原始私人转账不可编辑或删除。</summary>
+    public Task<bool> IsSharedHistoricalTransferAsync(AccountingEntry entry) =>
+        entry.Kind != "transfer" || entry.SharedSpaceId != null
+            ? Task.FromResult(false)
+            : Db.Queryable<PersonalAccount>().Where(x => x.SharedSpaceId != null
+                && (x.Id == entry.AccountId || x.Id == entry.ToAccountId)).AnyAsync();
+
+    /// <summary>检查原始流水是否已经通过账本共享。</summary>
+    public async Task EnsureHistoricalTransferWritableAsync(AccountingEntry entry)
+    {
+        if (await IsSharedHistoricalTransferAsync(entry))
+            throw new BusinessException("共享账本关联的历史转账只能查看", HttpStatusCode.Forbidden);
+    }
     /// <summary>
     /// 构造本人查询 可在幂等检查时读取软删除记录
     /// </summary>
@@ -42,45 +100,49 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
         var owner = reader.UserId;
         if (typeof(T) == typeof(PersonalAccount)) return (ISugarQueryable<T>)(object)Db.Queryable<PersonalAccount>().Where(x =>
             x.SharedSpaceId == null && x.CreatedByUserId == owner || x.SharedSpaceId != null && owner == current.Id && SqlFunc.Subqueryable<AccountingLedgerMember>()
-                .Where(m => m.SpaceId == x.SharedSpaceId && m.UserId == owner && (m.Status == "active" || m.Status == "ended") && !m.IsDeleted && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && !s.IsDeleted).Any()).Any()).WhereIF(!includeDeleted, x => !x.IsDeleted);
-        if (typeof(T) == typeof(AccountingCategory)) return (ISugarQueryable<T>)(object)Db.Queryable<AccountingCategory>().Where(x =>
-            x.SharedSpaceId == null && x.CreatedByUserId == owner || x.SharedSpaceId != null && owner == current.Id && SqlFunc.Subqueryable<AccountingLedgerMember>()
-                .Where(m => m.SpaceId == x.SharedSpaceId && m.UserId == owner && (m.Status == "active" || m.Status == "ended") && !m.IsDeleted && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && !s.IsDeleted).Any()).Any()).WhereIF(!includeDeleted, x => !x.IsDeleted);
+                .Where(m => m.SpaceId == x.SharedSpaceId && m.UserId == owner && (m.Status == "active" || m.Status == "ended" && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && s.OwnerUserId == owner && !s.IsDeleted).Any()) && !m.IsDeleted && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && !s.IsDeleted).Any()).Any()).WhereIF(!includeDeleted, x => !x.IsDeleted);
         if (typeof(T) == typeof(AccountingEntry)) return (ISugarQueryable<T>)(object)Db.Queryable<AccountingEntry>().Where(x =>
             x.SharedSpaceId == null && x.CreatedByUserId == owner || x.SharedSpaceId != null && owner == current.Id && SqlFunc.Subqueryable<AccountingLedgerMember>()
-                .Where(m => m.SpaceId == x.SharedSpaceId && m.UserId == owner && (m.Status == "active" || m.Status == "ended") && !m.IsDeleted && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && !s.IsDeleted).Any()).Any()).WhereIF(!includeDeleted, x => !x.IsDeleted);
+                .Where(m => m.SpaceId == x.SharedSpaceId && m.UserId == owner && (m.Status == "active" || m.Status == "ended" && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && s.OwnerUserId == owner && !s.IsDeleted).Any()) && !m.IsDeleted && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && !s.IsDeleted).Any()).Any()).WhereIF(!includeDeleted, x => !x.IsDeleted);
         if (typeof(T) == typeof(AccountingAttachment)) return (ISugarQueryable<T>)(object)Db.Queryable<AccountingAttachment>().Where(x => SqlFunc.Subqueryable<AccountingEntry>()
             .Where(e => e.Id == x.EntryId && !e.IsDeleted && (e.SharedSpaceId == null && e.CreatedByUserId == owner || e.SharedSpaceId != null && owner == current.Id && SqlFunc.Subqueryable<AccountingLedgerMember>()
-                .Where(m => m.SpaceId == e.SharedSpaceId && m.UserId == owner && (m.Status == "active" || m.Status == "ended") && !m.IsDeleted && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && !s.IsDeleted).Any()).Any())).Any()).WhereIF(!includeDeleted, x => !x.IsDeleted);
+                .Where(m => m.SpaceId == e.SharedSpaceId && m.UserId == owner && (m.Status == "active" || m.Status == "ended" && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && s.OwnerUserId == owner && !s.IsDeleted).Any()) && !m.IsDeleted && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == m.SpaceId && !s.IsDeleted).Any()).Any())).Any()).WhereIF(!includeDeleted, x => !x.IsDeleted);
         return Db.Queryable<T>().Where(x => x.CreatedByUserId == owner).WhereIF(!includeDeleted, x => !x.IsDeleted);
     }
     /// <summary>记账：查询当前可见分类。</summary>
     /// <param name="includeDeleted">是否包含已删除记录。</param>
     /// <returns>操作结果。</returns>
-    public ISugarQueryable<AccountingCategory> VisibleCategories(bool includeDeleted = false) => Owned<AccountingCategory>(includeDeleted);
-    /// <summary>记账：读取只读共享空间。</summary>
-    /// <param name="spaces">共享空间标识集合。</param>
-    /// <returns>操作结果。</returns>
-    public Task<List<long>> ReadOnlySpacesAsync(long[]? spaces = null) => Db.Queryable<AccountingLedgerSpace>().Where(x => !x.IsDeleted && x.EndedAt != null
-        && SqlFunc.Subqueryable<AccountingLedgerMember>().Where(m => m.SpaceId == x.Id && m.UserId == current.Id && !m.IsDeleted && m.Status == "ended").Any())
-        .WhereIF(spaces != null, x => spaces!.Contains(x.Id)).Select(x => x.Id).ToListAsync();
-    /// <summary>记账：复制记账分类。</summary>
-    /// <param name="categoryId">分类标识。</param>
-    /// <param name="space">共享空间标识。</param>
-    /// <returns>操作结果。</returns>
-    public async Task<long> CopyCategoryAsync(long categoryId, long space)
+    public ISugarQueryable<AccountingCategory> VisibleCategories(bool includeDeleted = false)
     {
-        if (!await Db.Queryable<AccountingLedgerSpace>().Where(x => x.Id == space && !x.IsDeleted && x.EndedAt == null).AnyAsync() || !await Db.Queryable<AccountingLedgerMember>().Where(x => x.SpaceId == space && x.UserId == current.Id && !x.IsDeleted && x.Status == "active").AnyAsync()) throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
-        var category = await Owned<AccountingCategory>(true).Where(x => x.Id == categoryId).FirstAsync() ?? throw new BusinessException("分类不可用");
-        if (category.SharedSpaceId == space) return category.Id;
-        if (category.SharedSpaceId != null) throw new BusinessException("分类不属于此共享账本");
-        var copy = await Db.Queryable<AccountingCategory>().Where(x => x.SharedSpaceId == space && x.SourceCategoryId == categoryId).FirstAsync();
-        if (copy != null) return copy.Id;
-        var parent = category.ParentId is long pid ? await CopyCategoryAsync(pid, space) : (long?)null;
-        var row = new AccountingCategory { Name = category.Name, Kind = category.Kind, ParentId = parent, SharedSpaceId = space, SourceCategoryId = category.Id, IsDeleted = category.IsDeleted,
-            CreatedByUserId = current.Id, UpdateByUserId = current.Id, UpdatedAt = DateTime.UtcNow };
-        await Db.Insertable(row).ExecuteCommandAsync(); return row.Id;
+        if (reader.ViewingOthers) return Owned<AccountingCategory>(includeDeleted);
+        var actor = current.Id;
+        return Db.Queryable<AccountingCategory>().Where(c => c.CreatedByUserId == actor
+            || SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => !s.IsDeleted && (s.OwnerUserId == actor
+                || s.EndedAt == null && SqlFunc.Subqueryable<AccountingLedgerMember>()
+                    .Where(m => m.SpaceId == s.Id && m.UserId == actor && m.Status == "active" && !m.IsDeleted).Any())
+                && (s.OwnerUserId == c.CreatedByUserId || SqlFunc.Subqueryable<AccountingEntry>()
+                    .Where(e => e.SharedSpaceId == s.Id && !e.IsDeleted && (e.CategoryId == c.Id
+                        || SqlFunc.Subqueryable<AccountingCategory>().Where(child => child.Id == e.CategoryId && child.ParentId == c.Id).Any())).Any())).Any())
+            .WhereIF(!includeDeleted, c => !c.IsDeleted);
     }
+
+    /// <summary>校验分类可用于目标账本。</summary>
+    public Task<bool> CanUseCategoryAsync(AccountingCategory category, long? space) =>
+        category.CreatedByUserId == current.Id ? Task.FromResult(true)
+        : space is not long id ? Task.FromResult(false)
+        : Db.Queryable<AccountingLedgerSpace>().Where(s => s.Id == id && !s.IsDeleted
+            && (s.OwnerUserId == current.Id || s.EndedAt == null && SqlFunc.Subqueryable<AccountingLedgerMember>()
+                .Where(m => m.SpaceId == s.Id && m.UserId == current.Id && m.Status == "active" && !m.IsDeleted).Any())
+            && (s.OwnerUserId == category.CreatedByUserId || SqlFunc.Subqueryable<AccountingEntry>()
+                .Where(e => e.SharedSpaceId == s.Id && e.CategoryId == category.Id && !e.IsDeleted).Any())).AnyAsync();
+
+    /// <summary>分类可能被创建者当前不可访问的共享流水引用。</summary>
+    public Task<bool> CategoryHasEntriesAsync(long id) => Db.Queryable<AccountingEntry>()
+        .Where(e => e.CategoryId == id && !e.IsDeleted).AnyAsync();
+    /// <summary>批量检查历史转账涉及的账户是否已共享。</summary>
+    public Task<List<long>> SharedAccountIdsAsync(long[] ids) => ids.Length == 0
+        ? Task.FromResult(new List<long>())
+        : Db.Queryable<PersonalAccount>().Where(x => x.SharedSpaceId != null && ids.Contains(x.Id)).Select(x => x.Id).ToListAsync();
     /// <summary>记账：读取幂等请求记录。</summary>
     /// <param name="key">存储键。</param>
     /// <returns>操作结果。</returns>
@@ -108,7 +170,7 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
     public ISugarQueryable<AccountingEntry> Filtered(AccountingQuery q)
     {
         var predicate = FieldCatalog.Predicate<AccountingEntry>(q.Filters, current.Options, definitions: AccountingFields.Entries);
-        return Owned<AccountingEntry>().WhereIF(predicate is not null, predicate!)
+        return ReadableEntries().WhereIF(predicate is not null, predicate!)
         .WhereIF(!string.IsNullOrEmpty(q.Keyword), x => x.Remark.Contains(q.Keyword!) || x.Merchant.Contains(q.Keyword!) || x.Tags.Contains(q.Keyword!))
         .WhereIF(q.WithAttachments, x => SqlFunc.Subqueryable<AccountingAttachment>().Where(a => !a.IsDeleted && a.EntryId == x.Id
             ).Any())
@@ -146,8 +208,9 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
         var space = row switch { PersonalAccount account => account.SharedSpaceId, AccountingEntry entry => entry.SharedSpaceId, AccountingCategory category => category.SharedSpaceId, _ => null };
         if (row is AccountingAttachment attachment)
             space = (await Owned<AccountingEntry>().Where(x => x.Id == attachment.EntryId).FirstAsync() ?? throw new BusinessException("记账记录不存在")).SharedSpaceId;
-        if (reader.ViewingOthers || space is long id && (!await Db.Queryable<AccountingLedgerSpace>().Where(x => x.Id == id && !x.IsDeleted && x.EndedAt == null).AnyAsync()
-            || !await Db.Queryable<AccountingLedgerMember>().Where(x => x.SpaceId == id && x.UserId == current.Id && x.Status == "active" && !x.IsDeleted).AnyAsync()))
+        if (reader.ViewingOthers || space is long id && (!await Db.Queryable<AccountingLedgerSpace>().Where(x => x.Id == id && !x.IsDeleted && (x.EndedAt == null || x.OwnerUserId == current.Id)).AnyAsync()
+            || !await Db.Queryable<AccountingLedgerMember>().Where(x => x.SpaceId == id && x.UserId == current.Id && !x.IsDeleted
+                && (x.Status == "active" || x.Status == "ended" && SqlFunc.Subqueryable<AccountingLedgerSpace>().Where(s => s.Id == x.SpaceId && s.OwnerUserId == current.Id && !s.IsDeleted).Any())).AnyAsync()))
             throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
     }
     /// <summary>

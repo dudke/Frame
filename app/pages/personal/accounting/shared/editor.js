@@ -3,7 +3,7 @@ const session = require('../../../../services/session')
 const ui = require('../../../../services/ui')
 const categoryView = require('./categories')
 module.exports = {
-  data: { id: '', kind: 'expense', amount: '', currency: 'CNY', accountId: '', toAccountId: '', categoryId: '', date: '', time: '', remark: '', content: '', merchant: '', tags: '', attachments: [], files: [], accounts: [], categories: [], filteredCategories: [], currencies: [], accountIndex: 0, toAccountIndex: 0, categoryIndex: 0, currencyIndex: 0, saving: false, ready: false, error: '', editable: false, canDelete: false, version: '', clientRequestId: '', maxUploadMB: 0, templates: [], historyTags: [], categoryOpen: false, categoryQuery: '', categoryParentId: '', categoryParentName: '', categoryExpanded: [], categoryRows: [], bodyLoading: true, insertingImages: false },
+  data: { id: '', kind: 'expense', amount: '', currency: 'CNY', accountId: '', toAccountId: '', categoryId: '', date: '', time: '', remark: '', content: '', merchant: '', tags: '', attachments: [], files: [], accounts: [], categories: [], filteredCategories: [], currencies: [], accountIndex: 0, toAccountIndex: 0, categoryIndex: 0, currencyIndex: 0, saving: false, ready: false, error: '', editable: false, canDelete: false, version: '', clientRequestId: '', maxUploadMB: 0, templates: [], historyTags: [], categoryOpen: false, categoryQuery: '', categoryExpanded: [], categoryRows: [], categoryGroups: [], categorySearching: false, bodyLoading: true, insertingImages: false },
   async onLoad(options) {
     const id = options.id || ''
     wx.setNavigationBarTitle({title:id?'流水详情':'记一笔'})
@@ -13,17 +13,15 @@ module.exports = {
     const now = new Date()
     this.setData({ id, editable: session.can(id ? 'accounting:update' : 'accounting:create'), canDelete: !!id && session.can('accounting:delete'), clientRequestId: ui.uuid(), date: ui.date(), time: String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') })
     try {
-      const [item,context]=await Promise.all([
-        id?http.request('/personal/accounting/'+id):Promise.resolve(null),
-        this.data.editable?http.request('/personal/accounting/capture-context'+(id?'/'+id:'')):Promise.resolve(null),
-      ])
+      const item = id ? await http.request('/personal/accounting/' + id) : null
       if (item) {
         const date = new Date(item.occurredAt)
         this.originalOccurredAt = item.occurredAt
         this.originalCategoryId = item.categoryId
         this.setData(Object.assign({}, item, { amount: String(item.amount), date: ui.date(item.occurredAt), time: String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0'), version: item.updatedAt || item.createdAt, editable: !item.readOnly && this.data.editable, canDelete: !item.readOnly && this.data.canDelete }))
       }
-      if (context) {
+      if (this.data.editable) {
+        const context = await http.request('/personal/accounting/capture-context' + (id ? '/' + id : ''))
         const accounts = context.accounts
         const currencies = context.currencies || []
         this.setData({ accounts, categories: categoryView.visible(context.categories), currencies, maxUploadMB: context.maxUploadMB, templates: context.templates || [], historyTags: context.historyTags || [],
@@ -36,7 +34,14 @@ module.exports = {
   },
   sync() {
     const account = this.data.accounts.find(item => item.id === this.data.accountId)
-    const available = this.data.categories.filter(item => item.kind === this.data.kind && (!item.sharedSpaceId || account && item.sharedSpaceId === account.sharedSpaceId))
+    const choices = this.data.categories.filter(item => item.kind === this.data.kind
+      && (item.isOwn || account && item.createdByUserId === account.createdByUserId || item.id === this.originalCategoryId))
+    choices.sort((a, b) => Number(b.id === this.originalCategoryId) - Number(a.id === this.originalCategoryId)
+      || Number(b.createdByUserId === account?.createdByUserId) - Number(a.createdByUserId === account?.createdByUserId))
+    const byName = new Map()
+    for (const item of choices) if (!byName.has(item.name)) byName.set(item.name, item)
+    const aliases = new Map(choices.map(item => [item.id, byName.get(item.name).id]))
+    const available = [...byName.values()].map(item => ({ ...item, parentId: aliases.get(item.parentId) || item.parentId }))
     const byId = new Map(available.map(item => [item.id, item]))
     const filteredCategories = [{ id: '', name: '请选择分类', path: '请选择分类' }].concat(available.map(item => {
       const names = [item.name], visited = new Set([item.id])
@@ -53,20 +58,15 @@ module.exports = {
   updateCategoryRows() {
     const query = this.data.categoryQuery.trim().toLowerCase()
     const all = this.data.filteredCategories.filter(item => item.id)
-    const rows = []
-    if (query) all.filter(item => (item.path || item.name).toLowerCase().includes(query)).forEach(item => rows.push(Object.assign({}, item, { depth: 0, expanded: false })))
-    else {
-      const seen = new Set()
-      const append = (parentId, depth) => all.filter(item => (item.parentId || '') === parentId).forEach(item => {
-        if (seen.has(item.id)) return
-        seen.add(item.id)
-        const expanded = this.data.categoryExpanded.includes(item.id)
-        rows.push(Object.assign({}, item, { depth, expanded }))
-        if (expanded) append(item.id, depth + 1)
-      })
-      append('', 0)
+    if (query) {
+      this.setData({ categorySearching: true, categoryRows: all.filter(item => (item.path || item.name).toLowerCase().includes(query)), categoryGroups: [] })
+      return
     }
-    this.setData({ categoryRows: rows })
+    const categoryGroups = all.filter(item => !item.parentId).map(root => {
+      const expanded = this.data.categoryExpanded.includes(root.id)
+      return { ...root, expanded, children: expanded ? all.filter(item => item.parentId === root.id) : [] }
+    })
+    this.setData({ categorySearching: false, categoryRows: [], categoryGroups })
   },
   toggleCategory() { this.setData({ categoryOpen: !this.data.categoryOpen, categoryQuery: '', categoryExpanded: [] }); this.updateCategoryRows() },
   searchCategory(event) { this.setData({ categoryQuery: event.detail.value }); this.updateCategoryRows() },
@@ -81,13 +81,13 @@ module.exports = {
     this.setData({tags:value})
   },
   input(event) { this.setData({ [event.currentTarget.dataset.field]: event.detail.value }) },
-  kind(event) { this.setData({ kind: event.currentTarget.dataset.kind, categoryId: '', categoryOpen: false, categoryQuery: '', categoryParentId: '' }); this.sync() },
+  kind(event) { this.setData({ kind: event.currentTarget.dataset.kind, categoryId: '', categoryOpen: false, categoryQuery: '' }); this.sync() },
   picker(event) {
     const field = event.currentTarget.dataset.field
     const index = Number(event.detail.value)
     const source = field === 'currency' ? this.data.currencies : field === 'categoryId' ? this.data.filteredCategories : this.data.accounts
     if (!source[index]) return
-    this.setData({ [field]: source[index][field === 'currency' ? 'code' : 'id'], categoryOpen: false, categoryQuery: '', categoryParentId: '' }); this.sync()
+    this.setData({ [field]: source[index][field === 'currency' ? 'code' : 'id'], categoryOpen: false, categoryQuery: '' }); this.sync()
   },
   date(event) { this.changedTime = true; this.setData({ date: event.detail.value }) },
   time(event) { this.changedTime = true; this.setData({ time: event.detail.value }) },

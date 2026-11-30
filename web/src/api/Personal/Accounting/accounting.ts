@@ -10,16 +10,16 @@ import { request, authenticatedBlob } from '@/api/Common/client'
 import type { FieldDefinition, Page, Query, Row } from '@/api/Common/admin'
 
 export interface AccountingFile { id: string; entryId: string; fileName: string; length: string }
-export interface Entry { id: string; kind: string; amount: number; currency:string; exchangeRate:number; baseAmount:number; accountId: string; toAccountId: string | null; categoryId: string | null; occurredAt: string; remark: string; content: string; merchant: string; tags: string; attachments: AccountingFile[]; source: string; clientRequestId: string; updatedAt: string }
-export interface Account { sharedSpaceId?:string|null; id: string; name: string; openingBalance: number; balance: number; updatedAt: string }
-export interface Category { sharedSpaceId?:string|null; id: string; name: string; kind: string; parentId: string|null; monthlyBudget: number; updatedAt: string }
+export interface Entry { id: string; kind: string; transferDirection?:'in'|'out'|'both'; amount: number; currency:string; exchangeRate:number; baseAmount:number; accountId: string; toAccountId: string | null; categoryId: string | null; occurredAt: string; remark: string; content: string; merchant: string; tags: string; attachments: AccountingFile[]; source: string; clientRequestId: string; updatedAt: string }
+export interface Account { sharedSpaceId?:string|null; createdByUserId?:string|null; id: string; name: string; openingBalance: number; balance: number; updatedAt: string }
+export interface Category { sharedSpaceId?:string|null; createdByUserId?:string|null; isOwn?:boolean; id: string; name: string; kind: string; parentId: string|null; monthlyBudget: number; updatedAt: string }
 export interface Settings { accounts: Account[]; categories: Category[] }
 export interface EntryPage { items: Entry[]; total: number; totals: { kind: string; amount: number }[] }
 export interface Statistic { categoryId: string|null; kind: string; amount: number }
 export interface OverviewRecent {id:string;kind:string;amount:number;currency:string;occurredAt:string;categoryName:string;accountName:string}
 export interface Workspace {contributorOptions:{userId:string;name:string}[];accounts:{id:string;name:string;sharedSpaceId:string|null}[];contributors:{userId:string;name:string;count:number;income:number;expense:number;transfer:number}[];currencies:CurrencyOption[];income:number;expense:number;netAssets:number;accountCount:number;spending:{categoryId:string;name:string;amount:number}[];budget:{total:number;spent:number;items:{id:string;name:string;amount:number;spent:number}[]};recent:OverviewRecent[]}
 
-export interface EntryContext { accounts: Pick<Account,'id'|'name'|'sharedSpaceId'>[]; categories: Pick<Category,'id'|'name'|'kind'|'parentId'|'sharedSpaceId'>[]; maxUploadMB: number; selectedCurrency?:string; currencies?:CurrencyOption[]; selectedAccountId?: string; templates?: QuickTemplate[] }
+export interface EntryContext { accounts: Pick<Account,'id'|'name'|'sharedSpaceId'|'createdByUserId'>[]; categories: Pick<Category,'id'|'name'|'kind'|'parentId'|'sharedSpaceId'|'createdByUserId'|'isOwn'>[]; maxUploadMB: number; selectedCurrency?:string; currencies?:CurrencyOption[]; selectedAccountId?: string; templates?: QuickTemplate[] }
 export interface BudgetItem { categoryId: string; name: string; amount: number }
 export interface BudgetData { categories: Category[]; items: BudgetItem[]; version: string|null; spent: {categoryId:string;amount:number}[] }
 export interface TemplateContent { currency:string; kind: string; categoryId: string; amount: number; tags: string; items: BudgetItem[] }
@@ -60,7 +60,7 @@ export const accountingApi = {
   defaultAccount: (id:string) => request('/personal/accounting/accounts/'+id+'/default',{method:'PUT',headers:headers()}),
   accountDetail: (id:string) => request<Row>('/personal/accounting/accounts/'+id,{headers:headers()}),
   createCategory: (input:object, entryId?:string) => request<Category>('/personal/accounting/capture'+(entryId?'/'+entryId:'')+'/categories',{method:'POST',body:input,headers:headers()}),
-  context: () => request<Pick<EntryContext,'accounts'|'categories'|'currencies'>>('/personal/accounting/context', { headers: headers() }),
+  context: () => request<Pick<EntryContext,'accounts'|'categories'|'currencies'|'selectedAccountId'>>('/personal/accounting/context', { headers: headers() }),
   captureContext: (id?:string) => request<EntryContext>('/personal/accounting/capture-context'+(id?'/'+id:''),{headers:headers()}),
   workspace: (from: string, until: string, signal?: AbortSignal, accountId?: string, contributorId?: string, includeBudget = true) => request<Workspace>('/personal/accounting/overview?' + new URLSearchParams({ from, until,...(accountId?{accountId}:{}),...(contributorId?{contributorId}:{}),includeBudget:String(includeBudget),includeRecent:'false',recurring:'true',month:new Date(from).getFullYear()+'-'+String(new Date(from).getMonth()+1).padStart(2,'0') }), { headers: headers(), signal }),
   summary: (from: string, until: string, signal?: AbortSignal, accountId?: string, contributorId?: string) => request<Pick<Workspace,'income'|'expense'>>('/personal/accounting/overview?' + new URLSearchParams({ from, until, ...(accountId?{accountId}:{}), ...(contributorId?{contributorId}:{}), summary:'true', includeBudget:'false', month:new Date(from).getFullYear()+'-'+String(new Date(from).getMonth()+1).padStart(2,'0') }), { headers: headers(), signal }),

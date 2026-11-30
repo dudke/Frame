@@ -3,7 +3,7 @@ import type { EntryContext } from '@/api/Personal/Accounting/accounting'
 export function accountChoice(context:EntryContext,organization:string,user:string){
   let remembered=''
   try{remembered=localStorage.getItem('accounting-account:'+organization+':'+user)||''}catch{}
-  return context.accounts.find(a=>a.id===remembered)?.id||context.accounts.find(a=>a.id===context.selectedAccountId)?.id||context.accounts[0]?.id||''
+  return context.accounts.find(a=>a.id===context.selectedAccountId)?.id||context.accounts.find(a=>a.id===remembered)?.id||context.accounts[0]?.id||''
 }
 // 切换时立即保存以便关闭窗口后仍保留选择
 export function rememberAccount(id:string,organization:string,user:string){

@@ -32,6 +32,8 @@ const sharingPanel=ref<InstanceType<typeof AccountingSharingPanel>>()
 const organization=computed(()=>selectedOrganizationIds.value.length===1?selectedOrganizationIds.value[0]!:null)
 const context=ref<EntryContext>({accounts:[],categories:[],maxUploadMB:0}),totals=ref<{kind:string;amount:number}[]>([]),duplicate=ref(false)
 let contextScope=''
+let useDefaultAccount=true
+const viewerScope=computed(()=>JSON.stringify([organization.value,personalOwners.accounting.value]))
 const kindChoices=[{label:'支出',value:'expense'},{label:'收入',value:'income'},...(ledger?[{label:'转账',value:'transfer'}]:[])]
 const module:Module={resource:ledger?'accounting':'accounting-'+props.section,title:ledger?'记账流水':'我的账户',description:'',group:'个人空间',importable:ledger,
   queryFields:ledger?[{key:'kind'},{key:'tags'},{key:'occurredAt'}]:[{key:'name'},{key:'openingBalance'},{key:'createdAt'}],
@@ -42,10 +44,19 @@ function query(filters:FieldFilter[]){return new URLSearchParams({filters:JSON.s
 // 按大类和子分类展示名称
 function categoryName(id:unknown){const child=context.value.categories.find(c=>c.id===id);if(!child)return t('转账');const parent=context.value.categories.find(c=>c.id===child.parentId);return parent?parent.name+' / '+child.name:child.name}
 // 刷新名称上下文时拒绝使用其他组织的响应
-async function names(){const scope=organization.value;if(!scope||contextScope===scope)return;const result=await accountingApi.context();if(scope===organization.value){context.value={...context.value,...result};contextScope=scope}}
+async function names() {
+  const scope = viewerScope.value
+  if (!organization.value || contextScope === scope) return
+  const result = await accountingApi.context()
+  if (scope !== viewerScope.value) return
+  context.value = { ...context.value, ...result }
+  contextScope = scope
+  if (useDefaultAccount) selectedLedgerAccount.value = result.selectedAccountId || ''
+  else if (!result.accounts.some(account => account.id === selectedLedgerAccount.value)) selectedLedgerAccount.value = ''
+}
 const state=useResourceList(module,{
   organizationScope:false,
-  canRow:(_action,row)=>!row.readOnly,
+  canRow:(action,row)=>action==='detail'||!row.readOnly,
   can:action=>!!organization.value&&can(module.resource+':'+action),
   requests:{fields:()=>accountingApi.fields(props.section),page:async(query,signal)=>{if(!organization.value)return{items:[],total:0,page:query.page,pageSize:query.pageSize};if(ledger)await names();const response=await accountingApi.page(props.section,query,signal,ledger?selectedLedgerAccount.value:undefined);if(!signal?.aborted)totals.value=response.totals||[];return{...response,items:response.items.map(row=>({...row,defaultLabel:row.isDefault?t('默认账本'):'',sharing:row.readOnly?t('只读历史'):t(row.sharedSpaceId?'多人共享':'个人'),__rowKey:row.id,...(ledger?{categoryName:categoryName(row.categoryId),photoCount:(row.attachments as {fileName:string}[]||[]).filter(f=>/\.(jpe?g|png|webp|gif|bmp)$/i.test(f.fileName)).length}:{} )}))}},
     get:async id=>ledger?await accountingApi.detail(id) as unknown as Row:await accountingApi.accountDetail(id),
@@ -54,7 +65,7 @@ const state=useResourceList(module,{
     export:async filters=>{saveBlob(await accountingApi.export(query(filters)),`${t('个人记账')}.xlsx`)}},
   beforeReload:async()=>{if(ledger&&organization.value)await names()},
   format:(value,column)=>column.key==='kind'?t(({expense:'支出',income:'收入',transfer:'转账'} as Record<string,string>)[String(value)]||String(value)):['amount','monthlyBudget','spent','openingBalance','balance'].includes(column.key)?new Intl.NumberFormat(language.value,{style:'currency',currency:'CNY'}).format(Number(value)):undefined,
-  cell:ledger?(row,column)=>column.key==='amount'?h('span',currencyMoney(Number(row.amount),String(row.currency||'CNY'))):undefined:(row,column)=>column.key==='defaultLabel'?(row.isDefault?h('span',t('默认账本')):(!row.readOnly&&!personalReadOnly('accounting')&&can('accounting-accounts:update')?h(ElButton,{link:true,type:'success',onClick:()=>state.run('default-account',async()=>{await accountingApi.defaultAccount(String(row.id));await saved()})},()=>[h(AppIcon,{name:'check',size:15}),t('设为默认')]):undefined)):undefined,
+  cell:ledger?(row,column)=>column.key==='kind'&&row.transferDirection?h('span',t(row.transferDirection==='in'?'转入':row.transferDirection==='out'?'转出':'转账')):column.key==='amount'?h('span',currencyMoney(Number(row.amount),String(row.currency||'CNY'))):undefined:(row,column)=>column.key==='defaultLabel'?(row.isDefault?h('span',t('默认账本')):(!row.readOnly&&!personalReadOnly('accounting')&&can('accounting-accounts:update')?h(ElButton,{link:true,type:'success',onClick:()=>state.run('default-account',async()=>{await accountingApi.defaultAccount(String(row.id));await saved()})},()=>[h(AppIcon,{name:'check',size:15}),t('设为默认')]):undefined)):undefined,
   actions:ledger?row=>!row.readOnly&&can('accounting:create')?[h(ElButton,{link:true,type:'success',class:'action-create',onClick:()=>{duplicate.value=true;state.editRecord.value=row;state.editVisible.value=true}},()=>[h(AppIcon,{name:'settings',size:15}),t('再记一笔')])]:[]:row=>personalReadOnly('accounting')?[]:[h(ElButton,{link:true,type:'primary',onClick:()=>sharingPanel.value?.open({id:String(row.id),name:String(row.name)})},()=>[h(AppIcon,{name:'settings',size:15}),t('共享成员')])],
   actionWidth:ledger?90:260
 })
@@ -62,10 +73,10 @@ const selectedEntry=computed(()=>state.editRecord.value as unknown as Entry|null
 const detailEntry=computed(()=>state.detailRecord.value as unknown as Entry|null)
 // 完成业务保存后复用标准列表刷新
 async function saved(){contextScope='';await state.saved();emit('saved')}
-function changeLedgerAccount(){state.page.value=1;void state.load()}
+function changeLedgerAccount(){useDefaultAccount=false;state.page.value=1;void state.load()}
 // 新增或标准编辑时不沿用复制标记
 watch(state.editVisible,value=>{if(!value)duplicate.value=false})
-watch(()=>organization.value,()=>{contextScope='';selectedLedgerAccount.value='';context.value={accounts:[],categories:[],maxUploadMB:0};totals.value=[];void state.reset()})
+watch(viewerScope,()=>{contextScope='';useDefaultAccount=true;selectedLedgerAccount.value='';context.value={accounts:[],categories:[],maxUploadMB:0};totals.value=[];void state.reset()})
 // 标准导入入口使用记账工作簿的业务校验
 async function importFile(file:File){const result=await accountingApi.import(file);ElMessage.success(t('新增 {0} 条 跳过 {1} 条',[result.inserted,result.skipped]))}
 // 下载本功能工作簿模板

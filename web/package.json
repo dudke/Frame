@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "run-p dev:server type-check:watch",
+    "dev:server": "vite",
+    "check": "npm run build",
     "build": "run-p type-check \"build-only {@}\" --",
     "deploy": "powershell.exe -NoProfile -File ../docker/publish.ps1 all",
     "deploy:web": "powershell.exe -NoProfile -File ../docker/publish.ps1 frontend",
@@ -12,6 +14,7 @@
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
+    "type-check:watch": "vue-tsc --build --watch --preserveWatchOutput",
     "format": "oxfmt src/"
   },
   "dependencies": {

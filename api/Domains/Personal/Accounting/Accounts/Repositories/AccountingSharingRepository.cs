@@ -1,13 +1,11 @@
 using API.Domains.Personal.Entities;
 using API.Domains.SystemManagement.Entities;
 using API.Infrastructure;
-using API.Tools.Common;
 using SqlSugar;
 namespace API.Domains.Personal.Repositories;
 /// <summary>共享账本数据访问</summary>
 /// <param name="connections">数据库连接集合。</param>
-/// <param name="accounting">记账数据仓储。</param>
-public sealed class AccountingSharingRepository(DatabaseConnections connections, AccountingRepository accounting)
+public sealed class AccountingSharingRepository(DatabaseConnections connections)
 {
     private SqlSugarClient Db => connections.Catalog;
     /// <summary>共享账本：读取账户信息。</summary>
@@ -37,20 +35,14 @@ public sealed class AccountingSharingRepository(DatabaseConnections connections,
     /// <param name="owner">所有者用户标识。</param>
     public async Task CreateSpaceAsync(PersonalAccount account, long owner)
     {
-        if (await Db.Queryable<AccountingEntry>().Where(x => x.Kind == "transfer" && (x.AccountId == account.Id || x.ToAccountId == account.Id)).AnyAsync())
-            throw new BusinessException("此账户存在跨账户转账，请先建立独立共享账本，避免共享其他私人账户的信息");
         var space = new AccountingLedgerSpace { AccountId = account.Id, OwnerUserId = owner, CreatedByUserId = owner, UpdatedAt = DateTime.UtcNow };
         await Db.Insertable(space).ExecuteCommandAsync();
         await Db.Insertable(new AccountingLedgerMember { SpaceId = space.Id, UserId = owner, Status = "active", CreatedByUserId = owner, UpdatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
         await Db.Updateable<PersonalAccount>().SetColumns(x => new PersonalAccount { SharedSpaceId = space.Id, UpdatedAt = DateTime.UtcNow, UpdateByUserId = owner }).Where(x => x.Id == account.Id && !x.IsDeleted && x.SharedSpaceId == null).ExecuteCommandAsync();
-        await Db.Updateable<AccountingEntry>().SetColumns(x => x.SharedSpaceId == space.Id).Where(x => x.AccountId == account.Id).ExecuteCommandAsync();
+        // 转账保留原始归属，其他成员通过账本权限读取受限摘要。
+        await Db.Updateable<AccountingEntry>().SetColumns(x => x.SharedSpaceId == space.Id)
+            .Where(x => !x.IsDeleted && x.Kind != "transfer" && x.AccountId == account.Id).ExecuteCommandAsync();
         account.SharedSpaceId = space.Id;
-        var categories = await Db.Queryable<AccountingEntry>().Where(x => x.AccountId == account.Id && x.CategoryId != null).Select(x => x.CategoryId).Distinct().ToListAsync();
-        foreach (var category in categories)
-        {
-            var shared = await accounting.CopyCategoryAsync(category!.Value, space.Id);
-            await Db.Updateable<AccountingEntry>().SetColumns(x => x.CategoryId == shared).Where(x => x.AccountId == account.Id && x.CategoryId == category).ExecuteCommandAsync();
-        }
     }
     /// <summary>共享账本：添加记录。</summary>
     /// <param name="row">数据记录。</param>
@@ -60,6 +52,21 @@ public sealed class AccountingSharingRepository(DatabaseConnections connections,
     /// <param name="row">数据记录。</param>
     /// <returns>操作结果。</returns>
     public Task<int> SaveAsync(AccountingLedgerMember row) => Db.Updateable(row).ExecuteCommandAsync();
+    /// <summary>创建者重新发起共享时恢复空间及创建者的成员状态。</summary>
+    public async Task ReopenAsync(long space, long owner)
+    {
+        await Db.Updateable<AccountingLedgerSpace>()
+            .SetColumns(x => x.EndedAt == null)
+            .SetColumns(x => x.UpdatedAt == DateTime.UtcNow)
+            .SetColumns(x => x.UpdateByUserId == owner)
+            .Where(x => x.Id == space && x.OwnerUserId == owner && !x.IsDeleted).ExecuteCommandAsync();
+        await Db.Updateable<AccountingLedgerMember>()
+            .SetColumns(x => x.Status == "active")
+            .SetColumns(x => x.IsDeleted == false)
+            .SetColumns(x => x.UpdatedAt == DateTime.UtcNow)
+            .SetColumns(x => x.UpdateByUserId == owner)
+            .Where(x => x.SpaceId == space && x.UserId == owner).ExecuteCommandAsync();
+    }
     /// <summary>共享账本：结束成员共享关系。</summary>
     /// <param name="space">共享空间标识。</param>
     /// <param name="actor">当前操作者。</param>

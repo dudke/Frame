@@ -56,7 +56,7 @@ Page({
     try {
       const group = await http.request(base + '/' + account.id + '/members')
       if (revision !== this.accountRevision || !this.data.sharing) return
-      const statuses = { active: '共同编辑', pending: '待接受', rejected: '已拒绝', ended: '只读历史', revoked: '已撤销' }
+      const statuses = { active: '共同编辑', pending: '待接受', rejected: '已拒绝', ended: '已退出', revoked: '已撤销' }
       group.members = (group.members || []).map(item => Object.assign({}, item, { statusName: item.userId === group.ownerUserId ? '创建人' : statuses[item.status] || '已退出' }))
       this.setData({ group, owner: group.ownerUserId === getApp().globalData.profile.user.id })
     } catch (failure) { if (revision === this.accountRevision && this.data.sharing) this.setData({ error: failure.message || '账本信息加载失败' }) }
@@ -84,9 +84,9 @@ Page({
   },
   async sendInvitation() {
     const account = this.data.selectedAccount, user = this.data.selectedUser
-    if (!account || !user || !this.data.owner || !this.data.canShare || this.data.busy || !this.data.group || this.data.group.endedAt) return
-    if (!await ui.confirm('发送邀请会将账本转为共享；对方接受后可查看和编辑全部历史流水及附件，共同记录不会恢复为个人私有。确认发送邀请？')) return
-    if (!this.data.sharing || this.data.busy || this.data.selectedAccount?.id !== account.id || this.data.selectedUser?.id !== user.id || !this.data.owner || !this.data.group || this.data.group.endedAt) return
+    if (!account || !user || !this.data.owner || !this.data.canShare || this.data.busy || !this.data.group) return
+    if (!await ui.confirm('发送邀请会将账本转为共享；对方接受后可查看和编辑历史收支及附件；跨账户转账只显示方向和金额。共同记录不会恢复为个人私有。确认发送邀请？')) return
+    if (!this.data.sharing || this.data.busy || this.data.selectedAccount?.id !== account.id || this.data.selectedUser?.id !== user.id || !this.data.owner || !this.data.group) return
     this.setData({ busy: true, error: '' })
     try {
       await http.request(base + '/' + account.id + '/invitations', { method: 'POST', data: { userName: user.userName } })
@@ -107,7 +107,7 @@ Page({
     const account = this.data.selectedAccount, group = this.data.group, user = event.currentTarget.dataset.user
     const member = group && group.members.find(item => item.userId === user)
     if (!account || !member || !this.data.canShare || this.data.busy || group.endedAt || user === group.ownerUserId || (!this.data.owner && user !== this.data.userId) || !['active', 'pending'].includes(member.status)) return
-    const message = member.status === 'pending' ? '确认撤销此邀请？' : '结束共享后，所有成员只能查看历史，不能再新增或修改；历史记录和审计将保留。确认结束共享？'
+    const message = member.status === 'pending' ? '确认撤销此邀请？' : '结束共享后，其他成员将无法查看此账本；创建者仍可管理并重新邀请。确认结束共享？'
     if (!await ui.confirm(message)) return
     this.setData({ busy: true, error: '' })
     try {

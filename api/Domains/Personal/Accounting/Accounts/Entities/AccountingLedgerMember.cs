@@ -10,6 +10,6 @@ public sealed class AccountingLedgerMember : BaseEntity
     public long SpaceId { get; set; }
     /// <summary>用户标识。</summary>
     public long UserId { get; set; }
-    /// <summary>pending/active/rejected/revoked/ended active 可读写 ended 仅保留历史读取</summary>
+    /// <summary>pending/active/rejected/revoked/ended，结束后仅创建者可访问账本。</summary>
     [SugarColumn(Length = 16)] public string Status { get; set; } = "pending";
 }

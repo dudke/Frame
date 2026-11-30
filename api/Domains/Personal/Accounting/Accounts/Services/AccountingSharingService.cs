@@ -14,7 +14,7 @@ public sealed class AccountingSharingService(AccountingSharingRepository reposit
         var account = await repository.AccountAsync(id) ?? throw new BusinessException("账本不存在", HttpStatusCode.NotFound);
         var space = account.SharedSpaceId is long sid ? await repository.SpaceAsync(sid) : null;
         if (account.SharedSpaceId != null && space == null) throw new BusinessException("共享空间不可用");
-        if (space == null ? account.CreatedByUserId != current.Id : owner ? space.OwnerUserId != current.Id : (await repository.MemberAsync(space.Id, current.Id)) is not { Status: "active" or "ended", IsDeleted: false })
+        if (space == null ? account.CreatedByUserId != current.Id : owner ? space.OwnerUserId != current.Id : space.OwnerUserId != current.Id && (space.EndedAt != null || (await repository.MemberAsync(space.Id, current.Id)) is not { Status: "active", IsDeleted: false }))
             throw new BusinessException("无权访问账本", HttpStatusCode.Forbidden);
         return (account, space);
     }
@@ -25,11 +25,11 @@ public sealed class AccountingSharingService(AccountingSharingRepository reposit
     public Task<object> InviteAsync(long id, string name) => unit.ExecuteAsync<object>(async () =>
     {
         var (account, space) = await Access(id, true);
-        if (space?.EndedAt != null) throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
         var target = await repository.UserAsync((name ?? "").Trim().ToUpperInvariant()) ?? throw new BusinessException("受邀账号不存在或不可用");
         if (!(await identity.SearchSharedParticipantsAsync(current.Id, current.IsAdministrator, name, true)).Any(x => x.Id == target.Id.ToString())) throw new BusinessException("受邀账号不存在或不在可邀请范围内");
         if (target.Id == current.Id) throw new BusinessException("不能邀请自己");
         if (space == null) { await repository.CreateSpaceAsync(account, current.Id); space = await repository.SpaceAsync(account.SharedSpaceId!.Value); }
+        if (space!.EndedAt != null) await repository.ReopenAsync(space.Id, current.Id);
         var row = await repository.MemberAsync(space!.Id, target.Id);
         if (row?.Status is "active" or "pending") throw new BusinessException("该用户已加入或正在等待确认");
         if (row == null) await repository.AddAsync(new AccountingLedgerMember { SpaceId = space.Id, UserId = target.Id, CreatedByUserId = current.Id, UpdatedAt = DateTime.UtcNow });
