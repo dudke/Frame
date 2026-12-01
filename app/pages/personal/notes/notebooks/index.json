@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "便签本",
   "usingComponents": {
-    "form-dialog": "/components/form-dialog/index"
+    "form-dialog": "/components/form-dialog/index",
+    "invite-user-search": "/components/invite-user-search/index"
   }
 }

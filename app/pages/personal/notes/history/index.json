@@ -3,5 +3,6 @@
   "usingComponents": {
     "search-box": "/components/search-box/index",
     "form-dialog": "/components/form-dialog/index"
-  }
+  },
+  "enablePullDownRefresh": true
 }

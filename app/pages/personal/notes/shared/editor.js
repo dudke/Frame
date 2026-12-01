@@ -1,12 +1,15 @@
+const noteBooks = require('../../../../services/note-books')
 const http = require('../../../../services/request')
 const session = require('../../../../services/session')
 const ui = require('../../../../services/ui')
 module.exports = {
-  data: { id: '', title: '', content: '', tags: '', isPinned: false, version: '', notebookId: '0', originalNotebookId: '0', attachments: [], files: [], books: [], bookIndex: 0, saving: false, loading: false, ready: false, error: '', editable: false, canDelete: false, canMove: false, canHistory: false, maxUploadBytes: 0, tagOptions: [], tagRows: [], tagKeyword: '', tagPage: 0, tagMore: false, tagLoading: false, tagError: '' },
+  data: { id: '', title: '', content: '', tags: '', isPinned: false, version: '', notebookId: '0', originalNotebookId: '0', attachments: [], files: [], pendingAttachments: [], books: [], bookIndex: 0, saving: false, pinning: false, loading: false, ready: false, error: '', editable: false, canDelete: false, canMove: false, bodyLoading: true, insertingImages: false, maxUploadBytes: 0, tagOptions: [], tagRows: [], tagKeyword: '', tagPage: 0, tagMore: false, tagLoading: false, tagError: '' },
   async onLoad(options) {
+    this.bodyImages = {}
     const id = options.id || ''
     if (!session.guard(id ? 'notes:read' : 'notes:create')) return
-    this.setData({ id, notebookId: options.notebookId || '0', editable: session.can(id ? 'notes:update' : 'notes:create'), canDelete: !!id && session.can('notes:delete'), canMove: !!id && session.can('notes:move'), canHistory: !!id && session.can('note-history:read'), loading: true })
+
+    this.setData({ id, notebookId: options.notebookId || '0', editable: session.can(id ? 'notes:update' : 'notes:create'), canDelete: !!id && session.can('notes:delete'), canMove: !!id && session.can('notes:move'), loading: true })
     try {
       const [item,optionsData,result]=await Promise.all([
         id?http.request('/personal/notes/'+id):Promise.resolve(null),
@@ -14,11 +17,18 @@ module.exports = {
         session.can('notebooks:read')?http.request('/personal/notes/notebooks'):Promise.resolve(null),
       ])
       if (this.disposed) return
-      const patch=item?Object.assign({},item,{tags:item.tags.join(','),notebookId:String(item.notebookId||'0'),originalNotebookId:String(item.notebookId||'0')}):{}
+      const patch=item?Object.assign({},item,{attachments:item.attachments.map(file => Object.assign({}, file, { isImage: /\.(png|jpe?g|gif|webp|bmp)$/i.test(file.fileName) })),tags:item.tags.join(','),notebookId:String(item.notebookId||'0'),originalNotebookId:String(item.notebookId||'0')}):{}
       if(optionsData){patch.maxUploadBytes=Number(optionsData.maxUploadBytes);const tags=(patch.tags||this.data.tags).split(',');patch.tagOptions=optionsData.tags.map(id=>({id,name:optionsData.tagNames[id]||id,selected:tags.indexOf(id)>=0}))}
-      if(result){patch.books=[{id:'0',name:'默认便签本'}].concat(result.books);patch.bookIndex=Math.max(0,patch.books.findIndex(book=>String(book.id)===(patch.notebookId||this.data.notebookId)))}
-      this.setData(patch)
-      this.setData({ ready: true })
+      if (result) {
+        patch.books = result.books
+        const selected = item ? patch.notebookId : options.notebookId || noteBooks.preferred(result.books)
+        const found = patch.books.findIndex(book => String(book.id) === String(selected))
+        const index = found >= 0 ? found : !item && patch.books.length ? 0 : -1
+        patch.bookIndex = Math.max(0, index)
+        patch.notebookId = index >= 0 ? String(patch.books[index].id) : item ? patch.notebookId : '0'
+      }
+      if (item && patch.books?.find(book => String(book.id) === patch.notebookId)?.isShared) patch.canMove = false
+      this.setData(Object.assign(patch, { ready: true }), () => this.initializeBody())
       this.tagRows()
       if (this.data.editable) this.searchTags()
     } catch (failure) { ui.error(this, failure) } finally { this.setData({ loading: false }) }
@@ -33,7 +43,7 @@ module.exports = {
     this.tagRows()
   },
   tagInput(event) { this.tagRevision = (this.tagRevision || 0) + 1; this.setData({ tagKeyword: event.detail.value, tagMore: false, tagLoading: false }); this.tagRows() },
-  tagRows() { const keyword = this.data.tagKeyword.trim().toLocaleLowerCase(); this.setData({ tagRows: this.data.tagOptions.filter(item => (this.data.editable || item.selected) && (!keyword || item.name.toLocaleLowerCase().includes(keyword))), tagExists: this.data.tagOptions.some(item => item.name.trim().toLocaleLowerCase() === keyword) }) },
+  tagRows() { const keyword = this.data.tagKeyword.trim().toLocaleLowerCase(); this.setData({ tagRows: this.data.tagOptions.slice().sort((a, b) => Number(b.selected) - Number(a.selected)).filter((item, index, rows) => (this.data.editable || item.selected) && (!keyword || item.name.toLocaleLowerCase().includes(keyword)) && (item.selected || rows.findIndex(other => other.name.trim().toLocaleLowerCase() === item.name.trim().toLocaleLowerCase()) === index)), tagExists: this.data.tagOptions.some(item => item.name.trim().toLocaleLowerCase() === keyword) }) },
   async searchTags(event) {
     if (!this.data.editable) return
     const append = !!(event && event.currentTarget && event.currentTarget.dataset.more)
@@ -80,16 +90,109 @@ module.exports = {
     } catch (failure) { if (!this.disposed) this.setData({ tagError: failure.message }) }
     finally { if (!this.disposed) this.setData({ saving: false }) }
   },
-  async photos() { if (!this.data.editable || this.data.saving) return; try { const all = this.data.files.concat(await ui.chooseAttachments()); if (this.data.maxUploadBytes && all.reduce((total, file) => total + file.size, 0) > this.data.maxUploadBytes) throw new Error('附件总大小超过组织限制'); this.setData({ files: all }) } catch (failure) { ui.error(this, failure) } },
-  pin(event) { this.setData({ isPinned: event.detail.value }) },
+  editorReady() {
+    wx.createSelectorQuery().select('#notes-body').context(result => { this.bodyEditor = result.context; this.initializeBody() }).exec()
+  },
+  async initializeBody() {
+    if (!this.bodyEditor || !this.data.ready || this.bodyInitialized) return
+    this.bodyInitialized = true
+    try {
+      const ops = [], text = this.data.content || '', pattern = /!\[([^\]]*)\]\(attachment:\/\/(\d+)\)/g
+      let offset = 0, match
+      while ((match = pattern.exec(text))) {
+        if (match.index > offset) ops.push({ insert: text.slice(offset, match.index) })
+        const file = this.data.attachments.find(item => item.id === match[2])
+        if (file) {
+          const path = await require('../../../../services/files').local('/personal/notes/attachments/' + file.id, file.fileName)
+          this.bodyImages[path] = 'attachment://' + file.id
+          ops.push({ insert: { image: path } })
+        } else ops.push({ insert: match[0] })
+        offset = pattern.lastIndex
+      }
+      if (offset < text.length) ops.push({ insert: text.slice(offset) })
+      // 兼容以前只存为附件的照片，在正文末尾展示，保存时统一写入引用。
+      for (const file of this.data.attachments.filter(item => /\.(png|jpe?g|gif|webp|bmp)$/i.test(item.fileName))) {
+        if (Object.values(this.bodyImages).includes('attachment://' + file.id)) continue
+        const path = await require('../../../../services/files').local('/personal/notes/attachments/' + file.id, file.fileName)
+        this.bodyImages[path] = 'attachment://' + file.id
+        ops.push({ insert: '\n' }, { insert: { image: path } }, { insert: '\n' })
+      }
+      if (!ops.length) ops.push({ insert: '\n' })
+      await new Promise((resolve, reject) => this.bodyEditor.setContents({ delta: { ops }, success: resolve, fail: reject }))
+      this.setData({ bodyLoading: false })
+    } catch (failure) { this.bodyInitialized = false; ui.error(this, new Error('正文图片读取失败，请返回后重试')) }
+  },
+  async photos() {
+    if (!this.data.editable || this.data.saving || this.data.bodyLoading || this.data.insertingImages || !this.bodyEditor) return
+    this.setData({ insertingImages: true })
+    try {
+      const body = await this.bodyPayload()
+      const inlineCount = body.retained.filter(id => this.data.attachments.some(file => file.id === id && file.isImage)).length
+      const remaining = 5 - inlineCount - body.files.length
+      if (remaining <= 0) throw new Error('最多添加五张图片')
+      const picked = await ui.choosePhotos(remaining)
+      if (body.files.concat(this.data.pendingAttachments, picked).reduce((sum, file) => sum + file.size, 0) > (this.data.maxUploadBytes || Infinity)) throw new Error('图片大小超过上传限制')
+      for (const file of picked) {
+        const index = this.data.files.length
+        this.bodyImages[file.path] = 'attachment-upload://' + index
+        await new Promise((resolve, reject) => this.bodyEditor.insertImage({ src: file.path, width: '100%', success: resolve, fail: reject }))
+        this.setData({ files: this.data.files.concat(file) })
+      }
+    } catch (failure) { ui.error(this, failure) } finally { this.setData({ insertingImages: false }) }
+  },
+  async bodyPayload() {
+    if (!this.bodyEditor || this.data.bodyLoading) throw new Error('正文尚未就绪')
+    const result = await new Promise((resolve, reject) => this.bodyEditor.getContents({ success: resolve, fail: reject }))
+    const retained = new Set(), pendingFiles = [], indexes = new Map()
+    const content = (result.delta.ops || []).map(op => {
+      if (typeof op.insert === 'string') return op.insert
+      const reference = op.insert && this.bodyImages[op.insert.image]
+      if (!reference) throw new Error('图片未能保存，请重新插入')
+      if (reference.startsWith('attachment://')) { retained.add(reference.slice(13)); return '\n![图片](' + reference + ')\n' }
+      const original = Number(reference.split('://')[1])
+      if (!indexes.has(original)) { indexes.set(original, pendingFiles.length); pendingFiles.push(this.data.files[original]) }
+      return '\n![图片](attachment-upload://' + indexes.get(original) + ')\n'
+    }).join('').trimEnd()
+    this.data.attachments.filter(file => !/\.(png|jpe?g|gif|webp|bmp)$/i.test(file.fileName)).forEach(file => retained.add(file.id))
+    return { content, files: pendingFiles, retained: Array.from(retained) }
+  },
+  async pin() {
+    const { id, isPinned, version, ready, editable, saving, pinning } = this.data
+    if (!ready || !editable || saving || pinning) return
+    if (!id) {
+      this.setData({ isPinned: !isPinned })
+      return
+    }
+
+    this.setData({ pinning: true, error: '' })
+    try {
+      const result = await http.request('/personal/notes/' + id + '/pin', { method: 'PUT', data: { isPinned: !isPinned, version } })
+      this.setData({ isPinned: result.isPinned, version: result.version })
+      wx.showToast({ title: result.isPinned ? '已置顶' : '已取消置顶' })
+    } catch (failure) { ui.error(this, failure) }
+    finally { this.setData({ pinning: false }) }
+  },
   book(event) { const bookIndex = Number(event.detail.value); this.setData({ bookIndex, notebookId: String(this.data.books[bookIndex].id) }) },
-  close() { if (!this.data.saving) this.triggerEvent('close') },
-  history() { if (!this.data.saving && this.data.canHistory) wx.navigateTo({ url: '/pages/personal/notes/history/index?noteId=' + this.data.id }) },
-  removeFile(event) { this.setData({ files: this.data.files.filter((file, index) => index !== Number(event.currentTarget.dataset.index)) }) },
+  onUnload() { this.disposed = true; this.tagRevision = (this.tagRevision || 0) + 1 },
+  async addAttachment() {
+    if (!this.data.editable || this.data.saving || this.data.bodyLoading || this.data.insertingImages) return
+    this.setData({ insertingImages: true })
+    try {
+      const body = await this.bodyPayload()
+      const pendingAttachments = this.data.pendingAttachments.concat(await ui.chooseFiles())
+      if (body.files.concat(pendingAttachments).reduce((sum, file) => sum + file.size, 0) > (this.data.maxUploadBytes || Infinity))
+        throw new Error('附件大小超过上传限制')
+      this.setData({ pendingAttachments })
+    } catch (failure) { ui.error(this, failure) }
+    finally { this.setData({ insertingImages: false }) }
+  },
+  removeFile(event) {
+    this.setData({ pendingAttachments: this.data.pendingAttachments.filter((_, index) => index !== Number(event.currentTarget.dataset.index)) })
+  },
   removeAttachment(event) { this.setData({ attachments: this.data.attachments.filter(item => item.id !== event.currentTarget.dataset.id) }) },
   async preview(event) { const file = this.data.attachments.find(item => item.id === event.currentTarget.dataset.id); try { await require('../../../../services/files').open('/personal/notes/attachments/' + file.id, file.fileName) } catch (failure) { ui.error(this, failure) } },
   async save() {
-    if (this.data.saving || !this.data.ready || !this.data.editable) return
+    if (this.data.saving || this.data.pinning || this.data.bodyLoading || this.data.insertingImages || !this.data.ready || !this.data.editable) return
     if (this.data.tagKeyword.trim()) {
       if (this.data.tagLoading) return this.setData({ tagError: '标签正在加载，请稍后保存' })
       await this.addTag()
@@ -97,19 +200,20 @@ module.exports = {
     }
     this.setData({ saving: true, error: '' })
     try {
-      await http.multipart('/personal/notes' + (this.data.id ? '/' + this.data.id : ''), { notebookId: this.data.notebookId, title: this.data.title, contentJson: JSON.stringify(this.data.content), tags: this.data.tags, isPinned: this.data.isPinned, version: this.data.version || undefined, retainedAttachmentIds: this.data.attachments.map(file => file.id) }, this.data.files, this.data.id ? 'PUT' : 'POST')
-      wx.showToast({ title: '便签已保存' }); this.triggerEvent('saved')
+      const body = await this.bodyPayload()
+      await http.multipart('/personal/notes' + (this.data.id ? '/' + this.data.id : ''), { notebookId: this.data.notebookId, title: this.data.title, contentJson: JSON.stringify(body.content), tags: this.data.tags, isPinned: this.data.isPinned, version: this.data.version || undefined, retainedAttachmentIds: body.retained }, body.files.concat(this.data.pendingAttachments), this.data.id ? 'PUT' : 'POST')
+      noteBooks.remember(this.data.notebookId); wx.showToast({ title: '便签已保存' }); wx.navigateBack()
     } catch (failure) { ui.error(this, failure) } finally { this.setData({ saving: false }) }
   },
   async move() {
     if (this.data.saving || !this.data.canMove || !this.data.books.length) return
     if (!await ui.confirm('将便签移动到所选便签本？未保存的正文修改不会提交。')) return
     this.setData({ saving: true })
-    try { await http.request('/personal/notes/' + this.data.id + '/notebook', { method: 'PUT', data: { notebookId: this.data.notebookId, version: this.data.version } }); this.triggerEvent('saved') } catch (failure) { ui.error(this, failure) } finally { this.setData({ saving: false }) }
+    try { await http.request('/personal/notes/' + this.data.id + '/notebook', { method: 'PUT', data: { notebookId: this.data.notebookId, version: this.data.version } }); wx.navigateBack() } catch (failure) { ui.error(this, failure) } finally { this.setData({ saving: false }) }
   },
   async remove() {
-    if (!this.data.canDelete || this.data.saving || !await ui.confirm('删除这篇便签？历史记录仍会保留。')) return
+    if (!this.data.canDelete || this.data.saving || this.data.pinning || !await ui.confirm('删除这篇便签？历史记录仍会保留。')) return
     this.setData({ saving: true })
-    try { await http.request('/personal/notes/' + this.data.id + '?version=' + encodeURIComponent(this.data.version), { method: 'DELETE' }); this.triggerEvent('saved') } catch (failure) { ui.error(this, failure) } finally { this.setData({ saving: false }) }
+    try { await http.request('/personal/notes/' + this.data.id + '?version=' + encodeURIComponent(this.data.version), { method: 'DELETE' }); wx.navigateBack() } catch (failure) { ui.error(this, failure) } finally { this.setData({ saving: false }) }
   },
 }

@@ -1,2 +1,43 @@
-<view class="page notes-page"><view class="notes-heading"><view><view class="title">历史记录</view></view></view><search-box value="{{keyword}}" placeholder="搜索历史便签标题" loading="{{loading}}" bind:input="input" bind:search="search"/><view class="notes-toolbar" style="margin-top:24rpx"><text wx:if="{{noteId}}" class="chip">当前便签</text><button size="mini" wx:if="{{noteId}}" class="small secondary" disabled="{{loading}}" bindtap="all"><text class="button-icon">▤</text>全部历史</button><text class="muted toolbar-count">共 {{total}} 条</text></view><view wx:if="{{error}}" class="error">{{error}}</view><view class="card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="open"><view class="row between"><view class="name grow">{{item.title || '无标题便签'}}</view><view class="history-operation">{{item.operationName}}</view></view><view class="note-meta"><text>{{item.notebookName || '默认便签本'}}</text><text>{{item.dateText}}</text><text class="note-arrow">↗</text></view></view><view wx:if="{{loading && !items.length}}" class="empty">正在读取历史…</view><view class="empty" wx:if="{{!error && !loading && !items.length}}">{{keyword ? '没有找到符合条件的历史' : '暂无历史记录'}}<view wx:if="{{!keyword}}" class="muted">创建、修改、移动或删除便签时会保存快照。<view/>旧便签会在下一次修改时保留原始版本。</view></view><button wx:if="{{items.length < total}}" class="secondary" bindtap="more" loading="{{loading}}"><text class="button-icon">↓</text>加载更多</button></view>
-<form-dialog wx:if="{{detail}}" title="便签历史快照" bind:close="close"><view class="history-detail"><view class="name">{{detail.title || '无标题便签'}}</view><view class="muted">{{detail.operationName}} · {{detail.dateText}}</view><view class="muted">{{detail.notebookName || '默认便签本'}}</view><view wx:if="{{detail.previousNotebookName}}" class="muted">原便签本：{{detail.previousNotebookName}}</view><view class="body">{{detail.content}}</view><view wx:if="{{detail.attachments.length}}" class="label">附件快照</view><view wx:for="{{detail.attachments}}" wx:key="fileName" class="file-row muted">▧ {{item.fileName}}</view><view class="note-footer"><button class="secondary note-footer-button" bindtap="close"><text class="button-icon">×</text>关闭快照</button></view></view></form-dialog>
+<view class="page notes-page">
+  <view class="accounting-heading entry-heading notes-heading">
+    <view class="title">历史记录</view>
+    <view class="entry-heading-pickers">
+      <picker class="account-picker" range="{{books}}" range-key="name" value="{{bookIndex}}" bindchange="book">
+        <view class="compact-choice"><text>{{books[bookIndex].name}}</text><view class="down-arrow"/></view>
+      </picker>
+    </view>
+  </view>
+  <view class="notes-search"><search-box value="{{keyword}}" placeholder="搜索标题、正文或标签" loading="{{loading}}" bind:input="input" bind:search="search"/></view>
+  <view class="notes-filters">
+    <include src="../shared/dates.wxml"/>
+    <button wx:if="{{noteId}}" size="mini" class="small secondary notes-filter-button" bindtap="all">▤ 全部历史</button>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view class="card note-card" wx:for="{{items}}" wx:key="id" data-id="{{item.id}}" bindtap="open">
+    <view class="row between"><view class="name grow">{{item.title || '无标题便签'}}</view><view class="history-operation">{{item.operationName}}</view></view>
+    <view class="note-meta"><text>{{item.notebookName || '未归类'}}</text><text>{{item.dateText}}</text><text class="note-arrow">↗</text></view>
+  </view>
+  <view wx:if="{{loading && !items.length}}" class="empty">正在读取历史…</view>
+  <view wx:if="{{loading && items.length}}" class="empty">正在加载更多…</view>
+  <view wx:if="{{!error && !loading && !items.length}}" class="empty">{{keyword || fromDay || toDay ? '没有找到符合条件的历史' : '暂无历史记录'}}</view>
+</view>
+<form-dialog wx:if="{{detail}}" title="改动详情" bind:close="close">
+  <view class="history-detail">
+    <view class="name">{{detail.title || '无标题便签'}}</view>
+    <view class="muted">{{detail.operationName}} · {{detail.dateText}}</view>
+    <view wx:if="{{detail.changes && !detail.changes.length}}" class="empty">这一版本没有内容变化</view>
+    <view wx:for="{{detail.changes}}" wx:key="field" class="history-change">
+      <view class="label">{{item.field}}</view>
+      <view class="history-values">
+        <view class="history-value"><view class="muted">修改前</view><text selectable>{{item.before || '空'}}</text></view>
+        <view class="history-value"><view class="muted">修改后</view><text selectable>{{item.after || '空'}}</text></view>
+      </view>
+    </view>
+    <block wx:if="{{!detail.changes}}">
+      <view wx:if="{{detail.operation === 'update' || detail.operation === 'move' || detail.operation === 'delete'}}" class="muted">上一版本不可用，以下为当时保存的内容。</view>
+      <view class="body">{{detail.content}}</view>
+      <view wx:if="{{detail.attachments.length}}" class="label">当时的附件</view>
+      <view wx:for="{{detail.attachments}}" wx:key="index" class="file-row muted">▧ {{item.fileName}}</view>
+    </block>
+  </view>
+</form-dialog>

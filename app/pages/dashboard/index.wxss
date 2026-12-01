@@ -3,3 +3,19 @@
 .module-picker{line-height:36rpx}.picker-chevron{width:11rpx;height:11rpx;border-right:2rpx solid #719080;border-bottom:2rpx solid #719080;transform:rotate(45deg);margin-top:-5rpx;flex-shrink:0}
 
 .hero{min-height:0;padding:30rpx}.hero-title{margin:0;min-width:0}.hero-heading{gap:16rpx}.hero-heading button{flex-shrink:0}.grid .card{min-height:0;padding:24rpx}.grid .name{margin-top:14rpx}.home-header .title{margin-bottom:0}.module-picker{margin-top:0}
+
+.pinned-carousel{height:300rpx;margin-top:20rpx}.pinned-card{height:300rpx;box-sizing:border-box;margin:0;padding:22rpx 26rpx;background:#fff9e9}.pinned-title{font-size:28rpx;font-weight:600;color:#8e6c2f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pinned-preview{margin-top:10rpx;font-size:24rpx;color:#62746a;line-height:1.6;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4}
+
+.pinned-status{height:267rpx;margin:20rpx 0 0}
+.after-pinned .section{margin-top:12rpx}
+
+.pinned-book{margin-top:4rpx;color:#776a4e;font-size:21rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pinned-carousel .pinned-card{height:100%}
+
+.pinned-todo-carousel{height:200rpx}.pinned-todo-carousel .pinned-card{padding-bottom:34rpx}.pinned-todo-carousel .pinned-preview{-webkit-line-clamp:2}
+
+.overdue-carousel .overdue-card,.overdue-status{background:#ffe0df;border-color:#edabaa}
+.overdue-status{height:200rpx;margin:20rpx 0 0}
+.overdue-card .pinned-title{color:#9a2929}
+.overdue-due{margin-top:6rpx;color:#963b39;font-size:23rpx}
+.overdue-card .pinned-preview{margin-top:4rpx;color:#713f3c;-webkit-line-clamp:1}
+button.small.overdue-retry{margin-top:8rpx;background:#ffe0df;color:#9a2929}

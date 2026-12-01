@@ -20,7 +20,7 @@ public sealed class TodoReminderRepository(DatabaseFactory factory, IConfigurati
             try
             {
                 await db.Ado.BeginTranAsync();
-                await DatabaseFactory.LockTransactionAsync(db, "todos-owner:" + candidate.OwnerUserId);
+                await DatabaseFactory.LockTransactionAsync(db, TodosRepository.WriteLock);
                 var delivery = await db.Queryable<TodoReminder>().Where(x => x.Id == candidate.Id && x.State == "pending" && x.NextAttemptAt <= now).FirstAsync();
                 if (delivery != null)
                 {

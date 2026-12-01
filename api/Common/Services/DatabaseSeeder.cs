@@ -265,7 +265,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
         var notebooks = new Menu { Code = "notebooks", Name = "我的便签本", Kind = "menu", ParentId = notesGroup.Id,
             Path = PagePath("notebooks"), PermissionCode = "notebooks:read", OrganizationId = organizationId, Sort = 0 };
         result.Add(notebooks);
-        foreach (var (action, label) in new[] { ("create", "新增"), ("update", "重命名"), ("delete", "删除") })
+        foreach (var (action, label) in new[] { ("create", "新增"), ("update", "重命名"), ("delete", "删除"), ("share", "共享便签本") })
             result.Add(new Menu { Code = "notebooks:" + action, Name = label, Kind = "button", ParentId = notebooks.Id,
                 PermissionCode = "notebooks:" + action, OrganizationId = organizationId });
         result.Add(new Menu { Code = "notes:move", Name = "移动", Kind = "button", ParentId = notes.Id,

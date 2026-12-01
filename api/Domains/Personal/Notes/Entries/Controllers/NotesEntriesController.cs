@@ -95,6 +95,10 @@ public sealed class NotesEntriesController(NotesService service) : ControllerBas
     [HttpPut("{id:long}"), ResourceAction("update"), RequestFormLimits(ValueLengthLimit = int.MaxValue)]
     public async Task<ApiResponse<object>> Update(long id, [FromForm] NoteInput input, CancellationToken token)
         => ApiResponse<object>.Create(HttpContext, await pageService.SaveAsync(id, input, token));
+    [HttpPut("{id:long}/pin"), ResourceAction("update")]
+    public async Task<ApiResponse<object>> Pin(long id, NotePinInput input)
+        => ApiResponse<object>.Create(HttpContext, await pageService.PinAsync(id, input.IsPinned!.Value, input.Version!.Value));
+
     /// <summary>
     /// 按版本删除本人便签
     /// </summary>

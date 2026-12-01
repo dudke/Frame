@@ -52,6 +52,7 @@ const router = createRouter({
         {path:'personal/accounting/templates',name:'accounting-templates',component:()=>import('@/views/Personal/Accounting/Templates/index.vue'),meta:{resource:'accounting-templates'}},
         {path:'personal/accounting/currencies',name:'accounting-currencies',component:()=>import('@/views/Personal/Accounting/Currencies/index.vue'),meta:{resource:'accounting-currencies'}},
         {path:'personal/notes/entries',name:'notes',component:()=>import('@/views/Personal/Notes/Entries/index.vue'),meta:{resource:'notes'}},
+        {path:'personal/notes/capture',name:'notes-capture',component:()=>import('@/views/Personal/Notes/Capture/index.vue'),meta:{resource:'notes'}},
         {path:'personal/notes/notebooks',name:'notebooks',component:()=>import('@/views/Personal/Notes/Notebooks/index.vue'),meta:{resource:'notebooks'}},
         { path: 'personal/notes/history', name: 'note-history', component: () => import('@/views/Personal/Notes/History/index.vue'), meta: { resource: 'note-history' } },
         { path: 'configuration/system-config', name: 'system-config', component: () => import('@/views/Configuration/System-config/index.vue'), meta: { resource: 'system-config' } },

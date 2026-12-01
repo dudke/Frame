@@ -13,10 +13,38 @@ const model=defineModel<string>({default:''})
 const auth=useAuthStore()
 const values=computed({get:()=>model.value.split(/[,，]/).map(value=>value.trim()).filter(Boolean),set:(value:string[])=>{model.value=value.join(', ')}})
 const rows=ref<Option[]>([]),known=ref<Record<string,Option>>(Object.fromEntries(Object.entries(props.labels).map(([code,name])=>[code,{id:'',code,name}]))),loading=ref(false),error=ref(''),page=ref(1),keyword=ref(''),more=ref(false)
-const options=computed(()=>[...values.value.filter(code=>!rows.value.some(row=>row.code===code)).map(code=>known.value[code]||{id:'',code,name:code}),...rows.value])
+const options=computed(()=>{
+  const selected=new Set(values.value)
+  const seen=new Set<string>()
+  return [
+    ...values.value.map(code=>known.value[code]||{id:'',code,name:code}),
+    ...rows.value.filter(row=>!selected.has(row.code)),
+  ].filter(row=>{
+    const key=row.name.trim().toLocaleLowerCase()
+    if(seen.has(key)&&!selected.has(row.code))return false
+    seen.add(key)
+    return true
+  })
+})
 let revision=0,echoRevision=0
 async function createTag(){
-  try{const result=await ElMessageBox.prompt(t('请输入标签名称'),t('新增标签'),{inputValidator:value=>!!value?.trim()&&value.trim().length<=100});const code=createUuid();await request('/personal/dictionaries/note_label',{method:'PUT',body:{code,name:result.value.trim(),enabled:true,sort:0,spaceId:null,action:'create'}});await search();values.value=[...values.value,code]}
+  if(values.value.length>=20)return
+  try{const result=await ElMessageBox.prompt(t('请输入标签名称'),t('新增标签'),{inputValidator:value=>!!value?.trim()&&value.trim().length<=100});const name=result.value.trim()
+    let existing:Option|undefined
+    const size=Math.min(20,auth.settings?.maxPageSize||20)
+    for(let page=1;!existing;page++){
+      const matches=await optionsApi.get('dictionary:note_label',{keyword:name,page,pageSize:size,consumer:'notes',action:props.action})
+      existing=matches.find(row=>row.name.trim().toLocaleLowerCase()===name.toLocaleLowerCase())
+      if(matches.length<size)break
+    }
+    const code=existing?.code||createUuid()
+    if(existing)known.value[code]=existing
+    else {
+      await request('/personal/dictionaries/note_label',{method:'PUT',body:{code,name,enabled:true,sort:0,spaceId:null,action:props.action}})
+      known.value[code]={id:'',code,name}
+    }
+    if(!values.value.includes(code)&&values.value.length<20)values.value=[...values.value,code]
+    await search()}
   catch(cause){if(cause!=='cancel'&&cause!=='close')error.value=cause instanceof Error?cause.message:t('操作失败')}
 }
 // 应用查询条件并加载匹配数据
@@ -36,6 +64,6 @@ watch(()=>props.action,()=>{void search()},{immediate:true})
 onBeforeUnmount(()=>{revision++;echoRevision++})
 </script>
 <template>
-  <div class="note-tag-select"><el-select v-model="values" multiple filterable remote clearable :multiple-limit="20" :remote-method="(value:string)=>search(value)" :loading="loading" :placeholder="t('搜索并选择便签标签')" :aria-label="t('便签标签')"><el-option v-for="row in options" :key="row.code" :value="row.code" :label="row.name" /><template v-if="more" #footer><el-button class="action-reset" text :loading="loading" @click="search(keyword,true)"><AppIcon name="refresh" :size="16" />{{t('加载更多')}}</el-button></template></el-select><el-button class="action-create" v-if="auth.can('notes:create')" text @click="createTag"><AppIcon name="plus" :size="16" />{{t('新增标签')}}</el-button><p v-if="error" class="field-error">{{error}}</p></div>
+  <div class="note-tag-select"><el-select v-model="values" multiple filterable remote clearable :multiple-limit="20" :remote-method="(value:string)=>search(value)" :loading="loading" :placeholder="t('搜索并选择便签标签')" :aria-label="t('便签标签')"><el-option v-for="row in options" :key="row.code" :value="row.code" :label="row.name" /><template v-if="more" #footer><el-button class="action-reset" text :loading="loading" @click="search(keyword,true)"><AppIcon name="refresh" :size="16" />{{t('加载更多')}}</el-button></template></el-select><el-button class="action-create" v-if="auth.can('notes:'+action)" text @click="createTag"><AppIcon name="plus" :size="16" />{{t('新增标签')}}</el-button><p v-if="error" class="field-error">{{error}}</p></div>
 </template>
 <style scoped>.note-tag-select{padding:16px 0;border-top:1px solid var(--el-border-color-lighter)}.note-tag-select .el-select{width:100%}</style>

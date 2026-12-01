@@ -15,7 +15,7 @@ using System.Linq.Expressions;
 namespace API.Domains.Personal.Repositories;
 
 /// <summary>
-/// 个人便签仓储 所有查询固定已授权账号 写入固定创建者本人
+/// 个人与共享便签仓储，按已授权账号及便签本成员关系隔离
 /// </summary>
 /// <param name="connections">组织数据库连接</param>
 /// <param name="current">当前身份</param>
@@ -25,19 +25,25 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
     /// <summary>
     /// 按当前实体和已授权组织取得数据库连接
     /// </summary>
+    // 成员变更与便签写入使用同一事务锁，撤权后不能提交已打开的编辑页。
+    internal const string WriteLock = "notes:platform";
     private SqlSugarClient Db => connections.Catalog;
     /// <summary>
     /// 构造仅限已授权账号且未删除的便签查询
     /// </summary>
     /// <returns>已固定组织与本人边界的查询</returns>
     private ISugarQueryable<PersonalNote> Owned() => Db.Queryable<PersonalNote>()
-        .Where(x => !x.IsDeleted && x.CreatedByUserId == reader.UserId);
+        .Where(x => !x.IsDeleted && (x.NotebookId == null && x.CreatedByUserId == reader.UserId
+            || SqlFunc.Subqueryable<PersonalNotebook>().Where(b => b.Id == x.NotebookId && !b.IsDeleted
+                && (b.CreatedByUserId == reader.UserId && (!b.IsShared && x.CreatedByUserId == reader.UserId || b.IsShared && !reader.ViewingOthers)
+                    || b.IsShared && !reader.ViewingOthers && SqlFunc.Subqueryable<NoteBookMember>()
+                        .Where(m => m.NotebookId == b.Id && m.UserId == reader.UserId && !m.IsDeleted && m.Status == "active").Any())).Any()));
     /// <summary>
     /// 构造仅限已授权账号且未删除的附件查询
     /// </summary>
     /// <returns>已固定组织与本人边界的查询</returns>
-    private ISugarQueryable<NoteAttachment> OwnedFiles() => Db.Queryable<NoteAttachment>()
-        .Where(x => !x.IsDeleted && x.CreatedByUserId == reader.UserId);
+    private ISugarQueryable<NoteAttachment> ActiveFiles() => Db.Queryable<NoteAttachment>()
+        .Where(x => !x.IsDeleted);
 
     /// <summary>
     /// 按当前账号回显便签已使用的字典编码 停用值仍保留名称
@@ -74,7 +80,9 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
     /// <returns>完整便签</returns>
     public async Task<List<PersonalNote>> AllAsync(int maximum, NoteQuery? input = null)
     {
-        var notes = await Filtered(input ?? new NoteQuery()).Take(maximum + 1).ToListAsync();
+        var notes = await Filtered(input ?? new NoteQuery())
+            .Where(x => !SqlFunc.Subqueryable<PersonalNotebook>().Where(b => b.Id == x.NotebookId && b.IsShared).Any())
+            .Take(maximum + 1).ToListAsync();
         if (notes.Count > maximum) throw new API.Tools.Common.BusinessException("便签数量超过备份处理上限");
         foreach (var note in notes) BaseRepository<PersonalNote>.NormalizeUtc(note);
         return notes;
@@ -102,19 +110,17 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
             .WhereIF(input.NotebookId > 0, x => x.NotebookId == input.NotebookId)
             .WhereIF(keyword.Length > 0 && input.KeywordOperator == "contains", x => x.Title.Contains(keyword) || x.Content.Contains(keyword)
             || x.Tags.Contains(keyword) || SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id
-                && a.CreatedByUserId == x.CreatedByUserId && a.FileName.Contains(keyword)).Any())
+                && a.FileName.Contains(keyword)).Any())
             .WhereIF(keywords.Length > 0 && (input.KeywordOperator == "eq" || input.KeywordOperator == "in"), x => keywords.Contains(x.Title)
                 || keywords.Contains(x.Content) || keywords.Contains(x.Tags) || SqlFunc.Subqueryable<NoteAttachment>()
-                    .Where(a => !a.IsDeleted && a.NoteId == x.Id && a.CreatedByUserId == x.CreatedByUserId && keywords.Contains(a.FileName)).Any())
+                    .Where(a => !a.IsDeleted && a.NoteId == x.Id && keywords.Contains(a.FileName)).Any())
             .WhereIF(keyword.Length > 0 && input.KeywordOperator == "notContains", x => !x.Title.Contains(keyword) && !x.Content.Contains(keyword)
-                && !x.Tags.Contains(keyword) && !SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id
-                    && a.CreatedByUserId == x.CreatedByUserId && a.FileName.Contains(keyword)).Any())
+                && !x.Tags.Contains(keyword) && !SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id && a.FileName.Contains(keyword)).Any())
             .WhereIF(!string.IsNullOrEmpty(input.Tag), x => x.Tags.Contains(tag))
             .WhereIF(input.PinnedOnly, x => x.IsPinned)
             .WhereIF(input.From.HasValue, x => x.CreatedAt >= input.From!.Value)
             .WhereIF(input.Until.HasValue, x => x.CreatedAt < input.Until!.Value)
-            .WhereIF(input.WithAttachments, x => SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id
-                && a.CreatedByUserId == x.CreatedByUserId).Any());
+            .WhereIF(input.WithAttachments, x => SqlFunc.Subqueryable<NoteAttachment>().Where(a => !a.IsDeleted && a.NoteId == x.Id).Any());
         var predicate = FieldCatalog.Predicate<PersonalNote>(input.Filters, current.Options, definitions:
         [
             new("Title", "便签标题", "text", true, false), new("Content", "便签正文", "text", true, false),
@@ -147,14 +153,14 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
     /// </summary>
     /// <param name="ids">便签标识集合</param>
     /// <returns>私有附件记录</returns>
-    public Task<List<NoteAttachment>> FilesAsync(long[] ids) => OwnedFiles().Where(x => ids.Contains(x.NoteId)).OrderBy(x => x.CreatedAt).ToListAsync();
+    public Task<List<NoteAttachment>> FilesAsync(long[] ids) => ActiveFiles().Where(x => ids.Contains(x.NoteId)).OrderBy(x => x.CreatedAt).ToListAsync();
 
     /// <summary>
     /// 读取本人附件 文件下载还需校验关联便签存在
     /// </summary>
     /// <param name="id">附件标识</param>
     /// <returns>附件或空值</returns>
-    public Task<NoteAttachment?> FileAsync(long id) => OwnedFiles().Where(x => x.Id == id).FirstAsync()!;
+    public Task<NoteAttachment?> FileAsync(long id) => ActiveFiles().Where(x => x.Id == id).FirstAsync()!;
 
     /// <summary>
     /// 读取本人标签集合 不读取正文
@@ -177,7 +183,7 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
     /// <returns>受影响行数</returns>
     public Task<int> UpdateAsync(PersonalNote note, DateTime version) => Db.Updateable(note)
         .UpdateColumns(x => new { x.NotebookId, x.Title, x.Content, x.Tags, x.IsPinned, x.IsDeleted, x.UpdatedAt, x.UpdateByUserId })
-        .Where(x => x.Id == note.Id && !x.IsDeleted && x.CreatedByUserId == current.Id
+        .Where(x => x.Id == note.Id && !x.IsDeleted
             && x.UpdatedAt == version).ExecuteCommandAsync();
 
     /// <summary>
@@ -194,14 +200,22 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
     /// <returns>更新任务</returns>
     public Task<int> RemoveFilesAsync(long[] ids) => Db.Updateable<NoteAttachment>().SetColumns(x => new NoteAttachment
         { IsDeleted = true, UpdatedAt = DateTime.UtcNow, UpdateByUserId = current.Id })
-        .Where(x => ids.Contains(x.Id) && x.CreatedByUserId == current.Id).ExecuteCommandAsync();
+        .Where(x => ids.Contains(x.Id) && !x.IsDeleted).ExecuteCommandAsync();
 
     /// <summary>
     /// 查询本人有效便签本
     /// </summary>
     /// <returns>限定归属的查询</returns>
     private ISugarQueryable<PersonalNotebook> Books() => Db.Queryable<PersonalNotebook>()
-        .Where(x => !x.IsDeleted && x.CreatedByUserId == reader.UserId);
+        .Where(x => !x.IsDeleted && (x.CreatedByUserId == reader.UserId && (!x.IsShared || !reader.ViewingOthers)
+            || x.IsShared && !reader.ViewingOthers && SqlFunc.Subqueryable<NoteBookMember>()
+                .Where(m => m.NotebookId == x.Id && m.UserId == reader.UserId && !m.IsDeleted && m.Status == "active").Any()));
+
+    public Task<PersonalNotebook?> FindBookForSharingAsync(long id) => Db.Queryable<PersonalNotebook>()
+        .Where(x => x.Id == id && !x.IsDeleted).FirstAsync()!;
+
+    public Task<int> MarkSharedAsync(long id, long owner) => Db.Updateable<PersonalNotebook>().SetColumns(x => x.IsShared == true)
+        .Where(x => x.Id == id && !x.IsDeleted && !x.IsShared && x.CreatedByUserId == owner).ExecuteCommandAsync();
 
     /// <summary>
     /// 读取本人便签本及聚合数量 不读取正文
@@ -231,7 +245,7 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
     /// <returns>受影响行数</returns>
     public Task<int> SaveNotebookAsync(PersonalNotebook book, DateTime? version) => version == null
         ? Db.Insertable(book).ExecuteCommandAsync()
-        : Db.Updateable(book).UpdateColumns(x => new { x.Name, x.IsDeleted, x.UpdatedAt, x.UpdateByUserId })
+        : Db.Updateable(book).UpdateColumns(x => new { x.Name, x.Icon, x.IsDeleted, x.UpdatedAt, x.UpdateByUserId })
             .Where(x => x.Id == book.Id && !x.IsDeleted && x.CreatedByUserId == current.Id && x.UpdatedAt == version).ExecuteCommandAsync();
 
     /// <summary>
@@ -239,6 +253,19 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
     /// </summary>
     /// <param name="id">便签本标识</param>
     /// <returns>是否非空</returns>
+    public Task<bool> HasUnassignedNotesAsync() => Db.Queryable<PersonalNote>()
+        .Where(x => !x.IsDeleted && x.NotebookId == null && x.CreatedByUserId == current.Id).AnyAsync();
+
+    public Task<bool> HasPrivateNotebookAsync(string? name = null) => Db.Queryable<PersonalNotebook>()
+        .Where(x => !x.IsDeleted && x.CreatedByUserId == current.Id)
+        .WhereIF(name != null, x => x.Name == name).AnyAsync();
+
+    public Task<int> FileUnassignedNotesAsync(long notebookId, DateTime now) =>
+        Db.Updateable<PersonalNote>()
+            .SetColumns(x => new PersonalNote { NotebookId = notebookId, UpdatedAt = now, UpdateByUserId = current.Id })
+            .Where(x => !x.IsDeleted && x.NotebookId == null && x.CreatedByUserId == current.Id)
+            .ExecuteCommandAsync();
+
     public Task<bool> NotebookHasNotesAsync(long id) => Owned().Where(x => x.NotebookId == id).AnyAsync();
 
     /// <summary>
@@ -274,7 +301,10 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
     /// </summary>
     /// <returns>只读历史查询</returns>
     private ISugarQueryable<PersonalNoteHistory> History() => Db.Queryable<PersonalNoteHistory>()
-        .Where(x => !x.IsDeleted && x.CreatedByUserId == reader.UserId);
+        .Where(x => !x.IsDeleted && x.CreatedByUserId == reader.UserId
+            && !SqlFunc.Subqueryable<PersonalNotebook>().Where(b => b.Id == x.NotebookId && b.IsShared
+                && (reader.ViewingOthers || b.CreatedByUserId != reader.UserId && !SqlFunc.Subqueryable<NoteBookMember>()
+                    .Where(m => m.NotebookId == b.Id && m.UserId == reader.UserId && !m.IsDeleted && m.Status == "active").Any())).Any());
 
     /// <summary>
     /// 检查本人便签是否已有版本记录
@@ -298,7 +328,13 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
     /// <returns>摘要和总数</returns>
     public async Task<(List<PersonalNoteHistory> Items, int Total)> HistoryAsync(NoteHistoryQuery input, Expression<Func<PersonalNoteHistory, bool>>? predicate)
     {
-        var query = History().WhereIF(input.NoteId != null, x => x.NoteId == input.NoteId);
+        var keyword = input.Keyword?.Trim() ?? "";
+        var query = History().WhereIF(input.NoteId != null, x => x.NoteId == input.NoteId)
+            .WhereIF(input.NotebookId == 0, x => x.NotebookId == null)
+            .WhereIF(input.NotebookId > 0, x => x.NotebookId == input.NotebookId)
+            .WhereIF(input.From.HasValue, x => x.CreatedAt >= input.From!.Value)
+            .WhereIF(input.Until.HasValue, x => x.CreatedAt < input.Until!.Value)
+            .WhereIF(keyword.Length > 0, x => x.Title.Contains(keyword) || x.Content.Contains(keyword) || x.Tags.Contains(keyword));
         if (predicate != null) query = query.Where(predicate);
         var total = await query.CountAsync();
         var items = await query.OrderBy(x => x.CreatedAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc)
@@ -318,6 +354,17 @@ public sealed class NotesRepository(DatabaseConnections connections, CurrentUser
     /// </summary>
     /// <param name="id">历史标识</param>
     /// <returns>完整快照或空值</returns>
+    public async Task<PersonalNoteHistory?> PreviousHistoryAsync(PersonalNoteHistory item)
+    {
+        // 先找实际的上一版本，再按现有历史权限读取；不跳过不可访问的中间版本。
+        var id = await Db.Queryable<PersonalNoteHistory>()
+            .Where(x => !x.IsDeleted && x.NoteId == item.NoteId
+                && (x.CreatedAt < item.CreatedAt || x.CreatedAt == item.CreatedAt && x.Id < item.Id))
+            .OrderBy(x => x.CreatedAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc)
+            .Select(x => x.Id).FirstAsync();
+        return id == 0 ? null : await HistoryDetailAsync(id);
+    }
+
     public async Task<PersonalNoteHistory?> HistoryDetailAsync(long id)
     {
         var item = BaseRepository<PersonalNoteHistory>.NormalizeUtc(await History().Where(x => x.Id == id).FirstAsync());

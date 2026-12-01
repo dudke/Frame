@@ -1,0 +1,20 @@
+<view class="page entry-full-page entry-editor todo-capture">
+  <view class="accounting-heading entry-heading"><view class="title">新增待办</view></view>
+  <view class="entry-body">
+    <view class="entry-quick-bar">
+      <view wx:if="{{editor}}" class="entry-heading-pickers">
+        <picker class="account-picker" range="{{lists}}" range-key="name" value="{{listIndex}}" bindchange="list" disabled="{{saving}}" aria-label="选择待办清单">
+          <view class="compact-choice"><text>{{lists[listIndex].name}}</text><view class="down-arrow"/></view>
+        </picker>
+      </view>
+      <view class="entry-quick-content"/>
+      <button class="primary entry-save" bindtap="save" loading="{{saving}}" disabled="{{!editor || saving}}"><text class="button-icon">✓</text>保存</button>
+    </view>
+    <view wx:if="{{error}}" class="error">
+      {{error}}
+      <button wx:if="{{!editor && !editLoading}}" size="mini" class="small query-button" bindtap="edit">↻ 重试</button>
+    </view>
+    <view wx:if="{{editLoading}}" class="empty">正在加载…</view>
+    <block wx:if="{{editor}}"><include src="../shared/editor-fields.wxml"/></block>
+  </view>
+</view>

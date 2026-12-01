@@ -1,0 +1,6 @@
+{
+  "navigationBarTitleText": "便签",
+  "usingComponents": {
+    "search-box": "/components/search-box/index"
+  }
+}

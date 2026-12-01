@@ -29,5 +29,5 @@ public sealed class NotesHistoryController(NotesService pageService) : Controlle
     /// <param name="id">历史标识</param>
     /// <returns>只读历史快照</returns>
     [HttpGet("history/{id:long}"), Permission("note-history:read")]
-    public async Task<ApiResponse<object>> HistoryDetail(long id) => ApiResponse<object>.Create(HttpContext, await pageService.HistoryDetailAsync(id));
+    public async Task<ApiResponse<object>> HistoryDetail(long id, [FromQuery] bool changes = false) => ApiResponse<object>.Create(HttpContext, await pageService.HistoryDetailAsync(id, changes));
 }

@@ -142,6 +142,7 @@ public sealed partial class AccountingMigrationRepository
             foreach (var row in await db.Queryable<T>().ToListAsync())
                 if (!imported.Contains(row.Id) && references(row).Any(parents.Contains)) throw new BusinessException("迁移副本已被后续数据引用，不能自动撤回", HttpStatusCode.Conflict);
         }
+        await Check<NoteBookMember,PersonalNotebook>(x => [x.NotebookId]);
         await Check<PersonalNote,PersonalNotebook>(x => x.NotebookId is long id ? [id] : []);
         await Check<PersonalNoteHistory,PersonalNote>(x => [x.NoteId]);
         await Check<NoteAttachment,PersonalNote>(x => [x.NoteId]);

@@ -1,0 +1,43 @@
+<view class="page sharing-page">
+  <view class="accounting-heading">
+    <view class="title">共同便签</view>
+    <button wx:if="{{canShare && !sharing}}" size="mini" class="small create-button" bindtap="openSharing">♧ 共享便签本</button>
+    <button wx:if="{{sharing}}" size="mini" class="small secondary" bindtap="closeSharing">‹ 返回邀请</button>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <block wx:if="{{!sharing}}">
+    <view class="section">收到的邀请</view>
+    <view wx:if="{{!invitations.length}}" class="empty">暂无邀请</view>
+    <view class="card invitation-card" wx:for="{{invitations}}" wx:key="id">
+      <view class="name">{{item.notebookName}}</view>
+      <view class="muted">邀请你共同编辑便签</view>
+      <view wx:if="{{canShare}}" class="actions">
+        <button size="mini" class="small primary" data-id="{{item.id}}" data-action="accept" bindtap="reply" disabled="{{shareBusy}}">✓ 接受</button>
+        <button size="mini" class="small danger" data-id="{{item.id}}" data-action="reject" bindtap="reply" disabled="{{shareBusy}}">× 拒绝</button>
+      </view>
+    </view>
+    <view wx:if="{{!canShare}}" class="muted">请联系管理员开通共同便签权限。</view>
+  </block>
+  <block wx:else>
+    <view class="section">选择便签本</view>
+    <view wx:if="{{loading && !books.length}}" class="empty">正在读取便签本…</view>
+    <view wx:if="{{!loading && !books.length}}" class="empty">暂无可共享的便签本</view>
+    <view wx:for="{{books}}" wx:key="id" class="card sharing-choice {{sharedBook.id === item.id ? 'is-selected' : ''}}" data-id="{{item.id}}" bindtap="selectBook">
+      <view class="grow"><view class="name">{{item.name}}</view><view class="muted">{{item.isShared ? '共享便签本' : '个人便签本'}}</view></view>
+      <text class="choice-mark">{{sharedBook.id === item.id ? '✓' : '›'}}</text>
+    </view>
+    <view wx:if="{{shareError}}" class="error">{{shareError}}</view>
+    <view wx:if="{{sharedBook.isOwner}}" class="card">
+      <invite-user-search keyword="{{keyword}}" users="{{users}}" selected-user="{{selectedUser}}" searching="{{searching}}" searched="{{searched}}" disabled="{{shareBusy}}" bind:input="keywordInput" bind:search="searchUsers" bind:select="selectUser"/>
+      <view class="actions"><button size="mini" class="small create-button" bindtap="invite" disabled="{{!selectedUser || shareBusy || searching}}">＋ 发送邀请</button></view>
+      <view class="label" wx:if="{{members.length}}">成员和邀请</view>
+      <view wx:for="{{members}}" wx:key="userId" class="file-row">
+        <view class="grow"><view>{{item.displayName || item.userName}}</view><view class="muted">{{item.status === 'active' ? '共同编辑' : '待接受'}}</view></view>
+        <button size="mini" class="small danger" data-id="{{sharedBook.id}}" data-user="{{item.userId}}" bindtap="removeMember" disabled="{{shareBusy}}">× {{item.status === 'active' ? '移除' : '撤销'}}</button>
+      </view>
+    </view>
+    <view wx:elif="{{sharedBook}}" class="card">
+      <button size="mini" class="small danger" data-id="{{sharedBook.id}}" bindtap="removeMember" disabled="{{shareBusy}}">↪ 退出共享</button>
+    </view>
+  </block>
+</view>

@@ -59,6 +59,7 @@ public sealed partial class AccountingMigrationRepository(DatabaseFactory factor
             try
             {
                 await DatabaseFactory.LockTransactionAsync(target, "accounting:platform");
+                await DatabaseFactory.LockTransactionAsync(target, NotesRepository.WriteLock);
                 await DatabaseFactory.LockTransactionAsync(target, "personal-couple-v1");
                 await DatabaseFactory.LockTransactionAsync(target, "personal:dictionary");
                 await DatabaseFactory.LockTransactionAsync(target, "platform:dictionary");
@@ -188,9 +189,9 @@ public sealed partial class AccountingMigrationRepository(DatabaseFactory factor
 
     private static async Task CheckRelations(SqlSugarClient db)
     {
-        if (await db.Queryable<PersonalNote>().Where(x => x.NotebookId != null && !SqlFunc.Subqueryable<PersonalNotebook>().Where(b => b.Id == x.NotebookId && b.CreatedByUserId == x.CreatedByUserId).Any()).AnyAsync()
-            || await db.Queryable<NoteAttachment>().Where(x => !SqlFunc.Subqueryable<PersonalNote>().Where(n => n.Id == x.NoteId && n.CreatedByUserId == x.CreatedByUserId).Any()).AnyAsync()
-            || await db.Queryable<PersonalNoteHistory>().Where(x => !SqlFunc.Subqueryable<PersonalNote>().Where(n => n.Id == x.NoteId && n.CreatedByUserId == x.CreatedByUserId).Any()).AnyAsync()
+        if (await db.Queryable<PersonalNote>().Where(x => x.NotebookId != null && !SqlFunc.Subqueryable<PersonalNotebook>().Where(b => b.Id == x.NotebookId && (b.CreatedByUserId == x.CreatedByUserId || b.IsShared && SqlFunc.Subqueryable<NoteBookMember>().Where(m => m.NotebookId == b.Id && m.UserId == x.CreatedByUserId).Any())).Any()).AnyAsync()
+            || await db.Queryable<NoteAttachment>().Where(x => !SqlFunc.Subqueryable<PersonalNote>().Where(n => n.Id == x.NoteId && (n.CreatedByUserId == x.CreatedByUserId || SqlFunc.Subqueryable<NoteBookMember>().Where(m => m.NotebookId == n.NotebookId && m.UserId == x.CreatedByUserId).Any() || SqlFunc.Subqueryable<PersonalNotebook>().Where(b => b.Id == n.NotebookId && b.IsShared && b.CreatedByUserId == x.CreatedByUserId).Any())).Any()).AnyAsync()
+            || await db.Queryable<PersonalNoteHistory>().Where(x => !SqlFunc.Subqueryable<PersonalNote>().Where(n => n.Id == x.NoteId && (n.CreatedByUserId == x.CreatedByUserId || SqlFunc.Subqueryable<NoteBookMember>().Where(m => m.NotebookId == n.NotebookId && m.UserId == x.CreatedByUserId).Any() || SqlFunc.Subqueryable<PersonalNotebook>().Where(b => b.Id == n.NotebookId && b.IsShared && b.CreatedByUserId == x.CreatedByUserId).Any())).Any()).AnyAsync()
             || await db.Queryable<AccountingEntry>().Where(x => !SqlFunc.Subqueryable<PersonalAccount>().Where(a => a.Id == x.AccountId && ((x.IsDeleted || x.Kind == "transfer" && x.SharedSpaceId == null) && a.CreatedByUserId == x.CreatedByUserId || x.SharedSpaceId == null && a.SharedSpaceId == null && a.CreatedByUserId == x.CreatedByUserId || x.SharedSpaceId != null && a.SharedSpaceId == x.SharedSpaceId && SqlFunc.Subqueryable<AccountingLedgerMember>().Where(m => m.SpaceId == x.SharedSpaceId && m.UserId == x.CreatedByUserId && !m.IsDeleted).Any())).Any()).AnyAsync()
             || await db.Queryable<AccountingEntry>().Where(x => x.ToAccountId != null && !SqlFunc.Subqueryable<PersonalAccount>().Where(a => a.Id == x.ToAccountId && ((x.IsDeleted || x.Kind == "transfer" && x.SharedSpaceId == null) && a.CreatedByUserId == x.CreatedByUserId || (a.SharedSpaceId == x.SharedSpaceId || a.SharedSpaceId == null && x.SharedSpaceId == null) && (a.CreatedByUserId == x.CreatedByUserId || x.SharedSpaceId != null))).Any()).AnyAsync()
             || await db.Queryable<AccountingEntry>().Where(x => x.CategoryId != null && !SqlFunc.Subqueryable<AccountingCategory>()

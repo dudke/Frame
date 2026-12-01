@@ -1,10 +1,7 @@
 @import "../shared/accounting.wxss";
-.filter-link{display:inline-flex;margin:22rpx 0 0;color:#527d68;font-size:24rpx}.filter-card{margin-top:20rpx}.filter-card .label:first-child{margin-top:0}.date-filters picker{flex:1;min-width:0}.date-filters .field{font-size:24rpx;padding-left:16rpx;padding-right:16rpx;white-space:nowrap}.date-filters text{color:#91a398}
+@import "../../notes/shared/dates.wxss";
 
 .search-kind{font-size:24rpx;white-space:nowrap;color:#527d68}
-
-.entries-account{min-height:0;max-width:260rpx;padding:16rpx 20rpx;font-size:24rpx}.entries-account text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
-.filter-card .entry-field-row:first-child{margin-top:0}.filter-card .date-filters{gap:8rpx}.filter-card .date-filters .field{padding:18rpx 6rpx;text-align:center;font-size:22rpx}
-
-.entries-account{padding:8rpx 20rpx;line-height:1.3}.filter-card .actions button{padding:6rpx 20rpx;line-height:1.3}
+.entries-account{min-height:0;max-width:260rpx;padding:8rpx 20rpx;font-size:24rpx;line-height:1.3}
+.entries-account text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.entries-dates-label{flex:none;color:#576d61;font-size:24rpx}

@@ -27,7 +27,8 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
     /// <param name="size">每页条数。</param>
     /// <param name="filters">筛选条件。</param>
     /// <returns>操作结果。</returns>
-    public Task<object> History(int page, int size, string? filters = null) => repository.History(page, size, filters);
+    public Task<object> History(int page, int size, string? filters = null, bool overdueCompleted = false) =>
+        repository.History(page, size, filters, overdueCompleted);
     /// <summary>待办：分页查询待办清单。</summary>
     /// <param name="page">页码。</param>
     /// <param name="size">每页条数。</param>
@@ -43,7 +44,7 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
     /// <param name="size">每页条数。</param>
     /// <returns>操作结果。</returns>
     public Task<object> Reminders(int page, int size) => repository.Reminders(page, size);
-    private Task<T> Write<T>(Func<Task<T>> write) => Store.Transaction("todos-owner:" + Store.Actor, write);
+    private Task<T> Write<T>(Func<Task<T>> write) => Store.Transaction(TodosRepository.WriteLock, write);
     /// <summary>待办：保存数据。</summary>
     /// <param name="id">标识。</param>
     /// <param name="input">请求数据。</param>
@@ -53,22 +54,29 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
         await current.RequireAsync(id == 0 ? "todos-tasks:create" : "todos-tasks:update");
         return await Store.Command(input.ClientRequestId, "todos-tasks:save:" + id, input, async () =>
         {
-            var row = id == 0 ? new TodoTask { OwnerUserId = Store.Actor } : await Store.Get<TodoTask>(id);
+            var row = id == 0 ? new TodoTask { OwnerUserId = Store.Actor } : await repository.GetTask(id);
             if (id != 0) AccountFeatureRepository.Check(row, input.Version);
             row.Title = AccountFeatureRepository.Text(input.Title, 200, true); row.Notes = AccountFeatureRepository.Text(input.Notes, 10000);
             if (input.Priority is < 0 or > 3 || input.Children == null || input.Children.Length > 50
                 || input.DueAt is DateTime due && due.Kind != DateTimeKind.Utc || input.RemindAt is DateTime reminder && reminder.Kind != DateTimeKind.Utc)
                 throw new BusinessException("待办字段无效");
-            if (input.ListId != null) await Store.Get<TodoList>(input.ListId.Value);
+            var target = input.ListId is long listId ? await repository.GetList(listId) : null;
+            if (id != 0 && row.ListId != input.ListId)
+            {
+                var source = row.ListId is long previous ? await repository.GetList(previous) : null;
+                if (source?.IsShared == true || target?.IsShared == true)
+                    throw new BusinessException("不能将已有待办移入或移出共享清单");
+            }
+            if (id == 0 && target != null) row.OwnerUserId = target.OwnerUserId;
             row.ListId = input.ListId; row.Priority = input.Priority; row.DueAt = input.DueAt; row.RemindAt = input.RemindAt;
             if (id == 0) await Store.Insert(row); else await Store.Save(row);
-            var existing = await Store.Own<TodoSubtask>().Where(x => x.TaskId == row.Id).ToListAsync();
+            var existing = await repository.Children(row).ToListAsync();
             var ids = input.Children.Where(x => x.Id != 0).Select(x => x.Id).ToArray();
             if (ids.Distinct().Count() != ids.Length || ids.Any(key => !existing.Any(x => x.Id == key))) throw new BusinessException("子任务无效");
             foreach (var removed in existing.Where(x => !ids.Contains(x.Id))) { removed.IsDeleted = true; await Store.Save(removed); }
             for (var i = 0; i < input.Children.Length; i++)
             {
-                var item = input.Children[i]; var child = item.Id == 0 ? new TodoSubtask { OwnerUserId = Store.Actor, TaskId = row.Id } : existing.Single(x => x.Id == item.Id);
+                var item = input.Children[i]; var child = item.Id == 0 ? new TodoSubtask { OwnerUserId = row.OwnerUserId, TaskId = row.Id } : existing.Single(x => x.Id == item.Id);
                 child.Title = AccountFeatureRepository.Text(item.Title, 200, true); child.Completed = row.Status == "completed" || item.Completed; child.Sort = i;
                 if (item.Id == 0) await Store.Insert(child); else await Store.Save(child);
             }
@@ -81,16 +89,17 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
     /// <returns>操作结果。</returns>
     public Task<long> Action(long id, TodoActionInput input) => Write(async () =>
     {
-        if (input.Action is not ("complete" or "reopen" or "archive" or "unarchive" or "delete")) throw new BusinessException("待办操作无效");
-        await current.RequireAsync("todos-tasks:" + (input.Action == "unarchive" ? "archive" : input.Action));
+        if (input.Action is not ("complete" or "reopen" or "archive" or "unarchive" or "delete" or "pin" or "unpin")) throw new BusinessException("待办操作无效");
+        await current.RequireAsync("todos-tasks:" + (input.Action == "unarchive" ? "archive" : input.Action is "pin" or "unpin" ? "update" : input.Action));
         return await Store.Command(input.ClientRequestId, "todos-tasks:" + input.Action + ":" + id, input, async () =>
         {
-            var row = await Store.Get<TodoTask>(id); AccountFeatureRepository.Check(row, input.Version);
+            var row = await repository.GetTask(id); AccountFeatureRepository.Check(row, input.Version);
             if (input.Action == "complete") { if (row.Status != "open") throw new BusinessException("待办状态已改变"); row.Status = "completed"; row.CompletedAt = DateTime.UtcNow; }
             if (input.Action == "reopen") { if (row.Status != "completed") throw new BusinessException("待办状态已改变"); row.Status = "open"; row.CompletedAt = null; }
             if (input.Action is "archive" or "unarchive") row.Archived = input.Action == "archive";
+            if (input.Action is "pin" or "unpin") row.IsPinned = input.Action == "pin";
             if (input.Action == "delete") row.IsDeleted = true;
-            if (input.Action is "complete" or "delete") foreach (var child in await Store.Own<TodoSubtask>().Where(x => x.TaskId == id).ToListAsync())
+            if (input.Action is "complete" or "delete") foreach (var child in await repository.Children(row).ToListAsync())
             { if (input.Action == "delete") child.IsDeleted = true; else child.Completed = true; await Store.Save(child); }
             await Store.Save(row); await repository.Record(row, input.Action); await repository.Schedule(row); return id;
         });
@@ -117,9 +126,11 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
     public Task<long> DeleteList(long id, TodoListDelete input) => Write(async () => await Store.Command(input.ClientRequestId, "todos-lists:delete:" + id, input, async () =>
     {
         var row = await Store.Get<TodoList>(id); AccountFeatureRepository.Check(row, input.Version);
+        if (row.IsShared) throw new BusinessException("共享清单须保留共同记录");
         var tasks = await Store.Own<TodoTask>().Where(x => x.ListId == id).ToListAsync();
         if (input.TargetListId == id || input.MoveToUnlisted && input.TargetListId != null || !input.MoveToUnlisted && input.TargetListId == null && tasks.Count > 0) throw new BusinessException("请选择任务移入的清单或未分类");
-        if (input.TargetListId != null) await Store.Get<TodoList>(input.TargetListId.Value);
+        if (input.TargetListId is long target && (await Store.Get<TodoList>(target)).IsShared)
+            throw new BusinessException("不能将已有待办移入共享清单");
         foreach (var task in tasks) { task.ListId = input.TargetListId; await Store.Save(task); await repository.Record(task, "move"); await repository.Schedule(task); }
         row.IsDeleted = true; await Store.Save(row); return id;
     }));

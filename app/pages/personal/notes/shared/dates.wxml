@@ -1,0 +1,5 @@
+  <view class="notes-date-range">
+    <picker mode="date" value="{{fromDay}}" end="{{toDay}}" data-field="fromDay" bindchange="date"><view class="date-field">{{fromDay || '开始日期'}}</view></picker>
+    <picker mode="date" value="{{toDay}}" start="{{fromDay}}" data-field="toDay" bindchange="date"><view class="date-field">{{toDay || '结束日期'}}</view></picker>
+    <button size="mini" wx:if="{{fromDay || toDay}}" class="small secondary" bindtap="clearDates" aria-label="清除日期">×</button>
+  </view>

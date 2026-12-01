@@ -1,1 +1,2 @@
+@import "./sharing.wxss";
 @import "../shared/todos.wxss";

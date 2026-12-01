@@ -1,1 +1,5 @@
 @import "../shared/todos.wxss";
+
+.history-dates{display:flex;align-items:center;gap:12rpx;margin:12rpx 0 18rpx}
+.history-date-label{flex-shrink:0;font-size:24rpx;color:#466553;white-space:nowrap}
+.history-dates .todo-date-range{min-width:0}

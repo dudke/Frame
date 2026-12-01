@@ -81,7 +81,7 @@ const state = useResourceList(module, {
   },
   actionWidth: 140,
   actions: (row) => [
-    ...(auth.can('todos-lists:update')
+    ...(row.isOwner && auth.can('todos-lists:update')
       ? [
           h(
             ElButton,
@@ -90,7 +90,7 @@ const state = useResourceList(module, {
           ),
         ]
       : []),
-    ...(auth.can('todos-lists:delete')
+    ...(row.isOwner && !row.isShared && auth.can('todos-lists:delete')
       ? [
           h(
             ElButton,

@@ -1,5 +1,7 @@
 const http = require("./request"), session = require("./session"), ui = require("./ui"), base = "/personal/todos/";
-module.exports = function (kind) {
+const listPreference = require("./todo-list-preference");
+
+module.exports = function (kind, creationMode = false) {
     const code = "todos-" + kind;
     return {
         data: {
@@ -7,7 +9,12 @@ module.exports = function (kind) {
             page: 1,
             hasMore: false,
             loadMoreError: false,
-            quickTitle: "",
+            creationMode,
+            dateFilterLabel: kind === "history" ? "操作日期" : "创建日期",
+            fromDay: "",
+            toDay: "",
+            pinnedOnly: false,
+            dueQuick: "",
             filterLists: [{ id: "", name: "全部清单" }],
             filterListIndex: 0,
             filterListId: "",
@@ -18,18 +25,14 @@ module.exports = function (kind) {
             loading: false,
             saving: false,
             editor: false,
+            editorWritable: false,
+            defaultListId: "",
             form: {},
             lists: [],
             listIndex: 0,
             keyword: "",
-            quick: "all",
-            archived: false,
             detail: null,
             permissions: {},
-            status: "",
-            statusIndex: 0,
-            priorityFilter: "",
-            priorityIndex: 0,
             editLoading: false,
             actionNames: {
                 complete: "已完成",
@@ -46,12 +49,24 @@ module.exports = function (kind) {
                 return;
             const permissions = {};
             ["create", "update", "delete", "complete", "reopen", "archive"].forEach(a => permissions[a] = session.can(code + ":" + a));
-            this.setData({ permissions });
+            this.setData({ permissions, canReadTasks: session.can("todos-tasks:read") });
+            if (kind === "lists") this.setData({ defaultListId: listPreference.getDefault() });
+            if (kind === "tasks" && !creationMode) {
+                const routeList = /^\d+$/.test(options?.listId || "") ? options.listId : "";
+                this.setData({ filterListId: routeList || listPreference.getDefault() });
+            }
+            if (creationMode) {
+                if (!session.guard("todos-tasks:create")) return;
+                this.edit();
+                return;
+            }
             this.load();
-            if (kind === "tasks" && options && options.mode === "editor") this.edit();
+            if (kind === "tasks" && /^\d+$/.test(options?.id || "")) this.viewTask(options.id);
         },
         onShow() {
-            if (!session.can(code + ":read")) return;
+            if (this.data.creationMode || !session.can(code + ":read")) return;
+            if (this.hasShown) this.load();
+            this.hasShown = true;
             if (kind === "tasks") {
                 this.updateDeadlines();
                 clearInterval(this.deadlineTimer);
@@ -73,16 +88,6 @@ module.exports = function (kind) {
             this.editRevision = (this.editRevision || 0) + 1;
             this.detailRevision = (this.detailRevision || 0) + 1;
         },
-        statusFilter(e) {
-            const i = Number(e.detail.value);
-            this.setData({ statusIndex: i, status: ["", "open", "completed"][i], page: 1 });
-            this.load();
-        },
-        filterPriority(e) {
-            const i = Number(e.detail.value);
-            this.setData({ priorityIndex: i, priorityFilter: i === 0 ? "" : i - 1, page: 1 });
-            this.load();
-        },
         input(e) {
             this.setData({ ["form." + e.currentTarget.dataset.field]: e.detail.value });
         },
@@ -95,19 +100,36 @@ module.exports = function (kind) {
         },
         filterList(e) {
             const index = Number(e.detail.value);
-            this.setData({ filterListIndex: index, filterListId: this.data.filterLists[index].id, page: 1 });
+            const selected = this.data.filterLists[index];
+            if (!selected) return;
+            this.setData({ filterListIndex: index, filterListId: selected.id, page: 1 });
             this.load();
         },
         historyFilter(e) {
             this.setData({ historyAction: e.currentTarget.dataset.action, page: 1 });
             this.load();
         },
-        quickInput(e) { this.setData({ quickTitle: e.detail.value }); },
-        async quickAdd() {
-            const title = this.data.quickTitle.trim();
-            if (!title || this.data.saving || this.data.editLoading || !session.can("todos-tasks:create")) return;
-            await this.edit({ currentTarget: { dataset: {} } });
-            if (this.data.editor) this.setData({ "form.title": title, quickTitle: "" });
+        pinFilter() { this.setData({ pinnedOnly: !this.data.pinnedOnly, page: 1 }); this.load(); },
+        filterDue(e) {
+            const quick = e.currentTarget.dataset.quick;
+            this.setData({ dueQuick: this.data.dueQuick === quick ? "" : quick });
+            this.load();
+        },
+        filterDate(e) {
+            const field = e.currentTarget.dataset.field;
+            if (field !== "fromDay" && field !== "toDay") return;
+            const fromDay = field === "fromDay" ? e.detail.value : this.data.fromDay;
+            const toDay = field === "toDay" ? e.detail.value : this.data.toDay;
+            if (fromDay && toDay && fromDay > toDay) {
+                wx.showToast({ title: "开始日期不能晚于结束日期", icon: "none" });
+                return;
+            }
+            this.setData({ fromDay, toDay });
+            this.load();
+        },
+        clearDateFilter() {
+            this.setData({ fromDay: "", toDay: "" });
+            this.load();
         },
         updateDeadlines() {
             if (this.disposed || kind !== "tasks") return;
@@ -122,13 +144,9 @@ module.exports = function (kind) {
             if (count !== this.data.overdueCount) patch.overdueCount = count;
             if (Object.keys(patch).length) this.setData(patch);
         },
-        filter(e) {
-            this.setData({ quick: e.currentTarget.dataset.quick, page: 1, archived: e.currentTarget.dataset.quick === "archived" });
-            this.load();
-        },
         async load(append = false) {
             append = append === true;
-            if (this.disposed || !session.can(code + ":read"))
+            if (this.disposed || this.data.creationMode || !session.can(code + ":read"))
                 return;
             if (this.data.loading) {
                 if (!append) this.reloadRequested = true;
@@ -136,24 +154,38 @@ module.exports = function (kind) {
             }
             this.reloadRequested = false;
             const requestedPage = append ? this.data.page + 1 : 1;
-            const query = () => http.query({
-                pageSize: 20,
-                keyword: this.data.keyword,
-                quick: this.data.quick === "archived" ? "all" : this.data.quick,
-                archived: this.data.archived,
-                timeZone: "Asia/Shanghai",
-                status: this.data.status || undefined,
-                priority: this.data.priorityFilter === "" ? undefined : this.data.priorityFilter,
-                listId: this.data.filterListId || undefined,
-                filters: kind === "history" ? JSON.stringify([
-                    ...(this.data.keyword.trim() ? [{ field: "title", operator: "contains", values: [this.data.keyword.trim()] }] : []),
-                    ...(this.data.historyAction ? [{ field: "action", operator: "eq", values: [this.data.historyAction] }] : [])
-                ]) : undefined
-            });
+            const query = () => {
+                const filters = [];
+                const { fromDay, toDay, keyword, historyAction } = this.data;
+                if (kind !== "lists" && fromDay) {
+                    const from = new Date(fromDay + "T00:00:00+08:00");
+                    filters.push({ field: "createdAt", operator: "gte", values: [from.toISOString()] });
+                }
+                if (kind !== "lists" && toDay) {
+                    // 半开区间，包含结束日期当天。
+                    const until = new Date(Date.parse(toDay + "T00:00:00+08:00") + 86400000);
+                    filters.push({ field: "createdAt", operator: "lt", values: [until.toISOString()] });
+                }
+                if (kind === "history") {
+                    if (keyword.trim()) filters.push({ field: "title", operator: "contains", values: [keyword.trim()] });
+                    if (historyAction && historyAction !== "overdue-complete") filters.push({ field: "action", operator: "eq", values: [historyAction] });
+                }
+                return http.query({
+                    pageSize: 20,
+                    keyword: this.data.keyword,
+                    pinnedOnly: kind === "tasks" ? this.data.pinnedOnly : undefined,
+                    quick: kind === "tasks" ? this.data.dueQuick : undefined,
+                    includeArchived: kind === "tasks" && !this.data.dueQuick ? true : undefined,
+                    overdueCompleted: kind === "history" && historyAction === "overdue-complete" ? true : undefined,
+                    timeZone: "Asia/Shanghai",
+                    listId: this.data.filterListId || undefined,
+                    filters: filters.length ? JSON.stringify(filters) : undefined
+                });
+            };
             const key = query();
             this.setData({ loading: true, error: "", loadMoreError: false });
             try {
-                const [r, options] = await Promise.all([http.request(base + kind + (kind === "lists" ? "" : "?" + key + "&page=" + requestedPage)), kind === "tasks" && !append ? this.listOptions() : Promise.resolve(null)]);
+                const [r, options] = await Promise.all([http.request(base + kind + (kind === "lists" ? "/page?pageSize=20&page=" + requestedPage : "?" + key + "&page=" + requestedPage)), kind === "tasks" && !append ? this.listOptions() : Promise.resolve(null)]);
                 if (!this.disposed && key === query()) {
                     if (options && this.data.filterListId && !options.some(item => item.id === this.data.filterListId)) {
                         this.setData({ filterListId: "", filterListIndex: 0 });
@@ -161,15 +193,16 @@ module.exports = function (kind) {
                         return;
                     }
                     const lists = options || this.data.filterLists.slice(1);
-                    const items = (kind === "lists" ? r : r.items).map(row => Object.assign({}, row, {
+                    const items = r.items.map(row => Object.assign({}, row, {
                         listName: kind === "tasks" ? (row.listId ? (lists.find(item => item.id === row.listId) || {}).name || "未分类" : "未分类") : row.listName,
+                        overdueCompleted: kind === "history" && row.action === "complete" && Date.parse(row.completedAt) > Date.parse(row.dueAt),
                         dueText: ui.dateTime(row.dueAt), remindText: ui.dateTime(row.remindAt),
                         createdText: ui.dateTime(row.createdAt), completedText: ui.dateTime(row.completedAt)
                     }));
                     const existingIds = new Set(this.data.rows.map(row => row.id));
                     const rows = append ? this.data.rows.concat(items.filter(row => !existingIds.has(row.id))) : items;
-                    this.setData({ rows, total: kind === "lists" ? r.length : r.total, page: requestedPage,
-                        hasMore: kind !== "lists" && requestedPage * 20 < r.total,
+                    this.setData({ rows, total: r.total, page: requestedPage,
+                        hasMore: requestedPage * 20 < r.total,
                         ...(options ? { filterLists: [{ id: "", name: "全部清单" }].concat(options), filterListIndex: this.data.filterListId ? options.findIndex(item => item.id === this.data.filterListId) + 1 : 0 } : {}) });
                     this.updateDeadlines();
                 }
@@ -192,12 +225,13 @@ module.exports = function (kind) {
                 this.listOptionsRequest = http.request(base + "tasks/list-options").finally(() => { this.listOptionsRequest = null; });
             return this.listOptionsRequest;
         },
-        async edit(e) {
+        edit(e) { return this.openEditor(e?.currentTarget?.dataset.id || ""); },
+        async openEditor(id = "") {
             if (this.data.saving || this.data.editLoading)
                 return;
-            const id = e && e.currentTarget ? e.currentTarget.dataset.id || "" : "";
-            if (!session.can(code + ":" + (id ? "update" : "create")))
-                return;
+            if (kind === "tasks" && !id && !this.data.creationMode) return;
+            const writable = session.can(code + ":" + (id ? "update" : "create"));
+            if (!writable && !(kind === "tasks" && id && session.can(code + ":read"))) return;
             const revision = this.editRevision = (this.editRevision || 0) + 1;
             this.pending = null;
             this.setData({ error: "", editLoading: true });
@@ -216,10 +250,17 @@ module.exports = function (kind) {
                     children: []
                 }, lists = [];
                 if (kind === "tasks") {
-                    lists = [{ id: null, name: "未分类" }].concat(await this.listOptions());
-                    if (id) {
-                        const r = await http.request(base + "tasks/" + id);
-                        form = Object.assign({}, r.task, { children: r.children });
+                    const [options, detail] = await Promise.all([
+                        this.listOptions(),
+                        id ? http.request(base + "tasks/" + id) : Promise.resolve(null)
+                    ]);
+                    lists = [{ id: null, name: "未分类" }].concat(options);
+                    if (detail) {
+                        form = { ...detail.task, children: detail.children };
+                        lists = lists.filter(list => !list.isShared || list.id === form.listId);
+                    } else {
+                        const defaultId = listPreference.getDefault();
+                        if (options.some(list => list.id === defaultId)) form.listId = defaultId;
                     }
                 }
                 else if (id)
@@ -230,11 +271,11 @@ module.exports = function (kind) {
                     form[field + "Time"] = date ? String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0") : "09:00";
                 }
                 if (!this.disposed && revision === this.editRevision)
-                    this.setData({ form, lists, listIndex: Math.max(0, lists.findIndex(x => x.id === form.listId)), editor: true });
+                    this.setData({ form, lists, editorWritable: writable, sharedListLocked: !!id && lists.some(list => list.id === form.listId && list.isShared), listIndex: Math.max(0, lists.findIndex(x => x.id === form.listId)), editor: true });
             }
             catch (e) {
                 if (!this.disposed)
-                    this.setData({ error: e.message || "编辑内容加载失败" });
+                    this.setData({ error: e.message || (kind === "tasks" && id ? "待办详情加载失败" : "编辑内容加载失败") });
             }
             finally {
                 if (!this.disposed)
@@ -242,12 +283,15 @@ module.exports = function (kind) {
             }
         },
         cancel() {
-            if (!this.data.saving)
-                this.setData({ editor: false });
+            if (this.data.saving) return;
+            if (this.data.creationMode) wx.navigateBack();
+            else this.setData({ editor: false });
         },
         list(e) {
             const i = Number(e.detail.value);
-            this.setData({ listIndex: i, "form.listId": this.data.lists[i].id });
+            const target = this.data.lists[i];
+            if (!target || this.data.sharedListLocked || (this.data.form.id && target.isShared)) return;
+            this.setData({ listIndex: i, "form.listId": target.id });
         },
         priority(e) {
             this.setData({ "form.priority": Number(e.detail.value) });
@@ -312,7 +356,8 @@ module.exports = function (kind) {
                 await http.request(base + kind + (f.id ? "/" + f.id : ""), { method: f.id ? "PUT" : "POST", data: this.pending.data });
                 this.pending = null;
                 this.setData({ editor: false, page: 1 });
-                await this.load();
+                if (this.data.creationMode) wx.navigateBack();
+                else await this.load();
             }
             catch (e) {
                 ui.error(this, e);
@@ -324,18 +369,29 @@ module.exports = function (kind) {
         async action(e) {
             if (this.data.saving)
                 return;
-            const row = this.data.rows.find(x => x.id === e.currentTarget.dataset.id), action = e.currentTarget.dataset.action;
-            if (!session.can(code + ":" + (action === "unarchive" ? "archive" : action)))
+            const { id, action } = e.currentTarget.dataset;
+            const fromEditor = kind === "tasks" && this.data.editor && this.data.form.id === id;
+            const row = fromEditor ? this.data.form : this.data.rows.find(x => x.id === id);
+            if (!row || !session.can(code + ":" + (action === "unarchive" ? "archive" : action === "pin" || action === "unpin" ? "update" : action)))
                 return;
-            if (action === "delete" && !await ui.confirm(kind === "lists" ? "删除清单？任务将移到未分类。" : "删除这条待办？"))
-                return;
+            if (action === "delete") {
+                const message = kind === "lists" ? "删除清单？任务将移到未分类。" : "删除这条待办？";
+                if (!await ui.confirm(message) || this.data.saving) return;
+                if (fromEditor && (!this.data.editor || this.data.form.id !== id)) return;
+            }
             const key = row.id + ":" + row.version + ":" + action;
             if (!this.command || this.command.key !== key)
                 this.command = { key, data: { version: row.version, action, clientRequestId: ui.uuid(), moveToUnlisted: true, targetListId: null } };
-            this.setData({ saving: true });
+            this.setData({ saving: true, error: "" });
             try {
                 await http.request(base + kind + "/" + row.id + (kind === "lists" ? "/delete" : "/action"), { method: "POST", data: this.command.data });
                 this.command = null;
+                if (action === "pin" || action === "unpin") wx.showToast({ title: action === "pin" ? "已置顶" : "已取消置顶" });
+                if (action === "delete" && fromEditor) this.setData({ editor: false });
+                if (action === "delete" && kind === "lists" && listPreference.getDefault() === id) {
+                    listPreference.setDefault("");
+                    this.setData({ defaultListId: "" });
+                }
                 await this.load();
             }
             catch (e) {
@@ -345,13 +401,15 @@ module.exports = function (kind) {
                 this.setData({ saving: false });
             }
         },
-        async view(e) {
+        view(e) { return this.viewTask(e.currentTarget.dataset.id); },
+        async viewTask(id) {
             if (!session.can(code + ":read")) return;
+            if (kind === "tasks") return this.openEditor(id);
             const revision = this.detailRevision = (this.detailRevision || 0) + 1;
             try {
-                const detail = await http.request(base + kind + "/" + e.currentTarget.dataset.id);
-                const row = detail.history || detail.task;
-                detail.record = Object.assign({}, row, { listName: detail.history ? row.listName : (this.data.rows.find(item => item.id === row.id) || {}).listName, dueText: ui.dateTime(row.dueAt), remindText: ui.dateTime(row.remindAt), createdText: ui.dateTime(row.createdAt), completedText: ui.dateTime(row.completedAt) });
+                const detail = await http.request(base + kind + "/" + id);
+                const row = detail.history;
+                detail.record = Object.assign({}, row, { dueText: ui.dateTime(row.dueAt), remindText: ui.dateTime(row.remindAt), createdText: ui.dateTime(row.createdAt), completedText: ui.dateTime(row.completedAt) });
                 if (!this.disposed && revision === this.detailRevision)
                     this.setData({ detail });
             }

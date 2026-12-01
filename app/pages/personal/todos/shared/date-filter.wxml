@@ -1,0 +1,5 @@
+<view class="todo-date-range">
+  <picker mode="date" value="{{fromDay}}" end="{{toDay}}" data-field="fromDay" bindchange="filterDate" aria-label="{{dateFilterLabel}}起始日"><view class="todo-date-field">{{fromDay || '开始日期'}}</view></picker>
+  <picker mode="date" value="{{toDay}}" start="{{fromDay}}" data-field="toDay" bindchange="filterDate" aria-label="{{dateFilterLabel}}结束日"><view class="todo-date-field">{{toDay || '结束日期'}}</view></picker>
+  <button wx:if="{{fromDay || toDay}}" size="mini" class="small secondary" bindtap="clearDateFilter" aria-label="清除日期筛选">×</button>
+</view>

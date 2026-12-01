@@ -34,6 +34,7 @@ export interface ResourceOptions {
   refreshProfile?: boolean
   queryPreferenceVersion?: string
   maxPageSize?: number
+  appendPages?: boolean
   initialFilters?: () => FieldFilter[]
   detailFromServer?: boolean
   initialize?: () => Promise<void>
@@ -189,6 +190,14 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
   }
   // 读取当前功能数据并更新加载状态
   async function load() {
+    if(options.appendPages)page.value=1
+    await fetchPage(false)
+  }
+  function loadMore(){
+    if(options.appendPages&&!loading.value&&!loadError.value&&rows.value.length<total.value)void fetchPage(true)
+  }
+  async function fetchPage(append:boolean) {
+    const requestedPage=append?page.value+1:page.value
     if (!active) return
     abort?.abort()
     const current = new AbortController()
@@ -199,11 +208,12 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     loadError.value = ''
     try {
       const response = await requests.page(
-        { page: page.value, pageSize: pageSize.value, filters: effectiveFilters.value },
+        { page: requestedPage, pageSize: pageSize.value, filters: effectiveFilters.value },
         current.signal,
       )
       if (current.signal.aborted || abort !== current) return
-      rows.value = response.items
+      rows.value = append ? [...rows.value,...response.items] : response.items
+      if(append)page.value=requestedPage
       referenceNames.value = {}
       selectedIds.value = new Set()
       total.value = response.total
@@ -215,7 +225,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
       }
     } catch (cause) {
       if (active && !current.signal.aborted && abort === current) {
-        rows.value = []
+        if(!append)rows.value = []
         loadError.value = cause instanceof Error ? cause.message : t('数据读取失败')
       }
     } finally {
@@ -440,6 +450,7 @@ export function useResourceList(config: Module, options: ResourceOptions = {}) {
     search,
     saved,
     load,
+    loadMore,
     run,
     fittedColumns,
     detail,

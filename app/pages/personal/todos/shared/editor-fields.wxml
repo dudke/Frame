@@ -1,0 +1,23 @@
+<view wx:if="{{form.id}}" class="task-meta"><text>{{form.status === 'completed' ? '✓ 已完成' : '○ 待完成'}}</text><text wx:if="{{form.archived}}">已归档</text></view>
+<view class="{{creationMode ? 'entry-field-row' : ''}}">
+  <view class="{{creationMode ? 'entry-field-label' : 'label'}}">标题</view>
+  <input class="field" value="{{form.title}}" disabled="{{!editorWritable || saving}}" data-field="title" bindinput="input" maxlength="200" placeholder="需要完成什么？"/>
+</view>
+<view class="label">备注</view><textarea class="field todo-notes" value="{{form.notes}}" disabled="{{!editorWritable || saving}}" data-field="notes" bindinput="input" maxlength="4000" placeholder="补充说明或步骤"/>
+<block wx:if="{{!creationMode}}">
+  <view class="label">所属清单</view><picker range="{{lists}}" range-key="name" value="{{listIndex}}" bindchange="list" disabled="{{!editorWritable || saving || sharedListLocked}}"><view class="field">{{lists[listIndex].name}}⌄</view></picker>
+</block>
+<view wx:if="{{creationMode}}" class="divider"/>
+<view class="{{creationMode ? 'entry-field-row' : ''}}">
+  <view class="{{creationMode ? 'entry-field-label' : 'label'}}">优先级</view>
+  <picker class="{{creationMode ? 'entry-field-control' : ''}}" range="{{['无优先级','低优先级','中优先级','高优先级']}}" value="{{form.priority}}" bindchange="priority" disabled="{{!editorWritable || saving}}"><view class="field">{{form.priority === 0 ? '无优先级' : form.priority === 1 ? '低优先级' : form.priority === 2 ? '中优先级' : '高优先级'}}⌄</view></picker>
+</view>
+<block wx:for="{{[{id:'dueAt',name:'截止时间'},{id:'remindAt',name:'提醒时间'}]}}" wx:key="id">
+<view class="{{creationMode ? 'entry-field-row' : ''}}">
+  <view class="{{creationMode ? 'entry-field-label' : 'label'}}">{{item.name}}</view>
+  <view class="{{creationMode ? 'entry-field-control todo-time-fields' : 'row'}}"><picker class="grow" mode="date" value="{{form[item.id + 'Date']}}" data-field="{{item.id}}" bindchange="date" disabled="{{!editorWritable || saving}}"><view class="field">{{form[item.id + 'Date'] || '选择日期'}}</view></picker><picker mode="time" value="{{form[item.id + 'Time']}}" data-field="{{item.id}}" bindchange="time" disabled="{{!editorWritable || saving}}"><view class="field">{{form[item.id + 'Time']}}</view></picker><button wx:if="{{editorWritable && form[item.id + 'Date']}}" size="mini" class="small danger" disabled="{{saving}}" data-field="{{item.id}}" bindtap="clearDate" aria-label="清除{{item.name}}">×</button></view>
+</view>
+</block>
+<view wx:if="{{creationMode}}" class="divider"/>
+<view class="row between"><view class="label">子任务 · {{form.children.length}} 项</view><button wx:if="{{editorWritable}}" size="mini" class="small complete-button" bindtap="addChild" disabled="{{saving}}"><text class="button-icon">＋</text>添加子任务</button></view>
+<view wx:for="{{form.children}}" wx:key="index" class="row child-row"><switch checked="{{item.completed}}" color="#26745d" data-index="{{index}}" bindchange="childDone" disabled="{{!editorWritable || saving}}" aria-label="标记子任务完成"/><input class="field grow" value="{{item.title}}" disabled="{{!editorWritable || saving}}" data-index="{{index}}" bindinput="child" maxlength="200" placeholder="子任务标题"/><button wx:if="{{editorWritable}}" size="mini" class="small danger" disabled="{{saving}}" data-index="{{index}}" bindtap="removeChild" aria-label="移除子任务">×</button></view>

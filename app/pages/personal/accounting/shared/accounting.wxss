@@ -32,3 +32,4 @@
 .sharing-tools{display:flex;justify-content:flex-end;margin-top:16rpx}.sharing-invitation .actions{margin-top:14rpx}.share-invite-button{margin-top:16rpx}.sharing-member{display:flex;justify-content:space-between;gap:16rpx;padding:16rpx 0;border-bottom:1rpx solid #edf1ee}
 
 .category-selector .category-results{max-height:550rpx}.category-children{display:flex;flex-wrap:wrap;gap:12rpx;padding:12rpx 0 18rpx}.category-child{padding:12rpx 20rpx;border-radius:14rpx;background:#f1f6f2;color:#405d4d;font-size:26rpx;line-height:1.4;word-break:break-all}.category-child.is-selected{background:#dcefe3;color:#26745d;font-weight:600}
+.entry-delete-actions{display:flex;justify-content:center;margin-top:24rpx}

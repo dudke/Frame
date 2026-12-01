@@ -5,9 +5,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace API.Domains.Personal.Dtos;
 
-/// <summary>
-/// 保存便签及附件的单次提交 审计与归属由服务端确定
-/// </summary>
+public sealed record NotePinInput([Required] bool? IsPinned, [Required] DateTime? Version);
+
+/// <summary>保存便签及附件的单次提交，审计与归属由服务端确定。</summary>
 public sealed class NoteInput
 {
     /// <summary>
@@ -112,6 +112,7 @@ public sealed class NotebookInput
     /// 便签本名称
     /// </summary>
     [Required, StringLength(80)] public string Name { get; set; } = "";
+    [RegularExpression("^(book|work|home|star|archive)$")] public string? Icon { get; set; }
     /// <summary>
     /// 修改前的版本
     /// </summary>
@@ -150,6 +151,10 @@ public sealed class NoteHistoryQuery
     /// 指定便签的历史
     /// </summary>
     [Range(1, long.MaxValue)] public long? NoteId { get; set; }
+    [Range(0, long.MaxValue)] public long? NotebookId { get; set; }
+    [StringLength(200)] public string? Keyword { get; set; }
+    public DateTime? From { get; set; }
+    public DateTime? Until { get; set; }
     /// <summary>
     /// 通用字段查询 JSON 只接受历史公开白名单
     /// </summary>

@@ -1,0 +1,4 @@
+@import "../../accounting/shared/accounting.wxss";
+@import "../shared/notes.wxss";
+
+.sharing-choice{display:flex;align-items:center;gap:16rpx;padding:22rpx 26rpx}.sharing-choice.is-selected{border-color:#5a9a77;background:#eff8f1}.choice-mark{color:#498363;flex-shrink:0}.invitation-card .muted{margin-top:8rpx}

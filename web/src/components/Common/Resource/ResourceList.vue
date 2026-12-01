@@ -15,6 +15,8 @@ const props = withDefaults(
     state: ReturnType<typeof useResourceList>
     scope?: ReturnType<typeof useManagementScope>
     createLabel?: string
+    fixedQueryFields?: boolean
+    appendPages?: boolean
     rowClass?: (context: { rowData: Row; rowIndex: number }) => string
   }>(),
   { createLabel: '新增' },
@@ -49,6 +51,7 @@ const {
   search,
   saved,
   load,
+  loadMore,
   run,
   fittedColumns,
   detail,
@@ -60,7 +63,7 @@ const {
     <FieldQuery
       :default-count="module.group === '日志审计' ? 6 : $slots['query-conditions'] ? 2 : 3"
       :fields="queryFields"
-      :available-fields="availableQueryFields"
+      :available-fields="fixedQueryFields ? undefined : availableQueryFields"
       :preference-key="queryPreferenceKey"
       :initial-filters="filters"
       @search="search"
@@ -139,6 +142,7 @@ const {
                   },
                 }"
                 fixed
+                @end-reached="appendPages&&loadMore()"
               >
                 <template #empty
                   ><el-empty
@@ -150,7 +154,7 @@ const {
               </el-table-v2> </template
           ></el-auto-resizer>
         </div>
-        <div class="table-footer">
+        <div v-if="!appendPages" class="table-footer">
           <span>{{
             t('共 {0} 条记录 · 已选 {1} 条', [total.toLocaleString(), selectedIds.size])
           }}</span
@@ -164,6 +168,7 @@ const {
             @current-change="load"
           />
         </div>
+        <div v-else-if="rows.length<total&&!loadError" class="table-footer"><el-button text :loading="loading" @click="loadMore"><AppIcon name="arrow-down" :size="16"/>{{t('加载更多')}}</el-button></div>
       </div>
     </div>
     <slot name="import-dialog"><ImportDialog v-model="importVisible" :module="module" @saved="saved" /></slot>

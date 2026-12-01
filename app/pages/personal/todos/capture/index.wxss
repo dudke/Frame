@@ -1,0 +1,9 @@
+@import "../../accounting/shared/accounting.wxss";
+@import "../shared/todos.wxss";
+
+.todo-capture .entry-quick-bar{gap:10rpx}
+.todo-capture .entry-heading-pickers{flex:0 1 240rpx;min-width:0}
+.todo-capture .todo-notes{height:360rpx;min-height:360rpx;padding:18rpx;font-size:28rpx}
+.todo-capture .todo-time-fields{display:flex;align-items:center;gap:10rpx}
+.todo-capture .todo-time-fields .field{padding:14rpx 12rpx;font-size:24rpx;white-space:nowrap}
+.todo-capture .todo-time-fields .small{flex-shrink:0;padding:12rpx}

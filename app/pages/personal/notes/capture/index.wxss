@@ -1,0 +1,11 @@
+@import "../../accounting/shared/accounting.wxss";
+@import "../shared/notes.wxss";
+
+.note-capture .body-editor-frame .body-editor{height:534rpx;min-height:534rpx}
+.note-capture .note-pin-button{margin:0;width:auto;flex:0 0 auto}
+
+.note-capture .entry-delete-actions button{width:auto;flex:0 0 auto;margin:0}
+
+.note-capture .note-quick-bar{gap:10rpx}
+.note-capture .entry-heading-pickers{flex:0 1 240rpx;min-width:0}
+.note-capture .entry-heading-pickers .account-picker{min-width:0}

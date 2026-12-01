@@ -8,6 +8,7 @@ public sealed class TodoHistory : AccountFeatureEntity
 {
     /// <summary>待办任务标识。</summary>
     public long TaskId { get; set; }
+    [SugarColumn(IsNullable = true)] public long? SharedListId { get; set; }
     /// <summary>操作类型。</summary>
     [SugarColumn(Length = 30)] public string Action { get; set; } = "";
     /// <summary>标题。</summary>

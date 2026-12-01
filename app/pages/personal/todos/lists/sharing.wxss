@@ -1,0 +1,8 @@
+.sharing-page .accounting-heading{display:flex;align-items:center;justify-content:space-between;gap:16rpx;margin-bottom:24rpx}
+.sharing-page .create-button{background:#e1efe6;color:#27694d}
+.sharing-choice,.sharing-page .file-row{display:flex;align-items:center;gap:16rpx}
+.sharing-choice{padding:22rpx 26rpx}
+.sharing-choice.is-selected{border-color:#5a9a77;background:#eff8f1}
+.choice-mark{color:#498363;flex-shrink:0}
+.invitation-card .muted{margin-top:8rpx}
+.sharing-page .file-row{justify-content:space-between;padding:14rpx 0}

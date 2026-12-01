@@ -1,1 +1,1 @@
-@import "../shared/notes.wxss";
+@import "./sharing.wxss";
