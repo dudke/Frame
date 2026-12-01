@@ -3,7 +3,7 @@ const session = require('../../../../services/session')
 const ui = require('../../../../services/ui')
 const categoryView = require('./categories')
 module.exports = {
-  data: { id: '', kind: 'expense', amount: '', currency: 'CNY', accountId: '', toAccountId: '', categoryId: '', date: '', time: '', remark: '', content: '', merchant: '', tags: '', attachments: [], files: [], accounts: [], categories: [], filteredCategories: [], currencies: [], accountIndex: 0, toAccountIndex: 0, categoryIndex: 0, currencyIndex: 0, saving: false, ready: false, error: '', editable: false, canDelete: false, version: '', clientRequestId: '', maxUploadMB: 0, templates: [], historyTags: [], categoryOpen: false, categoryQuery: '', categoryExpanded: [], categoryRows: [], categoryGroups: [], categorySearching: false, bodyLoading: true, insertingImages: false },
+  data: { id: '', kind: 'expense', amount: '', currency: 'CNY', accountId: '', toAccountId: '', categoryId: '', date: '', time: '', remark: '', content: '', merchant: '', tags: '', attachments: [], files: [], accounts: [], categories: [], filteredCategories: [], currencies: [], accountIndex: 0, toAccountIndex: 0, categoryIndex: 0, currencyIndex: 0, saving: false, ready: false, error: '', editable: false, canDelete: false, version: '', clientRequestId: '', maxUploadMB: 0, templates: [], historyTags: [], categoryOpen: false, categoryQuery: '', expandedCategoryId: '', categoryRows: [], categoryGroups: [], categorySearching: false, bodyLoading: true, insertingImages: false },
   async onLoad(options) {
     const id = options.id || ''
     wx.setNavigationBarTitle({title:id?'流水详情':'记一笔'})
@@ -59,19 +59,30 @@ module.exports = {
     const query = this.data.categoryQuery.trim().toLowerCase()
     const all = this.data.filteredCategories.filter(item => item.id)
     if (query) {
-      this.setData({ categorySearching: true, categoryRows: all.filter(item => (item.path || item.name).toLowerCase().includes(query)), categoryGroups: [] })
+      this.setData({ categorySearching: true, categoryRows: all.filter(item => !item.hasChildren && (item.path || item.name).toLowerCase().includes(query)), categoryGroups: [] })
       return
     }
     const categoryGroups = all.filter(item => !item.parentId).map(root => {
-      const expanded = this.data.categoryExpanded.includes(root.id)
+      const expanded = this.data.expandedCategoryId === root.id
       return { ...root, expanded, children: expanded ? all.filter(item => item.parentId === root.id) : [] }
     })
     this.setData({ categorySearching: false, categoryRows: [], categoryGroups })
   },
-  toggleCategory() { this.setData({ categoryOpen: !this.data.categoryOpen, categoryQuery: '', categoryExpanded: [] }); this.updateCategoryRows() },
+  toggleCategory() { this.setData({ categoryOpen: !this.data.categoryOpen, categoryQuery: '', expandedCategoryId: '' }); this.updateCategoryRows() },
   searchCategory(event) { this.setData({ categoryQuery: event.detail.value }); this.updateCategoryRows() },
-  categoryDown(event) { const id = event.currentTarget.dataset.id; const expanded = this.data.categoryExpanded; this.setData({ categoryExpanded: expanded.includes(id) ? expanded.filter(value => value !== id) : expanded.concat(id) }); this.updateCategoryRows() },
-  chooseCategory(event) { if (this.data.saving) return; this.setData({ categoryId: event.currentTarget.dataset.id, categoryOpen: false }); this.sync() },
+  categoryDown(event) {
+    const id = event.currentTarget.dataset.id
+    this.setData({ expandedCategoryId: this.data.expandedCategoryId === id ? '' : id })
+    this.updateCategoryRows()
+  },
+  chooseCategory(event) {
+    if (this.data.saving) return
+    const category = this.data.filteredCategories.find(item => item.id === event.currentTarget.dataset.id)
+    if (!category || !category.id) return
+    if (category.hasChildren) return this.categoryDown(event)
+    this.setData({ categoryId: category.id, categoryOpen: false })
+    this.sync()
+  },
   selectTag(event) {
     if(this.data.saving||!this.data.editable)return
     const tags=this.data.tags.split(/[,，;；\s]+/).filter(Boolean), tag=event.currentTarget.dataset.tag

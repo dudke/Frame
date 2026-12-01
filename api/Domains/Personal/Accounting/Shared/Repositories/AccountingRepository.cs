@@ -139,6 +139,10 @@ public sealed class AccountingRepository(DatabaseConnections connections, Curren
     /// <summary>分类可能被创建者当前不可访问的共享流水引用。</summary>
     public Task<bool> CategoryHasEntriesAsync(long id) => Db.Queryable<AccountingEntry>()
         .Where(e => e.CategoryId == id && !e.IsDeleted).AnyAsync();
+
+    /// <summary>有有效子分类时，记账必须选择具体子分类。</summary>
+    public Task<bool> CategoryHasChildrenAsync(long id) => Db.Queryable<AccountingCategory>()
+        .Where(c => c.ParentId == id && !c.IsDeleted).AnyAsync();
     /// <summary>批量检查历史转账涉及的账户是否已共享。</summary>
     public Task<List<long>> SharedAccountIdsAsync(long[] ids) => ids.Length == 0
         ? Task.FromResult(new List<long>())

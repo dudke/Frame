@@ -59,7 +59,15 @@ async function saveTemplate(){if(!draft.categoryId||!draft.amount){ElMessage.war
 // 收支切换后重新选择具体分类
 function changeKind(){draft.categoryId=null;group.value=parents.value[0]?.id||null}
 // 选择大类 只有没有子分类的大类才可直接记账
-function chooseGroup(id:string){group.value=id;draft.categoryId=availableCategories.value.some(c=>c.parentId===id)?null:id}
+function chooseGroup(id: string) {
+  const hasChildren = availableCategories.value.some(category => category.parentId === id)
+  if (hasChildren && group.value === id) {
+    group.value = null
+    return
+  }
+  group.value = id
+  draft.categoryId = hasChildren ? null : id
+}
 // 打开就地新增分类窗口
 function openAdd(){Object.assign(newCategory,{parentId:ownParents.value.find(c=>c.id===group.value)?.id||ownParents.value[0]?.id||null,name:'',groupName:''});newGroup.value=!ownParents.value.length;addVisible.value=true}
 // 内部分类新增由已获权的录入动作校验 不要求分类维护授权

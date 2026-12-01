@@ -72,6 +72,7 @@ try {
         $queuedParts=@{}
         $manifestQueued=$false
         $uploadWatch=$null
+        $lastUploadNotice=0
         try {
             $jobs += Start-Job -Name 'server-check' -ScriptBlock {
                 param($dockerRoot, $hostName, $options, $checkRuntime, $releaseVersion)
@@ -144,13 +145,21 @@ try {
                 while ($pendingUploads.Count -gt 0 -and @($uploadJobs | Where-Object { $_.State -in @('Running','NotStarted') }).Count -lt 2) {
                     $paths = [string[]]$pendingUploads.Dequeue()
                     if (!$uploadWatch) { $uploadWatch = [Diagnostics.Stopwatch]::StartNew() }
-                    foreach ($path in $paths) { Write-Host "[上传] $([IO.Path]::GetFileName($path))" }
+                    $fileNames = @($paths | ForEach-Object { [IO.Path]::GetFileName($_) }) -join '、'
+                    $bytes = ($paths | ForEach-Object { (Get-Item -LiteralPath $_).Length } | Measure-Object -Sum).Sum
+                    Write-Host ('[上传中] {0}（共 {1:N2} MB）' -f $fileNames, ($bytes / 1MB))
                     $uploadJobs += Start-Job -ScriptBlock {
-                        param($files, $options, $destination)
+                        param($files, $options, $destination, $names)
                         $ErrorActionPreference = 'Continue'
                         & scp -B @options @files $destination
-                        if ($LASTEXITCODE -ne 0) { throw "SCP 上传失败（退出码 $LASTEXITCODE）" }
-                    } -ArgumentList @($paths, $connectionOptions, "${server}:/opt/frame/releases/$Version/")
+                        if ($LASTEXITCODE -ne 0) { throw "SCP 上传失败：$names（退出码 $LASTEXITCODE）" }
+                        Write-Host "[上传完成] $names"
+                    } -ArgumentList @($paths, $connectionOptions, "${server}:/opt/frame/releases/$Version/", $fileNames)
+                }
+                $activeUploads = @($uploadJobs | Where-Object { $_.State -in @('Running','NotStarted') })
+                if ($activeUploads.Count -and $uploadWatch.Elapsed.TotalSeconds - $lastUploadNotice -ge 10) {
+                    $lastUploadNotice = $uploadWatch.Elapsed.TotalSeconds
+                    Write-Host ('[上传中] 正在上传 {0} 组文件，上传阶段已持续 {1:N0} 秒。' -f $activeUploads.Count, $lastUploadNotice)
                 }
                 $running=@(@($jobs) + @($uploadJobs) | Where-Object {$_.State -in @('Running','NotStarted')})
                 # A job may finish immediately after its last Receive-Job call.

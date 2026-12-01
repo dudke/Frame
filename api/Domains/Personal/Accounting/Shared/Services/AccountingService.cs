@@ -347,6 +347,9 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
             }
         }
         var row = id.HasValue ? await Required<AccountingEntry>(id.Value) : new AccountingEntry { ClientRequestId = input.ClientRequestId };
+        if (input.CategoryId is long chosenCategory && (!id.HasValue || row.CategoryId != chosenCategory || row.AccountId != input.AccountId)
+            && await repository.CategoryHasChildrenAsync(chosenCategory))
+            throw new BusinessException("请选择具体子分类");
         var old = row.UpdatedAt;
         if (id.HasValue)
         {
@@ -817,6 +820,8 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         {
             if (input.Kind is not ("expense" or "income") || !Money(input.Amount) || input.Amount <= 0 || (await Required<AccountingCategory>(input.CategoryId)).Kind != input.Kind)
                 throw new BusinessException("请选择具体分类并填写金额");
+            if (await repository.CategoryHasChildrenAsync(input.CategoryId))
+                throw new BusinessException("请选择具体子分类");
             input.Items = [];
         }
         else if (input.Type == "budget") input.Items = await BudgetItems(input.Items);
