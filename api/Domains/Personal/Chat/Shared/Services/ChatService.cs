@@ -27,7 +27,7 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
     /// <param name="tab">联系人列表分类。</param>
     /// <param name="filters">筛选条件。</param>
     /// <returns>操作结果。</returns>
-    public Task<object> ContactPage(int page,int size,string tab,string? filters)=>repository.ContactPage(page,size,tab,filters);
+    public Task<object> ContactPage(int page,int size,string tab,string? filters,string? keyword=null)=>repository.ContactPage(page,size,tab,filters,keyword);
     /// <summary>读取本人联系人详情。</summary>
     public Task<ChatContactRow> ContactDetail(long id) => repository.ContactDetail(id);
     /// <summary>按当前账号归属更新备注，不允许覆盖另一方的备注。</summary>
@@ -70,7 +70,8 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
         var target = input.TargetUserId; if (target == Store.Actor) throw new BusinessException("不能添加自己");
         await repository.Account(target);
         var low = Math.Min(Store.Actor, target); var high = Math.Max(Store.Actor, target);
-        if (await repository.Blocked(Store.Actor, target) || await Store.Db.Queryable<ChatContact>().Where(x => !x.IsDeleted && x.Active && x.LowUserId == low && x.HighUserId == high).AnyAsync()) throw new BusinessException("联系人关系不可用");
+        if (await repository.Blocked(Store.Actor, target)) throw new BusinessException("双方存在屏蔽关系，无法添加联系人");
+        if (await Store.Db.Queryable<ChatContact>().Where(x => !x.IsDeleted && x.Active && x.LowUserId == low && x.HighUserId == high).AnyAsync()) throw new BusinessException("你们已经是好友了");
         var row = await Store.Db.Queryable<ChatContactRequest>().Where(x => x.LowUserId == low && x.HighUserId == high).FirstAsync();
         if (row != null && row.Status == "pending") throw new BusinessException("已有待处理的联系人申请");
         var since = DateTime.UtcNow.AddMinutes(-1);
@@ -100,11 +101,29 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
             var contact = await Store.Db.Queryable<ChatContact>().Where(x => x.LowUserId == row.LowUserId && x.HighUserId == row.HighUserId).FirstAsync();
             if (contact == null) await Store.Insert(new ChatContact { OwnerUserId = row.LowUserId, LowUserId = row.LowUserId, HighUserId = row.HighUserId });
             else { contact.Active = true; contact.IsDeleted = false; await Store.Save(contact); }
+            await AddFriendMessage(row);
         }
         row.Status = input.Accept ? "accepted" : "rejected"; await Store.Save(row); return id;
     }));
         await push.ContactsChanged(savedId);
         return savedId;
+    }
+    // 与接受申请处于同一事务，重试由申请命令的幂等记录保护。
+    private async Task AddFriendMessage(ChatContactRequest request)
+    {
+        var conversation = await Store.Db.Queryable<ChatConversation>().Where(x => x.LowUserId == request.LowUserId && x.HighUserId == request.HighUserId).FirstAsync();
+        if (conversation == null)
+        {
+            conversation = new ChatConversation { OwnerUserId = request.LowUserId, LowUserId = request.LowUserId, HighUserId = request.HighUserId };
+            await Store.Insert(conversation);
+            foreach (var owner in new[] { request.LowUserId, request.HighUserId }) await Store.Insert(new ChatMember { OwnerUserId = owner, ConversationId = conversation.Id, UpdatedAt = DateTime.UtcNow });
+        }
+        conversation.LastSequence++;
+        await Store.Save(conversation);
+        var message = new ChatMessage { OwnerUserId = request.OwnerUserId, ConversationId = conversation.Id, Sequence = conversation.LastSequence, ClientRequestId = "system:friend:" + request.Id + ":" + request.Version, Body = "你们已经是好友了，开始聊天吧" };
+        await Store.Insert(message);
+        foreach (var member in await Store.Db.Queryable<ChatMember>().Where(x => x.ConversationId == conversation.Id && !x.IsDeleted).ToListAsync())
+        { member.Hidden = false; member.LastMessageAt = message.CreatedAt; await Store.Save(member); }
     }
     /// <summary>聊天：移除成员或联系人。</summary>
     /// <param name="input">请求数据。</param>

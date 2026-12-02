@@ -6,7 +6,6 @@ const definitions = [
   { id: 'accounting', name: '个人记账', description: '收支有迹 生活有数', icon: '¥', resources: ['accounting', 'accounting-overview', 'accounting-accounts', 'accounting-categories', 'accounting-currencies', 'accounting-templates'] },
   { id: 'notes', name: '每日便签', description: '留住灵感 整理日常', icon: '✎', resources: ['notes', 'notebooks', 'note-history'] },
   { id: 'todos', name: '个人待办', description: '安排今天 记住重要的事', icon: '✓', resources: ['todos-tasks', 'todos-lists', 'todos-history'] },
-  { id: 'chat', name: '在线聊天', description: '与朋友保持联系', icon: '☏', resources: ['chat-messages', 'chat-contacts'] },
   { id: 'couple', name: '共享空间', description: '一起记录生活的点滴', icon: '∞', resources: require('./couple-sections').map(item => item.code) },
   { id: 'games', name: '小游戏', description: '休息一下 来玩一局', icon: '◈', resources: ['games-lobby', 'games-twenty-forty-eight', 'games-gomoku', 'games-records'] },
 ]
@@ -51,6 +50,7 @@ async function enter() {
   const prefs = preferences()
   const available = modules().filter(item => item.available && prefs.enabled.indexOf(item.id) >= 0)
   if (prefs.autoLoad && available.length) { const active = available.find(item => item.id === prefs.last) || available[0]; activate(active.id); wx.switchTab({ url: '/pages/dashboard/index' }) }
+  else if (!modules().some(item => item.available) && (can('chat-messages:read') || can('chat-contacts:read'))) wx.switchTab({ url: '/pages/personal/chat/messages/index' })
   else wx.switchTab({ url: '/pages/mine/index' })
 }
 async function logout() { const tokens = http.getTokens(); if (tokens) await http.request('/auth/logout', { public: true, method: 'POST', data: { refreshToken: tokens.refreshToken } }); clear() }

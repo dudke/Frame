@@ -1,5 +1,26 @@
+const session = require('../services/session')
+const tabs = [
+  { path: '/pages/dashboard/index', text: '空间', icon: '⌂' },
+  { path: '/pages/personal/chat/messages/index', text: '聊天', bubble: true },
+  { path: '/pages/mine/index', text: '我的', icon: '◉' },
+]
 Component({
-  data:{selected:0,tabs:[{path:'/pages/dashboard/index',text:'空间',icon:'⌂'},{path:'/pages/mine/index',text:'我的',icon:'◉'}]},
-  pageLifetimes:{show(){const pages=getCurrentPages();const route=pages.length?'/'+pages[pages.length-1].route:'';this.setData({selected:route==='/pages/mine/index'?1:0})}},
-  methods:{select(event){const index=Number(event.currentTarget.dataset.index);const tab=this.data.tabs[index];if(!tab)return;wx.switchTab({url:tab.path,success:()=>this.setData({selected:index})})}},
+  data: { tabs, selected: '', canChat: false },
+  lifetimes: { attached() { this.sync() } },
+  pageLifetimes: { show() { this.sync() } },
+  methods: {
+    sync(path) {
+      const pages = getCurrentPages()
+      const current = pages[pages.length - 1]
+      const selected = path || (current && current.route ? '/' + current.route : this.data.selected)
+      const app = getApp()
+      const canChat = !!(app && app.globalData && app.globalData.profile)
+        && (session.can('chat-messages:read') || session.can('chat-contacts:read'))
+      this.setData({ selected, canChat })
+    },
+    select(event) {
+      const selected = event.currentTarget.dataset.path
+      if (selected !== this.data.selected) wx.switchTab({ url: selected })
+    },
+  },
 })

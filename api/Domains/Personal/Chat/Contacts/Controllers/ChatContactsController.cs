@@ -23,7 +23,7 @@ public sealed class ChatContactsController(ChatService service) : ControllerBase
     /// <param name="tab">联系人列表分类。</param>
     /// <param name="filters">筛选条件。</param>
     /// <returns>操作结果。</returns>
-    [HttpGet("page"), ResourceAction("read")] public async Task<ApiResponse<object>> Page(int page=1,int pageSize=20,string tab="contacts",string? filters=null)=>ApiResponse<object>.Create(HttpContext,await service.ContactPage(page,pageSize,tab,filters));
+    [HttpGet("page"), ResourceAction("read")] public async Task<ApiResponse<object>> Page(int page=1,int pageSize=20,string tab="contacts",string? filters=null,string? keyword=null)=>ApiResponse<object>.Create(HttpContext,await service.ContactPage(page,pageSize,tab,filters,keyword));
     /// <summary>聊天联系人：读取列表。</summary>
     /// <param name="page">页码。</param>
     /// <param name="pageSize">每页条数。</param>

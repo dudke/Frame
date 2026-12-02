@@ -1,0 +1,319 @@
+const http = require("../../../../services/request");
+const session = require("../../../../services/session");
+const ui = require("../../../../services/ui");
+const files = require("../../../../services/files");
+const calls = require("../../../../services/chat-calls");
+const base = "/personal/chat/messages";
+let recorder, recordingPage;
+
+function getRecorder() {
+    if (!recorder) {
+        recorder = wx.getRecorderManager();
+        recorder.onStart(() => {
+            if (!recordingPage) return;
+            if (recordingPage.discardRecording) return recorder.stop();
+            recordingPage.setData({ recording: true, startingVoice: false });
+        });
+        recorder.onStop(result => {
+            const page = recordingPage;
+            recordingPage = null;
+            if (page) page.recorded(result);
+        });
+        recorder.onError(() => {
+            const page = recordingPage;
+            recordingPage = null;
+            if (page && !page.disposed) page.setData({ recording: false, startingVoice: false, sendError: "录音失败，请检查麦克风权限后重试" });
+        });
+    }
+    return recorder;
+}
+
+Page({
+    data: {
+        messages: [], images: {}, name: "会话", peerInitial: "聊", selfInitial: "我", body: "",
+        loadingHistory: false, hasMore: false, canSend: false, recording: false, startingVoice: false,
+        saving: false, filePending: false, error: "", sendError: "", playing: "", anchor: ""
+    },
+    onLoad(options) {
+        if (!session.guard("chat-messages:read") || !/^\d+$/.test(options.id || "")) return;
+        this.id = options.id;
+        this.fromContacts = options.from === "contacts";
+        const app = getApp(), user = app.globalData.profile.user;
+        this.accountId = user.id;
+        this.media = new Map();
+        const capsule = wx.getMenuButtonBoundingClientRect();
+        const statusHeight = wx.getWindowInfo().statusBarHeight || 0;
+        const barHeight = capsule.height ? capsule.height + 2 * Math.max(0, capsule.top - statusHeight) : 44;
+        this.setData({
+            statusHeight, barHeight, sideWidth: capsule.width ? capsule.width + 20 : 100,
+            canSend: session.can("chat-messages:send"), selfInitial: (user.displayName || user.userName || "我").slice(0, 1),
+            selfAvatar: user.avatarData || ""
+        });
+        const channel = this.getOpenerEventChannel();
+        if (channel) channel.on("peer", peer => this.setPeer(peer));
+        if (!this.data.selfAvatar) http.request("/auth/profile").then(profile => {
+            if (!this.disposed) this.setData({ selfAvatar: profile.avatarData || "" });
+        }).catch(() => {});
+    },
+    setPeer(peer) {
+        const name = peer.name || "会话";
+        this.contactId = /^\d+$/.test(peer.contactId || "") && String(peer.contactId) !== "0" ? peer.contactId : "";
+        this.setData({ name, peerAvatar: peer.avatar || "", peerInitial: name.slice(0, 1), canDetail: !!this.contactId && session.can("chat-contacts:read") });
+    },
+    onShow() {
+        if (!this.id || !session.guard("chat-messages:read")) return;
+        this.visible = true;
+        this.poll();
+        if (this.refreshPeer && this.contactId && session.can("chat-contacts:read")) {
+            this.refreshPeer = false;
+            const id = this.contactId;
+            http.request("/personal/chat/contacts/" + id).then(row => {
+                if (!this.disposed) this.setPeer({ name: row.remark || row.name || row.userName, avatar: row.avatarData, contactId: id });
+            }).catch(() => {});
+        }
+    },
+    onHide() {
+        this.visible = false;
+        clearTimeout(this.pollTimer);
+        this.stopAudio();
+        if (recordingPage === this) {
+            this.discardRecording = true;
+            if (this.data.recording) recorder.stop();
+        }
+    },
+    onUnload() {
+        this.onHide();
+        this.disposed = true;
+        if (this.audio) this.audio.destroy();
+    },
+    back() {
+        if (this.fromContacts || getCurrentPages().length <= 1)
+            wx.switchTab({ url: "/pages/personal/chat/messages/index" });
+        else wx.navigateBack();
+    },
+    detail() {
+        if (!this.data.canDetail) return;
+        this.refreshPeer = true;
+        wx.navigateTo({ url: "/pages/personal/chat/contacts/index?detailId=" + this.contactId });
+    },
+    selfDetail() { wx.navigateTo({ url: "/pages/personal/profile/index" }); },
+    input(e) { this.setData({ body: e.detail.value }); },
+    async poll() {
+        clearTimeout(this.pollTimer);
+        const revision = this.pollRevision = (this.pollRevision || 0) + 1;
+        await Promise.all([this.load(), this.loadCall()]);
+        if (this.visible && revision === this.pollRevision)
+            this.pollTimer = setTimeout(() => this.poll(), 5000);
+    },
+    async loadCall() {
+        if (Date.now() < (this.callsRetryAt || 0)) return;
+        try {
+            const result = await calls.incoming();
+            if (this.visible && !this.disposed) this.setData({ callsEnabled: result.enabled, incoming: result.incoming });
+            if (!result.enabled) this.callsRetryAt = Date.now() + 30000;
+        } catch (_) { this.callsRetryAt = Date.now() + 30000; }
+    },
+    async openCall(event) {
+        if (this.data.callBusy || this.data.recording || this.data.startingVoice) return;
+        const kind = event.currentTarget.dataset.kind;
+        if (kind !== "join" && (!this.data.callsEnabled || !this.data.canSend)) return;
+        const incoming = this.data.incoming;
+        if (kind === "join" && !incoming) return;
+        this.setData({ callBusy: true });
+        try {
+            if (kind === "join") await calls.join(incoming.id);
+            else await calls.start(this.id, kind);
+        } catch (error) { wx.showToast({ title: error.message || "无法打开通话", icon: "none" }); }
+        finally { if (!this.disposed) this.setData({ callBusy: false }); }
+    },
+    present(item) {
+        const attachment = item.attachment;
+        let kind = "";
+        if (attachment) {
+            if (/^聊天语音-\d+\.(mp3|wav)$/i.test(attachment.fileName)) kind = "voice";
+            else if (/^image\//i.test(attachment.contentType || "")) kind = "image";
+            else kind = "file";
+        }
+        return Object.assign({}, item, { kind, mine: String(item.ownerUserId) === String(this.accountId), time: ui.dateTime(item.createdAt) });
+    },
+    async load(older = false) {
+        if (!this.visible || this.fetching) return;
+        const current = this.data.messages;
+        const edge = older ? current[0] : current[current.length - 1];
+        if (older && !edge) return;
+        this.fetching = true;
+        if (older) this.setData({ loadingHistory: true });
+        try {
+            const cursor = edge ? "&" + (older ? "before" : "after") + "=" + edge.sequence : "";
+            const result = await http.request(base + "/" + this.id + "?pageSize=50" + cursor);
+            if (this.disposed || !this.visible) return;
+            const seen = new Set(current.map(item => item.id));
+            const added = result.items.filter(item => !seen.has(item.id)).map(item => this.present(item));
+            const messages = older ? added.concat(current) : current.concat(added);
+            if (added.length || !edge) {
+                const anchor = older ? edge : messages[messages.length - 1];
+                this.setData({ messages, hasMore: older || !edge ? result.hasMore : this.data.hasMore,
+                    anchor: anchor ? "msg-" + anchor.id : "" });
+                if (!older) this.loadRecentImages(added);
+            }
+            if (this.data.error) this.setData({ error: "" });
+            const last = messages[messages.length - 1];
+            if (!older && last && this.lastRead !== last.id && session.can("chat-messages:read-state")) {
+                await http.request(base + "/" + this.id + "/read", { method: "POST", data: { messageId: last.id } });
+                this.lastRead = last.id;
+            }
+        } catch (error) {
+            if (!this.disposed && this.visible) this.setData({ error: error.message || "读取消息失败" });
+        } finally {
+            this.fetching = false;
+            if (!this.disposed && older) this.setData({ loadingHistory: false });
+        }
+    },
+    older() { this.load(true); },
+    attachmentPath(id) { return base + "/" + this.id + "/attachments/" + id; },
+    localAttachment(attachment) {
+        const id = attachment.id;
+        if (!this.media.has(id)) {
+            this.media.set(id, files.local(this.attachmentPath(id), attachment.fileName).catch(error => {
+                this.media.delete(id);
+                throw error;
+            }));
+        }
+        return this.media.get(id);
+    },
+    async loadRecentImages(items) {
+        const recent = items.filter(item => item.kind === "image" && item.attachment.length <= 2 * 1024 * 1024).slice(-4);
+        for (const item of recent) {
+            if (!this.visible || this.disposed) return;
+            const id = item.attachment.id;
+            try {
+                const path = await this.localAttachment(item.attachment);
+                if (!this.disposed) this.setData({ ["images.file" + id]: path });
+            } catch (_) { /* 保留可手动重新打开的图片入口 */ }
+        }
+    },
+    async attachment(e) {
+        const item = this.data.messages.find(message => message.id === e.currentTarget.dataset.id);
+        if (!item || !item.attachment) return;
+        try {
+            if (item.kind === "file") return await files.open(this.attachmentPath(item.attachment.id), item.attachment.fileName);
+            if (item.kind === "image") {
+                const path = await this.localAttachment(item.attachment);
+                if (this.visible && !this.disposed) wx.previewImage({ urls: [path] });
+                return;
+            }
+            if (this.data.playing === item.id) return this.stopAudio();
+            this.stopAudio();
+            const revision = this.playRevision;
+            this.setData({ playing: item.id });
+            const path = await this.localAttachment(item.attachment);
+            if (revision !== this.playRevision || !this.visible || this.disposed) return;
+            if (!this.audio) {
+                this.audio = wx.createInnerAudioContext();
+                this.audio.onEnded(() => this.stopAudio());
+                this.audio.onError(() => {
+                    this.stopAudio();
+                    if (!this.disposed) this.setData({ error: "语音播放失败" });
+                });
+            }
+            this.audio.src = path;
+            this.audio.play();
+        } catch (error) {
+            if (this.data.playing === item.id) this.stopAudio();
+            if (!this.disposed) this.setData({ error: error.message || "打开附件失败" });
+        }
+    },
+    stopAudio() {
+        this.playRevision = (this.playRevision || 0) + 1;
+        if (this.audio) this.audio.stop();
+        if (!this.disposed && this.data.playing) this.setData({ playing: "" });
+    },
+    async send() {
+        const body = this.data.body;
+        if (!this.data.canSend || this.data.saving || this.data.recording || this.data.startingVoice || this.choosing || !body.trim()) return;
+        if (!this.pendingText || this.pendingText.body !== body) this.pendingText = { body, clientRequestId: ui.uuid() };
+        this.setData({ saving: true, sendError: "" });
+        try {
+            await http.request(base + "/" + this.id + "/send", { method: "POST", data: this.pendingText });
+            this.pendingText = null;
+            if (!this.disposed && this.data.body === body) this.setData({ body: "" });
+        } catch (error) {
+            if (!this.disposed) this.setData({ sendError: error.message || "发送失败，请重试" });
+        } finally {
+            if (!this.disposed) this.setData({ saving: false });
+        }
+        this.load();
+    },
+    async pickImage(e) {
+        if (!this.data.canSend || this.data.saving || this.data.recording || this.data.startingVoice || this.choosing) return;
+        if (this.pendingFiles?.length) return;
+        const source = e.currentTarget.dataset.source;
+        this.choosing = true;
+        try {
+            const selected = await ui.photosFrom(source, source === "camera" ? 1 : 9);
+            if (selected.length && !this.disposed) await this.sendFiles(selected);
+        } catch (error) {
+            if (!this.disposed) this.setData({ sendError: error.message || "选择图片失败" });
+        } finally {
+            this.choosing = false;
+        }
+    },
+    async toggleRecord() {
+        if (this.data.recording) return recorder.stop();
+        if (!this.data.canSend || this.data.saving || this.data.startingVoice || recordingPage || this.choosing) return;
+        if (this.pendingFiles?.length) return;
+        this.setData({ startingVoice: true, sendError: "" });
+        try {
+            await new Promise((resolve, reject) => wx.authorize({ scope: "scope.record", success: resolve, fail: reject }));
+            if (this.disposed || !this.visible || recordingPage) {
+                if (!this.disposed) this.setData({ startingVoice: false });
+                return;
+            }
+            this.stopAudio();
+            this.discardRecording = false;
+            getRecorder();
+            recordingPage = this;
+            recorder.start({ duration: 60000, format: "mp3", sampleRate: 16000, numberOfChannels: 1, encodeBitRate: 48000 });
+        } catch (_) {
+            if (recordingPage === this) recordingPage = null;
+            if (!this.disposed) this.setData({ startingVoice: false, sendError: "请在微信设置里允许使用麦克风后重试" });
+        }
+    },
+    recorded(result) {
+        if (this.disposed) return;
+        this.setData({ recording: false, startingVoice: false });
+        if (this.discardRecording || !result.tempFilePath) return;
+        if (result.duration < 500) return this.setData({ sendError: "录音太短，请重录" });
+        this.sendFiles([{ path: result.tempFilePath, name: "聊天语音-" + Date.now() + ".mp3" }]);
+    },
+    retryFile() { this.sendFiles(); },
+    discardFiles() {
+        if (this.data.saving) return;
+        this.pendingFiles = [];
+        this.setData({ filePending: false, sendError: "" });
+    },
+    async sendFiles(selected = []) {
+        if (this.disposed || this.data.saving || !session.can("chat-messages:send")) return;
+        if (selected.length) this.pendingFiles = selected.map(file => ({ file, uploadKey: ui.uuid(), sendKey: ui.uuid() }));
+        const queue = this.pendingFiles;
+        if (!queue?.length) return;
+        this.setData({ saving: true, sendError: "" });
+        try {
+            while (queue.length && !this.disposed) {
+                const pending = queue[0];
+                if (!pending.attachment) pending.attachment = await http.multipart(base + "/" + this.id + "/attachments", { clientRequestId: pending.uploadKey }, [pending.file], "POST", "file");
+                if (this.disposed) return;
+                await http.request(base + "/" + this.id + "/send", { method: "POST", data: {
+                    body: "", attachmentId: pending.attachment.id, clientRequestId: pending.sendKey
+                } });
+                queue.shift();
+            }
+            if (!this.disposed) this.setData({ filePending: false });
+        } catch (error) {
+            if (!this.disposed) this.setData({ filePending: true, sendError: "剩余 " + queue.length + " 个附件未确认发送。" + (error.message || "") });
+        } finally {
+            if (!this.disposed) this.setData({ saving: false });
+        }
+        this.load();
+    }
+});

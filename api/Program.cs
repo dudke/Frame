@@ -68,6 +68,7 @@ internal static class Program
             // 控制器参数校验失败时返回统一响应 并保持 HTTP 400 状态
             builder.Services.AddSingleton<API.Domains.Personal.News.NewsFeedService>();
             builder.Services.AddSingleton<API.Domains.Personal.News.NewsSummaryService>();
+            builder.Services.AddSingleton<API.Domains.Personal.Chat.Services.ChatCallRegistry>();
             builder.Services.AddControllers(options => { options.Filters.Add<PermissionFilter>(); options.Filters.Add<SubmissionGuardFilter>(); }).ConfigureApiBehaviorOptions(options =>
             {
                 options.InvalidModelStateResponseFactory = context =>

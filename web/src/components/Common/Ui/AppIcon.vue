@@ -60,6 +60,10 @@ const paths: Record<string, string> = {
   'arrow-up':'M12 20V4M6 10l6-6 6 6',
   transfer:'M3 7h17M15 2l5 5-5 5M21 17H4M9 12l-5 5 5 5',
   camera:'M3 6h4l2-3h6l2 3h4v15H3zM8 13a4 4 0 1 0 8 0 4 4 0 0 0-8 0',
+  microphone:'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3M8 22h8',
+  image:'M3 4h18v16H3zM3 17l5-5 4 4 3-3 6 6M15 8h.01',
+  phone:'M5 3h4l2 5-3 2a13 13 0 0 0 6 6l2-3 5 2v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2z',
+  'video-call':'M3 6h13v12H3zM16 10l5-3v10l-5-3',
   attachment:'M8 12l7-7a4 4 0 0 1 6 6L10 22a6 6 0 0 1-8-8L13 3M6 16l10-10',
 
   'greater-equal':'M6 4l12 6-12 6M6 21h12',

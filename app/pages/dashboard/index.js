@@ -21,8 +21,6 @@ const sections = [
   ['todos','共同待办','邀请与共享清单','todos-lists','lists','♧','?mode=sharing'],
   ['todos','完成记录','查看历史快照','todos-history','history','↶'],
   ['todos','归档记录','查看已归档待办','todos-tasks','archive','▤'],
-  ['chat','我的消息','继续与朋友聊天','chat-messages','messages','☏'],
-  ['chat','联系人','好友与申请','chat-contacts','contacts','♧'],
   ['games','游戏大厅','最近游玩与成绩','games-lobby','lobby','◈'],
   ['games','2048','滑动合并数字','games-twenty-forty-eight','twenty-forty-eight','2048'],
   ['games','五子棋','双人同屏与好友联机','games-gomoku','gomoku','●'],
@@ -34,8 +32,9 @@ Page({
     overdueItems: [], overdueLoading: false, overdueHasMore: false, overdueError: '',
   },
   onShow() {
-    if(this.getTabBar&&this.getTabBar())this.getTabBar().setData({selected:0})
     if (!session.guard()) return
+    const tabBar = this.getTabBar && this.getTabBar()
+    if (tabBar) tabBar.sync('/pages/dashboard/index')
     const enabled = session.preferences().enabled
     const modules = session.modules().filter(item => item.available && enabled.indexOf(item.id) >= 0)
     if (!modules.length) { wx.switchTab({ url: '/pages/mine/index' }); wx.showToast({title:'请在设置中启用功能',icon:'none'}); return }

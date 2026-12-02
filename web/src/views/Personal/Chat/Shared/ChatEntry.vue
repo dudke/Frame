@@ -39,15 +39,14 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <el-badge
-    v-if="auth.can('chat-messages:read')"
+    v-if="auth.can('chat-messages:read') || auth.can('chat-contacts:read')"
     :value="chatUnread"
     :hidden="!chatUnread"
     :max="99"
-    ><el-tooltip :content="t(chatConnected?'我的消息':'聊天连接中断，自动重连中')" placement="bottom"><el-button class="icon-button"
+    ><el-tooltip :content="t(chatConnected?'聊天':'聊天连接中断，自动重连中')" placement="bottom"><el-button class="icon-button"
       text
-      :aria-label="t('我的消息')"
-      :title="t(chatConnected ? '在线聊天' : '聊天连接中断，自动重连中')"
-      @click="router.push('/personal/chat/messages')"
-      ><AppIcon name="chat-messages" :size="20" /></el-button></el-tooltip></el-badge
+      :aria-label="t('聊天')"
+      @click="router.push(auth.can('chat-messages:read') ? '/personal/chat/messages' : '/personal/chat/contacts')"
+      ><AppIcon name="chat-group" :size="20" /></el-button></el-tooltip></el-badge
   >
 </template>

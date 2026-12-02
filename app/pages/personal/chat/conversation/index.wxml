@@ -1,0 +1,66 @@
+<view class="thread">
+  <view class="thread-header" style="padding-top: {{statusHeight}}px">
+    <view class="header-row" style="height: {{barHeight}}px">
+      <view class="header-side" style="width: {{sideWidth}}px">
+        <button class="back-button" bindtap="back" aria-label="返回聊天"><view class="back-icon"/></button>
+      </view>
+      <button wx:if="{{canDetail}}" class="peer-name" bindtap="detail" aria-label="查看{{name}}的联系人详情">{{name}}</button>
+      <view wx:else class="peer-name">{{name}}</view>
+      <view class="header-side" style="width: {{sideWidth}}px"/>
+    </view>
+  </view>
+  <view wx:if="{{error}}" class="thread-error">{{error}}</view>
+  <view wx:if="{{incoming}}" class="call-notice">
+    <text>{{incoming.callerName}}邀请你{{incoming.kind === 'video' ? '视频' : '语音'}}通话</text>
+    <button data-kind="join" bindtap="openCall" disabled="{{callBusy}}">↗ 查看</button>
+  </view>
+  <scroll-view class="history" scroll-y scroll-into-view="{{anchor}}">
+    <view class="history-inner">
+      <button wx:if="{{hasMore}}" size="mini" class="older" bindtap="older" loading="{{loadingHistory}}">↑ 更早消息</button>
+      <block wx:for="{{messages}}" wx:key="id">
+        <view id="msg-{{item.id}}" class="message">
+          <view wx:if="{{item.isSystem}}" class="system">{{item.body}}</view>
+          <block wx:else>
+            <view class="message-time">{{item.time}}</view>
+            <view class="message-row {{item.mine ? 'outgoing' : ''}}">
+              <view wx:if="{{item.mine}}" class="avatar" role="button" aria-label="查看我的资料" bindtap="selfDetail">
+                <image wx:if="{{selfAvatar}}" src="{{selfAvatar}}" mode="aspectFill"/>
+                <text wx:else>{{selfInitial}}</text>
+              </view>
+              <view wx:else class="avatar" role="{{canDetail ? 'button' : ''}}" aria-label="{{name}}" bindtap="detail">
+                <image wx:if="{{peerAvatar}}" src="{{peerAvatar}}" mode="aspectFill"/>
+                <text wx:else>{{peerInitial}}</text>
+              </view>
+              <view wx:if="{{!item.kind}}" class="bubble text-bubble"><text user-select>{{item.body}}</text></view>
+              <view wx:elif="{{item.kind === 'image' && images['file' + item.attachment.id]}}" class="image-bubble" role="button" aria-label="查看图片" data-id="{{item.id}}" bindtap="attachment">
+                <image src="{{images['file' + item.attachment.id]}}" mode="widthFix"/>
+              </view>
+              <button wx:else class="bubble media-bubble" data-id="{{item.id}}" bindtap="attachment">
+                <block wx:if="{{item.kind === 'voice'}}">{{playing === item.id ? '■ 停止播放' : '▶ 语音消息'}}</block>
+                <block wx:elif="{{item.kind === 'image'}}">▧ 查看图片</block>
+                <block wx:else>↧ {{item.attachment.fileName}}</block>
+              </button>
+            </view>
+          </block>
+        </view>
+      </block>
+    </view>
+  </scroll-view>
+  <view wx:if="{{canSend}}" class="composer">
+    <view wx:if="{{sendError}}" class="thread-error">{{sendError}}<block wx:if="{{filePending}}"><button size="mini" class="retry" bindtap="retryFile" disabled="{{saving}}">↻ 重试</button><button size="mini" class="retry" bindtap="discardFiles" disabled="{{saving}}">× 取消</button></block></view>
+    <view class="compose-row">
+      <view wx:if="{{recording}}" class="recording-label">正在录音，点麦克风发送</view>
+      <textarea wx:else class="compose-input" value="{{body}}" data-field="body" bindinput="input" placeholder="发消息" maxlength="4000" auto-height fixed cursor-spacing="16" show-confirm-bar="{{false}}"/>
+      <button class="tool send-button" bindtap="send" aria-label="发送消息" disabled="{{saving || recording || startingVoice || !body}}">发送</button>
+    </view>
+    <view class="media-tools">
+      <button class="tool {{recording ? 'recording' : ''}}" bindtap="toggleRecord" disabled="{{startingVoice || saving}}" aria-label="{{recording ? '结束录音并发送' : '开始录音'}}"><view class="mic-icon"/></button>
+      <button class="tool" bindtap="pickImage" data-source="album" disabled="{{saving || recording || startingVoice}}" aria-label="从相册选择图片"><view class="gallery-icon"/></button>
+      <button class="tool" bindtap="pickImage" data-source="camera" disabled="{{saving || recording || startingVoice}}" aria-label="拍照"><view class="camera-icon"/></button>
+      <block wx:if="{{callsEnabled}}">
+        <button class="tool call-tool" bindtap="openCall" data-kind="voice" disabled="{{callBusy || recording || startingVoice}}" aria-label="语音通话">☎</button>
+        <button class="tool call-tool" bindtap="openCall" data-kind="video" disabled="{{callBusy || recording || startingVoice}}" aria-label="视频通话"><view class="video-call-icon"/></button>
+      </block>
+    </view>
+  </view>
+</view>

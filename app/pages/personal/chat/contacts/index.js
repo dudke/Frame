@@ -8,18 +8,22 @@ Page({
     data: {
         rows: [], page: 1, total: 0, tab: "contacts",
         tabs: [{ id: "contacts", name: "联系人", icon: "☏" }, { id: "requests", name: "新朋友", icon: "＋" }, { id: "blocks", name: "已屏蔽", icon: "⊘" }],
-        keyword: "", searchValue: "", searchIndex: 0, searchFields: ["昵称", "备注", "账号"],
+        keyword: "", searchValue: "",
         adding: false, findName: "", found: [], searched: false, finding: false,
         detail: null, detailLoading: false, remark: "", error: "", loading: false, saving: false, permissions: {}
     },
-    onLoad() {
+    onLoad(options) {
         if (!session.guard("chat-contacts:read")) return;
         const permissions = {};
         ["apply", "handle", "remark", "remove", "block"].forEach(action => permissions[action] = session.can("chat-contacts:" + action));
         permissions.send = session.can("chat-messages:send") && session.can("chat-messages:read");
         this.setData({ permissions });
+        if (/^\d+$/.test(options.detailId || "")) {
+            this.setData({ detailOnly: true });
+            this.showDetail({ currentTarget: { dataset: { id: options.detailId } } });
+        }
     },
-    onShow() { if (session.guard("chat-contacts:read")) this.load(); },
+    onShow() { if (session.guard("chat-contacts:read") && !this.data.detailOnly) this.load(); },
     onUnload() { this.disposed = true; this.loadVersion = (this.loadVersion || 0) + 1; },
     async onPullDownRefresh() { try { await this.load(); } finally { wx.stopPullDownRefresh(); } },
     input(e) {
@@ -27,19 +31,17 @@ Page({
         this.setData({ [field]: e.detail.value });
         if (field === "findName") this.setData({ found: [], searched: false });
     },
-    searchField(e) { this.setData({ searchIndex: Number(e.detail.value), page: 1 }); this.search(); },
     search() { this.setData({ searchValue: this.data.keyword.trim(), page: 1 }); this.load(); },
     tab(e) {
         if (this.data.saving) return;
-        this.setData({ tab: e.currentTarget.dataset.tab, page: 1, keyword: "", searchValue: "", searchIndex: 0 });
+        this.setData({ tab: e.currentTarget.dataset.tab, page: 1, keyword: "", searchValue: "" });
         this.load();
     },
     async load() {
         const version = this.loadVersion = (this.loadVersion || 0) + 1;
-        const filters = this.data.searchValue ? [{ field: ["name", "remark", "userName"][this.data.searchIndex], operator: "contains", values: [this.data.searchValue] }] : [];
         this.setData({ loading: true, error: "" });
         try {
-            const result = await http.request(base + "/page?" + http.query({ page: this.data.page, pageSize: 20, tab: this.data.tab, filters: JSON.stringify(filters) }));
+            const result = await http.request(base + "/page?" + http.query({ page: this.data.page, pageSize: 20, tab: this.data.tab, keyword: this.data.searchValue }));
             if (this.disposed || version !== this.loadVersion) return;
             if (!result.items.length && result.total > 0 && this.data.page > 1) {
                 this.setData({ page: Math.max(1, Math.ceil(result.total / 20)) });
@@ -74,7 +76,11 @@ Page({
         } catch (error) { if (!this.disposed) this.setData({ error: error.message || "读取联系人失败" }); }
         finally { if (!this.disposed) this.setData({ detailLoading: false }); }
     },
-    closeDetail() { if (!this.data.saving) this.setData({ detail: null }); },
+    closeDetail() {
+        if (this.data.saving) return;
+        if (this.data.detailOnly) wx.navigateBack();
+        else this.setData({ detail: null });
+    },
     commandKey(action, data) {
         const fingerprint = JSON.stringify([action, data]);
         if (!this.pending || this.pending.fingerprint !== fingerprint) this.pending = { fingerprint, id: ui.uuid() };
@@ -90,9 +96,13 @@ Page({
         try {
             await http.request(base + "/" + detail.id + "/remark", { method: "PUT", data });
             this.pending = null;
-            this.setData({ detail: null });
+            if (this.data.detailOnly) {
+                this.setData({ detail: present(Object.assign({}, detail, { remark: data.remark, version: detail.version + 1 })) });
+            } else {
+                this.setData({ detail: null });
+            }
             wx.showToast({ title: "备注已保存", icon: "success" });
-            await this.load();
+            if (!this.data.detailOnly) await this.load();
         } catch (error) { if (!this.disposed) this.setData({ error: error.message || "保存失败，请重试" }); }
         finally { if (!this.disposed) this.setData({ saving: false }); }
     },
@@ -109,9 +119,10 @@ Page({
             await http.request(base + (action === "handle" ? "/" + d.id + "/handle" : "/" + action), { method: "POST", data });
             this.pending = null;
             if (action === "apply") this.setData({ found: this.data.found.map(row => Object.assign({}, row, { requested: row.id === d.user || row.requested })) });
-            else this.setData({ detail: null });
+            else if (!this.data.detailOnly) this.setData({ detail: null });
             wx.showToast({ title: action === "apply" ? "申请已发送" : action === "remove" ? "联系人已删除" : "操作成功", icon: "success" });
-            await this.load();
+            if (this.data.detailOnly) wx.navigateBack();
+            else await this.load();
         } catch (error) { if (!this.disposed) this.setData({ error: error.message || "操作失败，请重试" }); }
         finally { if (!this.disposed) this.setData({ saving: false }); }
     },
@@ -124,7 +135,10 @@ Page({
             const id = await http.request("/personal/chat/messages/open", { method: "POST", data });
             this.pending = null;
             const contact = this.data.detail || this.data.rows.find(row => row.targetUserId === data.targetUserId);
-            wx.navigateTo({ url: "/pages/personal/chat/messages/index?id=" + id + "&name=" + encodeURIComponent(contact ? contact.displayName : "会话") });
+            wx.navigateTo({
+                url: "/pages/personal/chat/conversation/index?id=" + id + "&from=contacts",
+                success: result => result.eventChannel.emit("peer", contact ? { name: contact.displayName, avatar: contact.avatarData, contactId: contact.id } : {}),
+            });
         } catch (error) { if (!this.disposed) this.setData({ error: error.message || "打开会话失败" }); }
         finally { if (!this.disposed) this.setData({ saving: false }); }
     },

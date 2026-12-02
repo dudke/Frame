@@ -4,9 +4,11 @@ Page({
   data:{user:{},avatarData:'',error:'',allowOrganizationSelection:false,organizations:[],organizationName:'',switching:false,requiresCredentials:false,credentialName:'',credentialPassword:''},
   refresh(){getApp().globalData.personalProfile=null;return this.onShow()},
   async onShow(){
-    if(this.getTabBar&&this.getTabBar())this.getTabBar().setData({selected:1})
     if(!session.guard())return
+    const tabBar=this.getTabBar&&this.getTabBar()
+    if(tabBar)tabBar.sync('/pages/mine/index')
     let identity;try{identity=await session.loadProfile()}catch(error){this.setData({error:error.message});return}this.setData({allowOrganizationSelection:identity.allowAppOrganizationSelection,organizations:identity.organizations,organizationName:(identity.organizations.find(item=>item.id===identity.organizationId)||{}).name||'',requiresCredentials:identity.requiresCredentials})
+    if(tabBar)tabBar.sync('/pages/mine/index')
     const local=getApp().globalData.personalProfile
     this.setData({user:getApp().globalData.profile.user,avatarData:local&&local.avatarData||'',error:''})
     if(local)return

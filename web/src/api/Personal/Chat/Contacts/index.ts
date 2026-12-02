@@ -4,6 +4,7 @@ import type { ChatUser, ContactsPage } from "../Shared/types";
 const base = "/personal/chat/contacts";
 export interface PendingContactNotice {id:string;version:number;name:string;userName:string;createdAt:string}
 export const contactsApi = {
+  detail: (id: string) => request<ChatUser>(base + "/" + encodeURIComponent(id)),
   notifications:()=>request<{total:number;items:PendingContactNotice[]}>(base+'/notifications'),
   list: (page: number) => request<ContactsPage>(base + "?page=" + page),
   find: (name: string) => request<ChatUser[]>(base + "/find?name=" + encodeURIComponent(name)),

@@ -15,6 +15,7 @@ export interface ChatAttachment {
   messageId: string | null
 }
 export interface ChatMessage {
+  isSystem?: boolean
   attachment?: ChatAttachment | null
   id: string
   ownerUserId: string
@@ -32,6 +33,7 @@ export interface ChatMember {
   readSequence: string
 }
 export interface Conversation {
+  contactId?: string
   id: string
   member: ChatMember
   user: ChatUser | null

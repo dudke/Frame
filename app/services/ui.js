@@ -16,4 +16,4 @@ async function chooseAttachments(count = 9, allowFiles = true) {
   return source === 2 ? chooseFiles(count) : photosFrom(source === 1 ? 'camera' : 'album', count)
 }
 function choosePhotos(count = 9) { return chooseAttachments(count, false) }
-module.exports = { error, confirm, uuid, monthRange, month, date, dateTime, chooseFiles, choosePhotos, chooseAttachments }
+module.exports = { error, confirm, uuid, monthRange, month, date, dateTime, chooseFiles, choosePhotos, chooseAttachments, photosFrom }

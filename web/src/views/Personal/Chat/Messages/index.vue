@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { createUuid } from '@/api/Common/uuid'
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { language, t } from '@/i18n'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
-import { messagesApi } from '@/api/Personal/Chat/Messages'
+import { callsApi, messagesApi, type IncomingCall } from '@/api/Personal/Chat/Messages'
+import { contactsApi } from '@/api/Personal/Chat/Contacts'
 import { chatConnected, onChatChanged, syncChat } from '@/api/Personal/Chat/Shared/realtime'
 import type { Conversation, ChatMessage, ChatAttachment, ChatUser } from '@/api/Personal/Chat/Shared/types'
 import { useAccountWork } from '@/views/Personal/Shared/useAccountWork'
 import FieldQuery from '@/components/Common/Resource/FieldQuery.vue'
 import { queryField } from '@/components/Common/Resource/resource'
 import { authenticatedBlob, download } from '@/api/Common/client'
+import { authApi } from '@/api/Common/admin'
 import type { FieldFilter } from '@/api/Common/admin'
+import ProfileDialog from '@/views/Personal/Profile/Shared/ProfileDialog.vue'
+import { chatVoiceFile } from '../Shared/voice'
 const { auth, busy, error, run } = useAccountWork(),
   route = useRoute(),
+  router = useRouter(),
   conversations = ref<Conversation[]>([]),
   conversationKeyword = ref(''),
   conversationsLoading = ref(false),
@@ -36,7 +41,16 @@ interface Pending {
 }
 const pending = ref<Pending[]>([])
 const fileInput = ref<HTMLInputElement>(),
-  fileAccept = ref(''),
+  photoInput = ref<HTMLInputElement>(),
+  mineAvatar = ref(''),
+  profileOpen = ref(false),
+  recording = ref(false),
+  recordingBusy = ref(false),
+  batchBusy = ref(false),
+  cameraOpen = ref(false),
+  cameraVideo = ref<HTMLVideoElement>(),
+  cameraReady = ref(false),
+  playingVoice = ref(''),
   historyOpen = ref(false),
   historyRows = ref<ChatMessage[]>([]),
   historyMore = ref(false),
@@ -49,6 +63,31 @@ const currentConversation = computed(
     conversations.value.find((row) => row.id === active.value) ||
     (selectedConversation.value?.id === active.value ? selectedConversation.value : undefined),
 )
+const contactId = computed(() => {
+  const linkedContact = String(route.query.conversation || '') === active.value ? String(route.query.contact || '') : ''
+  const id = currentConversation.value?.contactId || linkedContact
+  return /^\d+$/.test(id) && id !== '0' && auth.can('chat-contacts:read') ? id : ''
+})
+const linkedPeer = ref<ChatUser>()
+const peer = computed(() => currentConversation.value?.user ?? linkedPeer.value)
+watch(contactId, async (id, _, onCleanup) => {
+  linkedPeer.value = undefined
+  if (!id || currentConversation.value?.user) return
+  let current = true
+  onCleanup(() => { current = false })
+  try {
+    const person = await contactsApi.detail(id)
+    if (current) linkedPeer.value = person
+  } catch { /* 保留会话界面 */ }
+})
+const canRecord = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined'
+const canUseCamera = window.isSecureContext && !!navigator.mediaDevices?.getUserMedia
+function openContact() {
+  if (contactId.value) void router.push({
+    path: '/personal/chat/contacts',
+    query: { detail: contactId.value, conversation: active.value },
+  })
+}
 function contactName(user?: ChatUser | null) {
   return user?.remark || user?.name || user?.userName || t('账号不可用')
 }
@@ -84,29 +123,156 @@ async function openHistory() {
   historyOpen.value = true
   await searchHistory()
 }
-function selectFile(images = false) {
-  fileAccept.value = images ? 'image/png,image/jpeg,image/gif,image/webp' : ''
-  void nextTick(() => fileInput.value?.click())
+function isVoice(name: string) {
+  return /^聊天语音-\d+\.(mp3|wav)$/i.test(name)
+}
+function filePath(message: ChatMessage, file: ChatAttachment) {
+  return '/personal/chat/messages/' + message.conversationId + '/attachments/' + file.id
 }
 async function fileSelected(event: Event) {
-  const input = event.target as HTMLInputElement,
-    file = input.files?.[0]
+  const input = event.target as HTMLInputElement
+  const files = Array.from(input.files || [])
   input.value = ''
-  if (!file || !active.value) return
-  const item: Pending = {
-    key: createUuid(),
-    body: file.name,
-    conversation: active.value,
-    state: 'sending',
-    file,
+  if (files.length > 9) { error.value = t('每次最多选择 9 张图片'); return }
+  await sendAttachments(files, active.value)
+}
+async function sendAttachments(files: File[], conversation: string) {
+  if (!files.length || !conversation || sending.value || batchBusy.value || disposed) return
+  batchBusy.value = true
+  try {
+    for (const file of files) {
+      if (disposed) return
+      const item: Pending = { key: createUuid(), body: file.name, conversation, state: 'sending', file }
+      pending.value.push(item)
+      await send(item)
+    }
+  } finally { batchBusy.value = false }
+}
+let voice: HTMLAudioElement | undefined, voiceUrl = '', voiceVersion = 0
+function stopVoice() {
+  voiceVersion++
+  if (voice) { voice.pause(); voice.removeAttribute('src'); voice = undefined }
+  if (voiceUrl) { URL.revokeObjectURL(voiceUrl); voiceUrl = '' }
+  playingVoice.value = ''
+}
+async function playVoice(message: ChatMessage, file: ChatAttachment) {
+  const wasPlaying = playingVoice.value === message.id
+  stopVoice()
+  if (wasPlaying) return
+  const version = voiceVersion
+  playingVoice.value = message.id
+  try {
+    const blob = await authenticatedBlob(filePath(message, file))
+    if (disposed || version !== voiceVersion) return
+    voiceUrl = URL.createObjectURL(blob.slice(0, blob.size, /\.wav$/i.test(file.fileName) ? 'audio/wav' : 'audio/mpeg'))
+    voice = new Audio(voiceUrl)
+    voice.onended = () => { if (version === voiceVersion) stopVoice() }
+    voice.onerror = () => {
+      if (version !== voiceVersion) return
+      stopVoice()
+      error.value = t('语音播放失败')
+    }
+    await voice.play()
+  } catch {
+    if (version !== voiceVersion) return
+    stopVoice()
+    error.value = t('语音播放失败')
   }
-  pending.value.push(item)
-  await send(item)
+}
+let recorder: MediaRecorder | undefined, mic: MediaStream | undefined
+let recordTimer: ReturnType<typeof setTimeout> | undefined, discardVoice = false
+function stopRecorder(discard = false) {
+  clearTimeout(recordTimer)
+  discardVoice ||= discard
+  if (recorder?.state === 'recording') recorder.stop()
+  if (discard) mic?.getTracks().forEach(track => track.stop())
+}
+async function toggleRecording() {
+  if (recording.value) { stopRecorder(); return }
+  if (!canRecord || !active.value || recordingBusy.value || sending.value || batchBusy.value) return
+  recordingBusy.value = true
+  const conversation = active.value
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    if (disposed || active.value !== conversation) { stream.getTracks().forEach(track => track.stop()); return }
+    mic = stream
+    discardVoice = false
+    stopVoice()
+    const current = new MediaRecorder(stream)
+    recorder = current
+    const chunks: Blob[] = []
+    current.ondataavailable = event => { if (event.data.size) chunks.push(event.data) }
+    current.onerror = () => { stopRecorder(true); error.value = t('录音失败') }
+    current.onstop = async () => {
+      clearTimeout(recordTimer)
+      stream.getTracks().forEach(track => track.stop())
+      mic = recorder = undefined
+      recording.value = false
+      recordingBusy.value = true
+      try {
+        if (disposed || discardVoice || active.value !== conversation || !chunks.length) return
+        const file = await chatVoiceFile(chunks, current.mimeType)
+        if (disposed || active.value !== conversation) return
+        if (file) await sendAttachments([file], conversation)
+        else error.value = t('录音太短，请重录')
+      } catch { error.value = t('录音处理失败，请重试') }
+      finally { recordingBusy.value = false }
+    }
+    current.start()
+    recording.value = true
+    recordTimer = setTimeout(() => stopRecorder(), 60000)
+  } catch {
+    mic?.getTracks().forEach(track => track.stop())
+    mic = recorder = undefined
+    error.value = t('无法开始录音，请检查麦克风权限')
+  } finally { recordingBusy.value = false }
+}
+let camera: MediaStream | undefined, cameraVersion = 0
+function stopCamera() {
+  cameraVersion++
+  camera?.getTracks().forEach(track => track.stop())
+  camera = undefined
+  cameraReady.value = false
+  if (cameraVideo.value) cameraVideo.value.srcObject = null
+}
+async function openCamera() {
+  if (!canUseCamera || cameraOpen.value || !active.value) return
+  cameraOpen.value = true
+  const version = ++cameraVersion
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } })
+    const player = cameraVideo.value
+    if (disposed || version !== cameraVersion || !cameraOpen.value || !player) {
+      stream.getTracks().forEach(track => track.stop())
+      return
+    }
+    camera = stream
+    player.srcObject = stream
+  } catch {
+    if (version !== cameraVersion) return
+    cameraOpen.value = false
+    error.value = t('无法打开摄像头，请检查摄像头权限')
+  }
+}
+async function takePhoto() {
+  const player = cameraVideo.value
+  if (!player?.videoWidth || !player.videoHeight || !active.value) return
+  const conversation = active.value
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.min(player.videoWidth, 1600)
+  canvas.height = Math.max(1, Math.round(player.videoHeight * canvas.width / player.videoWidth))
+  const context = canvas.getContext('2d')
+  if (!context) return
+  context.drawImage(player, 0, 0, canvas.width, canvas.height)
+  cameraOpen.value = false
+  const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.85))
+  if (blob) await sendAttachments([new File([blob], `照片-${Date.now()}-0.jpg`, { type: 'image/jpeg' })], conversation)
 }
 async function viewFile(message: ChatMessage) {
   const file = message.attachment
   if (!file) return
-  const path = '/personal/chat/messages/' + message.conversationId + '/attachments/' + file.id
+  if (isVoice(file.fileName)) return playVoice(message, file)
+  const path = filePath(message, file)
   await run(async () => {
     if (file.contentType.startsWith('image/')) {
       const blob = await authenticatedBlob(path)
@@ -184,7 +350,7 @@ watch(conversationKeyword, () => {
   searchTimer = setTimeout(searchConversations, 300)
 })
 async function choose(id: string) {
-  if (busy.value) return
+  if (busy.value || active.value === id) return
   historyVersion++
   historyOpen.value = false
   historyRows.value = []
@@ -271,7 +437,7 @@ async function sync() {
   }
 }
 async function send(item?: Pending) {
-  if (sending.value) return
+  if (sending.value || (!item && (batchBusy.value || recording.value || recordingBusy.value))) return
   const draft: Pending = item || {
     key: createUuid(),
     body: text.value.trim(),
@@ -283,7 +449,8 @@ async function send(item?: Pending) {
     pending.value.push(draft)
     text.value = ''
   }
-  draft.state = 'sending'
+  const tracked = pending.value.find(row => row.key === draft.key) ?? draft
+  tracked.state = 'sending'
   sending.value = true
   error.value = ''
   try {
@@ -303,7 +470,7 @@ async function send(item?: Pending) {
     await nextTick()
     flow.value?.scrollTo(0, flow.value.scrollHeight)
   } catch (cause) {
-    draft.state = 'failed'
+    tracked.state = 'failed'
     error.value = cause instanceof Error ? cause.message : String(cause)
   } finally {
     sending.value = false
@@ -320,23 +487,78 @@ async function preferences(row: Conversation, hidden = false) {
     }
   })
 }
+const callsEnabled = ref(false)
+const incomingCall = ref<IncomingCall | null>(null)
+const callBusy = ref(false)
+let callTimer: ReturnType<typeof setTimeout> | undefined
+let readingCalls = false
+async function refreshCalls() {
+  clearTimeout(callTimer)
+  if (disposed || readingCalls || document.visibilityState !== 'visible') return
+  readingCalls = true
+  try {
+    const result = await callsApi.incoming()
+    if (!disposed) {
+      callsEnabled.value = result.enabled
+      incomingCall.value = result.incoming
+    }
+  } catch {
+    callsEnabled.value = false
+    incomingCall.value = null
+  } finally {
+    readingCalls = false
+    if (!disposed && document.visibilityState === 'visible')
+      callTimer = setTimeout(refreshCalls, callsEnabled.value ? 5000 : 30000)
+  }
+}
+async function openCall(kind: 'voice' | 'video' | 'join') {
+  if (callBusy.value) return
+  const invitation = incomingCall.value
+  if (kind === 'join' ? !invitation : !active.value || !auth.can('chat-messages:send')) return
+  const callWindow = window.open('about:blank', '_blank')
+  if (callWindow) callWindow.opener = null
+  callBusy.value = true
+  try {
+    const result = kind === 'join' && invitation
+      ? await callsApi.join(invitation.id)
+      : await callsApi.start(active.value, kind === 'video' ? 'video' : 'voice')
+    const url = new URL(result.url)
+    if (url.protocol !== 'https:' || !/^#[a-f0-9]{64}$/i.test(url.hash)) throw new Error(t('通话链接配置无效'))
+    const target = callWindow || window
+    target.location.assign(url.href)
+  } catch (cause) {
+    callWindow?.close()
+    error.value = cause instanceof Error ? cause.message : t('无法打开通话')
+  } finally { callBusy.value = false }
+}
 function visibility() {
-  if (document.visibilityState === 'visible') void sync()
+  if (document.visibilityState === 'visible') {
+    void sync()
+    void refreshCalls()
+  } else clearTimeout(callTimer)
 }
 const stop = onChatChanged(() => {
   void sync()
 })
 document.addEventListener('visibilitychange', visibility)
 onMounted(async () => {
+  void refreshCalls()
+  void authApi.personalProfile().then(profile => {
+    if (!disposed) mineAvatar.value = profile.avatarData || ''
+  }).catch(() => {})
   await load()
   const id = String(route.query.conversation || '')
   if (id) await choose(id)
 })
 onBeforeUnmount(() => {
+  clearTimeout(callTimer)
   listAbort?.abort()
   listVersion++
   clearTimeout(searchTimer)
   disposed = true
+  stopVoice()
+  stopRecorder(true)
+  stopCamera()
   selection++
   if (preview.value) URL.revokeObjectURL(preview.value)
   historyVersion++
@@ -362,10 +584,58 @@ function closeConversation() {
   messages.value = []
   selection++
   historyOpen.value = false
+  if (route.query.conversation) void router.replace({ path: route.path })
 }
+
+const previews = ref<Record<string, string>>({})
+const fetchingImages = new Set<string>()
+let imageGeneration = 0
+function clearInlineImages() {
+  imageGeneration++
+  fetchingImages.clear()
+  Object.values(previews.value).forEach(url => URL.revokeObjectURL(url))
+  previews.value = {}
+}
+watch(active, () => {
+  clearInlineImages()
+  stopVoice()
+  stopRecorder(true)
+  cameraOpen.value = false
+}, { flush: 'sync' })
+onBeforeUnmount(clearInlineImages)
+watch(messages, async rows => {
+  const generation = imageGeneration
+  const recent = rows.filter(message => message.attachment?.contentType.startsWith('image/') &&
+    Number(message.attachment.length) <= 2 * 1024 * 1024).slice(-4)
+  for (const message of recent) {
+    const file = message.attachment
+    if (!file || disposed || generation !== imageGeneration) return
+    if (previews.value[file.id] || fetchingImages.has(file.id)) continue
+    fetchingImages.add(file.id)
+    try {
+      const blob = await authenticatedBlob(filePath(message, file))
+      if (!disposed && generation === imageGeneration) {
+        previews.value[file.id] = URL.createObjectURL(blob)
+        const keys = Object.keys(previews.value)
+        if (keys.length > 16) {
+          const oldest = keys[0]!
+          URL.revokeObjectURL(previews.value[oldest]!)
+          delete previews.value[oldest]
+        }
+      }
+    } catch { /* 图片仍可通过点击重新打开 */ }
+    finally { if (generation === imageGeneration) fetchingImages.delete(file.id) }
+  }
+})
 </script>
 <template>
   <section class="chat-workspace" :class="{ 'has-active': !!active }">
+    <el-alert v-if="incomingCall" type="success" :closable="false" show-icon>
+      <template #title>
+        {{ incomingCall.callerName }} · {{ t(incomingCall.kind === 'video' ? '视频通话邀请' : '语音通话邀请') }}
+        <el-button link type="primary" :loading="callBusy" @click="openCall('join')">↗ {{ t('查看通话') }}</el-button>
+      </template>
+    </el-alert>
     <el-alert v-if="error" :title="error" type="error" show-icon :closable="false" />
     <el-alert
       v-if="!chatConnected"
@@ -376,32 +646,16 @@ function closeConversation() {
     />
     <div class="columns">
       <aside class="conversation-list" v-loading="conversationsLoading">
-        <header class="list-heading">
-          <div>
-            <h2>{{ t('我的消息') }}</h2>
-            <span>{{ t('最近会话') }} · {{ total }}</span>
-          </div>
-          <div class="list-tools">
-            <el-button
-              class="new-chat"
-              type="primary"
-              text
-              :aria-label="t('联系人')"
-              :title="t('联系人')"
-              @click="$router.push('/personal/chat/contacts')"
-              ><AppIcon name="users" :size="19" /></el-button
-            >
-          </div>
-        </header>
+        <header class="list-heading"><h2>{{ t('聊天') }}</h2></header>
         <div class="conversation-search">
-          <el-input
-            v-model="conversationKeyword"
-            clearable
-            maxlength="100"
-            :placeholder="t('搜索昵称、备注或账号')"
-            @keyup.enter="searchConversations"
-            ><template #prefix><AppIcon name="search" :size="16" /></template
-          ></el-input>
+          <el-input v-model="conversationKeyword" clearable maxlength="100"
+            :placeholder="t('搜索昵称、备注或账号')" @keyup.enter="searchConversations">
+            <template #prefix><AppIcon name="search" :size="16" /></template>
+          </el-input>
+          <el-button v-if="auth.can('chat-contacts:read')" class="contacts-button" type="primary" plain
+            @click="router.push('/personal/chat/contacts')">
+            <AppIcon name="users" :size="16" />{{ t('联系人') }}
+          </el-button>
         </div>
         <div class="conversation-items">
           <el-empty
@@ -470,19 +724,20 @@ function closeConversation() {
       <main v-if="active" class="conversation-panel">
         <header class="conversation-heading">
           <div class="conversation-person">
-            <el-button class="mobile-back" text :aria-label="t('返回')" @click="closeConversation"
-              ><AppIcon name="arrow" :size="18" /></el-button
-            ><el-avatar :size="42" :src="currentConversation?.user?.avatarData || undefined">{{
-              contactName(currentConversation?.user).slice(0, 1)
-            }}</el-avatar>
-            <div>
-              <h3>{{ contactName(currentConversation?.user) }}</h3>
-              <small>{{ currentConversation?.user?.userName }}</small>
-            </div>
+            <el-button class="chat-back" text :aria-label="t('返回聊天')" @click="closeConversation">
+              <AppIcon name="arrow" :size="18" />
+            </el-button>
+            <button v-if="contactId" type="button" class="peer-button" @click="openContact">
+              <el-avatar :size="40" :src="peer?.avatarData || undefined">
+                {{ contactName(peer).slice(0, 1) }}
+              </el-avatar>
+              <span>{{ contactName(peer) }}</span>
+            </button>
+            <strong v-else class="peer-label">{{ peer ? contactName(peer) : t('会话') }}</strong>
           </div>
-          <el-button type="info" plain class="history-toggle action-history" @click="openHistory"
-            ><AppIcon name="logs" :size="16" />{{ t('历史记录') }}</el-button
-          >
+          <el-button type="info" plain class="history-toggle action-history" @click="openHistory">
+            <AppIcon name="logs" :size="16" />{{ t('历史记录') }}
+          </el-button>
         </header>
         <div
           ref="flow"
@@ -500,65 +755,51 @@ function closeConversation() {
             }}</el-button
             ><span v-else>{{ t('会话开始') }}</span>
           </div>
-          <div
-            v-for="message in messages"
-            :key="message.id"
-            class="message-row"
-            :class="{ mine: isMine(message) }"
-          >
-            <el-avatar
-              :size="34"
-              :src="
-                isMine(message) ? undefined : currentConversation?.user?.avatarData || undefined
-              "
-              >{{
-                isMine(message)
-                  ? auth.profile?.user.displayName?.slice(0, 1)
-                  : contactName(currentConversation?.user).slice(0, 1)
-              }}</el-avatar
-            >
-            <div class="message-content">
-              <div class="message-meta">
-                <span>{{ isMine(message) ? t('我') : contactName(currentConversation?.user) }}</span
-                ><time>{{
-                  new Date(message.createdAt).toLocaleString(language, { hour12: false })
-                }}</time>
+          <template v-for="message in messages" :key="message.id">
+            <div v-if="message.isSystem" class="system-message">{{ message.body }}</div>
+            <div v-else class="message">
+              <time class="message-time">{{ new Date(message.createdAt).toLocaleString(language, { hour12: false }) }}</time>
+              <div class="message-row" :class="{ mine: isMine(message) }">
+                <button v-if="isMine(message) || contactId" type="button" class="avatar-button"
+                  :aria-label="t(isMine(message) ? '个人资料' : '联系人详情')"
+                  @click="isMine(message) ? profileOpen = true : openContact()">
+                  <el-avatar :size="38" :src="(isMine(message) ? mineAvatar : peer?.avatarData) || undefined">
+                    {{ isMine(message) ? auth.profile?.user.displayName?.slice(0, 1) : contactName(peer).slice(0, 1) }}
+                  </el-avatar>
+                </button>
+                <el-avatar v-else :size="38" :src="peer?.avatarData || undefined">
+                  {{ contactName(peer).slice(0, 1) }}
+                </el-avatar>
+                <div class="message-content">
+                  <button v-if="message.attachment && previews[message.attachment.id]" type="button"
+                    class="image-bubble" :aria-label="t('查看图片')" @click="viewFile(message)">
+                    <img :src="previews[message.attachment.id]" :alt="t('聊天图片')" />
+                  </button>
+                  <button v-else-if="message.attachment" type="button" class="message-bubble media-bubble" @click="viewFile(message)">
+                    <template v-if="isVoice(message.attachment.fileName)">
+                      <AppIcon :name="playingVoice === message.id ? 'close' : 'play'" :size="16" />
+                      {{ t(playingVoice === message.id ? '停止播放' : '语音消息') }}
+                    </template>
+                    <template v-else-if="message.attachment.contentType.startsWith('image/')">
+                      <AppIcon name="image" :size="16" />{{ t('查看图片') }}
+                    </template>
+                    <template v-else>
+                      <AppIcon name="attachment" :size="16" />{{ message.attachment.fileName }}
+                    </template>
+                  </button>
+                  <div v-else class="message-bubble">{{ message.body }}</div>
+                </div>
               </div>
-              <button
-                v-if="message.attachment"
-                type="button"
-                class="file-bubble"
-                @click="viewFile(message)"
-              >
-                <span class="file-symbol"
-                  ><AppIcon
-                    :name="
-                      message.attachment.contentType.startsWith('image/') ? 'camera' : 'attachment'
-                    "
-                    :size="25" /></span
-                ><span
-                  ><strong>{{ message.attachment.fileName }}</strong
-                  ><small
-                    >{{ (Number(message.attachment.length) / 1024).toFixed(1) }} KB ·
-                    {{
-                      t(
-                        message.attachment.contentType.startsWith('image/')
-                          ? '查看图片'
-                          : '下载文件',
-                      )
-                    }}</small
-                  ></span
-                ><AppIcon name="arrow" :size="15" />
-              </button>
-              <div v-else class="message-bubble">{{ message.body }}</div>
             </div>
-          </div>
+          </template>
           <div
             v-for="item in pending.filter((x) => x.conversation === active)"
             :key="item.key"
             class="message-row mine"
           >
-            <el-avatar :size="34">{{ auth.profile?.user.displayName?.slice(0, 1) }}</el-avatar>
+            <button class="avatar-button" type="button" :aria-label="t('个人资料')" @click="profileOpen = true">
+              <el-avatar :size="38" :src="mineAvatar || undefined">{{ auth.profile?.user.displayName?.slice(0, 1) }}</el-avatar>
+            </button>
             <div class="message-content">
               <div class="message-bubble">{{ item.body }}</div>
               <div class="pending-status">
@@ -581,46 +822,65 @@ function closeConversation() {
           />
         </div>
         <div v-if="auth.can('chat-messages:send')" class="composer">
-          <div class="composer-tools">
-            <input
-              ref="fileInput"
-              type="file"
-              :accept="fileAccept"
-              hidden
-              @change="fileSelected"
-            /><el-button text type="primary" :disabled="sending" @click="selectFile(true)"
-              ><AppIcon name="camera" :size="19" />{{ t('图片') }}</el-button
-            ><el-button text type="success" :disabled="sending" @click="selectFile(false)"
-              ><AppIcon name="attachment" :size="19" />{{ t('文件') }}</el-button
-            >
+          <div class="compose-row">
+            <div v-if="recording" class="recording-note" role="status">{{ t('正在录音，点麦克风发送') }}</div>
+            <el-input v-else v-model="text" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }"
+              maxlength="4000" resize="none" :placeholder="t('发消息')"
+              @keydown.ctrl.enter.prevent="!batchBusy && !recordingBusy && send()" />
+            <el-button class="action-send compact-send" type="primary"
+              :loading="sending" :disabled="recording || recordingBusy || batchBusy || !text.trim()" @click="send()">
+              {{ t('发送') }}
+            </el-button>
           </div>
-          <el-input
-            v-model="text"
-            type="textarea"
-            :rows="3"
-            maxlength="4000"
-            resize="none"
-            :placeholder="t('输入消息…')"
-            @keydown.ctrl.enter.prevent="send()"
-          />
-          <div class="composer-footer">
-            <span
-              >Ctrl + Enter {{ t('发送') }}<small>{{ text.length }} / 4000</small></span
-            ><el-button class="action-send" type="primary" :loading="sending" :disabled="!text.trim()" @click="send()"
-              >{{ t('发送') }}<AppIcon name="mail" :size="16"
-            /></el-button>
+          <div class="composer-tools">
+            <input ref="photoInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden @change="fileSelected" />
+            <input ref="fileInput" type="file" hidden @change="fileSelected" />
+            <el-button text :class="{ 'is-recording': recording }"
+              :disabled="!canRecord || recordingBusy || sending || batchBusy"
+              :aria-label="t(recording ? '结束录音并发送' : '开始录音')"
+              :title="t(!canRecord ? '当前浏览器需要 HTTPS 和麦克风权限' : recording ? '结束录音并发送' : '开始录音')"
+              @click="toggleRecording"><AppIcon name="microphone" :size="19" /></el-button>
+            <el-button text :disabled="recording || recordingBusy || sending || batchBusy"
+              :aria-label="t('选择图片')" :title="t('选择图片')" @click="photoInput?.click()">
+              <AppIcon name="image" :size="19" />
+            </el-button>
+            <el-button text :disabled="!canUseCamera || recording || recordingBusy || sending || batchBusy"
+              :aria-label="t('拍照')" :title="t('拍照')" @click="openCamera">
+              <AppIcon name="camera" :size="19" />
+            </el-button>
+            <template v-if="callsEnabled">
+              <el-button text :disabled="callBusy || recording" :aria-label="t('语音通话')" :title="t('语音通话')" @click="openCall('voice')">
+                <AppIcon name="phone" :size="19" />
+              </el-button>
+              <el-button text :disabled="callBusy || recording" :aria-label="t('视频通话')" :title="t('视频通话')" @click="openCall('video')">
+                <AppIcon name="video-call" :size="19" />
+              </el-button>
+            </template>
+            <el-button text :disabled="recording || recordingBusy || sending || batchBusy"
+              :aria-label="t('发送文件')" :title="t('发送文件')" @click="fileInput?.click()">
+              <AppIcon name="attachment" :size="19" />
+            </el-button>
           </div>
         </div>
       </main>
       <div v-else class="empty-chat">
-        <div class="empty-symbol"><AppIcon name="mail" :size="50" /></div>
+        <div class="empty-symbol"><AppIcon name="chat-group" :size="50" /></div>
         <h3>{{ t('选择会话，开始聊天') }}</h3>
         <p>{{ t('与联系人分享消息、图片和文件') }}</p>
-        <el-button type="primary" plain @click="$router.push('/personal/chat/contacts')"><AppIcon name="arrow" :size="16" />{{
+        <el-button v-if="auth.can('chat-contacts:read')" type="primary" plain @click="router.push('/personal/chat/contacts')"><AppIcon name="arrow" :size="16" />{{
           t('前往联系人')
         }}</el-button>
       </div>
     </div>
+    <ProfileDialog v-model="profileOpen" @saved="profile => mineAvatar = profile.avatarData || ''" />
+    <el-dialog v-model="cameraOpen" :title="t('拍照')" width="min(560px,95vw)" append-to-body @close="stopCamera">
+      <video ref="cameraVideo" class="camera-preview" autoplay muted playsinline @loadedmetadata="cameraReady = true" />
+      <template #footer>
+        <el-button type="primary" :disabled="!cameraReady" @click="takePhoto">
+          <AppIcon name="camera" :size="16" />{{ t('拍照并发送') }}
+        </el-button>
+      </template>
+    </el-dialog>
     <el-dialog
       v-model="historyOpen"
       :title="t('历史记录')"
@@ -639,7 +899,7 @@ function closeConversation() {
         ><el-empty v-if="!historyRows.length && !historyBusy" :description="t('暂无消息')" />
         <article v-for="message in historyRows" :key="message.id" class="history-message">
           <small
-            >{{ isMine(message) ? t('我') : contactName(currentConversation?.user) }} ·
+            >{{ isMine(message) ? t('我') : contactName(peer) }} ·
             {{ new Date(message.createdAt).toLocaleString(language, { hour12: false }) }}</small
           ><el-button v-if="message.attachment" link type="primary" @click="viewFile(message)"><AppIcon name="arrow" :size="16" />{{
             message.attachment.fileName
@@ -658,15 +918,11 @@ function closeConversation() {
   </section>
 </template>
 <style scoped>
-.conversation-search {
-  padding: 0 18px 16px;
-}
-.conversation-search :deep(.el-input__wrapper) {
-  border-radius: 9px;
-  background: var(--el-bg-color);
-}
-
 .chat-workspace {
+  --chat-green: #26745d;
+  --chat-tint: color-mix(in srgb, var(--chat-green) 10%, var(--el-bg-color));
+  --chat-sent: color-mix(in srgb, var(--chat-green) 21%, var(--el-bg-color));
+  --chat-surface: color-mix(in srgb, var(--chat-green) 5%, var(--el-bg-color));
   height: 100%;
   min-height: 0;
   display: flex;
@@ -675,262 +931,124 @@ function closeConversation() {
 }
 .columns {
   display: grid;
-  grid-template-columns: 310px minmax(0, 1fr);
+  grid-template-columns: 330px minmax(0, 1fr);
   flex: 1;
-  min-height: 450px;
+  min-height: 440px;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 16px;
   overflow: hidden;
   background: var(--el-bg-color);
-  box-shadow: 0 10px 32px #23395808;
 }
 .conversation-list {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--el-fill-color-extra-light);
   border-right: 1px solid var(--el-border-color-lighter);
 }
-.list-heading {
-  padding: 22px 18px 18px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.list-heading h2 {
-  font-size: 19px;
-  margin: 0 0 5px;
-}
-.list-heading span {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-.list-tools {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.list-tools .el-button + .el-button {
-  margin-left: 0;
-}
-.conversation-items {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 0 10px;
-}
+.list-heading { padding: 20px 18px 14px; }
+.list-heading h2 { margin: 0; font-size: 21px; }
+.conversation-search { display: flex; align-items: center; gap: 8px; padding: 0 14px 12px; }
+.conversation-search .el-input { min-width: 0; }
+.conversation-search :deep(.el-input__wrapper) { border-radius: 10px; background: var(--chat-surface); }
+.contacts-button { flex: none; padding: 8px; }
+.conversation-items { flex: 1; min-height: 0; overflow: auto; padding: 0 8px; }
 .conversation-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 15px 12px;
+  gap: 10px;
+  padding: 12px 28px 12px 10px;
   border-radius: 11px;
-  margin-bottom: 5px;
+  margin-bottom: 3px;
   cursor: pointer;
   outline-offset: -2px;
 }
-.conversation-item:hover {
-  background: var(--el-fill-color);
-}
-.conversation-item.selected {
-  background: var(--el-color-primary-light-9);
-}
-.conversation-item > .el-avatar,
-.conversation-person > .el-avatar {
-  flex-shrink: 0;
-  background: var(--el-color-primary-light-8);
-  color: var(--el-color-primary);
+.conversation-item:hover, .conversation-item.selected { background: var(--chat-tint); }
+.conversation-item .el-avatar, .conversation-person .el-avatar, .message-row .el-avatar {
+  flex: none;
+  background: var(--chat-tint);
+  color: var(--el-text-color-primary);
   font-weight: 600;
+  border-radius: 12px;
 }
-.conversation-summary {
-  flex: 1;
-  min-width: 0;
-}
-.conversation-title,
-.conversation-snippet {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-.conversation-title strong {
-  font-size: 14px;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.conversation-title time {
-  font-size: 11px;
-  color: var(--el-text-color-placeholder);
-  flex-shrink: 0;
-}
-.conversation-snippet p {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  margin: 8px 0 0;
-  line-height: 1.4;
-}
-.conversation-menu {
-  position: absolute;
-  right: 5px;
-  bottom: 4px;
-  opacity: 0;
-}
-.conversation-item:hover .conversation-menu,
-.conversation-menu:focus-within {
-  opacity: 1;
-}
-.conversation-menu .el-button {
-  padding: 2px;
-  height: 20px;
-}
+.conversation-summary { flex: 1; min-width: 0; }
+.conversation-title, .conversation-snippet { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.conversation-title strong, .conversation-snippet p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.conversation-title strong { font-size: 14px; font-weight: 600; }
+.conversation-title time, .conversation-snippet p { font-size: 12px; color: var(--el-text-color-secondary); }
+.conversation-title time { flex: none; }
+.conversation-snippet p { margin: 5px 0 0; }
+.conversation-menu { position: absolute; right: 4px; bottom: 5px; }
+.conversation-menu .el-button { padding: 2px; height: 20px; }
 .conversation-pagination {
-  padding: 14px 10px;
+  padding: 10px;
   border-top: 1px solid var(--el-border-color-lighter);
   display: flex;
   justify-content: center;
 }
-.conversation-panel {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  min-width: 0;
-}
+.conversation-panel { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .conversation-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 18px 24px;
+  gap: 10px;
+  padding: 12px 18px;
   border-bottom: 1px solid var(--el-border-color-lighter);
-  flex-shrink: 0;
+  flex: none;
 }
-.conversation-person {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
+.conversation-person { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.chat-back { padding: 7px; transform: rotate(180deg); }
+.peer-button, .avatar-button, .image-bubble {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
-.conversation-person h3 {
-  font-size: 16px;
-  margin: 0 0 5px;
-}
-.conversation-person small {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-.history-toggle {
-  gap: 6px;
-  border-radius: 8px;
-}
+.peer-button { display: flex; align-items: center; gap: 10px; min-width: 0; font-weight: 650; }
+.peer-button > span:last-child, .peer-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar-button { display: flex; flex: none; border-radius: 12px; }
+.history-toggle { flex: none; }
 .flow {
   flex: 1;
   min-height: 0;
   overflow: auto;
-  background: var(--el-fill-color-extra-light);
-  padding: 16px 26px 24px;
+  background: var(--chat-surface);
+  padding: 16px 24px 20px;
   scrollbar-gutter: stable;
 }
-.history-divider {
-  text-align: center;
-  font-size: 11px;
-  color: var(--el-text-color-placeholder);
-  padding: 0 0 12px;
-}
-.message-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  margin: 18px 0;
-}
-.message-row.mine {
-  flex-direction: row-reverse;
-}
-.message-content {
-  max-width: 74%;
-  min-width: 0;
-}
-.message-row > .el-avatar {
-  flex-shrink: 0;
-  background: var(--el-color-primary-light-8);
-  color: var(--el-color-primary);
-}
-.message-meta {
-  display: flex;
-  gap: 10px;
-  margin: 0 0 6px;
-  line-height: 1.4;
-  color: var(--el-text-color-placeholder);
-  font-size: 11px;
-}
-.mine .message-meta {
-  justify-content: flex-end;
-}
-.message-meta span {
+.history-divider, .system-message, .message-time {
   color: var(--el-text-color-secondary);
+  text-align: center;
+  font-size: 12px;
 }
+.system-message { padding: 12px 0; }
+.message { margin: 12px 0 16px; }
+.message-time { display: block; margin-bottom: 8px; }
+.message-row { display: flex; align-items: flex-start; gap: 10px; }
+.message-row.mine { flex-direction: row-reverse; }
+.message-content { max-width: min(76%, 640px); min-width: 0; }
 .message-bubble {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.7;
-  font-size: 14px;
-  padding: 11px 15px;
-  background: var(--el-bg-color);
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 3px 13px 13px 13px;
-  color: var(--el-text-color-primary);
   width: fit-content;
   max-width: 100%;
-  box-shadow: 0 2px 5px #23395804;
-}
-.mine .message-bubble {
-  margin-left: auto;
-  background: var(--el-color-primary);
-  color: #fff;
-  border-color: var(--el-color-primary);
-  border-radius: 13px 3px 13px 13px;
-}
-.file-bubble {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-bg-color);
-  padding: 15px;
-  border-radius: 12px;
   color: var(--el-text-color-primary);
-  cursor: pointer;
-  text-align: left;
-  max-width: 100%;
-}
-.file-bubble strong {
-  display: block;
-  font-size: 13px;
-  font-weight: 500;
+  background: var(--el-bg-color);
+  border: 0;
+  border-radius: 5px 16px 16px 16px;
+  padding: 9px 13px;
+  font: inherit;
+  line-height: 1.55;
+  text-align: start;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.file-bubble small {
-  display: block;
-  margin-top: 7px;
-  font-size: 11px;
-  color: var(--el-text-color-secondary);
-}
-.file-symbol {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 46px;
-  flex-shrink: 0;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  border-radius: 9px;
-}
+.mine .message-bubble { margin-left: auto; background: var(--chat-sent); border-radius: 16px 5px 16px 16px; }
+.media-bubble { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.media-bubble :deep(svg) { flex: none; }
+.image-bubble { display: block; overflow: hidden; border-radius: 13px; }
+.image-bubble img { display: block; width: auto; max-width: min(100%, 240px); max-height: 240px; object-fit: contain; }
 .pending-status {
   display: flex;
   justify-content: flex-end;
@@ -939,140 +1057,56 @@ function closeConversation() {
   margin-top: 6px;
   color: var(--el-text-color-secondary);
 }
+.pending-status + .message-row { margin-top: 9px; }
 .composer {
-  padding: 8px 20px 16px;
+  padding: 10px 15px 8px;
   border-top: 1px solid var(--el-border-color-lighter);
-  flex-shrink: 0;
+  flex: none;
   background: var(--el-bg-color);
 }
-.composer-tools {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 4px;
-}
-.composer-tools .el-button {
-  gap: 5px;
-  margin-left: 0;
-}
-.composer :deep(.el-textarea__inner) {
+.compose-row { display: flex; align-items: flex-end; gap: 8px; }
+.compose-row .el-input, .compose-row .el-textarea, .recording-note { flex: 1; min-width: 0; }
+.composer :deep(.el-textarea__inner), .recording-note {
+  border-radius: 12px;
+  background: var(--chat-surface);
   box-shadow: none;
-  padding: 8px 2px;
-  background: transparent;
-  font-size: 14px;
-  line-height: 1.7;
+  padding: 8px 12px;
+  min-height: 36px;
+  line-height: 20px;
 }
-.composer-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 8px;
-}
-.composer-footer > span {
-  display: flex;
-  gap: 18px;
-  font-size: 11px;
-  color: var(--el-text-color-placeholder);
-}
-.composer-footer small {
-  font-size: 11px;
-}
-.composer-footer > .el-button {
-  min-width: 90px;
-  gap: 10px;
-  border-radius: 8px;
-}
+.recording-note { color: var(--el-color-danger); }
+.composer .compact-send, .composer-tools .el-button { width: 40px; height: 36px; padding: 0; margin: 0; }
+.composer .compact-send { flex: none; }
+.composer-tools { display: flex; align-items: center; gap: 4px; padding-top: 4px; }
+.composer-tools .el-button { border-radius: 9px; color: var(--chat-green); }
+.composer-tools .is-disabled { opacity: .48; }
+.composer-tools .is-recording { color: var(--el-color-danger); background: var(--el-color-danger-light-9); }
 .empty-chat {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: var(--el-fill-color-extra-light);
-  padding: 32px;
+  background: var(--chat-surface);
+  padding: 24px;
   text-align: center;
 }
-.empty-symbol {
-  display: grid;
-  place-items: center;
-  width: 108px;
-  height: 108px;
-  border-radius: 32px;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-  margin-bottom: 22px;
-}
-.empty-chat h3 {
-  font-size: 18px;
-  margin: 0 0 10px;
-}
-.empty-chat p {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-  margin: 0 0 24px;
-}
-.history-flow {
-  height: 50vh;
-  overflow: auto;
-}
-.history-message {
-  padding: 15px 12px;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-.history-message small {
-  display: block;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  margin-bottom: 8px;
-}
-.history-message p {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.7;
-  margin: 0;
-}
-.image-preview {
-  display: block;
-  max-width: 100%;
-  max-height: 70vh;
-  margin: auto;
-  object-fit: contain;
-}
-.mobile-back {
-  display: none;
-}
+.empty-symbol { color: var(--chat-green); }
+.empty-chat h3 { font-size: 16px; margin: 10px 0 8px; }
+.empty-chat p { color: var(--el-text-color-secondary); margin: 0 0 18px; }
+.history-flow { max-height: 50vh; overflow: auto; }
+.history-message { padding: 12px; border-bottom: 1px solid var(--el-border-color-lighter); }
+.history-message small { display: block; color: var(--el-text-color-secondary); margin-bottom: 7px; }
+.history-message p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.image-preview, .camera-preview { display: block; width: 100%; max-height: 70vh; object-fit: contain; }
 @media (max-width: 1000px) {
-  .columns {
-    grid-template-columns: 270px minmax(0, 1fr);
-  }
-  .message-content {
-    max-width: 86%;
-  }
-  .flow {
-    padding: 14px;
-  }
+  .columns { grid-template-columns: 280px minmax(0, 1fr); }
+  .flow { padding: 14px; }
 }
 @media (max-width: 720px) {
-  .columns {
-    grid-template-columns: 1fr;
-  }
-  .has-active .conversation-list {
-    display: none;
-  }
-  .chat-workspace:not(.has-active) .empty-chat {
-    display: none;
-  }
-  .mobile-back {
-    display: inline-flex;
-    transform: rotate(180deg);
-  }
-  .conversation-heading {
-    padding: 14px;
-  }
-  .composer {
-    padding: 8px 12px 12px;
-  }
-  .message-meta time {
-    font-size: 10px;
-  }
+  .columns { grid-template-columns: 1fr; }
+  .has-active .conversation-list, .chat-workspace:not(.has-active) .empty-chat { display: none; }
+  .conversation-heading { padding: 9px; }
+  .composer { padding: 8px 9px; }
+  .message-content { max-width: 80%; }
 }
 </style>

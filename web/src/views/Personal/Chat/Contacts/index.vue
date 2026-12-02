@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { createUuid } from '@/api/Common/uuid'
-import { h, ref, reactive, onBeforeUnmount, watch } from 'vue'
+import { h, ref, reactive, onBeforeUnmount, onMounted, watch } from 'vue'
 import { useRouter,useRoute } from 'vue-router'
 import { ElAvatar, ElButton, ElTag, ElMessage, ElMessageBox } from 'element-plus'
 import { t } from '@/i18n'
@@ -22,6 +22,7 @@ const auth = useAuthStore(),
   tab = ref(route.query.tab==='requests'?'requests':'contacts'),
   adding = ref(false),
   name = ref(''),
+  keyword = ref(''),
   found = ref<ChatUser[]>([])
 const module = reactive<Module>({
   resource: 'chat-contacts',
@@ -30,7 +31,7 @@ const module = reactive<Module>({
   description: '',
   readonly: true,
   fields: [],
-  queryFields: [{ key: 'name' }, { key: 'remark' }, { key: 'userName' }, { key: 'status' }],
+  queryFields: [],
   columns: [
     { key: 'name', label: '联系人', width: 230 },
     { key: 'userName', label: '登录账号', width: 180 },
@@ -83,6 +84,7 @@ const state = useResourceList(module, {
         pageSize: String(q.pageSize),
       })
       if (q.filters?.length) params.set('filters', JSON.stringify(q.filters))
+      if (keyword.value.trim()) params.set('keyword', keyword.value.trim())
       return request<Page>('/personal/chat/contacts/page?' + params, { signal })
     },
   },
@@ -176,10 +178,27 @@ async function saveRemark() {
 }
 watch(()=>route.query.tab,value=>{if(value==='requests')tab.value='requests'})
 watch(tab, () => {
+  keyword.value = ''
   updateColumns()
   detailVisible.value = false
   state.search([])
 })
+function loadLinkedDetail() {
+  const id = String(route.query.detail || '')
+  if (tab.value === 'contacts' && /^\d+$/.test(id)) void state.detail({ id })
+}
+onMounted(loadLinkedDetail)
+watch(() => route.query.detail, loadLinkedDetail)
+function backToChat() {
+  const conversation = String(route.query.conversation || '')
+  const contact = String(route.query.detail || '')
+  const query = /^\d+$/.test(conversation) ? { conversation, ...(/^\d+$/.test(contact) ? { contact } : {}) } : {}
+  void router.push({ path: '/personal/chat/messages', query })
+}
+function clearKeyword() {
+  keyword.value = ''
+  state.search([])
+}
 async function find() {
   if (!name.value.trim() || !auth.can('chat-contacts:apply')) return
   await state.run('find', async () => {
@@ -219,7 +238,7 @@ async function handle(row: Row, accept: boolean) {
 async function open(row: Row) {
   await state.run('open', async () => {
     const conversation = await messagesApi.open(String(row.targetUserId))
-    await router.push({ path: '/personal/chat/messages', query: { conversation } })
+    await router.push({ path: '/personal/chat/messages', query: { conversation, contact: row.id } })
   })
 }
 function add() {
@@ -234,6 +253,9 @@ onBeforeUnmount(stop)
 </script>
 <template>
   <section class="contacts-workspace">
+    <div v-if="auth.can('chat-messages:read')" class="contact-nav">
+      <el-button text type="primary" @click="backToChat"><AppIcon name="back" :size="17" />{{ t('返回聊天') }}</el-button>
+    </div>
     <el-tabs v-model="tab" class="contact-tabs"
       ><el-tab-pane name="contacts" ><template #label><span class="tab-label"><AppIcon name="menus" :size="16"/>{{t('联系人')}}</span></template></el-tab-pane><el-tab-pane
 
@@ -245,8 +267,13 @@ onBeforeUnmount(stop)
       <div class="setting-row"><div><strong>{{t('移除联系人前确认')}}</strong><p>{{t('避免误操作移除联系人；取消屏蔽始终需要确认。')}}</p></div><el-switch v-model="preferences.confirmRemoval" :aria-label="t('移除联系人前确认')" /></div>
       <el-button class="blocked-entry action-reset" type="warning" plain @click="blocksVisible=!blocksVisible"><AppIcon name="close" :size="16" />{{t(blocksVisible?'收起屏蔽列表':'屏蔽账号')}}<span> →</span></el-button>
     </div>
-    <ResourceList v-if="tab!=='settings'||blocksVisible" :state="state"
-      ><template #after-query
+    <ResourceList v-if="tab!=='settings'||blocksVisible" :state="state" fixed-query-fields @reset="clearKeyword"
+      ><template #query-conditions>
+        <el-input v-model="keyword" class="contact-search" clearable maxlength="100"
+          :placeholder="t('搜索昵称、备注或账号')" @keyup.enter="state.search([])" @clear="clearKeyword">
+          <template #prefix><AppIcon name="search" :size="16" /></template>
+        </el-input>
+      </template><template #after-query
         ><el-button class="action-create" v-if="tab!=='settings' && auth.can('chat-contacts:apply')" type="success" @click="add"><AppIcon name="plus" :size="16" />{{
           t('添加联系人')
         }}</el-button></template>
@@ -255,12 +282,14 @@ onBeforeUnmount(stop)
           <template v-if="detailRecord">
             <div class="contact-profile"><el-avatar :size="72" :src="String(detailRecord.avatarData || '')">{{ String(detailRecord.remark || detailRecord.name || detailRecord.userName || '?').slice(0,1) }}</el-avatar><h3>{{ detailRecord.remark || detailRecord.name || detailRecord.userName }}</h3><p>{{ t('昵称') }}：{{ detailRecord.name || detailRecord.userName }}</p><p>{{ t('登录账号') }}：{{ detailRecord.userName }}</p></div>
             <el-alert v-if="state.loadError.value" :title="state.loadError.value" type="error" :closable="false" />
-            <el-form label-position="top" @submit.prevent="saveRemark"><el-form-item :label="t('备注名称')"><el-input v-model="remark" maxlength="50" show-word-limit clearable :disabled="!auth.can('chat-contacts:remark') || !!state.busy.value" :placeholder="t('设置备注，仅自己可见')" /></el-form-item><p class="find-hint">{{ t('留空保存可恢复显示昵称。') }}</p></el-form>
+            <el-form label-position="top" @submit.prevent="saveRemark"><el-form-item :label="t('备注名称')"><el-input v-model="remark" maxlength="50" show-word-limit clearable :disabled="!auth.can('chat-contacts:remark') || !!state.busy.value" :placeholder="t('设置备注，仅自己可见')" /></el-form-item><p class="find-hint">{{ t('留空保存可恢复显示昵称。') }}</p>
+              <el-button v-if="auth.can('chat-contacts:remark')" type="warning" :loading="state.busy.value === 'remark'" :disabled="!!state.busy.value || remark.trim() === String(detailRecord.remark || '')" @click="saveRemark"><AppIcon name="edit" :size="16" />{{ t('保存备注') }}</el-button>
+            </el-form>
           </template>
           <template #footer><div v-if="detailRecord" class="contact-detail-actions">
-            <el-button v-if="auth.can('chat-contacts:remove')" type="danger" plain :disabled="!!state.busy.value" @click="remove(detailRecord)"><AppIcon name="delete" :size="16" />{{ t('删除联系人') }}</el-button>
             <el-button v-if="auth.can('chat-messages:read') && auth.can('chat-messages:send') && !detailRecord.blocked" type="primary" plain :disabled="!!state.busy.value" @click="open(detailRecord)"><AppIcon name="mail" :size="16" />{{ t('发消息') }}</el-button>
-            <el-button v-if="auth.can('chat-contacts:remark')" type="warning" :loading="state.busy.value === 'remark'" :disabled="!!state.busy.value || remark.trim() === String(detailRecord.remark || '')" @click="saveRemark"><AppIcon name="edit" :size="16" />{{ t('保存备注') }}</el-button>
+            <el-button v-if="auth.can('chat-contacts:block')" type="warning" plain :disabled="!!state.busy.value" @click="detailRecord.ownBlocked ? unblock(detailRecord) : act('block', String(detailRecord.targetUserId), Number(detailRecord.blockVersion))"><AppIcon name="permissions" :size="16" />{{ t(detailRecord.ownBlocked ? '取消屏蔽' : '屏蔽') }}</el-button>
+            <el-button v-if="auth.can('chat-contacts:remove')" type="danger" plain :disabled="!!state.busy.value" @click="remove(detailRecord)"><AppIcon name="delete" :size="16" />{{ t('删除') }}</el-button>
           </div></template>
         </el-dialog>
       </template>
@@ -302,7 +331,12 @@ onBeforeUnmount(stop)
   </section>
 </template>
 <style scoped>
-.contacts-workspace :deep(.contact-name-button){border:0;background:transparent;padding:0;color:var(--el-text-color-primary);font:inherit;font-weight:600;cursor:pointer;text-align:left}.contacts-workspace :deep(.contact-name-button:hover){color:var(--el-color-primary)}.contact-profile{text-align:center;margin-bottom:24px}.contact-profile h3{margin:12px 0}.contact-profile p{margin:8px 0;color:var(--el-text-color-secondary);font-size:13px}.contact-detail-actions{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px}.contact-detail-actions .el-button{margin:0}
+.contact-nav { display: flex; align-items: center; }
+.contact-search { width: min(100%, 300px); }
+.contact-search :deep(.el-input__wrapper) { border-radius: 10px; }
+.contact-detail-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.contact-detail-actions .el-button { min-width: 0; padding-inline: 4px; }
+.contacts-workspace :deep(.contact-name-button){border:0;background:transparent;padding:0;color:var(--el-text-color-primary);font:inherit;font-weight:600;cursor:pointer;text-align:left}.contacts-workspace :deep(.contact-name-button:hover){color:var(--el-color-primary)}.contact-profile{text-align:center;margin-bottom:24px}.contact-profile h3{margin:12px 0}.contact-profile p{margin:8px 0;color:var(--el-text-color-secondary);font-size:13px}.contact-detail-actions{gap:8px}.contact-detail-actions .el-button{margin:0}
 .contact-settings{padding:24px}.setting-row{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:16px 0;border-bottom:1px solid var(--el-border-color-lighter)}.setting-row p{font-size:13px;color:var(--el-text-color-secondary);margin:8px 0}.blocked-entry{margin-top:24px}
 
 .contacts-workspace {

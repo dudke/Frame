@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
+  <title>Frame 通话</title>
+  <link rel="stylesheet" href="./call.css">
+  <script type="module" src="./call.js"></script>
+</head>
+<body>
+  <main>
+    <h1 id="title">一对一通话</h1>
+    <p id="status" role="status" aria-live="polite">正在检查邀请…</p>
+    <div id="video-stage" hidden>
+      <video id="remote-video" autoplay playsinline aria-label="对方画面"></video>
+      <video id="local-video" autoplay playsinline muted aria-label="我的画面"></video>
+    </div>
+    <audio id="remote-audio" autoplay></audio>
+    <div class="controls">
+      <button id="accept" type="button" hidden>接听</button>
+      <button id="mute" type="button" hidden>麦克风</button>
+      <button id="play" type="button" hidden>播放</button>
+      <button id="end" type="button" hidden>挂断</button>
+    </div>
+  </main>
+</body>
+</html>

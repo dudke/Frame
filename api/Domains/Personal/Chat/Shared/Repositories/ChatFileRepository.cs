@@ -42,7 +42,7 @@ public sealed class ChatFileRepository(ChatRepository chat,IWebHostEnvironment e
             await using(var output=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None,81920,true))
             await using(var input=file.OpenReadStream()){length=await StorageCopy.CopyAsync(input,output,limits.MaxUploadBytes,token);}
             var extension=Path.GetExtension(name).ToLowerInvariant();
-            var type=extension switch{".png"=>"image/png",".jpg" or ".jpeg"=>"image/jpeg",".gif"=>"image/gif",".webp"=>"image/webp",_=>"application/octet-stream"};
+            var type=extension switch{".png"=>"image/png",".jpg" or ".jpeg"=>"image/jpeg",".gif"=>"image/gif",".webp"=>"image/webp",".mp3"=>"audio/mpeg",".wav"=>"audio/wav",_=>"application/octet-stream"};
             if(type.StartsWith("image/")){try{if(!ImageFiles.CanPreview(path,token))type="application/octet-stream";}catch(OperationCanceledException){throw;}catch{type="application/octet-stream";}}
             return await Store.Transaction("chat-v1:write",async()=>{await chat.Participant(id);await chat.RequireContact(conversation.LowUserId==Store.Actor?conversation.HighUserId:conversation.LowUserId);var row=new ChatAttachment{OwnerUserId=Store.Actor,ConversationId=id,RequestId=key,FileName=name,StorageKey=storage,Length=length,ContentType=type};await Store.Insert(row);return row;});
         }catch{File.Delete(path);throw;}

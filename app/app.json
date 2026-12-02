@@ -28,6 +28,8 @@
     "pages/personal/todos/archive/index",
     "pages/personal/chat/messages/index",
     "pages/personal/chat/contacts/index",
+    "pages/personal/chat/conversation/index",
+    "pages/personal/chat/call/index",
     "pages/personal/couple/home/index",
     "pages/personal/couple/calendar/index",
     "pages/personal/couple/plans/index",
@@ -57,6 +59,10 @@
       {
         "pagePath": "pages/dashboard/index",
         "text": "空间"
+      },
+      {
+        "pagePath": "pages/personal/chat/messages/index",
+        "text": "聊天"
       },
       {
         "pagePath": "pages/mine/index",

@@ -37,3 +37,17 @@ export const messagesApi = {
       body: { version: row.member.version, pinned, hidden, clientRequestId: createUuid() },
     }),
 }
+
+export type IncomingCall = { id: string; conversationId: string; callerName: string; kind: 'voice' | 'video' }
+
+const calls = '/personal/chat/calls'
+export const callsApi = {
+  incoming: () => request<{ enabled: boolean; incoming: IncomingCall | null }>(calls + '/incoming'),
+  start: (id: string, kind: 'voice' | 'video') =>
+    request<{ url: string }>(calls + '/conversations/' + encodeURIComponent(id), {
+      method: 'POST', body: { kind },
+    }),
+  join: (id: string) => request<{ url: string }>(calls + '/' + encodeURIComponent(id) + '/join', {
+    method: 'POST',
+  }),
+}
