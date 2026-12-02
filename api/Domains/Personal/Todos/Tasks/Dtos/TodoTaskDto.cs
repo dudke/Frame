@@ -1,13 +1,13 @@
 namespace API.Domains.Personal.Todos.Dtos;
 /// <summary>列表只公开业务字段 完整备注与子任务从详情读取</summary>
 public sealed record TodoTaskView(long Id, string Title, string Notes, long? ListId, int Priority, DateTime? DueAt,
-    DateTime? RemindAt, string Status, bool Archived, bool IsPinned, int Version, DateTime? CompletedAt, DateTime CreatedAt)
+    DateTime? RemindAt, string Status, bool Archived, bool IsPinned, int Version, DateTime? CompletedAt, DateTime CreatedAt, DateTime? StartAt)
 {
     /// <summary>待办任务：将实体转换为展示数据。</summary>
     /// <param name="row">数据记录。</param>
     /// <returns>操作结果。</returns>
     public static TodoTaskView From(API.Domains.Personal.Todos.Entities.TodoTask row) => new(row.Id, row.Title, row.Notes,
-        row.ListId, row.Priority, row.DueAt, row.RemindAt, row.Status, row.Archived, row.IsPinned, row.Version, row.CompletedAt, row.CreatedAt);
+        row.ListId, row.Priority, row.DueAt, row.RemindAt, row.Status, row.Archived, row.IsPinned, row.Version, row.CompletedAt, row.CreatedAt, row.StartAt);
 }
 /// <summary>待办子任务的输入数据</summary>
 /// <param name="Id">标识。</param>
@@ -24,7 +24,15 @@ public sealed record TodoChildInput(long Id, string Title, bool Completed);
 /// <param name="DueAt">截止时间。</param>
 /// <param name="RemindAt">提醒时间。</param>
 /// <param name="Children">子任务列表。</param>
-public sealed record TodoTaskInput(string ClientRequestId, int Version, string Title, string? Notes, long? ListId, int Priority, DateTime? DueAt, DateTime? RemindAt, TodoChildInput[] Children);
+/// <param name="StartAt">开始时间。</param>
+/// <param name="RemovedAttachmentIds">要移除的附件标识。</param>
+public sealed record TodoTaskInput(string ClientRequestId, int Version, string Title, string? Notes, long? ListId, int Priority, DateTime? DueAt, DateTime? RemindAt, TodoChildInput[] Children, DateTime? StartAt = null, long[]? RemovedAttachmentIds = null);
+
+public sealed class TodoAttachmentInput
+{
+    public string Payload { get; set; } = "";
+    public List<IFormFile> Files { get; set; } = [];
+}
 /// <summary>待办状态操作请求</summary>
 /// <param name="ClientRequestId">客户端幂等请求标识。</param>
 /// <param name="Version">并发版本号。</param>

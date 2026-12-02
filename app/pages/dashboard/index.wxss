@@ -6,16 +6,21 @@
 
 .pinned-carousel{height:300rpx;margin-top:20rpx}.pinned-card{height:300rpx;box-sizing:border-box;margin:0;padding:22rpx 26rpx;background:#fff9e9}.pinned-title{font-size:28rpx;font-weight:600;color:#8e6c2f;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pinned-preview{margin-top:10rpx;font-size:24rpx;color:#62746a;line-height:1.6;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4}
 
-.pinned-status{height:267rpx;margin:20rpx 0 0}
+.pinned-status{height:300rpx;margin:20rpx 0 0}
 .after-pinned .section{margin-top:12rpx}
 
 .pinned-book{margin-top:4rpx;color:#776a4e;font-size:21rpx;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pinned-carousel .pinned-card{height:100%}
 
-.pinned-todo-carousel{height:200rpx}.pinned-todo-carousel .pinned-card{padding-bottom:34rpx}.pinned-todo-carousel .pinned-preview{-webkit-line-clamp:2}
+.pinned-todo-carousel{height:200rpx}.pinned-todo-carousel .pinned-card{padding-bottom:30rpx}.pinned-todo-carousel .pinned-preview{line-height:1.3;-webkit-line-clamp:3;overflow-wrap:anywhere}
 
 .overdue-carousel .overdue-card,.overdue-status{background:#ffe0df;border-color:#edabaa}
 .overdue-status{height:200rpx;margin:20rpx 0 0}
 .overdue-card .pinned-title{color:#9a2929}
 .overdue-due{margin-top:6rpx;color:#963b39;font-size:23rpx}
-.overdue-card .pinned-preview{margin-top:4rpx;color:#713f3c;-webkit-line-clamp:1}
+.overdue-carousel .overdue-card{padding:16rpx 26rpx 30rpx}
+.overdue-card .pinned-preview{margin-top:4rpx;color:#713f3c;line-height:1.45;-webkit-line-clamp:2;overflow-wrap:anywhere}
 button.small.overdue-retry{margin-top:8rpx;background:#ffe0df;color:#9a2929}
+
+.todo-home-slot{position:relative;height:200rpx;margin-top:20rpx}
+.todo-home-slot .pinned-carousel,.todo-home-slot .pinned-status,.todo-home-slot .overdue-status{height:100%;margin:0}
+.todo-home-slot .overdue-retry{position:absolute;right:20rpx;bottom:14rpx;margin:0}

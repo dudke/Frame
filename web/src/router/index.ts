@@ -33,6 +33,11 @@ const router = createRouter({
       component: () => import('@/layouts/AdminLayout.vue'),
       children: [
         ...accountFeatures.map(feature=>({path:feature.path.slice(1),name:feature.resource,component:accountFeaturePage(feature.path),meta:{resource:feature.resource}})),
+        { path: 'personal/todos/archive', name: 'todos-archive', component: () => import('@/views/Personal/Todos/Archive/index.vue'), meta: { resource: 'todos-tasks', title: '归档记录' } },
+        { path: 'personal/todos/capture', name: 'todos-capture', component: () => import('@/views/Personal/Todos/Capture/index.vue'), meta: { resource: 'todos-tasks', title: '新增待办' } },
+        { path: 'personal/todos/detail/:id', name: 'todos-detail', component: () => import('@/views/Personal/Todos/Detail/index.vue'), meta: { resource: 'todos-tasks', title: '待办详情' } },
+        { path: 'personal/todos/capture/:id', redirect: to => ({ name: 'todos-detail', params: { id: to.params.id }, query: to.query }) },
+        { path: 'personal/todos/sharing', name: 'todos-sharing', component: () => import('@/views/Personal/Todos/Sharing/index.vue'), meta: { resource: 'todos-lists', title: '共同待办' } },
         { path: '', redirect: '/dashboard' },
         {path:'personal/news/github',name:'news-github',component:()=>import('@/views/Personal/News/index.vue'),meta:{resource:'news-github'}},
         {path:'personal/news/chatgpt',name:'news-chatgpt',component:()=>import('@/views/Personal/News/index.vue'),meta:{resource:'news-chatgpt'}},
@@ -192,11 +197,11 @@ router.afterEach((to,from,failure) => {
   const resource=coupleRouteResource(to.path,to.query.tab,useAuthStore().profile)||String(to.meta.resource)
   const previous=coupleRouteResource(from.path,from.query.tab,useAuthStore().profile)||String(from.meta.resource)
   if(!failure && (to.path!==from.path||resource!==previous) && to.meta.resource)recordMenuVisit(resource)
-  const title = moduleByResource(coupleRouteResource(to.path,to.query.tab,useAuthStore().profile)||String(to.meta.resource))?.title || to.meta.title || 'Frame'
+  const title = to.meta.title || moduleByResource(coupleRouteResource(to.path,to.query.tab,useAuthStore().profile)||String(to.meta.resource))?.title || 'Frame'
   document.title = `${t(title)} · ${appearance.systemName}`
 })
 watch([language, () => appearance.systemName], () => {
   const route = router.currentRoute.value
-  document.title = `${t(moduleByResource(coupleRouteResource(route.path,route.query.tab,useAuthStore().profile)||String(route.meta.resource))?.title || route.meta.title || 'Frame')} · ${appearance.systemName}`
+  document.title = `${t(route.meta.title || moduleByResource(coupleRouteResource(route.path,route.query.tab,useAuthStore().profile)||String(route.meta.resource))?.title || 'Frame')} · ${appearance.systemName}`
 })
 export default router

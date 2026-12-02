@@ -2,11 +2,7 @@
   <view class="home-header"><view class="home-greeting"><view class="title">你好，{{name || '朋友'}}</view></view><picker wx:if="{{modules.length}}" range="{{modules}}" range-key="name" value="{{moduleIndex}}" bindchange="switchModule"><view class="module-picker"><text>{{active.name}}</text><view class="picker-chevron"></view></view></picker></view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
   <view class="card hero"><view class="row between hero-heading"><view class="hero-title">{{active.id === 'accounting' ? '记一笔' : active.name}}</view><button size="mini" wx:if="{{canCreate}}" class="small primary" bindtap="create">{{active.id === 'notes' ? '＋ 写一篇便签' : active.id === 'todos' ? '＋ 新增待办' : '＋ 添加'}}</button></view></view>
-  <block wx:if="{{showPinned}}">
-  <swiper wx:if="{{pinnedItems.length}}" class="pinned-carousel {{active.id === 'todos' ? 'pinned-todo-carousel' : ''}}" autoplay="{{pinnedItems.length > 1}}" interval="4000" circular="{{pinnedItems.length > 1}}" indicator-dots="{{active.id === 'todos' && pinnedItems.length > 1}}"><swiper-item wx:for="{{pinnedItems}}" wx:key="id"><view class="card pinned-card" data-id="{{item.id}}" bindtap="openPinned"><view class="pinned-title">▴ {{item.title}}</view><view wx:if="{{item.notebookName}}" class="pinned-book">{{item.notebookName}}</view><view class="pinned-preview">{{item.content || (active.id === 'todos' ? '暂无备注' : '暂无正文')}}</view></view></swiper-item></swiper>
-  <view wx:else class="card pinned-card pinned-status"><view class="pinned-title">▴ {{active.id === 'todos' ? '置顶待办' : '置顶便签'}}</view><view class="pinned-preview">{{pinnedLoading ? '正在加载…' : pinnedError || (active.id === 'todos' ? '暂无置顶待办' : '暂无置顶便签')}}</view></view>
-  </block>
-  <block wx:if="{{active.id === 'todos' && showPinned}}">
+  <view wx:if="{{active.id === 'todos' && showPinned}}" class="todo-home-slot">
     <swiper wx:if="{{overdueItems.length}}" class="pinned-carousel pinned-todo-carousel overdue-carousel"
       autoplay="{{overdueItems.length > 1}}" interval="4000" circular="{{overdueItems.length > 1 && !overdueHasMore}}"
       indicator-dots="{{overdueItems.length > 1 && overdueItems.length <= 12}}" bindchange="changeOverdue">
@@ -24,7 +20,11 @@
       <view class="pinned-preview">{{overdueLoading ? '正在加载…' : overdueError || '暂无逾期待办'}}</view>
     </view>
     <button wx:if="{{overdueError}}" size="mini" class="small overdue-retry" bindtap="loadOverdue">↻ 重试加载逾期待办</button>
-  </block>
+  </view>
+  <view wx:if="{{showPinned}}" class="{{active.id === 'todos' ? 'todo-home-slot' : ''}}">
+  <swiper wx:if="{{pinnedItems.length}}" class="pinned-carousel {{active.id === 'todos' ? 'pinned-todo-carousel' : ''}}" autoplay="{{pinnedItems.length > 1}}" interval="4000" circular="{{pinnedItems.length > 1}}" indicator-dots="{{active.id === 'todos' && pinnedItems.length > 1}}"><swiper-item wx:for="{{pinnedItems}}" wx:key="id"><view class="card pinned-card" data-id="{{item.id}}" bindtap="openPinned"><view class="pinned-title">▴ {{item.title}}</view><view wx:if="{{item.notebookName}}" class="pinned-book">{{item.notebookName}}</view><view class="pinned-preview">{{item.content || (active.id === 'todos' ? '暂无备注' : '暂无正文')}}</view></view></swiper-item></swiper>
+  <view wx:else class="card pinned-card pinned-status"><view class="pinned-title">▴ {{active.id === 'todos' ? '置顶待办' : '置顶便签'}}</view><view class="pinned-preview">{{pinnedLoading ? '正在加载…' : pinnedError || (active.id === 'todos' ? '暂无置顶待办' : '暂无置顶便签')}}</view></view>
+  </view>
   <view class="section-heading {{showPinned ? 'after-pinned' : ''}}"><view class="section">功能列表</view></view>
   <view class="grid"><view class="card" wx:for="{{sections}}" wx:key="path" data-path="{{item.path}}" bindtap="open"><view class="icon {{active.id === 'notes' ? 'amber' : ''}}">{{item.icon}}</view><view class="name">{{item.name}}</view><view class="card-arrow">↗</view></view></view>
 </view>

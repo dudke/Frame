@@ -6,3 +6,13 @@
 .todo-date-range picker{flex:1;min-width:0}
 .todo-date-field,.todo-date-range button.small,button.small.todo-filter-button{box-sizing:border-box;min-height:54rpx;display:flex;align-items:center;justify-content:center;line-height:1;padding:0 12rpx;margin:0;border-radius:12rpx;font-size:23rpx;white-space:nowrap}
 .todo-date-field{background:#eef4ef;color:#466553}
+
+.todo-time-fields{display:flex;align-items:center;gap:10rpx}
+.todo-time-fields .field{padding:14rpx 16rpx;white-space:nowrap}
+.todo-time-picker{flex:0 0 136rpx;min-width:136rpx}
+.todo-time-picker .field{text-align:center}
+.todo-attachments .actions{margin:14rpx 0}
+.todo-attachment-row{display:flex;align-items:center;gap:12rpx;padding:12rpx 0;border-bottom:1rpx solid #edf1ee}
+.todo-attachment-name{overflow-wrap:anywhere}
+.todo-attachment-thumb{width:100rpx;height:100rpx;flex-shrink:0;border-radius:12rpx}
+.todo-attachment-row .todo-attachment-open{display:block;flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis}

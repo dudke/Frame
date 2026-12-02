@@ -2,5 +2,5 @@
 <include src="./editor-fields.wxml"/>
 <view class="actions form-actions" wx:if="{{editorWritable || (form.id && permissions.delete)}}">
   <button wx:if="{{form.id && permissions.delete}}" class="danger" data-id="{{form.id}}" data-action="delete" bindtap="action" disabled="{{saving}}"><text class="button-icon">×</text>删除待办</button>
-  <button wx:if="{{editorWritable}}" class="primary" bindtap="save" loading="{{saving}}" disabled="{{saving}}"><text class="button-icon">✓</text>保存待办</button>
+  <button wx:if="{{editorWritable}}" class="primary" bindtap="save" loading="{{saving}}" disabled="{{saving || pickingAttachments}}"><text class="button-icon">✓</text>保存待办</button>
 </view>

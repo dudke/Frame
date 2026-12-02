@@ -10,5 +10,5 @@ public sealed record TodoListInput(string ClientRequestId, int Version, string N
 /// <summary>删除清单时必须明确移到未分类或另一清单</summary>
 public sealed record TodoListDelete(string ClientRequestId, int Version, bool MoveToUnlisted, long? TargetListId);
 
-public sealed record TodoInviteInput([property: System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(100)] string UserName);
-public sealed record TodoReplyInput([property: System.ComponentModel.DataAnnotations.Required] bool? Accept);
+public sealed record TodoInviteInput([System.ComponentModel.DataAnnotations.Required, System.ComponentModel.DataAnnotations.StringLength(100)] string UserName);
+public sealed record TodoReplyInput([System.ComponentModel.DataAnnotations.Required] bool? Accept);

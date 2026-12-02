@@ -80,6 +80,9 @@ function Read-CloudDeploymentSettings {
     $settings.ConnectionStrings.Default = [string]$cloud.ConnectionStrings.Default
     $settings.Infrastructure.Redis.Enabled = $redis.Enabled
     $settings.Infrastructure.Redis.ConnectionString = [string]$redis.ConnectionString
+    if ($cloud.News.Translation.Endpoint -and $settings.News.Translation) {
+        $settings.News.Translation.Endpoint = [string]$cloud.News.Translation.Endpoint
+    }
     # Do not send the local/cloud alternatives or publishing options to the runtime.
     $settings.PSObject.Properties.Remove('Deployment')
     $settings.Jwt.SigningKey = ''

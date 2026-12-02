@@ -33,6 +33,23 @@ public sealed class TodoTasksController(TodosService service) : ControllerBase
     /// <param name="input">请求数据。</param>
     /// <returns>操作结果。</returns>
     [HttpPut("{id:long}"), ResourceAction("update")] public async Task<ApiResponse<object>> Save(long id, TodoTaskInput input) => ApiResponse<object>.Create(HttpContext, await service.Save(id, input));
+    [HttpPost("capture"), Consumes("multipart/form-data"), ResourceAction("create")]
+    public async Task<ApiResponse<object>> CreateWithAttachments([FromForm] TodoAttachmentInput input, CancellationToken token) =>
+        ApiResponse<object>.Create(HttpContext, await service.SaveWithAttachments(0, input, token));
+
+    [HttpPut("{id:long}/capture"), Consumes("multipart/form-data"), ResourceAction("update")]
+    public async Task<ApiResponse<object>> SaveWithAttachments(long id, [FromForm] TodoAttachmentInput input, CancellationToken token) =>
+        ApiResponse<object>.Create(HttpContext, await service.SaveWithAttachments(id, input, token));
+
+    [HttpGet("{id:long}/attachments/{attachmentId:long}"), ResourceAction("read")]
+    public async Task<IActionResult> Attachment(long id, long attachmentId, CancellationToken token)
+    {
+        var file = await service.DownloadAttachment(id, attachmentId, token);
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(file.Stream, "application/octet-stream", file.Name, enableRangeProcessing: true);
+    }
+
     // 动作权限由服务按动作独立判断 查询权限不能替代完成 重开 删除等按钮授权
     /// <summary>待办任务：执行待办状态变更。</summary>
     /// <param name="id">标识。</param>

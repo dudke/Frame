@@ -15,6 +15,8 @@ public sealed class TodoTask : AccountFeatureEntity
     [SugarColumn(IsNullable = true)] public long? ListId { get; set; }
     /// <summary>优先级。</summary>
     public int Priority { get; set; }
+    /// <summary>开始时间。</summary>
+    [SugarColumn(ColumnDataType = "timestamp with time zone", IsNullable = true)] public DateTime? StartAt { get; set; }
     /// <summary>截止时间。</summary>
     [SugarColumn(ColumnDataType = "timestamp with time zone", IsNullable = true)] public DateTime? DueAt { get; set; }
     /// <summary>提醒时间。</summary>

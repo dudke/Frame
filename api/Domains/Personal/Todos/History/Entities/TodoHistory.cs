@@ -23,6 +23,7 @@ public sealed class TodoHistory : AccountFeatureEntity
     public int Priority { get; set; }
     /// <summary>是否已归档。</summary>
     public bool Archived { get; set; }
+    [SugarColumn(ColumnDataType = "timestamp with time zone", IsNullable = true)] public DateTime? StartAt { get; set; }
     /// <summary>截止时间。</summary>
     [SugarColumn(ColumnDataType = "timestamp with time zone", IsNullable = true)] public DateTime? DueAt { get; set; }
     /// <summary>提醒时间。</summary>

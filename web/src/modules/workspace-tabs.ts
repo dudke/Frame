@@ -19,7 +19,7 @@ export function workspaceTabFor(route:RouteLocationNormalized,profile:Profile|nu
   if(!profile||route.meta.public||!route.name||(!route.meta.resource&&route.name!=='overview'))return null
   const resource=coupleRouteResource(route.path,route.query.tab,profile)||String(route.meta.resource||'')
   const entry=navigation(profile).find(item=>item.path.split('?')[0]===route.path)
-  return {id:String(route.name),fullPath:route.fullPath,path:route.path,resource,title:entry?.label||moduleByResource(resource)?.title||String(route.meta.title||'工作台')}
+  return {id:String(route.name),fullPath:route.fullPath,path:route.path,resource,title:entry?.label||(route.name==='todos-capture'||route.name==='todos-detail'?String(route.meta.title):undefined)||moduleByResource(resource)?.title||String(route.meta.title||'工作台')}
 }
 export function canOpenWorkspaceTab(route:RouteLocationNormalized,profile:Profile|null){syncWorkspaceTabs(profile);const tab=workspaceTabFor(route,profile);return !tab||workspaceTabs.value.some(item=>item.id===tab.id)||workspaceTabs.value.length<workspaceTabLimit}
 export function rememberWorkspaceTab(route:RouteLocationNormalized,profile:Profile|null){syncWorkspaceTabs(profile);const tab=workspaceTabFor(route,profile);if(!tab)return;const existing=workspaceTabs.value.find(item=>item.id===tab.id);if(existing)Object.assign(existing,tab);else if(workspaceTabs.value.length<workspaceTabLimit)workspaceTabs.value.push(tab);persist()}

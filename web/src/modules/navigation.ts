@@ -194,6 +194,15 @@ export function navigation(profile: Profile | null) {
       })
       .sort((a, b) => (a.resource === 'positions' ? Number.MAX_SAFE_INTEGER : a.order)
         - (b.resource === 'positions' ? Number.MAX_SAFE_INTEGER : b.order))
+  const todo = visible.find(item => item.resource === 'todos-tasks')
+  const lists = visible.find(item => item.resource === 'todos-lists')
+  const history = visible.find(item => item.resource === 'todos-history')
+  const extraPage = (source: typeof visible[number], resource: string, label: string, path: string) => ({
+    ...source, resource, title: label, label, path,
+    trail: [...source.trail.slice(0, -1), { id: 'page:' + resource, label }],
+  })
+  if (lists) visible.splice(visible.indexOf(lists) + 1, 0, extraPage(lists, 'todos-sharing', '共同待办', '/personal/todos/sharing'))
+  if (todo) visible.splice(visible.indexOf(history || todo) + 1, 0, extraPage(todo, 'todos-archive', '归档记录', '/personal/todos/archive'))
   const seen=new Set<string>()
   return visible.filter(item=>{
     const section=coupleSections.find(section=>section.resource===item.resource)

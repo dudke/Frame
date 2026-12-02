@@ -1,12 +1,17 @@
 <script setup lang="ts">
+import { h, ref } from 'vue'
+import AppIcon from '@/components/Common/Ui/AppIcon.vue'
+import { request } from '@/api/Common/client'
 import { t } from '@/i18n'
 import ResourceList from '@/components/Common/Resource/ResourceList.vue'
 import { useResourceList } from '@/components/Common/Resource/useResourceList'
 import type { Module } from '@/components/Common/Resource/resource'
-import type { Row } from '@/api/Common/admin'
+import type { Page, Row } from '@/api/Common/admin'
 import { accountRequests } from '@/views/Personal/Shared/accountResource'
 
 import { historyApi } from '@/api/Personal/Todos/History'
+const quick = ref('')
+const shortcuts = [{id:'complete',label:'已完成',icon:'check'},{id:'overdue',label:'逾期完成',icon:'calendar'},{id:'reopen',label:'已重开',icon:'refresh'}]
 const module: Module = {
   resource: 'todos-history',
   title: '完成记录',
@@ -14,7 +19,7 @@ const module: Module = {
   group: '个人空间',
   readonly: true,
   fields: [],
-  queryFields: [{ key: 'title' }, { key: 'action' }, { key: 'createdAt' }],
+  queryFields: [{ key: 'title' }, { key: 'createdAt' }],
   columns: [
     { key: 'title', label: '标题', width: 260 },
     { key: 'action', label: '操作', width: 120 },
@@ -43,6 +48,15 @@ const state = useResourceList(module, {
               ]
             : f.choices,
       })),
+    page: async (query, signal) => {
+      const filters = [...(query.filters || [])]
+      const params = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize) })
+      if (quick.value === 'overdue') params.set('overdueCompleted', 'true')
+      else if (quick.value) filters.push({ field: 'action', operator: 'eq', values: [quick.value] })
+      if (filters.length) params.set('filters', JSON.stringify(filters))
+      const result = await request<Page>('/personal/todos/history?' + params, { signal })
+      return { ...result, page: query.page, pageSize: query.pageSize }
+    },
     get: async (id) => {
       const d = await historyApi.detail(id)
       return {
@@ -51,6 +65,7 @@ const state = useResourceList(module, {
       } as unknown as Row
     },
   },
+  cell: (row, col) => col.key === 'action' && row.action === 'complete' && Date.parse(String(row.completedAt)) > Date.parse(String(row.dueAt)) ? h('strong', t('逾期完成')) : undefined,
   format: (value, col) =>
     col.key === 'action'
       ? t(value === 'complete' ? '完成' : '重新打开')
@@ -60,13 +75,15 @@ const state = useResourceList(module, {
 })
 </script>
 <template>
-  <ResourceList :state="state"
-    ><template #detail-header="{ record }"
+  <ResourceList :state="state" fixed-query-fields @reset="quick = ''">
+    <template #context><div class="history-quick"><el-button v-for="item in shortcuts" :key="item.id" size="small" :type="quick === item.id ? 'primary' : 'default'" :aria-pressed="quick === item.id" @click="quick = quick === item.id ? '' : item.id; state.search()"><AppIcon :name="item.icon" :size="15" />{{ t(item.label) }}</el-button></div></template>
+    <template #detail-header="{ record }"
       ><div v-if="record?.children" class="children">{{ record.children }}</div></template
     ></ResourceList
   >
 </template>
 <style scoped>
+.history-quick{display:flex;gap:8px;padding:10px 0}.history-quick .el-button{margin:0}
 .children {
   white-space: pre-wrap;
   line-height: 1.8;

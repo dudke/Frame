@@ -1,197 +1,125 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
+import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { tasksApi } from '@/api/Personal/Todos/Tasks'
 import type { TodoTask } from '@/api/Personal/Todos/Shared/types'
-import { language, t } from '@/i18n'
+import { t } from '@/i18n'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
-const auth = useAuthStore(),
-  router = useRouter(),
-  rows = ref<TodoTask[]>([]),
-  total = ref(0),
-  loading = ref(false),
-  error = ref('')
-const now = ref(Date.now())
-let deadlineTimer: ReturnType<typeof setInterval> | undefined
-function overdue(row: TodoTask) {
-  return row.status === 'open' && !row.archived && !!row.dueAt && new Date(row.dueAt).getTime() < now.value
-}
-let version = 0,
-  disposed = false
-async function refresh() {
-  if (!auth.can('todos-tasks:read')) return
-  const current = ++version
-  loading.value = true
-  error.value = ''
+import { defaultTodoList } from '@/views/Personal/Todos/Shared/preference'
+
+const auth = useAuthStore(), router = useRouter()
+const overdue = ref<TodoTask[]>([]), pinned = ref<TodoTask[]>([])
+const overdueLoading = ref(false), pinnedLoading = ref(false)
+const overdueError = ref(''), pinnedError = ref('')
+let revision = 0, page = 0, total = Infinity
+const size = 12
+const failure = (error: unknown) => error instanceof Error ? error.message : String(error)
+async function loadOverdue() {
+  if (!auth.can('todos-tasks:read') || overdueLoading.value || page * size >= total) return
+  const version = revision
+  overdueLoading.value = true
+  overdueError.value = ''
   try {
-    const data = await tasksApi.list(
-      new URLSearchParams({
-        page: '1',
-        pageSize: '6',
-        status: 'open',
-        archived: 'false',
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Shanghai',
-      }),
-    )
-    if (disposed || version !== current) return
-    rows.value = data.items
-    total.value = data.total
-  } catch (e) {
-    if (!disposed && version === current) error.value = e instanceof Error ? e.message : String(e)
+    const next = page + 1
+    const result = await tasksApi.list(new URLSearchParams({ page: String(next), pageSize: String(size), quick: 'overdue' }))
+    if (version !== revision) return
+    const ids = new Set(overdue.value.map(row => row.id))
+    overdue.value.push(...result.items.filter(row => !ids.has(row.id)))
+    page = next
+    total = result.items.length ? result.total : 0
+  } catch (error) {
+    if (version === revision) overdueError.value = failure(error)
   } finally {
-    if (version === current) loading.value = false
+    if (version === revision) overdueLoading.value = false
   }
 }
-function due(value: string | null) {
-  return value
-    ? new Date(value).toLocaleString(language.value, {
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-      })
-    : '—'
+async function loadPinned(version: number) {
+  const preferred = defaultTodoList(auth.profile?.user.id)
+  const query = (listId?: string) => tasksApi.list(new URLSearchParams({
+    page: '1', pageSize: String(size), pinnedOnly: 'true', ...(listId ? { listId } : {}),
+  }))
+  try {
+    let result = await query(preferred)
+    if (version !== revision) return
+    if (preferred && !result.items.length) result = await query()
+    if (version === revision) pinned.value = result.items
+  } catch (error) {
+    if (version === revision) pinnedError.value = failure(error)
+  } finally {
+    if (version === revision) pinnedLoading.value = false
+  }
 }
-onMounted(() => {
-  void refresh()
-  deadlineTimer = setInterval(() => { now.value = Date.now() }, 1000)
-})
-watch(() => auth.profile?.user.id, refresh)
-onBeforeUnmount(() => {
-  clearInterval(deadlineTimer)
-  disposed = true
-  version++
-})
+async function refresh() {
+  const version = ++revision
+  page = 0
+  total = Infinity
+  overdue.value = []
+  pinned.value = []
+  overdueLoading.value = false
+  pinnedLoading.value = false
+  overdueError.value = ''
+  pinnedError.value = ''
+  if (!auth.can('todos-tasks:read')) return
+  pinnedLoading.value = true
+  await Promise.all([loadOverdue(), loadPinned(version)])
+}
+function onSlide(index: number) {
+  if (!overdueError.value && index >= overdue.value.length - 2) void loadOverdue()
+}
+function open(row: TodoTask) {
+  void router.push({ name: 'todos-detail', params: { id: row.id }, query: { from: 'dashboard' } })
+}
+watch(() => [auth.profile?.user.id, auth.can('todos-tasks:read')], refresh, { immediate: true })
+onBeforeUnmount(() => { revision++ })
 defineExpose({ refresh })
 </script>
+
 <template>
-  <section
-    v-if="auth.can('todos-tasks:read')"
-    class="content-card todo-overview"
-    v-loading="loading"
-  >
+  <section v-if="auth.can('todos-tasks:read')" class="content-card todo-overview">
     <header>
+      <div><AppIcon name="multiple" :size="19" /><h3>{{ t('我的待办') }}</h3></div>
       <div>
-        <span class="todo-symbol"><AppIcon name="multiple" :size="19" /></span>
-        <h3>{{ t('我的待办') }}</h3>
-        <el-tag size="small" type="info">{{ total }}</el-tag>
-      </div>
-      <div>
-        <el-button class="action-view" link type="primary" @click="router.push('/personal/todos/tasks')"><AppIcon name="search" :size="16" />{{
-          t('查看全部')
-        }}</el-button
-        ><RefreshButton :loading="loading" @click="refresh" />
+        <el-button v-if="auth.can('todos-tasks:create')" class="action-create" type="success" @click="router.push({ name:'todos-capture' })"><AppIcon name="plus" :size="16" />{{ t('新增待办') }}</el-button>
+        <el-button link type="primary" @click="router.push('/personal/todos/tasks')"><AppIcon name="search" :size="16" />{{ t('查看全部') }}</el-button>
+        <RefreshButton :loading="overdueLoading || pinnedLoading" @click="refresh" />
       </div>
     </header>
-    <el-alert v-if="error" :title="error" type="error" :closable="false" />
-    <div v-else-if="rows.length" class="todo-grid">
-      <button
-        v-for="row in rows"
-        :key="row.id"
-        type="button"
-        :class="{ 'todo-overdue': overdue(row) }"
-        @click="router.push('/personal/todos/tasks')"
-      >
-        <span class="todo-marker" :class="{ urgent: row.priority === 3 }" /><strong>{{
-          row.title
-        }}</strong
-        ><time :class="{ overdue: overdue(row) }"
-          ><span>{{ t(overdue(row) ? '已逾期' : '截止时间') }}</span
-          >{{ due(row.dueAt) }}</time
-        ><AppIcon name="arrow" :size="14" />
-      </button>
+    <div class="todo-slots">
+      <div class="todo-slot is-overdue">
+        <el-carousel v-if="overdue.length" height="145px" :interval="4000" :autoplay="overdue.length > 1" :arrow="overdue.length > 1 ? 'hover' : 'never'" :indicator-position="overdue.length > 1 && overdue.length <= 12 ? undefined : 'none'" @change="onSlide">
+          <el-carousel-item v-for="row in overdue" :key="row.id">
+            <button class="todo-slide" type="button" @click="open(row)">
+              <strong>{{ t('已逾期') }} · {{ row.title }}</strong>
+              <small v-if="row.dueAt">{{ t('截止时间') }} {{ new Date(row.dueAt).toLocaleString() }}</small>
+              <span>{{ row.notes }}</span>
+            </button>
+          </el-carousel-item>
+        </el-carousel>
+        <div v-else class="todo-slide"><strong>{{ t('逾期待办') }}</strong><span>{{ overdueLoading ? t('正在加载…') : overdueError || t('暂无逾期待办') }}</span></div>
+        <el-button v-if="overdueError" class="retry" link type="danger" @click="loadOverdue"><AppIcon name="refresh" :size="15" />{{ t('重新加载') }}</el-button>
+      </div>
+      <div class="todo-slot is-pinned">
+        <el-carousel v-if="pinned.length" height="145px" :interval="4000" :autoplay="pinned.length > 1" :arrow="pinned.length > 1 ? 'hover' : 'never'" :indicator-position="pinned.length > 1 ? undefined : 'none'">
+          <el-carousel-item v-for="row in pinned" :key="row.id">
+            <button class="todo-slide" type="button" @click="open(row)"><strong>▴ {{ row.title }}</strong><span>{{ row.notes || t('暂无备注') }}</span></button>
+          </el-carousel-item>
+        </el-carousel>
+        <div v-else class="todo-slide"><strong>{{ t('置顶待办') }}</strong><span>{{ pinnedLoading ? t('正在加载…') : pinnedError || t('暂无置顶待办') }}</span></div>
+      </div>
     </div>
-    <el-empty v-else :description="t('暂无待办')" :image-size="45" />
   </section>
 </template>
+
 <style scoped>
-.todo-overview {
-  padding: 18px 20px;
-  margin-bottom: 16px;
-}
-.todo-overview header,
-.todo-overview header > div {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.todo-overview header {
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-.todo-overview h3 {
-  font-size: 15px;
-  margin: 0;
-}
-.todo-symbol {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: var(--el-color-primary-light-9);
-  color: var(--el-color-primary);
-}
-.todo-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px 16px;
-}
-.todo-grid button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-  padding: 14px;
-  border: 1px solid var(--el-border-color-lighter);
-  background: var(--el-bg-color);
-  border-radius: 10px;
-  color: var(--el-text-color-primary);
-  cursor: pointer;
-}
-.todo-grid button:hover {
-  border-color: var(--el-color-primary-light-5);
-  background: var(--el-color-primary-light-9);
-}
-.todo-grid strong {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 500;
-}
-.todo-marker {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--el-color-primary);
-}
-.todo-marker.urgent {
-  background: var(--el-color-danger);
-}
-time {
-  font-size: 12px;
-  white-space: nowrap;
-  color: var(--el-text-color-secondary);
-}
-time span {
-  margin-right: 8px;
-}
-.overdue {
-  color: var(--el-color-danger);
-}
-.todo-grid button.todo-overdue, .todo-grid button.todo-overdue:hover {
-  background: var(--el-color-danger-light-9);
-  border-color: var(--el-color-danger-light-5);
-}
-@media (max-width: 850px) {
-  .todo-grid {
-    grid-template-columns: 1fr;
-  }
-}
+.todo-overview{padding:18px 20px;margin-bottom:16px}
+header,header>div{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between;margin-bottom:14px}h3{margin:0;font-size:16px}
+.todo-slots{display:grid;gap:12px}.todo-slot{position:relative;height:145px;overflow:hidden;border:1px solid;border-radius:12px}
+.is-overdue{background:var(--el-color-danger-light-9);border-color:var(--el-color-danger-light-5);color:var(--el-color-danger-dark-2)}
+.is-pinned{background:var(--el-color-warning-light-9);border-color:var(--el-color-warning-light-5);color:var(--el-color-warning-dark-2)}
+.todo-slide{width:100%;height:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;padding:14px 42px 28px;text-align:left;color:inherit;background:transparent;border:0}
+button.todo-slide{cursor:pointer}.todo-slide strong{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.todo-slide span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.is-overdue .todo-slide span{-webkit-line-clamp:2}.retry{position:absolute;z-index:4;right:14px;bottom:8px}
 </style>

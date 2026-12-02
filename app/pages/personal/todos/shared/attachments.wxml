@@ -1,0 +1,15 @@
+<view wx:if="{{editorWritable || attachments.length}}" class="todo-attachments">
+  <view class="actions" wx:if="{{editorWritable}}">
+    <button size="mini" class="small complete-button" data-kind="image" bindtap="pickAttachments" disabled="{{saving || pickingAttachments}}">▧ 插入图片</button>
+    <button size="mini" class="small secondary" data-kind="file" bindtap="pickAttachments" disabled="{{saving || pickingAttachments}}">＋ 添加附件</button>
+  </view>
+  <view wx:for="{{pendingAttachments}}" wx:key="key" class="todo-attachment-row">
+    <image wx:if="{{item.image}}" class="todo-attachment-thumb" src="{{item.path}}" mode="aspectFill" data-path="{{item.path}}" bindtap="previewPendingImage" aria-label="预览图片"/>
+    <text class="grow todo-attachment-name">{{item.name}}</text>
+    <button size="mini" class="small danger" data-key="{{item.key}}" bindtap="removePendingAttachment" disabled="{{saving}}" aria-label="移除待上传附件">×</button>
+  </view>
+  <view wx:for="{{attachments}}" wx:key="id" class="todo-attachment-row">
+    <button size="mini" class="small query-button todo-attachment-open" data-id="{{item.id}}" bindtap="previewAttachment">{{item.image ? '▧' : '▤'}} {{item.fileName}}</button>
+    <button wx:if="{{editorWritable}}" size="mini" class="small danger" data-id="{{item.id}}" bindtap="removeAttachment" disabled="{{saving}}" aria-label="移除附件">×</button>
+  </view>
+</view>

@@ -50,6 +50,9 @@ public sealed class TodosRepository(AccountFeatureRepository store, FrameworkOpt
     public ISugarQueryable<TodoSubtask> Children(TodoTask task) =>
         store.Db.Queryable<TodoSubtask>().Where(x => x.TaskId == task.Id && x.OwnerUserId == task.OwnerUserId && !x.IsDeleted);
 
+    public ISugarQueryable<TodoAttachment> Attachments(TodoTask task) =>
+        store.Db.Queryable<TodoAttachment>().Where(x => x.TaskId == task.Id && x.OwnerUserId == task.OwnerUserId && !x.IsDeleted);
+
     /// <summary>待办任务字段定义。</summary>
     public static readonly FieldDefinition[] TaskFields = [new("title","标题","text",true,false),new("notes","备注","text",true,false),new("priority","优先级","number",true,false),new("status","状态","text",true,false),new("archived","已归档","boolean",true,false),new("dueAt","截止时间","date",true,false),new("remindAt","提醒时间","date",true,false),new("createdAt","创建时间","date",true,false)];
     /// <summary>待办清单字段定义。</summary>
@@ -113,7 +116,7 @@ public sealed class TodosRepository(AccountFeatureRepository store, FrameworkOpt
         if (q.IncludeArchived) rows = rows.OrderBy(x => x.Archived);
         var items = await rows.OrderBy(x => x.IsPinned, OrderByType.Desc).OrderBy(x => x.Priority, OrderByType.Desc).OrderBy(x => x.DueAt).OrderBy(x => x.Id)
             .Select(x => new TodoTask { Id = x.Id, Title = x.Title, Notes = x.Notes.Substring(0, 160), ListId = x.ListId,
-                Priority = x.Priority, DueAt = x.DueAt, RemindAt = x.RemindAt, Status = x.Status, Archived = x.Archived, IsPinned = x.IsPinned,
+                Priority = x.Priority, StartAt = x.StartAt, DueAt = x.DueAt, RemindAt = x.RemindAt, Status = x.Status, Archived = x.Archived, IsPinned = x.IsPinned,
                 Version = x.Version, CompletedAt = x.CompletedAt, CreatedAt = x.CreatedAt }).ToPageListAsync(q.Page, q.PageSize);
         return new { items = Utc(items).Select(TodoTaskView.From), total };
     }
@@ -125,7 +128,8 @@ public sealed class TodosRepository(AccountFeatureRepository store, FrameworkOpt
         var task = await GetTask(id);
         var children = await Children(task).OrderBy(x => x.Sort)
             .Select(x => new { x.Id, x.Title, x.Completed }).ToListAsync();
-        return new { task = TodoTaskView.From(task), children };
+        var attachments = await Attachments(task).OrderBy(x => x.Id).Select(x => new { x.Id, x.FileName, x.Length }).ToListAsync();
+        return new { task = TodoTaskView.From(task), children, attachments };
     }
     /// <summary>待办：读取待办清单。</summary>
     /// <returns>操作结果。</returns>
@@ -136,6 +140,7 @@ public sealed class TodosRepository(AccountFeatureRepository store, FrameworkOpt
     /// <param name="page">页码。</param>
     /// <param name="pageSize">每页条数。</param>
     /// <param name="filters">筛选条件。</param>
+    /// <param name="overdueCompleted">只查询超过截止时间完成的记录。</param>
     /// <returns>操作结果。</returns>
     public async Task<object> History(int page, int pageSize, string? filters = null, bool overdueCompleted = false)
     {
@@ -190,7 +195,7 @@ public sealed class TodosRepository(AccountFeatureRepository store, FrameworkOpt
     {
         var list = task.ListId == null ? null : await store.Db.Queryable<TodoList>().Where(x => x.Id == task.ListId && x.OwnerUserId == task.OwnerUserId).FirstAsync();
         var history = new TodoHistory { OwnerUserId = task.OwnerUserId, TaskId = task.Id, Title = task.Title, Notes = task.Notes, Status = task.Status, CompletedAt = task.CompletedAt, Action = action,
-            SharedListId = list?.IsShared == true ? list.Id : null, ListName = list?.Name ?? "", Priority = task.Priority, DueAt = task.DueAt, RemindAt = task.RemindAt, Archived = task.Archived };
+            SharedListId = list?.IsShared == true ? list.Id : null, ListName = list?.Name ?? "", Priority = task.Priority, StartAt = task.StartAt, DueAt = task.DueAt, RemindAt = task.RemindAt, Archived = task.Archived };
         await store.Insert(history);
         foreach (var child in await Children(task).ToListAsync())
             await store.Insert(new TodoHistoryChild { OwnerUserId = task.OwnerUserId, HistoryId = history.Id, Title = child.Title, Completed = child.Completed, Sort = child.Sort });

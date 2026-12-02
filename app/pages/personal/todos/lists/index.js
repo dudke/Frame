@@ -26,14 +26,12 @@ Page({
             else await this.loadInvitations();
         } finally { wx.stopPullDownRefresh(); }
     },
-    openSharingPage() { wx.navigateTo({ url: "/pages/personal/todos/lists/index?mode=sharing" }); },
     setDefaultList(event) {
         if (this.data.saving) return;
         const id = event.currentTarget.dataset.id;
-        if (!this.data.rows.some(row => row.id === id)) return;
-        const selected = this.data.defaultListId === id ? "" : id;
-        listPreference.setDefault(selected);
-        this.setData({ defaultListId: selected });
-        wx.showToast({ title: selected ? "已设为默认清单" : "已取消默认清单" });
+        if (id === this.data.defaultListId || !this.data.rows.some(row => row.id === id)) return;
+        listPreference.setDefault(id);
+        this.setData({ defaultListId: id });
+        wx.showToast({ title: "已设为默认清单" });
     },
 });

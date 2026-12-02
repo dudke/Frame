@@ -1,0 +1,20 @@
+<view class="page todo-page">
+  <view class="title">归档记录</view>
+  <view class="history-search"><search-box value="{{keyword}}" placeholder="搜索标题或备注" loading="{{loading}}" bind:input="searchInput" bind:search="search"/></view>
+  <view class="history-dates"><text class="history-date-label">创建日期</text><include src="../shared/date-filter.wxml"/></view>
+  <view class="chips">
+    <view class="chip {{historyAction === 'open' ? 'active' : ''}}" data-action="open" bindtap="historyFilter">○ 未完成</view>
+    <view class="chip {{historyAction === 'completed' ? 'active' : ''}}" data-action="completed" bindtap="historyFilter">✓ 已完成</view>
+  </view>
+  <view wx:if="{{error}}" class="error">{{error}}<button wx:if="{{!loadMoreError}}" size="mini" class="small query-button" bindtap="load" disabled="{{loading}}">↻ 重试加载</button></view>
+  <view class="history-count muted">共 {{total}} 条记录</view>
+  <view class="card history-card" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}" bindtap="view">
+    <view class="row between"><view class="name grow">{{item.title}}</view><text class="status-badge">{{item.status === 'completed' ? '✓ 已完成' : '○ 未完成'}}</text></view>
+    <view class="task-meta"><text>▤ {{item.listName}}</text><text>⚑ {{item.priority === 3 ? '高优先级' : item.priority === 2 ? '中优先级' : item.priority === 1 ? '低优先级' : '普通优先级'}}</text></view>
+    <view wx:if="{{item.notes}}" class="preview">{{item.notes}}</view>
+    <view class="muted">创建于 {{item.createdText}}</view>
+    <view wx:if="{{item.completedText}}" class="muted">完成于 {{item.completedText}}</view>
+  </view>
+  <view wx:if="{{!rows.length && !loading && !error}}" class="empty">暂无归档记录</view>
+  <include src="../shared/load-more.wxml"/>
+</view>

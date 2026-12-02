@@ -104,7 +104,7 @@ const queryKey=computed(()=>viewerKey.value+':'+(notebookId.value??'all'))
 const tagNames=ref<Record<string,string>>({})
 const tagLabel=(value:string)=>tagNames.value[value]||value
 const cover=(note:Note)=>note.attachments.find(item=>previewKind(item.fileName)==='image')
-const pinnedNotes=ref<Note[]>([]),pinnedError=ref('')
+const pinnedNotes=ref<Note[]>([]),pinnedError=ref(''),pinnedLoading=ref(false)
 const rotation=ref(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
 const pinnedFocus=ref(false)
 let pinnedRequest:AbortController|undefined
@@ -151,6 +151,7 @@ async function loadPinned(){
   if(shelf.value||!singleOrganization.value||!can('notes:read'))return
   const request=new AbortController()
   pinnedRequest=request
+  pinnedLoading.value=true
   pinnedError.value=''
   const selected=notebookId.value
   const read=(book:string|null)=>{
@@ -165,6 +166,8 @@ async function loadPinned(){
     if(!request.signal.aborted)pinnedNotes.value=result.items
   }catch(cause){
     if(!request.signal.aborted)pinnedError.value=cause instanceof Error?cause.message:t('便签读取失败')
+  }finally{
+    if(pinnedRequest===request&&!request.signal.aborted)pinnedLoading.value=false
   }
 }
 function refreshNotes(){page.value=1;void load();void loadPinned()}
@@ -247,7 +250,7 @@ let scopeRevision=0
 watch(()=>[selectedOrganizationIds.value.join(','),props.section,route.query.notebookId,owner.value,route.query.mode],async(value,previous)=>{
   const scopeVersion=++scopeRevision
   const clearNotebook=!!previous&&value[3]!==previous[3]&&!!route.query.notebookId
-  revision++;abort?.abort();pinnedRequest?.abort();pinnedNotes.value=[];pinnedError.value='';loading.value=false;opening.value=false;moveVisible.value=false;importVisible.value=false;notebookId.value=typeof route.query.notebookId==='string'&&/^\d+$/.test(route.query.notebookId)?route.query.notebookId:null
+  revision++;abort?.abort();pinnedRequest?.abort();pinnedNotes.value=[];pinnedError.value='';pinnedLoading.value=!shelf.value&&singleOrganization.value&&can('notes:read');loading.value=false;opening.value=false;moveVisible.value=false;importVisible.value=false;notebookId.value=typeof route.query.notebookId==='string'&&/^\d+$/.test(route.query.notebookId)?route.query.notebookId:null
   notebooks.value=[];bookCounts.value=[];booksLoading.value=false;reading.value=null;file.value=null;tags.value=[];tagNames.value={};items.value=[];error.value='';page.value=1
   appliedFilters.value=[];filter.value='all';sort.value='new';fromDay.value='';toDay.value=''
   if(clearNotebook){void router.replace({name:route.name!,query:{}});return}
@@ -295,19 +298,19 @@ onBeforeUnmount(()=>{scopeRevision++;revision++;abort?.abort();pinnedRequest?.ab
     <div class="notes-layout"><aside class="notes-sidebar"><div class="notes-nav-label">{{t('我的记录')}}</div><button v-for="item in filterOptions" :key="item.key" :class="{active:filter===item.key&&!tag}" @click="selectFilter(item.key)"><AppIcon :name="item.icon" :size="15" /><span>{{t(item.label)}}</span></button><div class="notes-nav-label tag-label">{{t('按标签浏览')}}</div><button v-for="value in tags" :key="value" :class="{active:tag===value}" @click="selectTag(value)"><span class="tag-hash">#</span><span>{{tagLabel(value)}}</span></button><p v-if="!tags.length" class="notes-no-tags">{{t('写下第一条带标签的便签')}}</p><div class="notes-private"><AppIcon name="permissions" :size="13" />{{t('按便签本权限访问')}}</div></aside>
       <div class="notes-main">
         <FieldQuery v-if="singleOrganization" :key="viewerKey" :refresh-key="queryKey" :fields="queryFields" :initial-filters="appliedFilters" :default-count="1" preference-key="personal-notes" consumer="notes" action="read" @search="search" @reset="owner=null;fromDay='';toDay='';filter='all';sort='new'">
-          <template #conditions><PersonalViewer resource="notes" /><div class="query-field"><span class="query-field-label">{{t('所属便签本')}}</span><el-select :model-value="notebookId??''" class="notebook-switch" :aria-label="t('所属便签本')" @change="value=>enterBook(value||null)"><el-option value="" :label="t('全部便签')"/><el-option v-for="book in notebooks" :key="book.id" :value="book.id" :label="book.name"/></el-select></div></template>
+          <template #conditions><PersonalViewer resource="notes" /><div class="query-field"><span class="query-field-label">{{t('所属便签本')}}</span><el-select :model-value="notebookId??''" class="notebook-switch" :aria-label="t('所属便签本')" @change="enterBook($event||null)"><el-option value="" :label="t('全部便签')"/><el-option v-for="book in notebooks" :key="book.id" :value="book.id" :label="book.name"/></el-select></div></template>
           <template #actions><RefreshButton class="action-refresh" :loading="loading" :disabled="!singleOrganization"  :aria-label="t('刷新列表')" @click="refreshNotes" /><el-button class="action-import" v-if="can('notes:import')" type="warning" :disabled="!singleOrganization||transferBusy" @click="importVisible=true"><AppIcon name="upload" :size="16" />{{t('导入')}}</el-button><el-button class="action-export" v-if="can('notes:export')" type="success" :disabled="!singleOrganization||transferBusy" @click="exportQuery"><AppIcon name="download" :size="16" />{{t('导出')}}</el-button></template>
         </FieldQuery>
         <div class="note-list-filters"><NoteDates v-model:start="fromDay" v-model:end="toDay" @change="changeDates" /><el-button :type="filter==='pinned'?'warning':'default'" plain @click="togglePinned"><AppIcon name="check" :size="16"/>{{t('只看置顶')}}</el-button></div>
-        <section v-if="pinnedNotes.length||pinnedError" class="pinned-notes" :aria-label="t('置顶便签')" @focusin="pinnedFocus=true" @focusout="pinnedFocus=false">
+        <section v-if="singleOrganization&&can('notes:read')" class="pinned-notes" :aria-busy="pinnedLoading" :aria-label="t('置顶便签')" @focusin="pinnedFocus=true" @focusout="pinnedFocus=false">
           <header>
             <span><AppIcon name="notes" :size="16" />{{t('置顶便签')}}</span>
             <el-button v-if="pinnedNotes.length>1" text size="small" @click="rotation=!rotation">
               <AppIcon :name="rotation?'pause':'play'" :size="14" />{{t(rotation?'暂停轮播':'播放轮播')}}
             </el-button>
           </header>
-          <el-alert v-if="pinnedError" :title="pinnedError" type="warning" :closable="false" />
-          <ElCarousel v-if="pinnedNotes.length" height="128px" :autoplay="rotation&&!pinnedFocus&&pinnedNotes.length>1" :interval="4000" :arrow="pinnedNotes.length>1?'hover':'never'" :indicator-position="pinnedNotes.length>1?'outside':'none'">
+          <div class="pinned-notes-body">
+          <ElCarousel v-if="pinnedNotes.length&&!pinnedError" height="128px" :autoplay="rotation&&!pinnedFocus&&pinnedNotes.length>1" :interval="4000" :arrow="pinnedNotes.length>1?'hover':'never'" :indicator-position="pinnedNotes.length>1?undefined:'none'">
             <ElCarouselItem v-for="note in pinnedNotes" :key="note.id">
               <button type="button" class="pinned-note-content" @click="open(note)">
                 <strong>{{note.title||t('未命名便签')}}</strong>
@@ -315,6 +318,8 @@ onBeforeUnmount(()=>{scopeRevision++;revision++;abort?.abort();pinnedRequest?.ab
               </button>
             </ElCarouselItem>
           </ElCarousel>
+          <div v-else class="pinned-notes-status" role="status">{{pinnedError||(pinnedLoading?t('正在加载…'):t('暂无置顶便签'))}}</div>
+          </div>
         </section>
         <div class="notes-list-toolbar"><h2>{{listTitle}}</h2><el-select v-model="sort" class="notes-sort" :aria-label="t('排序方式')" @change="resizePage"><el-option value="new" :label="t('最新记录')" /><el-option value="old" :label="t('最早记录')" /></el-select></div>
       <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon />
@@ -354,8 +359,10 @@ onBeforeUnmount(()=>{scopeRevision++;revision++;abort?.abort();pinnedRequest?.ab
 
 .pinned-notes{margin:0 0 14px;border:1px solid var(--el-color-warning-light-7);border-radius:14px;background:var(--el-color-warning-light-9);padding:12px 16px 0;min-width:0}
 .pinned-notes>header,.pinned-notes>header>span{display:flex;align-items:center;gap:8px}
-.pinned-notes>header{justify-content:space-between;min-height:30px;color:var(--el-text-color-regular);font-weight:600}
-.pinned-note-content{display:flex;flex-direction:column;justify-content:center;gap:8px;text-align:left;cursor:pointer;width:100%;height:100%;padding:12px 36px;border:0;background:none;color:var(--el-text-color-primary)}
+.pinned-notes>header{justify-content:space-between;height:30px;color:var(--el-text-color-regular);font-weight:600}
+.pinned-notes-body{height:128px;overflow:hidden}
+.pinned-notes-status{height:100%;box-sizing:border-box;display:grid;align-content:center;padding:12px 36px;color:var(--el-text-color-regular);overflow:auto;overflow-wrap:anywhere}
+.pinned-note-content{display:flex;flex-direction:column;justify-content:center;gap:8px;text-align:left;cursor:pointer;width:100%;height:100%;padding:10px 36px 24px;box-sizing:border-box;border:0;background:none;color:var(--el-text-color-primary)}
 .pinned-note-content strong,.pinned-note-content span{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .pinned-note-content strong{-webkit-line-clamp:1;font-size:16px}
 .pinned-note-content span{-webkit-line-clamp:3;line-height:1.6;color:var(--el-text-color-regular)}

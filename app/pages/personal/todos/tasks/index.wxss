@@ -9,5 +9,6 @@
 .todo-list-chevron{width:11rpx;height:11rpx;flex-shrink:0;border-right:2rpx solid currentColor;border-bottom:2rpx solid currentColor;transform:rotate(45deg);margin:0 4rpx 6rpx 0}
 .todo-search{margin-bottom:18rpx}
 .todo-filters{display:flex;align-items:center;gap:10rpx;flex-wrap:wrap;margin-bottom:12rpx}
-.todo-due-filters{display:flex;flex-wrap:wrap;align-items:center;gap:10rpx;margin-bottom:24rpx}
+.todo-due-filters{display:flex;flex-wrap:nowrap;align-items:center;gap:6rpx;margin-bottom:24rpx;overflow-x:auto}
+.todo-due-filters button.small.todo-filter-button{flex:0 0 auto;padding:0 7rpx;font-size:22rpx}
 button.small.due-filter-active{background:#e4effe;color:#275f9a}

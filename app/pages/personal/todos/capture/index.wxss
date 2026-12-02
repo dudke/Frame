@@ -7,3 +7,13 @@
 .todo-capture .todo-time-fields{display:flex;align-items:center;gap:10rpx}
 .todo-capture .todo-time-fields .field{padding:14rpx 12rpx;font-size:24rpx;white-space:nowrap}
 .todo-capture .todo-time-fields .small{flex-shrink:0;padding:12rpx}
+.todo-capture .todo-time-picker{flex-basis:150rpx;min-width:150rpx}
+
+.todo-priority-choice{display:flex;align-items:center;justify-content:space-between;gap:10rpx}
+.todo-priority-choice text{min-width:0;white-space:nowrap}
+.todo-priority-choice .down-arrow{flex-shrink:0;margin-top:0}
+.entry-field-row>.todo-read-value{flex:1;min-width:0;width:0}
+.todo-read-value{display:block;line-height:1.5;overflow-wrap:anywhere}
+.todo-read-notes{line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.todo-create-list{margin-top:16rpx}

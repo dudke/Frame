@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { createUuid } from '@/api/Common/uuid'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
-import { h, ref } from 'vue'
+import { h, ref, watch } from 'vue'
 import { ElButton } from 'element-plus'
 import { t } from '@/i18n'
 import ResourceList from '@/components/Common/Resource/ResourceList.vue'
@@ -13,18 +13,20 @@ import { accountRequests } from '@/views/Personal/Shared/accountResource'
 import { listsApi } from '@/api/Personal/Todos/Lists'
 import type { TodoList } from '@/api/Personal/Todos/Shared/types'
 import { useAccountWork } from '@/views/Personal/Shared/useAccountWork'
+import { defaultTodoList, setDefaultTodoList } from '../Shared/preference'
 const { auth, busy, error, run } = useAccountWork(),
   rows = ref<TodoList[]>([]),
   visible = ref(false),
   deleting = ref<TodoList>(),
-  target = ref(''),
   form = ref({ id: '', name: '', sort: 0, version: 0 }),
   requestId = ref('')
-async function load() {
-  await run(
-    () => listsApi.list(),
-    (data) => (rows.value = data),
-  )
+const defaultId = ref(defaultTodoList(auth.profile?.user.id))
+watch(() => auth.profile?.user.id, id => { defaultId.value = defaultTodoList(id) })
+function setDefault(id: string) {
+  const user = auth.profile?.user.id
+  if (!user || !auth.can('todos-tasks:read')) return
+  setDefaultTodoList(user, id)
+  defaultId.value = id
 }
 function edit(row?: TodoList) {
   form.value = row ? { ...row } : { id: '', name: '', sort: 0, version: 0 }
@@ -46,9 +48,13 @@ async function remove() {
     await listsApi.remove(row.id, {
       version: row.version,
       clientRequestId: requestId.value,
-      moveToUnlisted: !target.value,
-      targetListId: target.value || null,
+      moveToUnlisted: true,
+      targetListId: null,
     })
+    if (row.id === defaultId.value && auth.profile?.user.id) {
+      setDefaultTodoList(auth.profile.user.id, '')
+      defaultId.value = ''
+    }
     rows.value = await listsApi.list()
     deleting.value = undefined
     await state.load()
@@ -68,6 +74,7 @@ const module: Module = {
   queryFields: [{ key: 'name' }, { key: 'createdAt' }],
   columns: [
     { key: 'name', label: '名称' },
+    { key: 'isShared', label: '清单类型', width: 150 },
     { key: 'sort', label: '排序', width: 120 },
     { key: 'createdAt', label: '创建时间', format: 'date', width: 190 },
   ],
@@ -79,8 +86,11 @@ const state = useResourceList(module, {
   initialize: async () => {
     rows.value = await listsApi.list()
   },
-  actionWidth: 140,
+  cell: (row, col) => col.key === 'name' && row.id === defaultId.value ? h('strong', String(row.name) + ' · ' + t('默认清单')) : undefined,
+  format: (value, col) => col.key === 'isShared' ? t(value ? '共享清单' : '个人清单') : undefined,
+  actionWidth: 220,
   actions: (row) => [
+    ...(auth.can('todos-tasks:read') && defaultId.value !== row.id ? [h(ElButton, { link: true, type: 'primary', onClick: () => setDefault(row.id) }, () => [h(AppIcon, { name:'flag', size:15 }), t('设为默认')])] : []),
     ...(row.isOwner && auth.can('todos-lists:update')
       ? [
           h(
@@ -99,7 +109,6 @@ const state = useResourceList(module, {
               type: 'danger',
               onClick: () => {
                 deleting.value = row as unknown as TodoList
-                target.value = ''
                 renewRequest()
               },
             },
@@ -142,14 +151,8 @@ const state = useResourceList(module, {
     @close="deleting = undefined"
     :title="t('删除清单')"
     width="440px"
-    ><p>{{ t('清单内的任务将保留，请选择移入位置') }}</p>
-    <el-select v-model="target" @change="renewRequest()"
-      ><el-option value="" :label="t('未分类')" /><el-option
-        v-for="row in rows.filter((x) => x.id !== deleting?.id)"
-        :key="row.id"
-        :value="row.id"
-        :label="row.name" /></el-select
-    ><template #footer
+    ><p>{{ t('删除清单？任务将移到未分类。') }}</p>
+    <template #footer
       ><el-button class="action-delete" type="danger" :loading="busy" @click="remove"><AppIcon name="delete" :size="16" />{{
         t('确认删除')
       }}</el-button></template

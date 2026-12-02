@@ -2,6 +2,8 @@
 
 前端开发在 `web` 目录运行 `npm run dev`，开发服务器和 TypeScript 类型检查会同时运行；保存代码后留意终端中的检查结果。准备发布前可运行 `npm run check`，执行完整类型检查和生产构建；检查失败时先修复错误。
 
+**前端类型与发布**：修改 Vue、TypeScript 代码时，严格核对组件事件、模板回调参数及函数返回值的类型，避免隐式 `any`、不兼容的事件签名和不符合组件契约的返回值；不要为了通过检查随意使用 `any` 或屏蔽类型错误。Vite 构建成功不代表类型检查通过，类型错误会导致发布失败。完成修改后按第 7 条的授权要求进行验证；获得明确授权时运行 `npm run type-check`，发布前可运行 `npm run check`。
+
 1. **最小改动**：只实现当前需求，复用现有代码和标准页面，禁止过度设计、重复实现及修改无关内容，不破坏真实数据。
 2. **架构规范**：后端 Controller → Service → Repository，依赖注入，优先 SqlSugar；每功能一个 DTO 文件，操作独立校验。
 3. **目录规范**：菜单、路由、业务代码目录的层级一致，URL 路由保持小写短横线；`api`、`web`、`src`、`views`、`components` 等工具目录保留约定名称，前后端业务源码子目录统一首字母大写，例如 `api/Domains/Personal/Chat/Contacts`、`web/src/views/Personal/Chat/Contacts`、`web/src/api/Personal/Chat/Contacts`。公共组件与业务子目录同样遵循此规则，导入引用、路由发现和生成器输出必须与磁盘大小写一致；实体继续映射真实表名，不随目录改表。

@@ -1,20 +1,28 @@
 <view class="page entry-full-page entry-editor todo-capture">
-  <view class="accounting-heading entry-heading"><view class="title">新增待办</view></view>
+  <view class="accounting-heading entry-heading"><view class="title">{{viewOnly ? '待办详情' : '新增待办'}}</view></view>
   <view class="entry-body">
-    <view class="entry-quick-bar">
-      <view wx:if="{{editor}}" class="entry-heading-pickers">
-        <picker class="account-picker" range="{{lists}}" range-key="name" value="{{listIndex}}" bindchange="list" disabled="{{saving}}" aria-label="选择待办清单">
+    <view wx:if="{{editor || !viewOnly}}" class="entry-quick-bar">
+      <view wx:if="{{editor && lists.length}}" class="entry-heading-pickers">
+        <view wx:if="{{viewOnly}}" class="compact-choice"><text>{{lists[listIndex].name}}</text></view>
+        <picker wx:else class="account-picker" range="{{lists}}" range-key="name" value="{{listIndex}}" bindchange="list" disabled="{{saving}}" aria-label="选择待办清单">
           <view class="compact-choice"><text>{{lists[listIndex].name}}</text><view class="down-arrow"/></view>
         </picker>
       </view>
       <view class="entry-quick-content"/>
-      <button class="primary entry-save" bindtap="save" loading="{{saving}}" disabled="{{!editor || saving}}"><text class="button-icon">✓</text>保存</button>
+      <button wx:if="{{!viewOnly}}" class="primary entry-save" bindtap="save" loading="{{saving}}" disabled="{{!editor || !form.listId || saving || pickingAttachments}}"><text class="button-icon">✓</text>保存</button>
     </view>
     <view wx:if="{{error}}" class="error">
       {{error}}
       <button wx:if="{{!editor && !editLoading}}" size="mini" class="small query-button" bindtap="edit">↻ 重试</button>
     </view>
     <view wx:if="{{editLoading}}" class="empty">正在加载…</view>
-    <block wx:if="{{editor}}"><include src="../shared/editor-fields.wxml"/></block>
+    <view wx:if="{{editor && !viewOnly && !lists.length}}" class="empty">
+      请先创建一个待办清单
+      <view wx:if="{{canManageLists}}" class="todo-create-list"><button size="mini" class="small primary" bindtap="openListManagement">＋ 前往待办清单</button></view>
+      <view wx:else class="muted">如需创建清单，请联系管理员开通权限</view>
+    </view>
+    <view wx:if="{{editor && !viewOnly && lists[listIndex].isShared}}" class="muted">此清单的成员可以查看这条待办</view>
+    <block wx:if="{{editor && (viewOnly || lists.length)}}"><include src="../shared/editor-fields.wxml"/></block>
+    <view wx:if="{{editor && viewOnly && permissions.archive}}" class="actions"><button size="mini" class="small archive-button" data-id="{{form.id}}" data-action="{{form.archived ? 'unarchive' : 'archive'}}" bindtap="action" disabled="{{saving}}">▤ {{form.archived ? '取消归档' : '归档'}}</button></view>
   </view>
 </view>

@@ -4,12 +4,20 @@ using API.Domains.Personal.Todos.Repositories;
 using API.Domains.Personal.Todos.Entities;
 using API.Domains.Personal.Todos.Dtos;
 using API.Tools.Common;
+using System.Security.Cryptography;
+using System.Text.Json;
 namespace API.Domains.Personal.Todos.Services;
 /// <summary>待办业务服务</summary>
 /// <param name="repository">数据仓储。</param>
 /// <param name="current">当前用户。</param>
-public sealed class TodosService(TodosRepository repository, CurrentUser current)
+/// <param name="storage">个人及共享附件存储。</param>
+/// <param name="limits">上传限制。</param>
+/// <param name="logger">附件清理诊断。</param>
+public sealed class TodosService(TodosRepository repository, CurrentUser current, PersonalFileRepository storage,
+    FrameworkOptions limits, ILogger<TodosService> logger)
 {
+    private const int AttachmentLimit = 9;
+    private static readonly JsonSerializerOptions CaptureJson = new(JsonSerializerDefaults.Web);
     private AccountFeatureRepository Store => repository.Store;
     /// <summary>待办：按条件查询待办任务。</summary>
     /// <param name="q">待办查询条件。</param>
@@ -26,6 +34,7 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
     /// <param name="page">页码。</param>
     /// <param name="size">每页条数。</param>
     /// <param name="filters">筛选条件。</param>
+    /// <param name="overdueCompleted">只查询超过截止时间完成的记录。</param>
     /// <returns>操作结果。</returns>
     public Task<object> History(int page, int size, string? filters = null, bool overdueCompleted = false) =>
         repository.History(page, size, filters, overdueCompleted);
@@ -49,15 +58,61 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
     /// <param name="id">标识。</param>
     /// <param name="input">请求数据。</param>
     /// <returns>操作结果。</returns>
-    public Task<long> Save(long id, TodoTaskInput input) => Write(async () =>
+    public Task<long> Save(long id, TodoTaskInput input) => SaveTask(id, input, [], input, [], CancellationToken.None);
+
+    public async Task<long> SaveWithAttachments(long id, TodoAttachmentInput capture, CancellationToken token)
     {
         await current.RequireAsync(id == 0 ? "todos-tasks:create" : "todos-tasks:update");
-        return await Store.Command(input.ClientRequestId, "todos-tasks:save:" + id, input, async () =>
+        TodoTaskInput input;
+        try { input = JsonSerializer.Deserialize<TodoTaskInput>(capture.Payload, CaptureJson) ?? throw new JsonException(); }
+        catch (JsonException) { throw new BusinessException("待办录入内容无效"); }
+
+        if (capture.Files.Count > AttachmentLimit || capture.Files.Any(x => x.Length <= 0 || x.Length > limits.MaxUploadBytes)
+            || capture.Files.Sum(x => x.Length) > limits.MaxUploadBytes)
+            throw new BusinessException("附件为空或超过数量及大小限制");
+
+        var fingerprints = new List<string>();
+        foreach (var file in capture.Files)
+        {
+            await using var stream = file.OpenReadStream();
+            fingerprints.Add(file.FileName + ":" + Convert.ToHexString(await SHA256.HashDataAsync(stream, token)));
+        }
+        var storedKeys = new List<string>();
+        try
+        {
+            var fingerprint = capture.Files.Count == 0 ? (object)input : new { input, files = fingerprints };
+            return await SaveTask(id, input, capture.Files, fingerprint, storedKeys, token);
+        }
+        catch
+        {
+            foreach (var key in storedKeys)
+            {
+                try { await storage.DeleteAsync(key, CancellationToken.None); }
+                catch (Exception error) { logger.LogError(error, "待办失败附件清理失败"); }
+            }
+            throw;
+        }
+    }
+
+    public async Task<(Stream Stream, string Name)> DownloadAttachment(long id, long attachmentId, CancellationToken token)
+    {
+        var task = await repository.GetTask(id);
+        var file = await repository.Attachments(task).Where(x => x.Id == attachmentId).FirstAsync()
+            ?? throw new BusinessException("附件不存在", HttpStatusCode.NotFound);
+        return (await storage.OpenReadAsync(file.StorageKey, token), file.FileName);
+    }
+
+    private Task<long> SaveTask(long id, TodoTaskInput input, IReadOnlyList<IFormFile> files, object fingerprint,
+        List<string> storedKeys, CancellationToken token) => Write(async () =>
+    {
+        await current.RequireAsync(id == 0 ? "todos-tasks:create" : "todos-tasks:update");
+        return await Store.Command(input.ClientRequestId, "todos-tasks:save:" + id, fingerprint, async () =>
         {
             var row = id == 0 ? new TodoTask { OwnerUserId = Store.Actor } : await repository.GetTask(id);
             if (id != 0) AccountFeatureRepository.Check(row, input.Version);
             row.Title = AccountFeatureRepository.Text(input.Title, 200, true); row.Notes = AccountFeatureRepository.Text(input.Notes, 10000);
-            if (input.Priority is < 0 or > 3 || input.Children == null || input.Children.Length > 50
+            if (input.Priority is < 0 or > 3 || input.Children == null || input.Children.Length > 50 || input.Children.Any(x => x is null)
+                || input.StartAt is DateTime start && start.Kind != DateTimeKind.Utc
                 || input.DueAt is DateTime due && due.Kind != DateTimeKind.Utc || input.RemindAt is DateTime reminder && reminder.Kind != DateTimeKind.Utc)
                 throw new BusinessException("待办字段无效");
             var target = input.ListId is long listId ? await repository.GetList(listId) : null;
@@ -68,6 +123,8 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
                     throw new BusinessException("不能将已有待办移入或移出共享清单");
             }
             if (id == 0 && target != null) row.OwnerUserId = target.OwnerUserId;
+            row.StartAt = input.StartAt ?? row.StartAt;
+            if (id == 0 && row.StartAt == null) row.StartAt = DateTime.UtcNow;
             row.ListId = input.ListId; row.Priority = input.Priority; row.DueAt = input.DueAt; row.RemindAt = input.RemindAt;
             if (id == 0) await Store.Insert(row); else await Store.Save(row);
             var existing = await repository.Children(row).ToListAsync();
@@ -80,9 +137,42 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
                 child.Title = AccountFeatureRepository.Text(item.Title, 200, true); child.Completed = row.Status == "completed" || item.Completed; child.Sort = i;
                 if (item.Id == 0) await Store.Insert(child); else await Store.Save(child);
             }
+            await SaveAttachments(row, input.RemovedAttachmentIds ?? [], files, storedKeys, token);
             await repository.Record(row, id == 0 ? "create" : "update"); await repository.Schedule(row); return row.Id;
         });
     });
+    private async Task SaveAttachments(TodoTask row, long[] removedIds, IReadOnlyList<IFormFile> files,
+        List<string> storedKeys, CancellationToken token)
+    {
+        if (removedIds.Length == 0 && files.Count == 0) return;
+        var existing = await repository.Attachments(row).ToListAsync();
+        var removed = removedIds.ToHashSet();
+        if (removed.Count > AttachmentLimit || removed.Any(id => existing.All(x => x.Id != id)))
+            throw new BusinessException("待办附件无效");
+        if (existing.Count - removed.Count + files.Count > AttachmentLimit)
+            throw new BusinessException("每条待办最多保留 9 个附件");
+
+        foreach (var file in files)
+        {
+            var name = Path.GetFileName(file.FileName.Replace('\\', '/'));
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 260 || name.Any(char.IsControl))
+                throw new BusinessException("文件名无效");
+            await using var stream = file.OpenReadStream();
+            var stored = await storage.SaveAsync(stream, name, token);
+            storedKeys.Add(stored.Key);
+            if (stored.Length == 0) throw new BusinessException("文件不能为空");
+            await Store.Insert(new TodoAttachment
+            {
+                TaskId = row.Id, OwnerUserId = row.OwnerUserId, FileName = name, StorageKey = stored.Key, Length = stored.Length
+            });
+        }
+        foreach (var file in existing.Where(x => removed.Contains(x.Id)))
+        {
+            file.IsDeleted = true;
+            await Store.Save(file);
+        }
+    }
+
     /// <summary>待办：执行待办状态变更。</summary>
     /// <param name="id">标识。</param>
     /// <param name="input">请求数据。</param>
@@ -98,7 +188,15 @@ public sealed class TodosService(TodosRepository repository, CurrentUser current
             if (input.Action == "reopen") { if (row.Status != "completed") throw new BusinessException("待办状态已改变"); row.Status = "open"; row.CompletedAt = null; }
             if (input.Action is "archive" or "unarchive") row.Archived = input.Action == "archive";
             if (input.Action is "pin" or "unpin") row.IsPinned = input.Action == "pin";
-            if (input.Action == "delete") row.IsDeleted = true;
+            if (input.Action == "delete")
+            {
+                row.IsDeleted = true;
+                foreach (var file in await repository.Attachments(row).ToListAsync())
+                {
+                    file.IsDeleted = true;
+                    await Store.Save(file);
+                }
+            }
             if (input.Action is "complete" or "delete") foreach (var child in await repository.Children(row).ToListAsync())
             { if (input.Action == "delete") child.IsDeleted = true; else child.Completed = true; await Store.Save(child); }
             await Store.Save(row); await repository.Record(row, input.Action); await repository.Schedule(row); return id;

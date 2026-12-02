@@ -20,6 +20,8 @@ const paths: Record<string, string> = {
 "todos-group":"M6 4h12v17H3V4h3M8 2h8v4H8zM7 11l2 2 5-5M7 17h8",
 "todos-tasks":"M8 5h13M8 12h13M8 19h13M2 5l1 1 3-3M2 12l1 1 3-3M2 19l1 1 3-3",
 "todos-lists":"M3 4h18v16H3zM3 9h18M8 9v11M12 13h5M12 17h5",
+"todos-archive":"M3 4h18v5H3zM5 9v11h14V9M10 13h4",
+"todos-sharing":"M8 12h8M6 14a4 4 0 1 0 0 8M18 14a4 4 0 1 1 0 8M6 10a4 4 0 1 0 0-8M18 10a4 4 0 1 1 0-8",
 "todos-history":"M3 11a9 9 0 1 1 2 7M3 4v7h7M9 13l2 2 5-6",
 "couple":"M12 21 3 12C-3 4 8-1 12 7c4-8 15-3 9 5l-9 9z",
 "couple-calendar":"M3 5h18v16H3zM7 2v6M17 2v6M3 10h18M8 14l2 2 4-3M16 17h2",
@@ -89,6 +91,9 @@ const paths: Record<string, string> = {
   users:
     'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8m7-7a4 4 0 0 1 0 8m6 9v-2a4 4 0 0 0-3-3.87',
   roles: 'M12 3 3 7v6c0 5 9 9 9 9s9-4 9-9V7L12 3Zm-4 9 3 3 5-6',
+  flag: 'M5 22V3h12l-2 5 2 5H5',
+  archive: 'M3 4h18v5H3zM5 9v11h14V9M10 13h4',
+  warning: 'M12 3 2 20h20L12 3zM12 9v5M12 17h.01',
   permissions: 'M8 11V7a4 4 0 0 1 8 0v4M5 11h14v10H5zM12 15v2',
   menus: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 15h7M14 20h7',
   organizations: 'M9 3h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 8v4M5 16v-4h14v4',

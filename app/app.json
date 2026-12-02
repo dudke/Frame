@@ -25,6 +25,7 @@
     "pages/personal/todos/capture/index",
     "pages/personal/todos/lists/index",
     "pages/personal/todos/history/index",
+    "pages/personal/todos/archive/index",
     "pages/personal/chat/messages/index",
     "pages/personal/chat/contacts/index",
     "pages/personal/couple/home/index",

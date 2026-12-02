@@ -20,6 +20,7 @@ const sections = [
   ['todos','待办清单','按清单整理任务','todos-lists','lists','≡'],
   ['todos','共同待办','邀请与共享清单','todos-lists','lists','♧','?mode=sharing'],
   ['todos','完成记录','查看历史快照','todos-history','history','↶'],
+  ['todos','归档记录','查看已归档待办','todos-tasks','archive','▤'],
   ['chat','我的消息','继续与朋友聊天','chat-messages','messages','☏'],
   ['chat','联系人','好友与申请','chat-contacts','contacts','♧'],
   ['games','游戏大厅','最近游玩与成绩','games-lobby','lobby','◈'],
@@ -117,7 +118,7 @@ Page({
     if (!this.data.overdueError && event.detail.current >= this.data.overdueItems.length - 2) this.loadOverdue()
   },
   openPinned(event) {
-    const path = this.data.active.id === 'todos' ? 'todos/tasks' : 'notes/capture'
+    const path = this.data.active.id === 'todos' ? 'todos/capture' : 'notes/capture'
     wx.navigateTo({ url: '/pages/personal/' + path + '/index?id=' + event.currentTarget.dataset.id })
   },
   switchModule(event) { const selected=this.data.modules[Number(event.detail.value)]; if(selected){session.activate(selected.id);this.onShow()} },

@@ -278,7 +278,7 @@ async function passwordSaved() {
       </header>
       <WorkspaceTabs/>
       <main class="workspace-main">
-        <RouterView v-if="!organizationLoading && (personalPage || selectedOrganizationIds.length)" :key="String(route.meta.resource || route.name)+':'+(personalPage ? auth.profile?.user.id : scopeVersion)" />
+        <RouterView v-if="!organizationLoading && (personalPage || selectedOrganizationIds.length)" :key="String(String(route.name).startsWith('todos-') ? route.name : route.meta.resource || route.name)+':'+(personalPage ? auth.profile?.user.id : scopeVersion)" />
         <el-empty v-else-if="!organizationLoading" :description="t('请选择至少一个组织')" />
       </main>
       <footer class="workspace-footer">{{ t('Frame · 简洁、有序、可追溯') }}</footer>
