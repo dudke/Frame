@@ -1,35 +1,34 @@
-<view class="page">
-<view class="title">共享空间</view>
-<view class="chips">
-<view wx:for="{{tabs}}" wx:key="id" class="chip {{kind === item.id ? 'active' : ''}}" data-id="{{item.id}}" bindtap="tab">{{item.name}}</view>
+<view class="page {{kind === 'profile' ? 'profile-page' : ''}} {{editorPage ? 'entry-full-page entry-editor' : ''}}">
+<view class="accounting-heading">
+<view class="title">{{partnerPage ? '伴侣详情' : inviteOpen ? '邀请伙伴' : editorPage ? (viewingRecord ? '记录详情' : kind === 'profile' ? '我的档案' : editingExisting ? '编辑记录' : '新增记录') : pageTitle}}</view>
+<button wx:if="{{editorPage && editor && !viewingRecord}}" class="primary entry-save" bindtap="save" loading="{{saving}}" disabled="{{saving || editLoading}}"><text class="button-icon">✓</text>保存</button>
+<button wx:if="{{editorPage && viewingRecord && canEditRecord}}" size="mini" class="edit-action" bindtap="enableRecordEdit" disabled="{{editLoading || saving}}">✎ 编辑</button>
+<button wx:if="{{!editorPage && !inviteOpen && !partnerPage && kind !== 'home' && permissions.create && (kind !== 'profile' || !hasProfile)}}" size="mini" class="primary small" bindtap="edit"><text class="button-icon">＋</text>新增</button>
 </view>
-<view wx:if="{{error}}" class="error">{{error}}</view>
+<view wx:if="{{!editorPage && !inviteOpen && tabs.length > 1}}" class="chips"><view class="chip {{kind === 'all' ? 'active' : ''}}" data-id="all" bindtap="tab">▦ 全部</view>
+<view wx:for="{{tabs}}" wx:key="id" class="chip {{kind === item.id ? 'active' : ''}}" data-id="{{item.id}}" bindtap="tab">{{item.icon}} {{item.name}}</view>
+</view>
+<view wx:if="{{error}}" class="error">{{error}}<button wx:if="{{!editorPage && !inviteOpen}}" size="mini" class="small" disabled="{{loading}}" bindtap="retry">↻ 重试</button></view>
 
-<form-dialog wx:if="{{editor}}" title="{{form.revision ? '编辑记录' : '新增记录'}}" busy="{{saving || editLoading}}" bind:close="cancel"><view wx:if="{{error}}" class="error">{{error}}</view>
-<block wx:for="{{fields}}" wx:key="id">
-<view class="label">{{item.name}}</view>
-<button size="mini" wx:if="{{item.type === 'date' || item.type === 'datetime'}}" class="small" data-field="{{item.id}}" bindtap="clearField">清除时间</button>
-<switch wx:if="{{item.type === 'bool'}}" checked="{{form[item.id]}}" data-field="{{item.id}}" bindchange="field"/>
-<picker wx:elif="{{item.type === 'select'}}" range="{{item.optionNames}}" value="{{item.index}}" data-field="{{item.id}}" bindchange="field">
-<view class="field">{{item.optionNames[item.index]}}</view>
-</picker>
-<textarea wx:elif="{{item.type === 'textarea'}}" class="field" value="{{form[item.id]}}" data-field="{{item.id}}" bindinput="field" maxlength="4000"/>
-<picker wx:elif="{{item.type === 'date' || item.type === 'time'}}" mode="{{item.type}}" value="{{form[item.id]}}" data-field="{{item.id}}" bindchange="field">
-<view class="field">{{form[item.id] || '选择'}}</view>
-</picker>
-<block wx:elif="{{item.type === 'datetime'}}">
-<view class="muted">{{item.displayValue || '未设置'}}</view>
-<picker mode="date" data-field="{{item.id}}" data-part="date" bindchange="field">
-<view class="field">选择日期</view>
-</picker>
-<picker mode="time" data-field="{{item.id}}" data-part="time" bindchange="field">
-<view class="field">选择时间</view>
-</picker>
-</block>
-<input wx:else class="field" value="{{item.type === 'ids' || item.type === 'numbers' ? item.value : form[item.id]}}" type="{{item.type === 'number' ? 'digit' : 'text'}}" data-field="{{item.id}}" bindinput="field"/>
-</block>
+<view wx:if="{{editorPage}}" class="entry-body editor-card">
+<view wx:if="{{editLoading}}" class="muted">正在加载…</view>
+<view wx:if="{{editor && tabs.length > 1 && !editingExisting}}" class="chips">
+<button wx:for="{{tabs}}" wx:key="id" size="mini" class="chip {{kind === item.id ? 'active' : ''}}" data-id="{{item.id}}" bindtap="editorType" disabled="{{editLoading || saving}}">{{item.icon}} {{item.name}}</button>
+</view>
+<block wx:if="{{editor && !editLoading}}">
+<view class="form-grid"><view wx:for="{{fields}}" wx:key="id" class="compact-field field-{{item.type}} {{item.half ? 'field-half' : 'field-full'}} {{item.type === 'textarea' ? 'compact-notes' : ''}}">
+<view class="compact-label">{{item.name}}</view><view class="compact-value">
+<view wx:if="{{viewingRecord}}" class="readonly-value {{item.type === 'textarea' ? 'readonly-notes' : ''}}">{{item.readValue}}</view>
+<switch wx:elif="{{item.type === 'bool'}}" checked="{{form[item.id]}}" data-field="{{item.id}}" bindchange="field"/>
+<picker wx:elif="{{item.type === 'select'}}" range="{{item.optionNames}}" value="{{item.index}}" data-field="{{item.id}}" bindchange="field"><view class="field">{{item.optionNames[item.index]}} ▾</view></picker>
+<textarea wx:elif="{{item.type === 'textarea'}}" class="field record-notes" value="{{form[item.id]}}" data-field="{{item.id}}" bindinput="field" placeholder="填写备注或正文" maxlength="4000"/>
+<picker wx:elif="{{item.type === 'date' || item.type === 'time'}}" mode="{{item.type}}" value="{{form[item.id]}}" data-field="{{item.id}}" bindchange="field"><view class="field">{{form[item.id] || '请选择'}} ▾</view></picker>
+<view wx:elif="{{item.type === 'datetime'}}" class="datetime-pickers"><picker mode="date" data-field="{{item.id}}" data-part="date" bindchange="field"><view class="field">{{item.displayValue || '选择日期'}} ▾</view></picker><picker mode="time" data-field="{{item.id}}" data-part="time" bindchange="field"><view class="field">时间 ▾</view></picker></view>
+<input wx:else class="field" value="{{item.type === 'ids' || item.type === 'numbers' ? item.value : form[item.id]}}" placeholder="{{item.type === 'numbers' ? '如 0,1,7' : ''}}" type="{{item.type === 'number' ? 'digit' : 'text'}}" data-field="{{item.id}}" bindinput="field"/>
+</view><button wx:if="{{!viewingRecord && (item.type === 'date' || item.type === 'datetime') && form[item.id]}}" class="clear-date" data-field="{{item.id}}" bindtap="clearField" aria-label="清除{{item.name}}">×</button></view>
+</view><block wx:if="{{kind === 'profile'}}"><view class="section">左右眼检查记录</view><view class="muted">视力按检查单原样填写，散光单位为屈光度 D。</view><view wx:for="{{form.eyeRecords}}" wx:key="index" class="eye-record"><picker mode="date" value="{{item.date}}" data-index="{{index}}" data-field="date" bindchange="eyeInput"><view class="field">检查日期 {{item.date}} ▾</view></picker><view class="eye-grid"><text>项目</text><text>左眼</text><text>右眼</text><text>视力</text><input class="field" value="{{item.leftVision}}" maxlength="20" data-index="{{index}}" data-field="leftVision" bindinput="eyeInput"/><input class="field" value="{{item.rightVision}}" maxlength="20" data-index="{{index}}" data-field="rightVision" bindinput="eyeInput"/><text>散光 D</text><input class="field" value="{{item.leftAstigmatism}}" data-index="{{index}}" data-field="leftAstigmatism" bindinput="eyeInput"/><input class="field" value="{{item.rightAstigmatism}}" data-index="{{index}}" data-field="rightAstigmatism" bindinput="eyeInput"/></view></view><button size="mini" class="primary centered-action" bindtap="addEyeRecord">＋ 添加检查记录</button></block>
 <block wx:if="{{kind === 'album'}}">
-<button size="mini" class="small" bindtap="memories">加载日期范围内的回忆</button>
+<button size="mini" class="small query-action centered-action" bindtap="memories">▧ 加载日期范围内的回忆</button>
 <checkbox-group bindchange="selectMemories">
 <label wx:for="{{memories}}" wx:key="id" class="row">
 <checkbox value="{{item.id}}" checked="{{item.selected}}"/>
@@ -37,42 +36,42 @@
 </label>
 </checkbox-group>
 </block>
-<view wx:if="{{categories.length}}">
-<view class="label">分类</view>
-<picker range="{{categories}}" range-key="name" value="{{categoryIndex}}" bindchange="category">
+<view wx:if="{{categories.length}}" class="compact-field">
+<view class="compact-label">分类</view>
+<picker disabled="{{viewingRecord}}" class="compact-value" range="{{categories}}" range-key="name" value="{{categoryIndex}}" bindchange="category">
 <view class="field">{{categories[categoryIndex].name}}</view>
 </picker>
 </view>
-<view wx:if="{{moods.length}}">
-<view class="label">心情</view>
-<picker range="{{moods}}" range-key="name" value="{{moodIndex}}" bindchange="mood">
+<view wx:if="{{moods.length}}" class="compact-field">
+<view class="compact-label">心情</view>
+<picker disabled="{{viewingRecord}}" class="compact-value" range="{{moods}}" range-key="name" value="{{moodIndex}}" bindchange="mood">
 <view class="field">{{moods[moodIndex].name}}</view>
 </picker>
 </view>
-<view class="label">分享范围</view>
-<picker range="{{visibilityNames}}" value="{{visibilityIndex}}" bindchange="visibility">
+<view wx:if="{{kind === 'question'}}" class="compact-field"><view class="compact-label">回答范围</view>
+<picker disabled="{{viewingRecord}}" class="compact-value" wx:if="{{kind === 'question'}}" range="{{visibilityNames}}" value="{{visibilityIndex}}" bindchange="visibility">
 <view class="field">{{visibilityNames[visibilityIndex]}}</view>
-</picker>
-<view class="actions">
-<button bindtap="cancel" disabled="{{saving}}"><text class="button-icon">×</text>取消</button>
-<button class="primary" bindtap="save" loading="{{saving}}" disabled="{{saving || editLoading}}"><text class="button-icon">✓</text>保存</button>
-</view>
-</form-dialog>
-<block wx:if="{{kind === 'home'}}"><view class="card"><view class="name">两个人，一起记录</view><view class="muted">记录彼此分享的日常。</view></view>
-<view wx:if="{{home.pair}}" class="card hero">
-<view class="name">{{home.pair.firstName}} · {{home.pair.secondName}}</view>
-<view class="muted">在一起日期 {{home.pair.togetherDate}}</view>
-<block wx:if="{{permissions.update}}">
-<picker mode="date" value="{{togetherDate}}" data-field="togetherDate" bindchange="input">
-<view class="field">{{togetherDate}}</view>
-</picker>
-<button size="mini" class="small" bindtap="together" disabled="{{saving}}">更新日期</button>
+</picker></view>
 </block>
-<button size="mini" wx:if="{{permissions.unbind}}" class="danger small" data-id="{{home.pair.id}}" data-action="unbind" bindtap="relation">解除关系</button>
+
 </view>
-<view wx:else class="empty">尚未建立共享关系</view>
-<button size="mini" wx:if="{{permissions.invite}}" class="primary small" bindtap="openInvite"><text class="button-icon">＋</text>邀请伙伴</button>
-<form-dialog wx:if="{{inviteOpen}}" title="邀请伙伴" busy="{{saving}}" bind:close="closeInvite"><view wx:if="{{error}}" class="error">{{error}}</view><view class="label">查找邀请对象</view>
+<block wx:if="{{partnerPage}}">
+<view wx:if="{{partner}}" class="card partner-card">
+<image wx:if="{{partner.avatar}}" class="partner-card-avatar" src="{{partner.avatar}}" mode="aspectFill"/>
+<view wx:else class="partner-card-avatar partner-card-initial">{{partner.initial}}</view>
+<view class="name">{{partner.name}}</view>
+<view class="partner-subtitle">一起珍藏的日常</view>
+<view class="partner-facts">
+<view class="compact-field"><text class="compact-label">昵称</text><input wx:if="{{partnerEditing}}" class="field compact-value" value="{{partnerNickname}}" placeholder="{{partner.name}}" maxlength="80" data-field="partnerNickname" bindinput="input"/><text wx:else class="compact-value partner-value">{{partnerNickname || partner.name}}</text></view>
+<view class="compact-field"><text class="compact-label">在一起日期</text><picker wx:if="{{partnerEditing}}" class="compact-value" mode="date" value="{{togetherDate}}" data-field="togetherDate" bindchange="input"><view class="field">{{togetherDate || '请选择'}} ▾</view></picker><text wx:else class="compact-value partner-value">{{togetherDate || '未填写'}}</text></view>
+<view wx:for="{{partnerFields}}" wx:key="id" class="pair-label"><text>{{item.name}}</text><text>{{item.value}}</text></view></view>
+<view wx:if="{{!partnerEditing}}" class="partner-actions"><button wx:if="{{permissions.update}}" class="edit-action" bindtap="editPartner" disabled="{{saving}}">✎ 编辑</button><button wx:if="{{permissions.unbind}}" class="danger" data-id="{{home.pair.id}}" data-action="unbind" bindtap="relation" disabled="{{saving}}">− 解除关系</button></view>
+<view wx:else class="partner-actions"><button bindtap="cancelPartner" disabled="{{saving}}">× 取消</button><button class="primary" bindtap="together" loading="{{saving}}" disabled="{{saving}}">✓ 保存</button></view>
+</view>
+<view wx:elif="{{!loading && !error}}" class="empty">尚未建立共享关系</view>
+</block>
+<block wx:elif="{{!editorPage && kind === 'home'}}">
+<view wx:if="{{inviteOpen}}" class="card"><view class="label">查找邀请对象</view>
 <search-box value="{{keyword}}" placeholder="查找组织内账号" data-field="keyword" bind:input="input" bind:search="users"/>
 <picker range="{{users}}" range-key="label" value="{{userIndex}}" bindchange="pickUser">
 <view class="field">{{userIndex >= 0 ? users[userIndex].label : '选择邀请对象'}}</view>
@@ -81,102 +80,37 @@
 <view class="field">{{togetherDate}}</view>
 </picker>
 <view class="actions"><button bindtap="closeInvite" disabled="{{saving}}"><text class="button-icon">×</text>取消</button><button class="primary" bindtap="invite" disabled="{{saving}}"><text class="button-icon">➤</text>发送邀请</button></view>
-</form-dialog>
-<view wx:for="{{home.invites}}" wx:key="id" class="card">{{item.firstName}} → {{item.secondName}}<button size="mini" wx:if="{{permissions.invite}}" class="small" data-id="{{item.id}}" data-action="{{item.firstUserId === home.userId ? 'revoke' : 'accept'}}" bindtap="relation">{{item.firstUserId === home.userId ? '撤销邀请' : '接受邀请'}}</button>
+</view>
+<view wx:if="{{!inviteOpen}}" wx:for="{{home.invites}}" wx:key="id" class="card">{{item.firstName}} → {{item.secondName}}<button size="mini" wx:if="{{permissions.invite}}" class="small" data-id="{{item.id}}" data-action="{{item.firstUserId === home.userId ? 'revoke' : 'accept'}}" bindtap="relation">{{item.firstUserId === home.userId ? '撤销邀请' : '接受邀请'}}</button>
 </view>
 </block>
-<block wx:elif="{{kind === 'reminders'}}">
-<view wx:for="{{rows}}" wx:key="id" class="card">
-<view class="name">{{item.title}}</view>
-<view class="body">{{item.content}}</view>
-<button size="mini" wx:if="{{!item.readAt}}" class="small" data-id="{{item.id}}" bindtap="read">标为已读</button>
-</view>
-</block>
-<block wx:elif="{{kind === 'calendar'}}">
-<view class="row">
-<picker mode="date" value="{{from}}" data-field="from" bindchange="input">
-<view class="field">{{from}}</view>
-</picker>
-<picker mode="date" value="{{until}}" data-field="until" bindchange="input">
-<view class="field">{{until}}</view>
-</picker>
-<button size="mini" class="small" bindtap="load">查询</button>
-</view>
-<view wx:for="{{rows}}" wx:key="index" class="card">
-<view class="name">{{item.date}} · {{item.record.content.title}}</view>
-<view class="muted">{{item.record.content.location}} {{item.record.content.notes}}</view>
-</view>
-</block>
-<block wx:else>
-<view class="actions">
+<block wx:elif="{{!editorPage && !inviteOpen}}">
+<view wx:if="{{kind !== 'profile'}}" class="actions">
 <search-box value="{{keyword}}" placeholder="搜索标题" data-field="keyword" loading="{{loading}}" bind:input="input" bind:search="search"/>
-<button size="mini" wx:if="{{permissions.create}}" class="primary small" bindtap="edit"><text class="button-icon">＋</text>新增</button>
 </view>
+<view wx:if="{{kind !== 'profile'}}" class="date-filter"><picker mode="date" value="{{searchFrom}}" end="{{searchUntil}}" disabled="{{loading}}" data-field="searchFrom" bindchange="dateSearch"><view class="filter-value">{{searchFrom || '开始日期'}} ▾</view></picker><text class="date-separator">—</text><picker mode="date" value="{{searchUntil}}" start="{{searchFrom}}" disabled="{{loading}}" data-field="searchUntil" bindchange="dateSearch"><view class="filter-value">{{searchUntil || '结束日期'}} ▾</view></picker><picker wx:if="{{kind === 'question'}}" class="creator-filter" range="{{creatorNames}}" value="{{creatorIndex}}" disabled="{{loading}}" bindchange="creator"><view class="filter-value">{{creatorNames[creatorIndex]}} ▾</view></picker></view>
 <view wx:if="{{statistics}}" class="card">周期记录 {{statistics.count}} · 平均间隔 {{statistics.average || '—'}} 天 · 预计 {{statistics.estimatedDate || '—'}}</view>
-<view wx:for="{{rows}}" wx:key="id" class="card">
-<view class="name">{{item.content.title}}</view>
-<view class="muted">{{item.content.date}} {{item.remainingDays === null ? '' : item.remainingDays + ' 天'}} · {{item.categoryName}}</view>
-<view class="preview">{{item.content.notes}}</view>
+<view wx:if="{{rows.length && kind !== 'profile'}}" class="section">共 {{total}} 条</view>
+<view wx:if="{{kind === 'profile' && rows.length > 1}}" class="chips"><view wx:for="{{rows}}" wx:key="id" class="chip {{detail.id === item.id ? 'active' : ''}}" data-id="{{item.id}}" bindtap="view">☺ {{item.mine ? '我的档案' : '对象档案'}}</view></view><view wx:if="{{rows.length && kind !== 'profile'}}" class="day-records">
+<view wx:for="{{rows}}" wx:key="id" class="transaction-row couple-record">
+<view class="transaction-symbol">{{item.kindIcon}}</view>
+<view class="grow record-summary" data-id="{{item.id}}" bindtap="toggleRecord" role="button" aria-label="{{detail.id === item.id ? '收起' : '展开'}}{{item.content.title}}">
+<view class="record-title"><view class="name">{{item.content.title}}</view><text class="record-chevron">›</text></view><view wx:if="{{item.kind === 'question'}}" class="muted">创建人：{{item.creatorName}} · {{item.visibility === 'private' ? '仅自己' : item.mine ? '邀请对象回答' : '邀请你回答'}}</view>
+<view class="muted">{{item.kindName}}{{item.content.date ? ' · ' + item.content.date : ''}}{{item.remainingDays === null ? '' : ' · ' + item.remainingDays + ' 天'}}{{item.categoryName ? ' · ' + item.categoryName : ''}}</view>
+</view>
 <view class="actions">
-<button size="mini" class="small" data-id="{{item.id}}" bindtap="view">查看</button>
-<button size="mini" wx:if="{{permissions.update && item.mine && !item.readOnly}}" class="small" data-id="{{item.id}}" bindtap="edit">编辑</button>
-<button size="mini" wx:if="{{permissions.delete && item.mine && !item.readOnly}}" class="danger small" data-id="{{item.id}}" bindtap="remove">删除</button>
+<button size="mini" wx:if="{{item.kind === 'question' && item.mine && item.visibility === 'shared' && !item.readOnly && permissions.respond}}" class="query-action" data-id="{{item.id}}" bindtap="notifyQuestion" disabled="{{saving}}">♧ 通知对方回答</button>
+<button size="mini" wx:if="{{permissions.update && item.mine && !item.readOnly}}" class="small edit-action" data-id="{{item.id}}" bindtap="edit">✎ 编辑</button>
+<button size="mini" wx:if="{{kind !== 'profile' && permissions.delete && item.mine && !item.readOnly}}" class="danger small" data-id="{{item.id}}" bindtap="remove">− 删除</button>
+</view>
+<view wx:if="{{detailOpeningId === item.id && detail.id !== item.id}}" class="detail-loading">正在加载详情…</view>
+<block wx:if="{{detail.id === item.id}}"><include src="detail.wxml"/></block>
 </view>
 </view>
-<view wx:if="{{!rows.length && !loading}}" class="empty">暂无记录</view>
-<view class="actions">
-<button bindtap="prev" disabled="{{page <= 1 || loading}}">上一页</button>
-<text>{{page}} · 共 {{total}} 条</text>
-<button bindtap="next" disabled="{{page * 20 >= total || loading}}">下一页</button>
-</view>
+<view wx:if="{{!rows.length && !error}}" class="empty">{{loading ? '正在加载…' : '暂无记录'}}</view>
+<button wx:if="{{hasMore && !error}}" class="couple-more" bindtap="more" loading="{{loading}}" disabled="{{loading}}"><text class="button-icon">↓</text>加载更多</button>
 </block>
-<view wx:if="{{detail}}" class="card">
-<view class="name">{{detail.content.title}}</view>
-<view class="body">{{detail.content.notes}}</view>
-<view class="attachment-toolbar"><text class="muted">照片与附件</text></view>
-<view wx:for="{{detail.files}}" wx:key="id">
-<button size="mini" class="small" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="file">{{item.name}}</button>
-<button size="mini" wx:if="{{detail.mine && !detail.readOnly && permissions.update}}" class="small danger" data-id="{{item.id}}" bindtap="removeFile">删除照片</button>
+<block wx:if="{{detail && (editorPage || detail.kind === 'profile' || !detailInList)}}"><include src="detail.wxml"/></block>
 </view>
-<button wx:if="{{detail.mine && !detail.readOnly && permissions.update && (detail.kind === 'wish' || detail.kind === 'capsule')}}" class="photo-button" bindtap="upload" disabled="{{saving}}" aria-label="从相册选择照片或拍照"><view class="photo-glyph"/></button>
-<view wx:if="{{detail.kind === 'album'}}">
-<view wx:for="{{albumItems}}" wx:key="id" class="card">
-<view class="name">{{item.content.title}}</view>
-<view class="muted">{{item.memoryDate || item.content.date}}</view>
-<view class="body">{{item.content.notes}}</view>
-</view>
-<view wx:if="{{!albumItems.length}}" class="muted">暂无可查看的回忆</view>
-</view>
-<view wx:for="{{detailFields}}" wx:key="id">
-<view class="label">{{item.name}}</view>
-<view class="body">{{item.value}}</view>
-</view>
-<view class="muted">{{detail.bodyAvailable ? '' : '正文尚未解锁'}} {{detail.lifecycle === 'draft' ? '草稿' : detail.lifecycle === 'sealed' ? '已封存' : detail.lifecycle === 'withdrawn' ? '已撤回' : ''}}</view>
 
-<view class="actions" wx:if="{{detail.mine && permissions.update}}">
-<button size="mini" wx:if="{{detail.kind === 'capsule' && detail.lifecycle === 'draft'}}" class="small" data-action="seal" bindtap="lifecycle">封存胶囊</button>
-<button size="mini" wx:if="{{detail.kind === 'capsule' && detail.lifecycle === 'sealed'}}" class="small" data-action="withdraw" bindtap="lifecycle">撤回胶囊</button>
-<button size="mini" wx:if="{{detail.kind === 'gift' && !detail.revealed}}" class="small" data-action="reveal" bindtap="lifecycle">揭晓礼物</button>
-</view>
-<view wx:for="{{interactions}}" wx:key="id" class="card">
-<view class="body">{{item.content.done ? '✓ ' : ''}}{{item.kind === 'rsvp' ? (item.content.text === 'accepted' ? '已接受日程' : '已拒绝日程') : item.kind === 'skip' ? '已跳过' : item.content.text}}</view>
-<view wx:if="{{permissions.respond && !detail.readOnly && (item.mine || item.kind === 'item')}}" class="actions">
-<button size="mini" class="small" data-id="{{item.id}}" bindtap="editInteraction">编辑回应</button>
-<button size="mini" class="small danger" data-id="{{item.id}}" bindtap="removeInteraction">删除回应</button>
-</view>
-<button size="mini" wx:if="{{item.kind === 'item' && permissions.respond}}" class="small" data-id="{{item.id}}" bindtap="toggleItem">切换完成</button>
-</view>
-<block wx:if="{{permissions.respond && detail.bodyAvailable && !detail.readOnly}}">
-<block wx:if="{{detail.kind === 'question' || detail.kind === 'checklist'}}">
-<input class="field" value="{{interactionText}}" data-field="interactionText" bindinput="input" placeholder="填写回答 / 清单条目"/>
-<button size="mini" class="small" data-kind="{{detail.kind === 'question' ? 'answer' : 'item'}}" bindtap="interact">提交</button>
-<button size="mini" wx:if="{{detail.kind === 'question'}}" class="small" data-kind="skip" bindtap="interact">跳过问题</button>
-</block>
-<view wx:if="{{detail.kind === 'event' && !detail.mine && detail.content.requireConfirmation}}" class="actions">
-<button size="mini" class="small" data-kind="rsvp" data-text="accepted" bindtap="interact">接受日程</button>
-<button size="mini" class="small" data-kind="rsvp" data-text="rejected" bindtap="interact">拒绝日程</button>
-</view>
-</block>
-<button size="mini" class="small" bindtap="close">关闭详情</button>
-</view>
-</view>
+<view wx:if="{{unbindOpen}}" class="relationship-overlay"><view class="relationship-dialog"><view class="name">解除共享关系</view><view class="dialog-description">请输入当前账号密码确认解除关系。</view><input class="password-field" password value="{{unbindPassword}}" maxlength="128" placeholder="当前账号密码" data-field="unbindPassword" bindinput="input" focus="{{unbindOpen}}"/><view wx:if="{{unbindError}}" class="error">{{unbindError}}</view><view class="partner-actions"><button bindtap="closeUnbind" disabled="{{saving}}">↶ 返回</button><button class="danger" bindtap="confirmUnbind" loading="{{saving}}" disabled="{{saving}}">− 确认解除</button></view></view></view>

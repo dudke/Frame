@@ -10,3 +10,4 @@
   <view wx:if="{{loading && !items.length}}" class="empty">正在整理便签…</view><view wx:if="{{!error && !loading && !items.length}}" class="empty">{{keyword || pinnedOnly || fromDay || toDay ? '没有找到符合条件的便签' : '当前便签本还没有便签'}}</view>
 <view wx:if="{{loading && items.length}}" class="empty">正在加载更多…</view>
 </view>
+<notification-banner/>

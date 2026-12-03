@@ -1,7 +1,6 @@
 {
-  "navigationBarTitleText": "共同日历",
+  "navigationBarTitleText": "纪念与日程",
   "usingComponents": {
-    "search-box": "/components/search-box/index",
-    "form-dialog": "/components/form-dialog/index"
+    "search-box": "/components/search-box/index"
   }
 }

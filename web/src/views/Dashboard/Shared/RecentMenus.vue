@@ -5,7 +5,7 @@ import { ElMessage } from 'element-plus'
 import { menuVisitsApi, type MenuVisit } from '@/api/System/Menus/menu-visits'
 import { selectedOrganizationIds, organizationOptions } from '@/api/Common/management-context'
 import { flushMenuVisits } from '@/modules/menu-visits'
-import { moduleByResource, canOpen } from '@/modules/navigation'
+import { moduleByResource, modulePath, canOpen } from '@/modules/navigation'
 import { useAuthStore } from '@/stores/auth'
 import { t } from '@/i18n'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
@@ -22,7 +22,15 @@ async function refresh(){
   try{
     await flushMenuVisits()
     if(disposed || current.signal.aborted)return
-    const result=await Promise.all(selectedOrganizationIds.value.map(async id=>(await menuVisitsApi.recent(id,current.signal)).map(row=>({...row,organizationId:id,organizationName:organizationOptions.value.find(item=>item.id===id)?.name || ''}))))
+    const organizations=[...selectedOrganizationIds.value]
+    const names=new Map(organizationOptions.value.map(item=>[item.id,item.name]))
+    const result:(typeof rows.value)[]=[]
+    // 多组织最多四个并发读取，切换筛选或离开页面后不再调度下一批。
+    for(let offset=0;offset<organizations.length;offset+=4){
+      if(disposed || current.signal.aborted)return
+      result.push(...await Promise.all(organizations.slice(offset,offset+4).map(async id=>
+        (await menuVisitsApi.recent(id,current.signal)).map(row=>({...row,organizationId:id,organizationName:names.get(id)||''})))))
+    }
     if(disposed || current!==abort)return
     rows.value=result.flat().sort((a,b)=>Number(b.visitCount)-Number(a.visitCount) || b.lastVisitedAt.localeCompare(a.lastVisitedAt))
   }catch(cause){if(!current.signal.aborted)error.value=cause instanceof Error?cause.message:t('最近访问读取失败')}
@@ -32,7 +40,7 @@ async function refresh(){
 async function open(row:MenuVisit & {organizationId:string}){
   if(opening.value)return
   opening.value=row.organizationId+':'+row.code
-  try{await router.push(row.path)}
+  try{await router.push(modulePath(row.code))}
   catch(cause){ElMessage.error(cause instanceof Error?cause.message:t('页面加载失败'))}
   finally{opening.value=''}
 }

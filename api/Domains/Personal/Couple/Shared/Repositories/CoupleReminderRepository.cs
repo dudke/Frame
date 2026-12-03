@@ -96,8 +96,13 @@ public sealed class CoupleReminderRepository(DatabaseFactory factory, IConfigura
                         var intervals = starts.Zip(starts.Skip(1), (a,b) => b.DayNumber - a.DayNumber).TakeLast(6).ToArray();
                         // 仅最新记录安排下一次估计 避免多条历史记录重复关怀提醒
                         dates.Clear();
-                        if (starts.Length > 0 && CoupleDates.Parse(input.Date) == starts[^1] && intervals.Length >= 3 && intervals.All(x => x >= 15 && x <= 60))
-                            dates.Add(starts[^1].AddDays((int)Math.Round(intervals.Average())));
+                        if (starts.Length > 0 && CoupleDates.Parse(input.Date) == starts[^1])
+                        {
+                            var regular = intervals.Length >= 3 && intervals.All(x => x >= 21 && x <= 35) && intervals.Max() - intervals.Min() <= 7;
+                            var sorted = intervals.Order().ToArray();
+                            var cycle = regular ? (sorted.Length % 2 == 1 ? sorted[sorted.Length / 2] : (int)Math.Floor((sorted[sorted.Length / 2 - 1] + sorted[sorted.Length / 2]) / 2.0 + 0.5)) : (input.CycleLength is >= 15 and <= 60 ? input.CycleLength : 28);
+                            dates.Add(starts[^1].AddDays(cycle));
+                        }
                     }
 
                     var recipients = new List<long> { owner };

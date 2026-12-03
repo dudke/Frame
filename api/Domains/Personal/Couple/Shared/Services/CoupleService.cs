@@ -8,6 +8,7 @@
 // 页面路由 /personal/couple/question
 // 页面路由 /personal/couple/reminders
 using System.Globalization;
+using Microsoft.AspNetCore.SignalR;
 using System.Security.Cryptography;
 using System.Text.Json;
 using API.Authentication.Repositories;
@@ -30,9 +31,19 @@ namespace API.Domains.Personal.Couple.Services;
 /// <param name="storage">私有文件</param>
 
 /// <param name="configuration">调度配置</param>
+/// <param name="hub">认证会话通知推送。</param>
+/// <param name="logger">持久化通知推送失败日志。</param>
+/// <param name="auth">敏感关系操作的账号密码验证。</param>
 public sealed partial class CoupleService(CoupleRepository repository, CurrentUser current, IdentityRepository identity, API.Domains.Personal.Repositories.PersonalFileRepository storage,
-    IConfiguration configuration)
+    IConfiguration configuration, IHubContext<NotificationHub> hub, ILogger<CoupleService> logger, AuthService auth)
 {
+    private readonly Dictionary<long, string> creatorNames = [];
+    private async Task<string> CreatorName(long? id)
+    {
+        if (id is not long userId) return "历史账号";
+        if (!creatorNames.TryGetValue(userId, out var name)) creatorNames[userId] = name = (await identity.AccountAsync(userId))?.DisplayName ?? "历史账号";
+        return name;
+    }
     /// <summary>
     /// 读取业务内容
     /// </summary>
@@ -77,13 +88,21 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     /// <param name="keyword">搜索</param>
     /// <returns>选项</returns>
     public async Task<object> Users(string keyword) => await identity.SearchSharedParticipantsAsync(current.Id, current.IsAdministrator, keyword);
+    /// <summary>通知轮询只读取待接受邀请摘要，不加载头像和共享空间内容。</summary>
+    public Task<object> Invitations() => repository.Invitations(current.Id);
     /// <summary>
     /// 读取本人关系和定向邀请 不返回其他组织关系详情
     /// </summary>
+    /// <param name="partnerDetails">是否读取当前伙伴主动共享的个人档案。</param>
     /// <returns>首页关系</returns>
-    public Task<object> Home() => repository.Locked<object>(async () =>
+    public Task<object> Home(bool partnerDetails = false) => repository.Locked<object>(async () =>
     {
         var pair = await repository.Db.Queryable<CoupleRelationship>().Where(x => !x.IsDeleted && x.Status == "active" && (x.FirstUserId == current.Id || x.SecondUserId == current.Id)).FirstAsync();
+        if (partnerDetails)
+        {
+            var profile = pair is null ? null : await SharedPartnerProfile(pair);
+            return new { userId = current.Id.ToString(), pair = pair is null ? null : await PairView(pair), partnerProfile = profile };
+        }
         var invites = await repository.Query<CoupleRelationship>().Where(x => !x.IsDeleted && x.Status == "pending" && x.ExpiresAt > DateTime.UtcNow
             && (x.FirstUserId == current.Id || x.SecondUserId == current.Id)).ToListAsync();
         var invitations = new List<object>();
@@ -91,6 +110,18 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         var self = await identity.AccountAsync(current.Id);
         return new { userId = current.Id.ToString(), selfName = self?.DisplayName ?? "", selfAvatar = self?.AvatarData ?? "", pair = pair is null ? null : await PairView(pair), invites = invitations, schedulerEnabled = configuration.GetValue<bool>("Infrastructure:Scheduler:Enabled") };
     });
+    private async Task<object?> SharedPartnerProfile(CoupleRelationship pair)
+    {
+        var partnerId = Partner(pair);
+        if (!await Member(partnerId)) return null;
+        var row = await repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && x.Kind == "profile"
+            && x.CoupleId == pair.Id && x.CreatedByUserId == partnerId).FirstAsync();
+        if (row is null) return null;
+        await repository.LoadContent(new[] { row });
+        if (!CouplePolicy.Visible(row) || !CouplePolicy.Body(row)) return null;
+        var profile = CouplePolicy.Project(row, false);
+        return new { profile.Taste, profile.Avoid, profile.Allergies, profile.Clothing, profile.Shoe, profile.Preferences, profile.GiftClues, profile.Notes, profile.EyeRecords };
+    }
     /// <summary>
     /// 有效当前组织关系读取账号显示名与头像 不返回其他私人资料
     /// </summary>
@@ -105,7 +136,7 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         var secondAvatar = (pair.SecondUserId == current.Id || participant && await Member(pair.SecondUserId)) ? second?.AvatarData ?? "" : "";
         return new { id = pair.Id.ToString(), firstUserId = pair.FirstUserId.ToString(), secondUserId = pair.SecondUserId.ToString(),
             firstName = first?.DisplayName ?? "", secondName = second?.DisplayName ?? "", firstAvatar, secondAvatar,
-            pair.Status, pair.TogetherDate, pair.ExpiresAt, pair.TimeZone, organizationId = pair.OrganizationId?.ToString() };
+            partnerNickname = pair.FirstUserId == current.Id ? pair.FirstPartnerNickname : pair.SecondPartnerNickname, pair.Status, pair.TogetherDate, pair.ExpiresAt, pair.TimeZone, pair.AcceptedAt, organizationId = pair.OrganizationId?.ToString() };
     }
     /// <summary>
     /// 创建七天有效定向邀请 同向请求复用 反向邀请仍要求显式接受
@@ -140,10 +171,20 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     /// 接受 撤销或解绑 状态机使重试不重复创建关系
     /// </summary>
     /// <param name="id">关系</param>
-    /// <param name="action">动作</param>
-    /// <param name="input">接受请求的幂等信息</param>
+    /// <param name="input">当前账号密码</param>
     /// <returns>状态</returns>
-    public Task<object> Relationship(long id, string action, CoupleActionInput? input = null) => repository.Locked<object>(async () =>
+    public async Task<object> Unbind(long id, CoupleUnbindInput input)
+    {
+        // 验证在关系事务外提交，避免错误密码的失败计数被回滚。
+        await auth.ConfirmPasswordAsync(input.Password);
+        return await ChangeRelationship(id, "unbind");
+    }
+    public Task<object> Relationship(long id, string action, CoupleActionInput? input = null)
+    {
+        if (action is not ("accept" or "revoke")) throw new BusinessException("无效关系动作");
+        return ChangeRelationship(id, action, input);
+    }
+    private Task<object> ChangeRelationship(long id, string action, CoupleActionInput? input = null) => repository.Locked<object>(async () =>
     {
         var query = action == "unbind" ? repository.Db.Queryable<CoupleRelationship>() : repository.Query<CoupleRelationship>();
         var row = await query.Where(x => x.Id == id && !x.IsDeleted && (x.FirstUserId == current.Id || x.SecondUserId == current.Id)).FirstAsync()
@@ -159,6 +200,7 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
             if (await repository.Db.Queryable<CoupleRelationship>().Where(x => !x.IsDeleted && x.Status == "active" &&
                 (x.FirstUserId == row.FirstUserId || x.SecondUserId == row.FirstUserId || x.FirstUserId == row.SecondUserId || x.SecondUserId == row.SecondUserId)).AnyAsync()) throw new BusinessException("账号已有有效情侣关系");
             row.Status = "active"; row.AcceptedRequestId = input.ClientRequestId; row.AcceptedSource = input.Source;
+            row.AcceptedAt = DateTime.UtcNow;
         }
         else if (action == "revoke")
         {
@@ -185,7 +227,9 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     {
         input.ClientRequestId = RequestKey(input.ClientRequestId, input.Source);
         var pair = await Active(); if (pair is null || pair.Id != id) throw new BusinessException("关系不存在");
-        if (CoupleDates.Parse(input.TogetherDate) > DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, JobTimeZone.Resolve(pair.TimeZone)))) throw new BusinessException("在一起日期不能晚于今天");
+        if (CoupleDates.Parse(input.TogetherDate) > DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, JobTimeZone.Resolve(input.TimeZone)))) throw new BusinessException("在一起日期不能晚于今天");
+        pair.TimeZone = input.TimeZone;
+        if (input.PartnerNickname is not null) { if (pair.FirstUserId == current.Id) pair.FirstPartnerNickname = input.PartnerNickname.Trim(); else pair.SecondPartnerNickname = input.PartnerNickname.Trim(); }
         pair.TogetherDate = input.TogetherDate; await repository.Save(pair, false); return pair;
     });
     /// <summary>
@@ -201,11 +245,11 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     {
         if (row.CreatedByUserId == current.Id && row.Visibility is "private" or "none") return true;
         var membership = await RecordRelationship(row, relationships);
-        return membership != null && (row.CreatedByUserId == current.Id || row.Kind != "memo" && (row.Visibility is "shared" or "dates" or "detail") && CouplePolicy.Visible(row));
+        return membership != null && (row.CreatedByUserId == current.Id || row.Kind != "memo" && (row.Kind != "question" || row.Visibility == "shared") && CouplePolicy.Visible(row));
     }
     private async Task EnsureWritable(CoupleRecord row)
     {
-        if(row.CreatedByUserId==current.Id && row.Visibility is "private" or "none")return;
+        if(row.CreatedByUserId==current.Id && row.CoupleId == 0 && row.Visibility is "private" or "none")return;
         if (row.CoupleId != 0 && (await RecordRelationship(row))?.Status != "active")
             throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);
     }
@@ -219,7 +263,7 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     {
         var row = await repository.Query<CoupleRecord>().Where(x => x.Id == id && !x.IsDeleted).FirstAsync();
         if (row is not null) await repository.LoadContent(new[] { row });
-        if (row is null || !SupportedKind(row.Kind) || !await Readable(row) || write && row.CreatedByUserId != current.Id) throw new BusinessException("记录不存在或无权访问");
+        if (row is null || !SupportedKind(row.Kind) || !await Readable(row) || write && row.CreatedByUserId != current.Id && !((row.Kind == "pregnancy" || row.Kind == "period") && row.CoupleId != 0)) throw new BusinessException("记录不存在或无权访问");
         if (write) await EnsureWritable(row);
         return row;
     }
@@ -235,13 +279,13 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         IReadOnlyDictionary<long, CoupleRelationship>? relationships = null)
     {
         var mine = row.CreatedByUserId == current.Id; var input = CouplePolicy.Project(row, mine);
-        if (!mine && row.Kind == "period" && row.Visibility == "dates") input = new CoupleInput { Title = "生理周期", Date = input.Date, EndDate = input.EndDate, Visibility = "dates", TimeZone = input.TimeZone };
+
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, JobTimeZone.Resolve(input.TimeZone)));
         var next = CoupleDates.Occurrences(row.Kind, input, today).FirstOrDefault(x => x >= today);
         IEnumerable<CoupleFile> files = row.Kind != "profile" && (mine || CouplePolicy.Body(row))
             ? loadedFiles?[row.Id] ?? await repository.Query<CoupleFile>().Where(x => !x.IsDeleted && x.RecordId == row.Id).ToListAsync() : [];
         if (!mine && row.Kind == "album") input.SelectedIds = [];
-        return new { id = row.Id.ToString(), row.Kind, row.Visibility, row.Revision, row.Lifecycle, mine, categoryName = await repository.CategoryName("couple_" + row.Kind + "_category", input.Category, row.CoupleId), readOnly = (row.Visibility is "shared" or "dates" or "detail") && row.CoupleId != 0 && (await RecordRelationship(row, relationships))?.Status != "active", content = input, memoryDate, bodyAvailable = mine || CouplePolicy.Body(row), revealed = row.Kind == "gift" && CouplePolicy.Revealed(row),
+        return new { id = row.Id.ToString(), row.Kind, visibility = row.Kind == "question" ? row.Visibility : row.Kind == "period" ? "detail" : "shared", creatorId = row.CreatedByUserId.ToString(), creatorName = await CreatorName(row.CreatedByUserId), row.Revision, row.Lifecycle, mine, categoryName = await repository.CategoryName("couple_" + row.Kind + "_category", input.Category, row.CoupleId), readOnly = row.CoupleId != 0 && (await RecordRelationship(row, relationships))?.Status != "active", content = input, memoryDate, bodyAvailable = mine || CouplePolicy.Body(row), revealed = row.Kind == "gift" && CouplePolicy.Revealed(row),
             nextDate = next == default ? "" : next.ToString("yyyy-MM-dd"), remainingDays = next == default ? (int?)null : next.DayNumber - today.DayNumber,
             elapsedDays = input.Date.Length == 0 ? (int?)null : today.DayNumber - CoupleDates.Parse(input.Date).DayNumber + 1,
             files = files.Select(f => new { id = f.Id.ToString(), f.Name, f.Length }), createdAt = !mine && !CouplePolicy.Body(row) ? (DateTime?)null : row.CreatedAt,
@@ -258,14 +302,31 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     /// <returns>列表</returns>
     public Task<object> List(string kind, int page, int pageSize, string keyword, string? filters = null) => repository.Locked<object>(async () =>
     {
-        if (!SupportedKind(kind)) throw new BusinessException("记录类型无效");
+        var kinds = kind.Split(',').Distinct().ToArray();
+        if (kinds.Length > 3 || kinds.Any(x => !SupportedKind(x))) throw new BusinessException("记录类型无效");
         if (page < 1 || pageSize < 1 || pageSize > Math.Min(100, current.Options.MaxPageSize) || page > int.MaxValue / pageSize || keyword.Length > 120) throw new BusinessException("分页或查询参数无效");
         FieldFilter[] conditions;
         try { conditions = string.IsNullOrEmpty(filters) ? [] : filters.Length > 8000 ? throw new JsonException() : JsonSerializer.Deserialize<FieldFilter[]>(filters, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? []; }
         catch (JsonException) { throw new BusinessException("查询条件无效"); }
-        if (conditions.Length > Math.Min(20, current.Options.MaxFilterCount) || conditions.Any(x => x is null || x.Field is not ("title" or "date" or "visibility" or "category" or "status") || x.Operator is not ("contains" or "eq" or "notContains" or "in" or "range") || x.Values is null
+        if (conditions.Length > Math.Min(20, current.Options.MaxFilterCount) || conditions.Any(x => x is null || x.Field is not ("title" or "date" or "visibility" or "category" or "status" or "creator") || x.Operator is not ("contains" or "eq" or "notContains" or "in" or "range" or "gte" or "lte") || x.Values is null
             || x.Values.Length == 0 || x.Values.Length > 20 || x.Values.Any(v => v is null || v.Length > 120))) throw new BusinessException("查询条件无效");
-        var query = repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && x.Kind == kind);
+        var query = repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && kinds.Contains(x.Kind));
+        // 创建人筛选转成账号白名单表达式，在数据库分页之前执行。
+        foreach (var filter in conditions.Where(x => x.Field == "creator"))
+        {
+            if (filter.Operator != "eq" || filter.Values.Length != 1 || filter.Values[0] is not ("mine" or "partner")) throw new BusinessException("创建人筛选无效");
+            var pair = filter.Values[0] == "partner" ? await Active() : null;
+            var actorId = filter.Values[0] == "mine" ? current.Id : pair is null ? 0 : Partner(pair);
+            var predicate = FieldCatalog.Predicate<CoupleRecord>(JsonSerializer.Serialize(new[] { new FieldFilter("createdByUserId", "eq", [actorId.ToString(CultureInfo.InvariantCulture)]) }),
+                current.Options, definitions: [new FieldDefinition("createdByUserId", "创建人", "number", true, false)]);
+            if (predicate is not null) query = query.Where(predicate);
+        }
+        conditions = conditions.Where(x => x.Field != "creator").ToArray();
+        if (kind == "profile")
+        {
+            var pair = await Active(); var spaceId = pair?.Id ?? 0; var actorId = current.Id;
+            query = query.Where(x => x.CreatedByUserId == actorId || spaceId != 0 && x.CoupleId == spaceId);
+        }
         int? databaseTotal = null;
         var databasePaging = keyword.Length == 0 && conditions.Length == 0;
         if (databasePaging)
@@ -276,9 +337,9 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
             query = query.Where(row => row.CreatedByUserId == actor && (row.Visibility == "private" || row.Visibility == "none")
                 || SqlSugar.SqlFunc.Subqueryable<CoupleRelationship>().Where(pair => pair.Id == row.CoupleId && !pair.IsDeleted
                     && (pair.Status == "active" || pair.Status == "ended") && (pair.FirstUserId == actor || pair.SecondUserId == actor)).Any()
-                && (row.CreatedByUserId == actor || (row.Visibility == "shared" || row.Visibility == "dates" || row.Visibility == "detail")
-                    && (kind != "capsule" || row.Lifecycle == "sealed")
-                    && (kind != "gift" || row.RevealedAt != null || SqlSugar.SqlFunc.Subqueryable<CoupleGiftContent>()
+                && (row.CreatedByUserId == actor || (row.Kind != "question" || row.Visibility == "shared")
+                    && (row.Kind != "capsule" || row.Lifecycle == "sealed")
+                    && (row.Kind != "gift" || row.RevealedAt != null || SqlSugar.SqlFunc.Subqueryable<CoupleGiftContent>()
                         .Where(gift => gift.Id == row.Id && gift.RevealAtUtc != null && gift.RevealAtUtc <= now).Any())));
             databaseTotal = await query.CountAsync();
         }
@@ -296,7 +357,7 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
             rows = rows.Where(x =>
             {
                 var content = CouplePolicy.Project(x, x.CreatedByUserId == current.Id);
-                var value = filter.Field switch { "date" => content.Date, "visibility" => x.Visibility, "category" => content.Category, "status" => content.Status, _ => content.Title };
+                var value = filter.Field switch { "date" => content.Date.Length > 0 ? content.Date : DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(x.CreatedAt, JobTimeZone.Resolve(content.TimeZone))).ToString("yyyy-MM-dd"), "visibility" => x.Visibility, "category" => content.Category, "status" => content.Status, "creator" => x.CreatedByUserId == current.Id ? "mine" : "partner", _ => content.Title };
                 if (filter.Operator == "range")
                 {
                     if (filter.Field != "date" || filter.Values.Length != 2 || !DateTime.TryParse(filter.Values[0], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var from)
@@ -304,6 +365,7 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
                         throw new BusinessException("查询条件无效");
                     return DateOnly.TryParse(value, out var day) && day >= DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(from.ToUniversalTime(), JobTimeZone.Resolve(content.TimeZone))) && day < DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(until.ToUniversalTime(), JobTimeZone.Resolve(content.TimeZone)));
                 }
+                if (filter.Operator is "gte" or "lte") { if (filter.Field != "date") throw new BusinessException("查询条件无效"); var boundary = CoupleDates.Parse(filter.Values[0]); return DateOnly.TryParse(value, out var date) && (filter.Operator == "gte" ? date >= boundary : date <= boundary); }
                 return filter.Operator switch { "eq" or "in" => filter.Values.Contains(value, StringComparer.OrdinalIgnoreCase),
                     "notContains" => !value.Contains(filter.Values[0], StringComparison.OrdinalIgnoreCase), _ => value.Contains(filter.Values[0], StringComparison.OrdinalIgnoreCase) };
             }).ToList();
@@ -311,9 +373,12 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         var fileIds = pageRows.Where(x => x.Kind != "profile" && (x.CreatedByUserId == current.Id || CouplePolicy.Body(x))).Select(x => x.Id).ToArray();
         // 保持原关系和正文可见性校验 只批量装载当前页可展示的附件
         var files = fileIds.Length == 0 ? new List<CoupleFile>() : await repository.Query<CoupleFile>().Where(x => !x.IsDeleted && fileIds.Contains(x.RecordId)).ToListAsync();
+        var creatorIds = pageRows.Where(x => x.CreatedByUserId.HasValue).Select(x => x.CreatedByUserId!.Value).Distinct().ToArray();
+        if (creatorIds.Length > 0) foreach (var creator in await repository.Db.Queryable<API.Domains.SystemManagement.Entities.User>()
+            .Where(x => creatorIds.Contains(x.Id)).Select(x => new { x.Id, x.DisplayName }).ToListAsync()) creatorNames[creator.Id] = creator.DisplayName;
         var groupedFiles = files.ToLookup(x => x.RecordId);
         var items = new List<object>(); foreach (var row in pageRows) items.Add(await View(row, loadedFiles: groupedFiles, relationships: relationships));
-        return new { items, total = databaseTotal ?? rows.Count, page, pageSize };
+        return new { items, total = databaseTotal ?? rows.Count, page, pageSize, hasOwnProfile = kind == "profile" && await repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && x.Kind == "profile" && x.CreatedByUserId == current.Id).AnyAsync() };
     });
     /// <summary>
     /// 单条详情
@@ -334,10 +399,20 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         var existing = id is long existingId ? await Required(existingId, true) : null;
         if (existing is not null && (existing.Kind != kind || existing.Revision != input.Revision)) throw new BusinessException("记录已变更 请刷新后重试");
         input.ClientRequestId = RequestKey(input.ClientRequestId, input.Source);
+        if (kind != "question") input.Visibility = kind == "period" ? "detail" : "shared";
         if (kind == "birthday") input.Annual = true;
         if (kind == "wish" && input.Status != "done") input.EndDate = "";
-        if (kind == "profile") { input.Reminder = false; input.RemindBoth = false; }
-        var fingerprint = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(input))));
+        if (kind is "profile" or "pregnancy") { input.Reminder = false; input.RemindBoth = false; }
+        // 新增健康字段不改变其他类型以及默认周期旧请求的幂等指纹。
+        var fingerprintContent = JsonSerializer.SerializeToNode(input)!.AsObject();
+        if (kind != "profile" || input.EyeRecords.Length == 0) fingerprintContent.Remove(nameof(CoupleInput.EyeRecords));
+        if (kind != "period" || input.CycleLength == 28) fingerprintContent.Remove(nameof(CoupleInput.CycleLength));
+        if (kind != "pregnancy")
+        {
+            fingerprintContent.Remove(nameof(CoupleInput.PregnancyWeek));
+            fingerprintContent.Remove(nameof(CoupleInput.PregnancyId));
+        }
+        var fingerprint = Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(fingerprintContent.ToJsonString())));
         if (id is null)
         {
             var retry = await repository.Query<CoupleRecord>().Where(x => x.CreatedByUserId == current.Id && x.ClientRequestId == input.ClientRequestId).FirstAsync();
@@ -371,7 +446,9 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         {
             var start = CoupleDates.Parse(input.Date); var end = input.EndDate.Length > 0 ? CoupleDates.Parse(input.EndDate) : today;
             if (start > today || end < start || end > today || end.DayNumber - start.DayNumber > 60) throw new BusinessException("经期日期范围无效");
-            var periods = await repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && x.Kind == "period" && x.CreatedByUserId == current.Id).ToListAsync();
+            var periodPair = await Active();
+            if (periodPair is null || !await Member(Partner(periodPair))) throw new BusinessException("请先建立有效共享关系");
+            var periods = await repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && x.Kind == "period" && x.CoupleId == periodPair.Id).ToListAsync();
             await repository.LoadContent(periods);
             foreach (var item in periods.Where(x => x.Id != id))
             {
@@ -381,6 +458,8 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         }
         if (kind == "wish" && input.Status == "done" && (input.EndDate.Length == 0 || CoupleDates.Parse(input.EndDate) > today)) throw new BusinessException("请填写有效完成日期");
         if (kind == "wish" && input.Status != "done") input.EndDate = "";
+        if (kind == "profile") foreach (var eye in input.EyeRecords) { if (CoupleDates.Parse(eye.Date) > today) throw new BusinessException("检查日期不能晚于今天"); }
+        if (kind == "pregnancy") await ValidatePregnancy(id, input, existing, today);
         if (V2Kinds.Contains(kind)) await ValidateV2(kind, id, input);
         var pair = await Active();
         if (input.Visibility is "shared" or "dates" or "detail" && (pair is null || !await Member(Partner(pair)))) throw new BusinessException("分享需要有效情侣关系");
@@ -406,7 +485,9 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         if (row.CoupleId == 0 && (input.Visibility is "shared" or "dates" or "detail" || kind is "gift" or "capsule" && pair is not null)) row.CoupleId = pair!.Id;
         if (id is null) row.RequestFingerprint = fingerprint;
         row.Visibility = input.Visibility; row.Payload = JsonSerializer.Serialize(input);
-        await repository.Save(row, id is null); return await View(row);
+        await repository.Save(row, id is null);
+        if (id is null && kind == "question" && row.Visibility == "shared") await DeliverQuestion(row, "created:" + row.Id);
+        return await View(row);
     });
     /// <summary>
     /// 仅本人软删除 使用修订号阻止覆盖
@@ -417,15 +498,18 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     public Task<bool> Delete(long id, int revision) => repository.Locked(async () =>
     {
         var row = await Required(id, true); if (row.Revision != revision) throw new BusinessException("记录已变更 请刷新后重试");
+        if (row.Kind == "profile" || row.Kind == "pregnancy" && Content(row).PregnancyWeek == 0) throw new BusinessException("档案建立后只能修改");
         row.IsDeleted = true; row.Revision++; await repository.Save(row, false); return true;
     });
     /// <summary>
-    /// 本人经期统计 三个有效间隔后才给出估计 伴侣没有统计入口
+    /// 空间共用经期统计，三个有效间隔后才给出估计
     /// </summary>
     /// <returns>统计</returns>
     public Task<object> Statistics() => repository.Locked<object>(async () =>
     {
-        var rows = await repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && x.Kind == "period" && x.CreatedByUserId == current.Id).ToListAsync();
+        var pair = await Active();
+        var spaceId = pair is not null && await Member(Partner(pair)) ? pair.Id : -1;
+        var rows = await repository.Query<CoupleRecord>().Where(x => !x.IsDeleted && x.Kind == "period" && x.CoupleId == spaceId).ToListAsync();
         await repository.LoadContent(rows);
         var dates = rows.Select(x => CoupleDates.Parse(Content(x).Date)).Order().ToArray();
         var intervals = dates.Zip(dates.Skip(1), (a, b) => b.DayNumber - a.DayNumber).TakeLast(6).ToArray();
@@ -496,7 +580,8 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
     /// <returns>本人情侣提醒</returns>
     public Task<object> Reminders() => repository.Locked<object>(async () =>
     {
-        var ids = await repository.Query<CoupleDelivery>().Where(x => x.UserId == current.Id).Select(x => x.Id).ToListAsync();
+        var ids = await repository.Query<CoupleDelivery>().Where(x => x.UserId == current.Id && !x.IsDeleted && x.Sent)
+            .OrderBy(x => x.ReadAt == null ? 0 : 1).OrderBy(x => x.CreatedAt, SqlSugar.OrderByType.Desc).Take(50).Select(x => x.Id).ToListAsync();
         return ids.Count == 0 ? Array.Empty<API.Domains.Configuration.Entities.UserNotification>() : await repository.Messages(ids.ToArray());
     });
     /// <summary>

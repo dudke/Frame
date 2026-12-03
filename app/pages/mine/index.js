@@ -5,6 +5,9 @@ Page({
   refresh(){getApp().globalData.personalProfile=null;return this.onShow()},
   async onShow(){
     if(!session.guard())return
+    if(this.unsubscribeNotices)this.unsubscribeNotices()
+    this.unsubscribeNotices=require('../../services/notifications').subscribe(value=>this.setData({unread:value.unread}))
+    void require('../../services/notifications').refresh()
     const tabBar=this.getTabBar&&this.getTabBar()
     if(tabBar)tabBar.sync('/pages/mine/index')
     let identity;try{identity=await session.loadProfile()}catch(error){this.setData({error:error.message});return}this.setData({allowOrganizationSelection:identity.allowAppOrganizationSelection,organizations:identity.organizations,organizationName:(identity.organizations.find(item=>item.id===identity.organizationId)||{}).name||'',requiresCredentials:identity.requiresCredentials})
@@ -33,4 +36,6 @@ Page({
     catch(failure){this.setData({error:failure.message})}finally{this.setData({switching:false})}
   },
   open(event){wx.navigateTo({url:'/pages/'+event.currentTarget.dataset.page+'/index'})},
+  onHide(){if(this.unsubscribeNotices)this.unsubscribeNotices();this.unsubscribeNotices=null},
+  onUnload(){if(this.unsubscribeNotices)this.unsubscribeNotices()},
 })

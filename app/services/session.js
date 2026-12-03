@@ -29,7 +29,7 @@ function savePreferences(value) {
 function loadProfile() {
   const credential = http.getTokens() && http.getTokens().accessToken
   if (!loadingProfile || loadingProfile.credential !== credential) {
-    const pending = http.request('/auth/me').then(result => { const app = getApp(); const wasLoaded = !!app.globalData.profile; app.globalData.profile = result; if (!wasLoaded) require('./presence').changed(); return result }).finally(() => { if (loadingProfile && loadingProfile.pending === pending) loadingProfile = null })
+    const pending = http.request('/auth/me').then(result => { const app = getApp(); const wasLoaded = !!app.globalData.profile; app.globalData.profile = result; if (!wasLoaded) { require('./presence').changed(); void require('./notifications').refresh(); } return result }).finally(() => { if (loadingProfile && loadingProfile.pending === pending) loadingProfile = null })
     loadingProfile = { credential, pending }
   }
   return loadingProfile.pending
@@ -62,3 +62,4 @@ function guard(permission) {
 }
 function wxCode() { return new Promise((resolve, reject) => wx.login({ success: result => result.code ? resolve(result.code) : reject(new Error(result.errMsg || '微信未返回登录凭证')), fail: failure => reject(new Error(failure.errMsg || '微信授权未完成')) })) }
 module.exports = { restore: http.restore, can, modules, preferences, savePreferences, loadProfile, activate, enter, logout, clear, guard, wxCode }
+

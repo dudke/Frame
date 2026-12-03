@@ -35,6 +35,7 @@ public static class CoupleContentStore
                 case "anniversary": await Load<CoupleAnniversaryContent>(db, group.ToArray()); break;
                 case "birthday": await Load<CoupleBirthdayContent>(db, group.ToArray()); break;
                 case "period": await Load<CouplePeriodContent>(db, group.ToArray()); break;
+                case "pregnancy": await Load<CouplePregnancyContent>(db, group.ToArray()); break;
                 case "wish": await Load<CoupleWishContent>(db, group.ToArray()); break;
                 case "event": await Load<CoupleEventContent>(db, group.ToArray()); break;
                 case "gift": await Load<CoupleGiftContent>(db, group.ToArray()); break;
@@ -65,6 +66,7 @@ public static class CoupleContentStore
             if (!index.TryGetValue(row.Id, out var detail) || detail.OrganizationId != row.OrganizationId || detail.CreatedByUserId != row.CreatedByUserId)
                 throw new InvalidOperationException("共享空间明细缺失或归属不一致");
             var input = JsonSerializer.Deserialize<CoupleInput>(JsonSerializer.Serialize(detail))!;
+            if (row.Kind == "period" && input.CycleLength is < 15 or > 60) input.CycleLength = 28;
             input.Visibility = row.Visibility; input.Source = row.Source;
             input.ClientRequestId = row.ClientRequestId; input.Revision = row.Revision;
             row.Payload = JsonSerializer.Serialize(input);
@@ -82,6 +84,7 @@ public static class CoupleContentStore
         "anniversary" => Save<CoupleAnniversaryContent>(db, row, create),
         "birthday" => Save<CoupleBirthdayContent>(db, row, create),
         "period" => Save<CouplePeriodContent>(db, row, create),
+        "pregnancy" => Save<CouplePregnancyContent>(db, row, create),
         "wish" => Save<CoupleWishContent>(db, row, create),
         "event" => Save<CoupleEventContent>(db, row, create),
         "gift" => Save<CoupleGiftContent>(db, row, create),

@@ -1,1 +1,11 @@
-<include src="../shared/page.wxml"/>
+<view class="page health-page memories-page">
+<view class="health-heading"><view class="title">回忆册</view><view class="muted">把一起经历的日子，留在日历里</view></view>
+<view wx:if="{{error}}" class="error">{{error}}<button size="mini" bindtap="load">↻ 重试</button></view>
+<view class="calendar-card"><view class="month-bar"><button size="mini" data-step="-1" bindtap="month" aria-label="上个月">‹</button><picker mode="date" fields="month" start="1901-01" end="2099-12" value="{{month}}" bindchange="chooseMonth"><view class="month-title">{{month}} ▾</view></picker><button size="mini" data-step="1" bindtap="month" aria-label="下个月">›</button></view>
+<view class="calendar-grid"><view wx:for="{{weekdays}}" wx:key="*this" class="weekday">{{item}}</view><view wx:for="{{cells}}" wx:key="key" class="calendar-day {{item.selected ? 'selected' : ''}} {{item.today ? 'memory-today' : ''}}" data-date="{{item.date}}" bindtap="day"><text>{{item.number}}</text><view class="memory-dots"><view wx:if="{{item.mine}}" class="memory-dot mine-dot"/><view wx:if="{{item.partner}}" class="memory-dot partner-dot"/></view></view></view>
+<view class="legend"><text class="mine-text">● 我记录的</text><text class="partner-text">● 伴侣记录的</text></view></view>
+<view class="memory-day-heading">{{selected}}<text>{{loading ? '正在整理…' : selectedItems.length + ' 件记忆'}}</text></view>
+<view wx:if="{{!loading && !selectedItems.length && !error}}" class="memory-empty">这一天还没有标记</view>
+<view wx:for="{{selectedItems}}" wx:key="key" class="memory-event {{item.mine ? 'mine-event' : 'partner-event'}}" data-id="{{item.id}}" bindtap="view" role="button"><view class="memory-event-top"><text>{{item.occasion}}</text><text>{{item.mine ? '我记录的' : '伴侣记录的'}}</text></view><view class="name">{{item.title || item.occasion}}</view><view class="memory-open">查看内容 ›</view></view>
+<view wx:if="{{detail}}" class="card memory-detail"><view class="name">{{detail.content.title}}</view><view class="body">{{detail.bodyAvailable ? (detail.content.notes || '暂无补充内容') : '时间胶囊尚未解锁'}}</view><button size="mini" class="centered-action" bindtap="closeDetail">× 收起详情</button></view>
+</view><notification-banner/>

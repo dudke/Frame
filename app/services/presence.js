@@ -60,6 +60,7 @@ async function tick() {
           if (message.error || message.type === 7) { close(); return }
           if (!ready && message.type === undefined) { ready = true; void tick() }
           if (message.type === 1 && message.target === 'sessionRevoked') { close(); require('./session').clear(); return }
+          if (message.type === 1 && (message.target === 'notification' || message.target === 'coupleNotification')) require('./notifications').push(message.arguments && message.arguments[0] || {})
         }
       } catch (_) { close() }
     })

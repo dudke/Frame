@@ -10,6 +10,7 @@ function setTokens(value) {
   tokens = value
   getApp().globalData.personalProfile = null
   pendingReads.clear()
+  require('./notifications').reset()
   if (value) wx.setStorageSync('frame.session', value)
   else wx.removeStorageSync('frame.session')
   require('./presence').changed()
@@ -34,6 +35,7 @@ function raw(path, options = {}) {
   return new Promise((resolve, reject) => wx.request({
     url: baseUrl + path, method: options.method || 'GET', data: options.data,
     header: options.header || {}, timeout: options.timeout || config.requestTimeout, responseType: options.responseType || 'text',
+    dataType: options.responseType === 'arraybuffer' ? 'text' : 'json',
     success: resolve, fail: failure => { const error = new Error('网络连接失败 请检查网络后重试'); error.detail = failure.errMsg || ''; reject(error) },
   }))
 }
@@ -83,7 +85,12 @@ async function perform(path, options = {}) {
     return request(path, Object.assign({}, options, { retried: true }))
   }
   if (response.statusCode === 401 && !options.public) expire()
-  if (options.responseType === 'arraybuffer' && response.statusCode >= 200 && response.statusCode < 300) return response.data
+  if (options.responseType === 'arraybuffer') {
+    if (response.statusCode >= 200 && response.statusCode < 300) return response.data
+    const error = new Error('附件下载失败（HTTP ' + response.statusCode + '）')
+    error.status = response.statusCode
+    throw error
+  }
   const result = unwrap(response)
   if (!options.public && options.method && options.method !== 'GET') require('./page-state').changed(path)
   return result

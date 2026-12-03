@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { request } from '@/api/Common/client'
 import type { FieldFilter } from '@/api/Common/admin'
@@ -17,6 +17,7 @@ const items = ref<Item[]>([]), updatedAt = ref<string|null>(null), failed = ref(
 const selected = ref<Item|null>(null), readme = ref(''), detailLoading = ref(false), detailError = ref('')
 const filters = ref<FieldFilter[]>([]), current = ref(false)
 let sequence = 0, detailSequence = 0
+let loadAbort: AbortController | undefined, detailAbort: AbortController | undefined
 const filtered = computed(() => items.value.filter(item => filters.value.every(filter => {
   if (filter.field === 'collectedAt') {
     const value = new Date(item.collectedAt || '').getTime()
@@ -31,6 +32,8 @@ const filtered = computed(() => items.value.filter(item => filters.value.every(f
   return value.includes(terms[0] || '')
 })))
 async function load(live = false) {
+  loadAbort?.abort()
+  const controller = new AbortController(); loadAbort = controller
   const id = ++sequence; loading.value = true; error.value = ''
   const range = filters.value.find(filter => filter.field === 'collectedAt' && filter.values.length === 2)
   try {
@@ -40,43 +43,46 @@ async function load(live = false) {
       const base = '/personal/news/' + (github.value ? 'github' : 'chatgpt')
       const all:Item[] = []; let page = 1, total = 0, result:NewsPage
       do {
-        params.set('page', String(page++)); result = await request<NewsPage>(base + '?' + params)
+        params.set('page', String(page++)); result = await request<NewsPage>(base + '?' + params, { signal: controller.signal })
         if (id !== sequence) return
         all.push(...result.items); total = result.total
       } while (all.length < total && result.items.length > 0)
       const now = new Date()
       if (github.value && Date.parse(range.values[0]!) <= now.getTime() && now.getTime() < Date.parse(range.values[1]!)) {
-        const today = await request<Item[]>('/personal/news/github/today', { timeout: 30000 })
+        const today = await request<Item[]>('/personal/news/github/today', { timeout: 30000, signal: controller.signal })
         if (id !== sequence) return
         all.unshift(...today.map((item, index) => ({ ...item, collectedAt: now.toISOString(), rank:index+1 })))
       }
       items.value = all; updatedAt.value = result!.updatedAt; failed.value = result!.failed; current.value = false
     } else if (github.value && live) {
-      const data = await request<Item[]>('/personal/news/github/today', { timeout: 30000 })
+      const data = await request<Item[]>('/personal/news/github/today', { timeout: 30000, signal: controller.signal })
       if(id !== sequence) return
       items.value = data.map((item, index) => ({...item, collectedAt:new Date().toISOString(), rank:index+1})); updatedAt.value = new Date().toISOString(); failed.value = false; current.value = true
     } else {
-      const data = await request<NewsPage>('/personal/news/' + (github.value ? 'github' : 'chatgpt') + '?pageSize=5')
+      const data = await request<NewsPage>('/personal/news/' + (github.value ? 'github' : 'chatgpt') + '?pageSize=5', { signal: controller.signal })
       if(id !== sequence) return
       items.value = data.items; updatedAt.value = data.updatedAt; failed.value = data.failed; current.value = false
     }
   } catch { if(id === sequence) error.value = live ? '资讯获取失败，请稍后重试。' : '资讯加载失败，请稍后重试。' }
   finally { if(id === sequence) loading.value = false }
 }
-function search(value:FieldFilter[]) { filters.value = value; selected.value = null; detailSequence++; void load(github.value) }
+function search(value:FieldFilter[]) { detailAbort?.abort(); filters.value = value; selected.value = null; detailSequence++; void load(github.value) }
 
 async function open(item:Item) {
+  detailAbort?.abort()
+  const controller = new AbortController(); detailAbort = controller
   selected.value = item; readme.value = ''; detailError.value = ''; detailLoading.value = false
   const id = ++detailSequence
   if (!github.value) return
   detailLoading.value = true
-  try { const text = await request<string>('/personal/news/github/readme?repository=' + encodeURIComponent(item.title), { timeout: 30000 }); if(id === detailSequence) readme.value = text }
+  try { const text = await request<string>('/personal/news/github/readme?repository=' + encodeURIComponent(item.title), { timeout: 30000, signal: controller.signal }); if(id === detailSequence) readme.value = text }
   catch { if(id === detailSequence) detailError.value = 'README 获取失败，请通过项目链接查看。' }
   finally { if(id === detailSequence) detailLoading.value = false }
 }
-function start() { sequence++; detailSequence++; selected.value=null; filters.value=[]; items.value=[]; void load(github.value) }
+function start() { detailAbort?.abort(); sequence++; detailSequence++; selected.value=null; filters.value=[]; items.value=[]; void load(github.value) }
 watch(github, start)
 onMounted(start)
+onBeforeUnmount(() => { sequence++; detailSequence++; loadAbort?.abort(); detailAbort?.abort() })
 function date(value?:string|null) { if (!value) return '—'; const d = new Date(value); return Number.isNaN(d.getTime()) ? value : d.toLocaleString() }
 </script>
 <template>

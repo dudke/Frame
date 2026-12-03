@@ -13,13 +13,16 @@ namespace API.Domains.Personal.Repositories;
 public sealed partial class AccountingMigrationRepository(DatabaseFactory factory, IConfiguration configuration, IWebHostEnvironment environment)
 {
     private Task? readiness;
+    private Task? coupleReadiness;
     /// <summary>业务请求只检查迁移状态 配置开关不能使普通读取自动修改历史数据</summary>
     public Task EnsureReadyAsync() => readiness ??= ProcessAsync(false);
+    /// <summary>共享空间只等待自身历史数据及空间字典迁移。</summary>
+    public Task EnsureCoupleReadyAsync() => coupleReadiness ??= ProcessAsync(false, coupleOnly: true);
 
     /// <summary>仅供明确授权后的维护流程调用 不注册为启动任务或普通业务接口</summary>
     public Task MigrateAsync() => ProcessAsync(true);
 
-    private async Task ProcessAsync(bool migrate)
+    private async Task ProcessAsync(bool migrate, bool coupleOnly = false)
     {
         if (migrate) RequireMaintenance();
         else if (configuration.GetValue("PersonalData:Maintenance", false)) throw new BusinessException("个人空间正在维护，请稍后重试", HttpStatusCode.ServiceUnavailable);
@@ -29,7 +32,11 @@ public sealed partial class AccountingMigrationRepository(DatabaseFactory factor
         var organizations = await target.Queryable<Organization>().Where(x => x.IsReady).Select(x => new { x.Id, x.DatabaseName }).ToListAsync();
         // 批量核对持久化迁移凭据 已迁移组织不再逐个查询或创建来源连接
         var names = organizations.Select(x => x.DatabaseName).ToArray();
+        var requiredTables = coupleOnly
+            ? TableNames(MigratedTypes.Where(type => type.Namespace == "API.Domains.Personal.Couple.Entities"))
+            : Tables;
         var completed = new HashSet<string>(StringComparer.Ordinal);
+        var completedTables = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
         if (!migrate && names.Length > 0)
         {
             var receipts = await target.Queryable<AccountingMigration>().Where(x => names.Contains(x.SourceDatabase) && !x.IsDeleted && x.State == "copied")
@@ -37,22 +44,29 @@ public sealed partial class AccountingMigrationRepository(DatabaseFactory factor
             foreach (var group in receipts.GroupBy(x => x.SourceDatabase))
             {
                 var tables = group.Select(x => x.SourceTable).ToHashSet(StringComparer.Ordinal);
-                if (Tables.All(tables.Contains)) completed.Add(group.Key);
+                completedTables[group.Key] = tables;
+                if (requiredTables.All(tables.Contains) && (!coupleOnly || tables.Contains("personal_dictionary"))) completed.Add(group.Key);
             }
         }
         foreach (var organization in organizations)
         {
             if (!migrate && completed.Contains(organization.DatabaseName)) continue;
             using var source = factory.Create(organization.DatabaseName);
+            completedTables.TryGetValue(organization.DatabaseName, out var copiedTables);
             var hasData = false;
-            foreach (var table in Tables)
+            foreach (var table in requiredTables)
+            {
+                // 来源副本按设计保留；新增空表缺少收据不应让已迁移的旧表重新阻塞业务。
+                if (!migrate && copiedTables?.Contains(table) == true) continue;
                 if (source.DbMaintenance.IsAnyTable(table, false) && Convert.ToBoolean(await source.Ado.GetScalarAsync("SELECT EXISTS (SELECT 1 FROM \"" + table + "\" LIMIT 1)"))) { hasData = true; break; }
+            }
             // 新组织中的内置字典不代表存在历史个人数据 加入新组织不能重新触发个人迁移
-            if (!hasData && source.DbMaintenance.IsAnyTable("sys_dictionary", false))
-                hasData = await target.Queryable<PersonalNote>().Where(x=>x.OrganizationId==organization.Id).AnyAsync()
-                    || await target.Queryable<PersonalNoteHistory>().Where(x=>x.OrganizationId==organization.Id).AnyAsync()
+            if (!hasData && (migrate || copiedTables?.Contains("personal_dictionary") != true) && source.DbMaintenance.IsAnyTable("sys_dictionary", false))
+                hasData = (!coupleOnly && (await target.Queryable<PersonalNote>().Where(x=>x.OrganizationId==organization.Id).AnyAsync()
+                    || await target.Queryable<PersonalNoteHistory>().Where(x=>x.OrganizationId==organization.Id).AnyAsync()))
                     || await target.Queryable<API.Domains.Personal.Couple.Entities.CoupleRelationship>().Where(x=>x.OrganizationId==organization.Id).AnyAsync();
             if (!hasData) continue;
+            if (coupleOnly) throw new BusinessException("共享空间历史数据待迁移，请管理员备份后授权迁移；原数据仍保留", HttpStatusCode.Conflict);
             if (!migrate || !configuration.GetValue("Accounting:EnablePlatformMigration", false)) throw new BusinessException("记账数据待迁移至平台库，请管理员备份后授权迁移；原数据仍保留", HttpStatusCode.Conflict);
             await target.Ado.BeginTranAsync();
             await source.Ado.BeginTranAsync();
@@ -107,7 +121,8 @@ public sealed partial class AccountingMigrationRepository(DatabaseFactory factor
             catch { await target.Ado.RollbackTranAsync(); throw; }
         }
     }
-    private static string[] Tables => MigratedTypes.Select(type => type.GetCustomAttributes(typeof(SugarTable), false).Cast<SugarTable>().Single().TableName).ToArray();
+    private static string[] Tables => TableNames(MigratedTypes);
+    private static string[] TableNames(IEnumerable<Type> types) => types.Select(type => type.GetCustomAttributes(typeof(SugarTable), false).Cast<SugarTable>().Single().TableName).ToArray();
     private async Task Copy<T>(SqlSugarClient source, SqlSugarClient target, string database, long sourceOrganization) where T : BaseEntity, new()
     {
         var table = typeof(T).GetCustomAttributes(typeof(SugarTable), false).Cast<SugarTable>().Single().TableName;

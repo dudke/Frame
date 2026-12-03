@@ -222,6 +222,25 @@ public sealed class AuthService(UserManager<User> manager,
         if (result.Error is not null) throw new BusinessException(result.Error, HttpStatusCode.Unauthorized);
         return result.User!;
     }
+    /// <summary>敏感操作再次验证当前账号密码，失败计数提交后再返回错误。</summary>
+    public async Task ConfirmPasswordAsync(string password)
+    {
+        if (string.IsNullOrEmpty(password) || password.Length > 128) throw new BusinessException("请输入当前账号密码");
+        var error = await unit.ExecuteAsync(async () =>
+        {
+            var user = await identity.AccountAsync(current.Id);
+            if (user is null || user.IsDeleted || !user.Enabled) return "账号不可用";
+            if (await manager.IsLockedOutAsync(user)) return "账号暂时锁定 请稍后重试";
+            if (!await manager.CheckPasswordAsync(user, password))
+            {
+                Ensure(await manager.AccessFailedAsync(user));
+                return "密码错误";
+            }
+            Ensure(await manager.ResetAccessFailedCountAsync(user));
+            return (string?)null;
+        }, "user:" + current.Id, catalog: true);
+        if (error is not null) throw new BusinessException(error);
+    }
     /// <summary>
     /// 轮换刷新令牌 重放旧令牌将撤销整个会话
     /// </summary>

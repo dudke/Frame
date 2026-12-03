@@ -17,6 +17,8 @@ namespace API.Domains.Personal.Couple.Services;
 /// </summary>
 public static class CouplePolicy
 {
+    /// <summary>已归入原空间的记录默认共享，只有问题保留私人范围。</summary>
+    public static bool Shared(CoupleRecord row) => row.CoupleId != 0 && row.Kind != "memo" && (row.Kind != "question" || row.Visibility == "shared");
     /// <summary>
     /// 礼物是否已达到揭晓条件 不包含关系授权
     /// </summary>
@@ -49,7 +51,7 @@ public static class CouplePolicy
     {
         var input = CoupleService.Content(row);
         if (!mine && !Body(row)) return new CoupleInput { Title = "时间胶囊", UnlockAtUtc = input.UnlockAtUtc, Visibility = "shared", TimeZone = "UTC" };
-        if (!mine && row.Kind == "period" && row.Visibility == "dates") return new CoupleInput { Title = "生理周期", Date = input.Date, EndDate = input.EndDate, Visibility = "dates", TimeZone = input.TimeZone };
+        if (row.Kind != "question") input.Visibility = row.Kind == "period" ? "detail" : "shared";
         return input;
     }
 }

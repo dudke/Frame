@@ -55,7 +55,7 @@ public sealed class GamesService(GamesRepository repository, CurrentUser current
     }
     /// <summary>游戏：读取游戏大厅入口与统计。</summary>
     /// <returns>操作结果。</returns>
-    public Task<object> Lobby() => repository.Lobby();
+    public Task<object> Lobby(bool includeRecent = true) => repository.Lobby(includeRecent);
     /// <summary>游戏：分页读取游戏成绩。</summary>
     /// <param name="page">页码。</param>
     /// <param name="size">每页条数。</param>
@@ -63,7 +63,7 @@ public sealed class GamesService(GamesRepository repository, CurrentUser current
     /// <param name="result">游戏结果。</param>
     /// <param name="filters">筛选条件。</param>
     /// <returns>操作结果。</returns>
-    public Task<object> Records(int page, int size, string? game, string? result, string? filters = null) => repository.Records(page, size, game, result, filters);
+    public Task<object> Records(int page, int size, string? game, string? result, string? filters = null, bool? online = null) => repository.Records(page, size, game, result, filters, online);
     /// <summary>按账号权限读取棋谱详情。</summary>
     public async Task<GameReplayView> Replay(long id){await current.RequireAsync("games-records:read");return await repository.Replay(id);}
     /// <summary>游戏：读取尚未结束的游戏会话。</summary>
@@ -107,8 +107,11 @@ public sealed class GamesService(GamesRepository repository, CurrentUser current
             if (finish)
             {
                 row.EndedAt = DateTime.UtcNow;
-                await Store.Insert(new GameRecord { OwnerUserId = Store.Actor, SessionId = row.Id, Game = row.Game, RulesVersion = row.RulesVersion,
-                    StartedAt = row.StartedAt, EndedAt = row.EndedAt.Value, Result = input.Result!, Score = row.Score, Moves = row.Moves, DurationSeconds = row.DurationSeconds });
+                if (row.Game != "gomoku" || row.Moves > 0)
+                {
+                    await Store.Insert(new GameRecord { OwnerUserId = Store.Actor, SessionId = row.Id, Game = row.Game, RulesVersion = row.RulesVersion,
+                        StartedAt = row.StartedAt, EndedAt = row.EndedAt.Value, Result = input.Result!, Score = row.Score, Moves = row.Moves, DurationSeconds = row.DurationSeconds });
+                }
             }
             await Store.Save(row); return id;
         }));

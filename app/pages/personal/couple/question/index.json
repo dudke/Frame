@@ -1,7 +1,6 @@
 {
   "navigationBarTitleText": "自由问答",
   "usingComponents": {
-    "search-box": "/components/search-box/index",
-    "form-dialog": "/components/form-dialog/index"
+    "search-box": "/components/search-box/index"
   }
 }

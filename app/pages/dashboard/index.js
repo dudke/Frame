@@ -3,6 +3,7 @@ const todoListPreference = require('../../services/todo-list-preference')
 const session = require('../../services/session')
 const http = require('../../services/request')
 const ui = require('../../services/ui')
+const partnerFromHome = require('../../services/couple-partner')
 const overduePageSize = 12
 const sections = [
   ['accounting','收支概览','看看这个月的生活','accounting-overview','overview','◴'],
@@ -26,10 +27,11 @@ const sections = [
   ['games','五子棋','双人同屏与好友联机','games-gomoku','gomoku','●'],
   ['games','我的记录','每一局的足迹','games-records','records','↶'],
 ].map(item => ({ module:item[0], name:item[1], description:item[2], code:item[3], path:(item[0] === 'games' ? 'games/' : 'personal/'+item[0]+'/')+item[4]+'/index'+(item[6] || ''), icon:item[5] }))
-sections.push(...require('../../services/couple-sections').map(item => ({ module: 'couple', name: item.name, description: '一起记录生活', code: item.code, path: item.path, icon: '∞' })))
+sections.push(...require('../../services/couple-sections').map(item => ({ ...item, module: 'couple' })))
 Page({
   data: { modules: [], moduleIndex:0, active: {}, sections: [], name: '', canCreate: false,refreshing:false,error:'', pinnedItems:[], showPinned:false, pinnedLoading:false, pinnedError:'',
     overdueItems: [], overdueLoading: false, overdueHasMore: false, overdueError: '',
+    partner: null, partnerReady: false, partnerError: '', canInvite: false,
   },
   onShow() {
     if (!session.guard()) return
@@ -42,7 +44,26 @@ Page({
     if (getApp().globalData.activeModule !== active.id) session.activate(active.id)
     this.setData({ modules, moduleIndex:modules.findIndex(item=>item.id===active.id), active, name: getApp().globalData.profile.user.displayName, canCreate: ['notes', 'accounting', 'todos'].includes(active.id) && session.can((active.id === 'todos' ? 'todos-tasks' : active.id) + ':create') && (active.id !== 'todos' || session.can('todos-tasks:read')), sections: sections.filter(item => item.module === active.id && session.can(item.code + ':read')) })
     this.loadPinned(active.id)
+    this.loadPartner()
     if (active.id === 'todos' && this.data.showPinned) this.loadOverdue()
+  },
+  async loadPartner() {
+    const revision = this.partnerRevision = (this.partnerRevision || 0) + 1
+    this.setData({ partner: null, partnerReady: false, partnerError: '', canInvite: false })
+    if (this.data.active.id !== 'couple' || !session.can('couple:read')) return
+    const userId = getApp().globalData.profile.user.id
+    const current = () => revision === this.partnerRevision && getApp().globalData.profile?.user?.id === userId
+    try {
+      const home = await http.request('/personal/couple')
+      if (current()) this.setData({ partner: partnerFromHome(home), partnerReady: true, canInvite: session.can('couple:invite') })
+    } catch (failure) {
+      if (current()) this.setData({ partnerError: failure.message || '伙伴信息加载失败' })
+    }
+  },
+  openPartner() {
+    if (this.data.active.id !== 'couple' || !this.data.partnerReady) return
+    const mode = this.data.partner ? 'partner' : this.data.canInvite ? 'invite' : ''
+    if (mode) wx.navigateTo({ url: '/pages/personal/couple/home/index?mode=' + mode })
   },
   async loadPinned(module) {
     const revision = this.pinnedRevision = (this.pinnedRevision || 0) + 1

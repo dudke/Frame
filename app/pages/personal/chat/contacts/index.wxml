@@ -32,3 +32,4 @@
   <view class="actions"><button size="mini" wx:if="{{permissions.send && !detail.blocked}}" class="small chat-button" data-user="{{detail.targetUserId}}" bindtap="chat" disabled="{{saving}}">✉ 发消息</button><button size="mini" wx:if="{{permissions.block}}" class="small edit-button" data-user="{{detail.targetUserId}}" data-version="{{detail.blockVersion}}" data-action="{{detail.ownBlocked ? 'unblock' : 'block'}}" bindtap="act" disabled="{{saving}}">⊘ {{detail.ownBlocked ? '取消屏蔽' : '屏蔽'}}</button>
   <button size="mini" wx:if="{{permissions.remove}}" class="small danger delete-contact" data-user="{{detail.targetUserId}}" data-version="{{detail.version}}" data-action="remove" bindtap="act" disabled="{{saving}}"><text class="button-icon">⌫</text>删除</button></view>
 </form-dialog>
+<notification-banner/>

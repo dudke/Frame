@@ -34,21 +34,22 @@
     "pages/personal/couple/calendar/index",
     "pages/personal/couple/plans/index",
     "pages/personal/couple/period/index",
+    "pages/personal/couple/pregnancy/index",
     "pages/personal/couple/capsule/index",
     "pages/personal/couple/question/index",
     "pages/personal/couple/album/index",
     "pages/personal/couple/profile/index",
-    "pages/personal/couple/reminders/index",
     "pages/games/lobby/index",
     "pages/games/twenty-forty-eight/index",
     "pages/games/gomoku/index",
-    "pages/games/records/index"
+    "pages/games/records/index",
+    "pages/games/records/detail/index"
   ],
   "window": {
     "navigationBarTitleText": "个人空间",
-    "navigationBarBackgroundColor": "#f7f8fa",
+    "navigationBarBackgroundColor": "#f3f6f5",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f7f8fa"
+    "backgroundColor": "#f3f6f5"
   },
   "tabBar": {
     "color": "#848b99",
@@ -71,6 +72,7 @@
     ],
     "custom": true
   },
+  "usingComponents": { "notification-banner": "/components/notification-banner/index" },
   "style": "v2",
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"

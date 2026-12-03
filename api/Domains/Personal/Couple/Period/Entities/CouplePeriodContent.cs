@@ -10,6 +10,8 @@ namespace API.Domains.Personal.Couple.Entities;
 [SugarTable("personal_couple_period")]
 public sealed class CouplePeriodContent : CoupleContent
 {
+    /// <summary>用户设置的通常周期，仅用于记录不足时的估算。</summary>
+    [SugarColumn(DefaultValue = "28")] public int CycleLength { get; set; } = 28;
     /// <summary>
     /// 事件或经期开始日期
     /// </summary>

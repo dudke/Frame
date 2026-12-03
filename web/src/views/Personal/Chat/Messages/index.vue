@@ -436,6 +436,13 @@ async function sync() {
     }
   }
 }
+function onComposerKeydown(event: KeyboardEvent) {
+  // 输入法确认候选词不发送；Shift+Enter 保留文本框原生换行。
+  if (event.key !== 'Enter' || event.isComposing || event.keyCode === 229 || event.shiftKey) return
+  event.preventDefault()
+  if (event.repeat) return
+  void send()
+}
 async function send(item?: Pending) {
   if (sending.value || (!item && (batchBusy.value || recording.value || recordingBusy.value))) return
   const draft: Pending = item || {
@@ -825,8 +832,8 @@ watch(messages, async rows => {
           <div class="compose-row">
             <div v-if="recording" class="recording-note" role="status">{{ t('正在录音，点麦克风发送') }}</div>
             <el-input v-else v-model="text" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }"
-              maxlength="4000" resize="none" :placeholder="t('发消息')"
-              @keydown.ctrl.enter.prevent="!batchBusy && !recordingBusy && send()" />
+              maxlength="4000" resize="none" :placeholder="t('发消息，Enter 发送，Shift+Enter 换行')"
+              @keydown="onComposerKeydown" />
             <el-button class="action-send compact-send" type="primary"
               :loading="sending" :disabled="recording || recordingBusy || batchBusy || !text.trim()" @click="send()">
               {{ t('发送') }}

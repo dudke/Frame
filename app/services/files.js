@@ -1,13 +1,17 @@
 const http = require('./request')
 let revision = 0
 let clearing
-async function local(path, name) {
+let sequence = 0
+async function local(path, name, expectedLength) {
   const version = revision
   const data = await http.request(path, { responseType: 'arraybuffer', timeout: 120000 })
   if (version !== revision) throw new Error('登录状态已改变')
-  const safeName = name.replace(/[\\/:*?"<>|]/g, '_')
-  const filePath = wx.env.USER_DATA_PATH + '/frame-preview-' + Date.now() + '-' + safeName
-  await new Promise((resolve, reject) => wx.getFileSystemManager().writeFile({ filePath, data, success: resolve, fail: reject }))
+  if (!(data instanceof ArrayBuffer) || !data.byteLength) throw new Error('附件下载内容为空或格式不正确，请重试')
+  if (expectedLength != null && Number(expectedLength) !== data.byteLength) throw new Error('附件下载不完整，请重试')
+  // 原始名称只用于界面展示；原生图片和音频组件使用 ASCII 路径及原扩展名。
+  const extension = /\.[a-z0-9]{1,10}$/i.exec(name || '')
+  const filePath = wx.env.USER_DATA_PATH + '/frame-preview-' + Date.now() + '-' + (++sequence) + (extension ? extension[0].toLowerCase() : '')
+  await new Promise((resolve, reject) => wx.getFileSystemManager().writeFile({ filePath, data, success: resolve, fail: failure => reject(new Error('附件保存失败：' + (failure.errMsg || '请检查存储空间后重试'))) }))
   if (version !== revision) { wx.getFileSystemManager().unlink({ filePath }); throw new Error('登录状态已改变') }
   const previews = wx.getStorageSync('frame.previews') || []
   wx.setStorageSync('frame.previews', previews.concat(filePath))

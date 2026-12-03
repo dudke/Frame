@@ -1,1 +1,2 @@
 <include src="../shared/editor.wxml"/>
+<notification-banner/>

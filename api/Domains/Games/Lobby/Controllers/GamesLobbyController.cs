@@ -11,5 +11,5 @@ public sealed class GamesLobbyController(GamesService service) : ControllerBase
 {
     /// <summary>游戏大厅：读取详情。</summary>
     /// <returns>操作结果。</returns>
-    [HttpGet, ResourceAction("read")] public async Task<ApiResponse<object>> Get() => ApiResponse<object>.Create(HttpContext, await service.Lobby());
+    [HttpGet, ResourceAction("read")] public async Task<ApiResponse<object>> Get(bool includeRecent = true) => ApiResponse<object>.Create(HttpContext, await service.Lobby(includeRecent));
 }

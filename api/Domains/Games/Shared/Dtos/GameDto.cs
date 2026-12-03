@@ -34,4 +34,4 @@ public sealed record GameDeleteInput(string ClientRequestId, int Version);
 /// <summary>按落子顺序记录棋盘位置和从开局起的秒数。</summary>
 public sealed record GomokuStep([property:System.Text.Json.Serialization.JsonPropertyName("index")] int Index, [property:System.Text.Json.Serialization.JsonPropertyName("seconds")] int Seconds);
 /// <summary>棋谱详情只按需读取，不进入记录列表。</summary>
-public sealed record GameReplayView(string Board, string Result, DateTime StartedAt);
+public sealed record GameReplayView(string Board, string Result, DateTime StartedAt, string Game, int Score, int Moves, int DurationSeconds, DateTime EndedAt);

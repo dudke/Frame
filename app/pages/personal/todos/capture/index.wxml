@@ -26,3 +26,4 @@
     <view wx:if="{{editor && viewOnly && permissions.archive}}" class="actions"><button size="mini" class="small archive-button" data-id="{{form.id}}" data-action="{{form.archived ? 'unarchive' : 'archive'}}" bindtap="action" disabled="{{saving}}">▤ {{form.archived ? '取消归档' : '归档'}}</button></view>
   </view>
 </view>
+<notification-banner/>

@@ -1,0 +1,56 @@
+<view wx:if="{{detail}}" id="couple-record-detail" class="{{detail.kind === 'profile' ? 'profile-detail' : detailInList ? 'inline-record-detail' : 'card'}}">
+<block wx:if="{{detail.kind === 'profile'}}">
+<view class="profile-hero"><view class="profile-mark">☺</view><view class="grow"><view class="profile-heading"><view class="profile-caption">{{detail.mine ? '我的档案' : '对象档案'}}</view><button wx:if="{{!viewingRecord && detail.mine && !detail.readOnly && permissions.update}}" size="mini" class="edit-action" data-id="{{detail.id}}" bindtap="edit">✎ 编辑</button></view><view class="profile-name">{{detail.content.title}}</view></view></view>
+<view wx:for="{{profileGroups}}" wx:key="name" class="profile-section"><view class="profile-section-title"><text>{{item.icon}}</text>{{item.name}}</view><view wx:for="{{item.items}}" wx:for-item="field" wx:key="id" class="profile-fact"><text class="profile-fact-label">{{field.name}}</text><text class="profile-fact-value {{field.value === '未填写' ? 'profile-unfilled' : ''}}">{{field.value}}</text></view></view>
+<view class="profile-section"><view class="profile-section-title"><text>◉</text>视力与散光<text class="profile-unit">散光单位 D</text></view><view wx:for="{{detail.content.eyeRecords}}" wx:key="index" class="profile-eye"><view class="profile-eye-date">{{item.date}}</view><view class="profile-eye-grid"><text>检查项目</text><text>左眼</text><text>右眼</text><text>视力</text><text>{{item.leftVision || '—'}}</text><text>{{item.rightVision || '—'}}</text><text>散光</text><text>{{item.leftAstigmatism === null ? '—' : item.leftAstigmatism}}</text><text>{{item.rightAstigmatism === null ? '—' : item.rightAstigmatism}}</text></view></view><view wx:if="{{!detail.content.eyeRecords.length}}" class="profile-empty">暂无检查记录</view></view>
+<view wx:if="{{detail.content.notes}}" class="profile-section"><view class="profile-section-title"><text>✎</text>补充记录</view><view class="profile-notes">{{detail.content.notes}}</view></view>
+</block><block wx:else>
+<block wx:if="{{!editorPage}}">
+<view wx:if="{{!detailInList}}" class="detail-heading" data-id="{{detail.id}}" bindtap="toggleRecord" role="button" aria-label="收起详情"><view class="name">{{detail.content.title}}</view><text class="record-chevron">⌃</text></view><view wx:if="{{detail.kind === 'question'}}" class="muted">创建人：{{detail.creatorName}}</view><button wx:if="{{detail.kind === 'question' && detail.mine && detail.visibility === 'shared' && !detail.readOnly && permissions.respond}}" size="mini" class="query-action" data-id="{{detail.id}}" bindtap="notifyQuestion" disabled="{{saving}}">♧ 通知对方回答</button>
+<view wx:if="{{detail.content.notes}}" class="body detail-notes">{{detail.content.notes}}</view>
+</block>
+<view wx:if="{{editorPage && detail.kind === 'question'}}" class="detail-fact"><text class="detail-fact-label">创建人</text><text class="detail-fact-value">{{detail.creatorName}}</text></view>
+<button wx:if="{{editorPage && detail.kind === 'question' && detail.mine && detail.visibility === 'shared' && !detail.readOnly && permissions.respond}}" class="query-action" size="mini" data-id="{{detail.id}}" bindtap="notifyQuestion" disabled="{{saving}}">♧ 通知对方回答</button>
+<view wx:if="{{detail.files.length}}" class="attachment-toolbar"><text class="muted">照片与附件</text></view>
+<view wx:for="{{detail.files}}" wx:key="id">
+<button size="mini" class="small" data-id="{{item.id}}" data-name="{{item.name}}" bindtap="file">{{item.name}}</button>
+<button size="mini" wx:if="{{detail.mine && !detail.readOnly && permissions.update}}" class="small danger" data-id="{{item.id}}" bindtap="removeFile">删除照片</button>
+</view>
+<button wx:if="{{detail.mine && !detail.readOnly && permissions.update && (detail.kind === 'wish' || detail.kind === 'capsule')}}" class="photo-button" bindtap="upload" disabled="{{saving}}" aria-label="从相册选择照片或拍照"><view class="photo-glyph"/></button>
+<view wx:if="{{detail.kind === 'album'}}">
+<view wx:for="{{albumItems}}" wx:key="id" class="card">
+<view class="name">{{item.content.title}}</view>
+<view class="muted">{{item.memoryDate || item.content.date}}</view>
+<view class="body">{{item.content.notes}}</view>
+</view>
+<view wx:if="{{!albumItems.length}}" class="muted">暂无可查看的回忆</view>
+</view>
+<view wx:if="{{!editorPage}}" wx:for="{{detailFields}}" wx:key="id" class="detail-fact"><text class="detail-fact-label">{{item.name}}</text><text class="detail-fact-value">{{item.value}}</text></view>
+<view wx:if="{{!detail.bodyAvailable || detail.lifecycle}}" class="muted">{{detail.bodyAvailable ? '' : '正文尚未解锁'}} {{detail.lifecycle === 'draft' ? '草稿' : detail.lifecycle === 'sealed' ? '已封存' : detail.lifecycle === 'withdrawn' ? '已撤回' : ''}}</view>
+
+<view class="actions" wx:if="{{!viewingRecord && detail.mine && permissions.update && (detail.kind === 'capsule' || detail.kind === 'gift')}}">
+<button size="mini" wx:if="{{detail.kind === 'capsule' && detail.lifecycle === 'draft'}}" class="small" data-action="seal" bindtap="lifecycle">封存胶囊</button>
+<button size="mini" wx:if="{{detail.kind === 'capsule' && detail.lifecycle === 'sealed'}}" class="small" data-action="withdraw" bindtap="lifecycle">撤回胶囊</button>
+<button size="mini" wx:if="{{detail.kind === 'gift' && !detail.revealed}}" class="small" data-action="reveal" bindtap="lifecycle">揭晓礼物</button>
+</view>
+<view wx:for="{{interactions}}" wx:key="id" class="card">
+<view class="body">{{item.content.done ? '✓ ' : ''}}{{item.kind === 'rsvp' ? (item.content.text === 'accepted' ? '已接受日程' : '已拒绝日程') : item.kind === 'skip' ? '已跳过' : item.content.text}}</view>
+<view wx:if="{{permissions.respond && !detail.readOnly && (item.mine || item.kind === 'item')}}" class="actions">
+<button size="mini" class="small" data-id="{{item.id}}" bindtap="editInteraction">编辑回应</button>
+<button size="mini" class="small danger" data-id="{{item.id}}" bindtap="removeInteraction">删除回应</button>
+</view>
+<button size="mini" wx:if="{{item.kind === 'item' && permissions.respond}}" class="small" data-id="{{item.id}}" bindtap="toggleItem">切换完成</button>
+</view>
+<block wx:if="{{permissions.respond && detail.bodyAvailable && !detail.readOnly}}">
+<block wx:if="{{(detail.kind === 'question' && (!detail.mine || detail.visibility === 'private')) || detail.kind === 'checklist'}}">
+<input class="field" value="{{interactionText}}" data-field="interactionText" bindinput="input" placeholder="填写回答 / 清单条目"/>
+<button size="mini" class="small" data-kind="{{detail.kind === 'question' ? 'answer' : 'item'}}" bindtap="interact">提交</button>
+<button size="mini" wx:if="{{detail.kind === 'question'}}" class="small" data-kind="skip" bindtap="interact">跳过问题</button>
+</block>
+<view wx:if="{{detail.kind === 'event' && !detail.mine && detail.content.requireConfirmation}}" class="actions">
+<button size="mini" class="small" data-kind="rsvp" data-text="accepted" bindtap="interact">接受日程</button>
+<button size="mini" class="small" data-kind="rsvp" data-text="rejected" bindtap="interact">拒绝日程</button>
+</view>
+</block>
+
+</block></view>

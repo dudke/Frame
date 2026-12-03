@@ -11,7 +11,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const entries = computed(() => navigation(auth.profile))
-const current = computed(() => entries.value.find((entry) => entry.path === route.path))
+const current = computed(() => entries.value.find((entry) => entry.path.split('?')[0] === route.path))
 const trail = computed(
   () => current.value?.trail || [{ id: 'overview', label: String(route.meta.title || '工作台') }],
 )
@@ -52,7 +52,7 @@ function switchPage(path: string) {
               v-for="entry in choices(index)"
               :key="entry.resource"
               :command="entry.path"
-              :disabled="entry.path === route.path"
+              :disabled="entry.path.split('?')[0] === route.path"
             >
               {{ entry.trail.map((item) => t(item.label)).join(' / ') }}
             </el-dropdown-item>

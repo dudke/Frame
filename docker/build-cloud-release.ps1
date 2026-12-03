@@ -112,7 +112,8 @@ if($Target -eq 'backend'){. (Join-Path $PSScriptRoot 'cloud-settings.ps1');$depl
                 $files[$relative] = $digest
                 $fullBytes += $file.Length
                 $previous = if ($baseline -and $baseline.version) { $baseline.files.PSObject.Properties[$relative] } else { $null }
-                if (!$previous -or $previous.Value -cne $digest) { $changed.Add('./' + $relative); $changedBytes += $file.Length }
+                # PowerShell property lookup ignores case; Linux baseline paths do not.
+                if (!$previous -or $previous.Name -cne $relative -or $previous.Value -cne $digest) { $changed.Add('./' + $relative); $changedBytes += $file.Length }
             }
             $baseVersion = if ($baseline -and $baseline.version) { [string]$baseline.version } else { $null }
             [IO.File]::WriteAllText((Join-Path $stage 'frontend-files.json'), (@{ base_version = $baseVersion; files = $files } | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
@@ -155,7 +156,8 @@ if($Target -eq 'backend'){. (Join-Path $PSScriptRoot 'cloud-settings.ps1');$depl
             $files[$relative] = $digest
             $fullBytes += $file.Length
             $previous = if ($baseline -and $baseline.version) { $baseline.files.PSObject.Properties[$relative] } else { $null }
-            if (!$previous -or $previous.Value -cne $digest) {
+            # A case-only rename must be uploaded even when its content is unchanged.
+            if (!$previous -or $previous.Name -cne $relative -or $previous.Value -cne $digest) {
                 $changed.Add('./' + $relative)
                 $changedBytes += $file.Length
             }

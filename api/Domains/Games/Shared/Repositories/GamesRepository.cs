@@ -46,12 +46,18 @@ public sealed class GamesRepository(AccountFeatureRepository store, FrameworkOpt
     /// <param name="result">游戏结果。</param>
     /// <param name="filters">筛选条件。</param>
     /// <returns>操作结果。</returns>
-    public async Task<object> Records(int page, int size, string? game, string? result, string? filters = null)
+    public async Task<object> Records(int page, int size, string? game, string? result, string? filters = null, bool? online = null)
     {
         AccountFeatureRepository.Page(page, size);
         if (!string.IsNullOrEmpty(game) && game is not ("twenty-forty-eight" or "gomoku")) throw new BusinessException("游戏类型无效");
         if (!string.IsNullOrEmpty(result) && result is not ("won" or "lost" or "black" or "white" or "draw" or "abandoned")) throw new BusinessException("查询参数无效");
         var query = (await ReadRecords()).WhereIF(!string.IsNullOrEmpty(game), x => x.Game == game).WhereIF(!string.IsNullOrEmpty(result), x => x.Result == result);
+        // 联机记录由服务端生成；既有单机记录均为客户端上报，无需扫描棋盘正文。
+        if (online is bool isOnline)
+        {
+            var clientReported = !isOnline;
+            query = query.Where(x => x.ClientReported == clientReported);
+        }
         var predicate=FieldCatalog.Predicate<GameRecord>(filters,options,definitions:RecordFields);
         if(predicate != null) query=query.Where(predicate);
         return new { items = await Views(await query.OrderBy(x => x.EndedAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc).ToPageListAsync(page, size)), total = await query.CountAsync() };
@@ -60,15 +66,14 @@ public sealed class GamesRepository(AccountFeatureRepository store, FrameworkOpt
     public async Task<GameReplayView> Replay(long id)
     {
         var record=await (await ReadRecords()).Where(x=>x.Id==id).FirstAsync() ?? throw new BusinessException("记录不存在或无权访问",HttpStatusCode.NotFound);
-        if(record.Game!="gomoku")throw new BusinessException("该游戏不支持棋谱回放");
         var session=await store.Db.Queryable<GameSession>().Where(x=>x.Id==record.SessionId && x.OwnerUserId==record.OwnerUserId && !x.IsDeleted).FirstAsync() ?? throw new BusinessException("记录不存在或无权访问",HttpStatusCode.NotFound);
-        return new(session.Board,record.Result,UtcTime.FromDatabase(record.StartedAt));
+        return new(session.Board,record.Result,UtcTime.FromDatabase(record.StartedAt),record.Game,record.Score,record.Moves,record.DurationSeconds,UtcTime.FromDatabase(record.EndedAt));
     }
     /// <summary>游戏：读取游戏大厅入口与统计。</summary>
     /// <returns>操作结果。</returns>
-    public async Task<object> Lobby()
+    public async Task<object> Lobby(bool includeRecent = true)
     {
-        var recent = await Views(await (await ReadRecords()).OrderBy(x => x.EndedAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc).Take(10).ToListAsync());
+        var recent = includeRecent ? await Views(await (await ReadRecords()).OrderBy(x => x.EndedAt, OrderByType.Desc).OrderBy(x => x.Id, OrderByType.Desc).Take(10).ToListAsync()) : Array.Empty<GameRecordView>();
         // 聚合只返回统计值 不为最高分和最佳步数分别加载完整记录
         var stats = await (await ReadRecords()).Select(x => new
         {

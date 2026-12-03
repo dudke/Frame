@@ -35,7 +35,7 @@ function winner(cells) {
 function resultLabel(game, board, result) {
     if (result === 'abandoned') return '已结束游玩';
     if (game !== 'gomoku') return board.cells.some(x => x >= 2048) ? '挑战成功' : '本局结束';
-    const color = winner(board.cells);
+    const color = board.timeoutWinner || winner(board.cells);
     return !color ? '本局和棋' : board.opponent === 'ai' ? (color === 1 ? '你获胜了' : '电脑获胜') : (color === 1 ? '黑棋获胜' : '白棋获胜');
 }
 function page(game) {
@@ -45,7 +45,7 @@ function page(game) {
             tiles: Array.from({ length: size }, (_, index) => ({ index, value: 0 })), visualTiles: [],
             score: 0, maxTile: 0, moves: 0, seconds: 0, busy: false, syncing: false, unsaved: false,
             error: '', finished: false, hasSession: false, canPlay: false, victory: false,
-            opponent: 'ai', difficulty: 'medium', thinking: false, lastIndex: -1,
+            opponent: 'ai', difficulty: 'medium', thinking: false, lastIndex: -1, thinkSeconds: 60, turnSeconds: 60,
             difficulties: [{ code: 'low', label: '低' }, { code: 'medium', label: '中' }, { code: 'high', label: '高' }]
         },
         onLoad() {
@@ -69,6 +69,11 @@ function page(game) {
                 this.lastTick += elapsed * 1000;
                 if (!this.valid() || !this.row || this.data.finished || this.data.busy || this.data.error) return;
                 this.setData({ seconds: this.data.seconds + elapsed });
+                if (game === 'gomoku' && this.board && this.board.turnDeadline) {
+                    const remaining = Math.max(0, Math.ceil((this.board.turnDeadline - now) / 1000));
+                    this.setData({ turnSeconds: remaining });
+                    if (!remaining) { this.timeoutTurn(); return; }
+                }
                 if (this.data.seconds >= (this.lastTimeSave || 0) + 15) {
                     this.lastTimeSave = this.data.seconds;
                     this.queueSave();
@@ -108,12 +113,16 @@ function page(game) {
                 patch.lastIndex = board.steps?.length ? board.steps[board.steps.length - 1].index : -1;
                 patch.opponent = board.opponent === 'ai' ? 'ai' : 'local';
                 patch.difficulty = ['low', 'medium', 'high'].includes(board.difficulty) ? board.difficulty : 'medium';
+                patch.thinkSeconds = board.thinkSeconds || 60;
+                patch.turnSeconds = board.turnDeadline ? Math.max(0, Math.ceil((board.turnDeadline - Date.now()) / 1000)) : 60;
             }
             this.update(patch);
             if (game === 'twenty-forty-eight' && reset) this.render2048();
             if (finished && !this.notifiedEnd) {
                 this.notifiedEnd = true; this.cancelAi();
-                wx.showModal({ title: patch.resultLabel, content: moves + ' 步 · ' + this.data.seconds + ' 秒。成绩正在同步，可在页面查看保存状态。', showCancel: false, confirmText: '知道了' });
+                const summary = moves + ' 步 · ' + this.data.seconds + ' 秒。';
+                const recordNote = game === 'gomoku' && moves === 0 ? '本局未落子，不计入我的记录。' : '成绩正在同步，可在页面查看保存状态。';
+                wx.showModal({ title: patch.resultLabel, content: summary + recordNote, showCancel: false, confirmText: '知道了' });
             } else if (victory && !this.notifiedVictory) {
                 this.notifiedVictory = true;
                 wx.showModal({ title: '达到 2048！', content: '继续合并，挑战更高的数字。', confirmText: '继续挑战', cancelText: '记录胜利', success: r => {
@@ -168,6 +177,21 @@ function page(game) {
             finally { this.update({ busy: false }); this.scheduleAi(); }
         },
         async start() { return this.begin(); },
+        async endGomoku() {
+            if (game !== 'gomoku' || !this.playable() || this.changing) return;
+            const id = this.row.id;
+            this.changing = true;
+            try {
+                if (!await ui.confirm('确定结束本局？')
+                    || !this.playable() || this.row.id !== id) return;
+                this.paint(this.board, this.data.score, this.data.moves, 'abandoned');
+                this.queueSave('abandoned');
+                await this.flush();
+            } finally {
+                this.changing = false;
+                this.scheduleAi();
+            }
+        },
         async begin(settings) {
             if (!this.valid() || !session.can(code + ':play') || this.data.busy || this.changing) return;
             this.changing = true; this.cancelAi();
@@ -182,7 +206,7 @@ function page(game) {
                     this.queueSave('abandoned');
                     if (!await this.flush()) return;
                 }
-                this.startBoard = this.startBoard || Object.assign({ game, rulesVersion: 1, cells: game === 'gomoku' ? Array(225).fill(0) : spawn(spawn(Array(16).fill(0))) }, game === 'gomoku' ? { steps: [], opponent: this.data.opponent, difficulty: this.data.difficulty } : {}, settings);
+                this.startBoard = this.startBoard || Object.assign({ game, rulesVersion: 1, cells: game === 'gomoku' ? Array(225).fill(0) : spawn(spawn(Array(16).fill(0))) }, game === 'gomoku' ? { steps: [], opponent: this.data.opponent, difficulty: this.data.difficulty, thinkSeconds: this.data.thinkSeconds, turnDeadline: Date.now() + this.data.thinkSeconds * 1000 } : {}, settings);
                 const row = await http.request('/games/sessions', { method: 'POST', data: { game, rulesVersion: 1, board: JSON.stringify(this.startBoard), clientRequestId: this.startKey } });
                 if (!this.valid()) return;
                 this.startBoard = null; this.startKey = ui.uuid(); this.assign(row);
@@ -276,14 +300,22 @@ function page(game) {
         },
         placeAt(index) {
             if (!this.playable() || !Number.isInteger(index) || index < 0 || index >= 225 || this.board.cells[index]) return;
+            if (this.board.turnDeadline && this.board.turnDeadline <= Date.now()) { this.timeoutTurn(); return; }
             const cells = this.board.cells.slice(), color = this.data.moves % 2 === 0 ? 1 : 2;
             cells[index] = color;
             const won = ai.wins(cells, index, color), result = won ? (color === 1 ? 'black' : 'white') : cells.includes(0) ? null : 'draw';
             const next = Object.assign({}, this.board, { cells });
+            if (this.board.turnDeadline) next.turnDeadline = Date.now() + (this.board.thinkSeconds || 60) * 1000;
             // 旧的无棋谱存档不伪造走棋顺序，新局保存完整棋谱。
             if (Array.isArray(this.board.steps)) next.steps = this.board.steps.concat({ index, seconds: this.data.seconds });
             this.paint(next, 0, this.data.moves + 1, result);
             this.queueSave(result); this.scheduleAi();
+        },
+        timeoutTurn() {
+            if (!this.playable()) return;
+            const color = this.data.moves % 2 === 0 ? 2 : 1, result = color === 1 ? 'black' : 'white';
+            this.paint(Object.assign({}, this.board, { timeoutWinner: color }), 0, this.data.moves, result);
+            this.queueSave(result);
         },
         scheduleAi() {
             if (game !== 'gomoku' || this.changing || !this.visible || !this.playable() || this.data.opponent !== 'ai' || this.data.moves % 2 !== 1 || this.data.thinking) return;

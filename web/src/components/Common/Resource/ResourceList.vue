@@ -119,6 +119,7 @@ const {
             ></template
           ></el-alert
         >
+        <slot name="records" :rows="rows" :loading="loading">
         <div v-loading="loading" class="virtual-table">
           <el-auto-resizer
             ><template #default="{ width, height }">
@@ -154,6 +155,7 @@ const {
               </el-table-v2> </template
           ></el-auto-resizer>
         </div>
+        </slot>
         <div v-if="!appendPages" class="table-footer">
           <span>{{
             t('共 {0} 条记录 · 已选 {1} 条', [total.toLocaleString(), selectedIds.size])

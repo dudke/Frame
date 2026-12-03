@@ -169,8 +169,6 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
     /// <returns>页面路径</returns>
     public static string PagePath(string code) => code switch
     {
-        "news-github" => "/personal/news/github",
-        "news-chatgpt" => "/personal/news/chatgpt",
         "couple-calendar" => "/personal/couple/calendar?tab=calendar",
         "couple-anniversary" => "/personal/couple/calendar?tab=anniversary",
         "couple-birthday" => "/personal/couple/calendar?tab=birthday",
@@ -179,14 +177,20 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
         "couple-checklist" => "/personal/couple/plans?tab=checklist",
         "couple-gift" => "/personal/couple/plans?tab=gift",
         "couple-profile" => "/personal/couple/profile?tab=profile",
-        _ => OriginalPagePath(code)
+        _ => AccountFeatureMenus.PagePath(code) ?? OriginalPagePath(code)
     };
     /// <summary>
     /// 从业务路由取得实际 Vue 页面 路由参数只负责页内选择
     /// </summary>
     /// <param name="path">完整页面地址</param>
     /// <returns>相对 views 的入口文件</returns>
-    public static string PageComponent(string path) => path.Split('?')[0].Trim('/') + "/index.vue";
+    public static string PageComponent(string path)
+    {
+        var page = path.Split('?')[0].Trim('/');
+        if (page is "personal/news/github" or "personal/news/chatgpt") return "Personal/News/index.vue";
+        return string.Join("/", page.Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Select(segment => char.ToUpperInvariant(segment[0]) + segment[1..])) + "/index.vue";
+    }
     /// <summary>
     /// 独立功能页面路径
     /// </summary>
@@ -294,7 +298,7 @@ public sealed class DatabaseSeeder(IdentityRepository identity, OrganizationProv
         var couple = new Menu { Code = "couple", Name = "空间概览", Kind = "menu", ParentId = coupleGroup.Id,
             Path = PagePath("couple"), PermissionCode = "couple:read", OrganizationId = organizationId };
         result.Add(couple);
-        foreach (var (section, title) in new[] { ("calendar", "共同日历"), ("anniversary", "纪念日"), ("birthday", "生日"), ("event", "日程安排"), ("period", "生理周期"), ("wish", "共同心愿"), ("gift", "惊喜与礼物计划"), ("capsule", "时间胶囊"), ("question", "自由问答"), ("checklist", "共同清单"), ("album", "回忆册"), ("profile", "个人档案"), ("reminders", "提醒中心") })
+        foreach (var (section, title) in new[] { ("calendar", "共同日历"), ("anniversary", "纪念日"), ("birthday", "生日"), ("event", "日程安排"), ("period", "生理周期"), ("pregnancy", "孕期记录"), ("wish", "共同心愿"), ("gift", "惊喜与礼物计划"), ("capsule", "时间胶囊"), ("question", "自由问答"), ("checklist", "共同清单"), ("album", "回忆册"), ("profile", "个人档案"), ("reminders", "提醒中心") })
             result.Add(new Menu { Code = "couple-" + section, Name = title, Kind = "menu", ParentId = coupleGroup.Id, Path = PagePath("couple-" + section), PermissionCode = "couple:read", OrganizationId = organizationId });
         foreach (var (action, label) in new[] { ("create", "新增"), ("update", "编辑与分享"), ("delete", "删除"), ("invite", "邀请与接受"), ("unbind", "解除绑定"), ("respond", "互动与清单协作"), ("export", "打印回忆册") })
             result.Add(new Menu { Code = "couple:" + action, Name = label, Kind = "button", ParentId = couple.Id,

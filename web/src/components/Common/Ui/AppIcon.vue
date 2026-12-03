@@ -28,6 +28,7 @@ const paths: Record<string, string> = {
 "couple-anniversary":"M4 6h16v15H4zM8 3v5M16 3v5M4 10h16M12 18l-4-4c-2-3 3-4 4-1 1-3 6-2 4 1z",
 "couple-birthday":"M3 12h18v9H3zM3 15c3 4 6-4 9 0s6-4 9 0M7 12V8M12 12V7M17 12V8M7 5v1M12 3v2M17 5v1",
 "couple-event":"M4 5h16v16H4zM8 2v6M16 2v6M4 10h16M8 14h8M8 18h5",
+"couple-pregnancy":"M12 21 3 12C-3 4 8-1 12 7c4-8 15-3 9 5l-9 9zM9 12h6M12 9v6",
 "couple-period":"M12 2C9 7 5 10 5 15a7 7 0 0 0 14 0c0-5-4-8-7-13M9 16c0 2 2 3 4 3",
 "couple-wish":"m12 2 3 6 7 1-5 5 1 8-6-4-6 4 1-8-5-5 7-1 3-6z",
 "couple-gift":"M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C3 9 4 1 8 3l4 6c9 0 8-8 4-6l-4 6",

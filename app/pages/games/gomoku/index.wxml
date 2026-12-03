@@ -1,6 +1,6 @@
 <block wx:if="{{!onlineMode}}">
 <view class="page game-page">
-  <view class="game-heading"><view><view class="game-title">五子棋<text class="title-dot">.</text></view></view><button class="restart-button" bindtap="start" loading="{{busy}}" disabled="{{busy || syncing || unsaved || !canPlay}}">{{hasSession ? '↺ 新一局' : '▶ 开始'}}</button></view>
+  <view class="game-heading"><view><view class="game-title">五子棋<text class="title-dot">.</text></view></view><view class="start-controls"><button class="think-button" bindtap="editThink" disabled="{{hasSession && !finished}}">◷ {{thinkSeconds}}秒</button><button class="restart-button" bindtap="start" loading="{{busy}}" disabled="{{busy || syncing || unsaved || !canPlay}}">{{hasSession ? '↺ 新一局' : '▶ 开始'}}</button></view></view>
   <view class="mode-row" aria-label="对弈模式">
     <button class="mode-button {{opponent === 'ai' ? 'mode-active' : ''}}" data-mode="ai" bindtap="chooseOpponent" disabled="{{busy || !canPlay}}"><text class="button-icon">◉</text>人机对弈</button>
     <button class="mode-button {{opponent === 'local' ? 'mode-active' : ''}}" data-mode="local" bindtap="chooseOpponent" disabled="{{busy || !canPlay}}">◐ 双人同屏</button>
@@ -11,7 +11,7 @@
   <view wx:if="{{error}}" class="error game-error"><view>{{error}}</view><view class="actions"><button size="mini" class="small retry-button" bindtap="retry" disabled="{{syncing || busy}}"><text class="button-icon">↻</text>重试同步</button><button size="mini" class="small read-button" bindtap="load" disabled="{{syncing || busy}}"><text class="button-icon">↻</text>读取云端</button></view></view>
   <view class="turn-panel">
     <view class="player {{moves % 2 === 0 && hasSession && !finished ? 'current-player' : ''}}"><view class="player-stone black" /><view><view class="player-name">{{opponent === 'ai' ? '你' : '黑棋'}}</view><view class="player-caption">{{opponent === 'ai' ? '黑棋先行' : '执黑'}}</view></view></view>
-    <view class="turn-center"><view class="turn-text">{{busy ? '读取中' : !hasSession ? '准备就绪' : finished ? resultLabel : thinking ? '电脑思考中…' : opponent === 'ai' ? '轮到你了' : moves % 2 === 0 ? '黑棋落子' : '白棋落子'}}</view><text class="turn-meta">{{moves}} 手 · {{seconds}} 秒</text></view>
+    <view class="turn-center"><view class="turn-text">{{busy ? '读取中' : !hasSession ? '准备就绪' : finished ? resultLabel : thinking ? '电脑思考中…' : opponent === 'ai' ? '轮到你了' : moves % 2 === 0 ? '黑棋落子' : '白棋落子'}}</view><text class="turn-meta">{{moves}} 手 · {{seconds}} 秒{{hasSession && !finished ? ' · 余 ' + turnSeconds + ' 秒' : ''}}</text></view>
     <view class="player player-right {{moves % 2 === 1 && hasSession && !finished ? 'current-player' : ''}}"><view><view class="player-name">{{opponent === 'ai' ? '电脑' : '白棋'}}</view><view class="player-caption">{{opponent === 'ai' ? difficulty === 'high' ? '高难度' : difficulty === 'low' ? '低难度' : '中难度' : '执白'}}</view></view><view class="player-stone white" /></view>
   </view>
   <view class="board-frame">
@@ -22,47 +22,44 @@
     </view>
   </view>
   <view class="board-caption"><text>{{finished ? resultLabel : '连成五子，即为胜局'}}</text><text><text class="last-key" /> 最后一手</text></view>
+  <view class="actions match-actions" wx:if="{{hasSession && !finished && canPlay}}">
+    <button class="end-button" bindtap="endGomoku" disabled="{{busy || error}}">■ 结束本局</button>
+  </view>
   <view class="game-tip">{{opponent === 'ai' ? difficulty === 'low' ? '轻松练习，慢慢找到自己的节奏。' : difficulty === 'high' ? '多想一步，试着发现攻防之间的机会。' : '攻守兼顾，来一场刚刚好的挑战。' : '和身边的人，一人一手，享受对弈。'}}</view>
   <view class="sync-note {{error ? 'sync-error' : ''}}"><text class="sync-dot {{syncing || unsaved ? 'pending-dot' : ''}}" />{{error ? '同步暂停 · 请重试或读取云端' : busy ? '正在读取账号存档' : syncing || unsaved ? '进度正在同步，请稍候再离开' : hasSession ? '进度已保存到账号' : '账号存档 · 随时开始一局'}}</view>
   <view wx:if="{{!canPlay}}" class="game-tip">当前账号尚未获得开始游戏权限</view>
 </view>
 </block>
-<view wx:else class="page online-page">
-<view class="title">好友联机</view>
-<view class="muted">选择好友发送邀请，对方接受后开始。</view>
-<view wx:if="{{error}}" class="error">{{error}}</view>
 
-<view wx:if="{{canPlay && friends.length}}" class="card">
-<picker range="{{friends}}" range-key="name" value="{{friend}}" bindchange="selectFriend">
-<view class="field">{{friends[friend].name || '选择好友'}}</view>
-</picker>
-<button bindtap="act" data-action="invite" class="invite-button" disabled="{{busy}}">♧ 邀请好友</button>
+<view wx:else class="page game-page online-page">
+  <view class="game-heading"><view class="game-title">五子棋<text class="title-dot">.</text></view><view class="start-controls"><button class="think-button" bindtap="editThink" disabled="{{!active || active.status !== 'ready'}}">◷ {{thinkSeconds}}秒</button><button class="restart-button" bindtap="start" disabled="{{busy || !canPlay || !active || active.status !== 'ready'}}">▶ 开始</button></view></view>
+  <view class="mode-row"><button class="mode-button" bindtap="localMode">◉ 本地对弈</button><button class="online-button" bindtap="online">♧ 邀请好友</button></view>
+  <view wx:if="{{error}}" class="error">{{error}}<button size="mini" bindtap="load">↻ 刷新状态</button></view>
+  <view wx:if="{{!active}}" class="empty">邀请好友，或从通知进入对局</view>
+  <view wx:for="{{rows}}" wx:key="id" wx:if="{{!active}}" class="card" data-id="{{item.id}}" bindtap="select">{{item.opponentName}} · {{statusNames[item.status]}}</view>
+  <block wx:if="{{active}}">
+    <view class="room-note">{{active.opponentName}} · {{statusNames[active.status]}}<view wx:if="{{active.message}}" class="muted">{{active.canRespondPause ? '好友申请暂停，请选择同意或拒绝' : active.message}}</view></view>
+    <view class="actions" wx:if="{{active.status === 'pending' && canPlay}}"><block wx:if="{{active.incoming}}"><button class="accept-button" data-action="respond" data-accept="yes" bindtap="act" disabled="{{busy}}">✓ 接受邀请</button><button class="decline-button" data-action="respond" data-accept="no" bindtap="act" disabled="{{busy}}">× 拒绝</button></block><button wx:else class="cancel-button" data-action="cancel" bindtap="act" disabled="{{busy}}">↶ 取消邀请</button></view>
+    <view wx:if="{{active.status === 'ready'}}" class="setup-card"><view class="name">好友已就位</view><view class="muted">每手思考 {{thinkSeconds}} 秒，超时判负。双方均可点击开始，选择随机或指定先手。</view></view>
+    <view wx:if="{{active.status === 'choosing'}}" class="setup-card"><view class="setup-title"><text>选择谁先行</text><text class="countdown">{{countdown}} 秒</text></view><view class="muted">双方请选择同一位玩家。仅一方选择时采用该结果。</view><view class="first-choices"><button class="{{(active.incoming ? active.opponentFirst : active.ownerFirst) === (active.incoming ? 2 : 1) ? 'choice-selected' : ''}}" data-first="{{active.incoming ? 2 : 1}}" bindtap="chooseFirst" disabled="{{busy || countdown === 0 || !canPlay}}">● 我先行</button><button class="{{(active.incoming ? active.opponentFirst : active.ownerFirst) === (active.incoming ? 1 : 2) ? 'choice-selected' : ''}}" data-first="{{active.incoming ? 1 : 2}}" bindtap="chooseFirst" disabled="{{busy || countdown === 0 || !canPlay}}">○ 好友先行</button></view><view class="muted">{{(active.incoming ? active.ownerFirst : active.opponentFirst) ? '好友已选择' : '等待好友选择'}}</view></view>
+    <view wx:if="{{active.status === 'confirming'}}" class="setup-card"><view class="name">{{active.message}}</view><button class="accept-button" bindtap="confirmChoice" disabled="{{busy || !canPlay || (active.incoming ? active.opponentConfirmed : active.ownerConfirmed)}}">✓ {{(active.incoming ? active.opponentConfirmed : active.ownerConfirmed) ? '已确认，等待好友' : '确认重新选择'}}</button></view>
+    <view class="turn-panel"><view class="player current-player"><view class="player-stone {{active.myColor === 1 ? 'black' : 'white'}}"/><view><view class="player-name">你</view><view class="player-caption">{{active.startedAt ? active.myColor === 1 ? '黑棋 · 先行' : '白棋 · 后行' : '等待分配'}}</view></view></view><view class="turn-center"><view class="turn-text">{{active.status === 'active' ? myTurn ? '轮到你落子' : '好友思考中' : active.status === 'finished' ? active.winner === 0 ? '和棋' : active.winner === active.myColor ? '你获胜了' : '好友获胜' : statusNames[active.status]}}</view><text class="turn-meta">{{active.moves}} 手 · {{seconds}} 秒</text><text wx:if="{{(active.status === 'active' || active.status === 'paused') && active.turnDeadline}}" class="turn-clock {{countdown <= 10 ? 'clock-urgent' : ''}}">剩余 {{countdown}} 秒</text></view><view class="player player-right current-player"><view><view class="player-name friend-name">{{active.opponentName}}</view><view class="player-caption">好友联机</view></view><view class="player-stone {{active.myColor === 1 ? 'white' : 'black'}}"/></view></view>
+    <view class="board-frame"><view class="board15" catchtouchmove="stopScroll"><view wx:for="{{active.tiles}}" wx:key="index" class="intersection {{index === active.lastIndex ? 'last-point' : ''}} {{index === 48 || index === 56 || index === 112 || index === 168 || index === 176 ? 'star-point' : ''}}" data-action="move" data-index="{{index}}" bindtap="act"><view wx:if="{{item.value}}" class="stone {{item.value === 1 ? 'black' : 'white'}}"/></view></view></view>
+    <view class="board-caption"><text>连成五子，即为胜局</text><text><text class="last-key"/> 最后一手</text></view>
+    <view wx:if="{{canPlay && (active.status === 'active' || active.status === 'paused')}}" class="actions match-actions">
+      <block wx:if="{{active.status === 'active'}}">
+        <button wx:if="{{!active.pauseRequested}}" class="pause-button" data-action="pause" bindtap="act" disabled="{{busy}}">Ⅱ 申请暂停</button>
+        <block wx:elif="{{active.canRespondPause}}">
+          <button class="accept-button" data-action="pause-response" data-accept="yes" bindtap="act" disabled="{{busy}}">✓ 同意暂停</button>
+          <button class="decline-button" data-action="pause-response" data-accept="no" bindtap="act" disabled="{{busy}}">× 拒绝暂停</button>
+        </block>
+      </block>
+      <button wx:else class="accept-button" data-action="resume" bindtap="act" disabled="{{busy}}">▶ 继续对弈</button>
+      <button class="end-button" data-action="resign" bindtap="act" disabled="{{busy}}">⚑ 认输结束</button>
+    </view>
+    <button wx:if="{{canPlay && (active.status === 'ready' || active.status === 'choosing' || active.status === 'confirming')}}" class="cancel-button" data-action="cancel" bindtap="act" disabled="{{busy}}">↶ 退出本次准备</button>
+  </block>
 </view>
-<view wx:if="{{canPlay && !friends.length}}" class="card empty">暂无可邀请的好友<view class="muted">先在联系人中添加好友；若看不到联系人，请管理员开通联系人权限。</view></view><view wx:if="{{!canPlay}}" class="card empty">当前账号可查看对局，尚未获得开始游戏权限。</view><view class="actions" wx:if="{{friendTotal}}">
-<button size="mini" class="small" bindtap="firstFriends">≡ 好友首页</button>
-<button size="mini" class="small" bindtap="moreFriends" disabled="{{friendPage * 20 >= friendTotal}}">＋ 更多好友</button>
-</view>
-<view wx:if="{{!rows.length && !error}}" class="empty">还没有好友对局，邀请朋友来一局吧。</view><view class="card" wx:for="{{rows}}" wx:key="id" data-id="{{item.id}}" bindtap="select">{{item.opponentName}} · {{statusNames[item.status] || item.status}}</view>
-<view class="actions">
-<button bindtap="prev" disabled="{{page <= 1}}">← 上一页</button>
-<button bindtap="next" disabled="{{page * 20 >= total}}">→ 下一页</button>
-</view>
-<view wx:if="{{active}}">
-<view class="section">{{active.opponentName}} · {{active.myColor === 1 ? '你执黑棋' : '你执白棋'}}</view>
-<view class="muted">{{active.status === 'active' ? (myTurn ? '轮到你落子' : '等待好友落子') : statusNames[active.status]}}</view>
-<view class="actions" wx:if="{{active.status === 'pending' && canPlay}}">
-<block wx:if="{{active.incoming}}">
-<button data-action="respond" data-accept="yes" bindtap="act" class="accept-button"><text class="button-icon">✓</text>接受</button>
-<button data-action="respond" data-accept="no" bindtap="act" class="decline-button"><text class="button-icon">×</text>拒绝</button>
-</block>
-<button wx:else data-action="cancel" bindtap="act" class="cancel-button"><text class="button-icon">↶</text>取消邀请</button>
-</view>
-<view class="board15">
-<view wx:for="{{active.tiles}}" wx:key="index" class="intersection {{index === active.lastIndex ? 'last-point' : ''}}" data-action="move" data-index="{{index}}" bindtap="act">
-<view wx:if="{{item.value}}" class="stone {{item.value === 1 ? 'black' : 'white'}}" />
-</view>
-</view>
-<button wx:if="{{active.status === 'active' && canPlay}}" class="danger" data-action="resign" bindtap="act">⚑ 认输</button>
-<view wx:if="{{active.status === 'finished'}}" class="card">{{active.winner === 0 ? '和棋' : active.winner === active.myColor ? '你获胜了' : '好友获胜'}}</view>
-</view>
-</view>
+<view wx:if="{{friendDialog}}" class="game-mask" catchtap="closeFriends" catchtouchmove="stopScroll"><view class="game-dialog" catchtap="stopTap"><view class="dialog-heading"><view class="name">邀请好友对弈</view><button class="dialog-close" bindtap="closeFriends" aria-label="关闭好友选择">×</button></view><view wx:if="{{friendError}}" class="error">{{friendError}}</view><scroll-view scroll-y class="friend-list" bindscrolltolower="moreFriends"><view wx:for="{{friends}}" wx:key="targetUserId" class="friend-row"><view class="friend-avatar">♧</view><view class="grow"><view class="name">{{item.name || item.userName}}</view><view class="muted">五子棋 · 好友联机</view></view><button class="invite-button" data-id="{{item.targetUserId}}" bindtap="inviteFriend" disabled="{{busy}}">＋ 邀请</button></view><view class="empty">{{friendLoading ? '正在读取好友…' : !friends.length ? '暂无好友或尚未获得联系人访问权限' : friendPage * 20 < friendTotal ? '上滑加载更多好友' : '已显示全部好友'}}</view></scroll-view></view></view>
+<view wx:if="{{thinkDialog}}" class="game-mask" catchtap="closeThink" catchtouchmove="stopScroll"><view class="game-dialog think-dialog" catchtap="stopTap"><view class="dialog-heading"><view class="name">每手思考时间</view><button class="dialog-close" bindtap="closeThink">×</button></view><input class="field" type="number" value="{{thinkInput}}" bindinput="thinkInput" maxlength="3" placeholder="10 至 600 秒"/><view class="muted">默认 60 秒，超时判负。开局前可修改；联机时同步提醒好友。</view><button class="accept-button" bindtap="saveThink" disabled="{{busy}}">✓ 保存时间</button></view></view>
+<notification-banner/>

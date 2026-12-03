@@ -15,7 +15,7 @@ import { organizationOptions, selectedOrganizationIds, establishGlobalScope, row
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '@/stores/auth'
-import { canOpen, navigation } from '@/modules/navigation'
+import { canOpen, coupleRouteResource, navigation } from '@/modules/navigation'
 import { moduleByResource } from '@/modules/navigation'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import ChatEntry from '@/views/Personal/Chat/Shared/ChatEntry.vue'
@@ -114,8 +114,9 @@ const userName = computed(() => auth.profile?.user.displayName || auth.profile?.
 watch(
   () => auth.profile,
   (profile) => {
-    const current = moduleByResource(String(route.meta.resource))
-    if (profile && current && !canOpen(current, profile)) void router.replace('/403')
+    const resource = coupleRouteResource(route.path, route.query.tab, profile)
+    const current = moduleByResource(resource || String(route.meta.resource))
+    if (profile && (resource === null || (current && !canOpen(current, profile)))) void router.replace('/403')
   },
 )
 async function command(action: string) {

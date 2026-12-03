@@ -15,12 +15,15 @@ namespace API.Domains.Personal.Couple.Controllers;
 [ApiController, Authorize, Route("api/personal/couple"), ResourcePermission("couple")]
 public sealed class CoupleHomeController(CoupleService service) : ControllerBase
 {
+    [HttpGet("invitations"), ResourceAction("read")]
+    public async Task<ApiResponse<object>> Invitations() => ApiResponse<object>.Create(HttpContext, await service.Invitations());
     /// <summary>
     /// 读取关系与邀请
     /// </summary>
+    /// <param name="partnerDetails">是否读取当前伙伴主动共享的个人档案。</param>
     /// <returns>首页</returns>
     [HttpGet, ResourceAction("read")]
-    public async Task<ApiResponse<object>> Home() => ApiResponse<object>.Create(HttpContext, await service.Home());
+    public async Task<ApiResponse<object>> Home([FromQuery] bool partnerDetails = false) => ApiResponse<object>.Create(HttpContext, await service.Home(partnerDetails));
     /// <summary>
     /// 邀请专用用户选项
     /// </summary>
@@ -56,7 +59,7 @@ public sealed class CoupleHomeController(CoupleService service) : ControllerBase
     /// <param name="id">关系</param>
     /// <returns>状态</returns>
     [HttpPost("relationships/{id:long}/unbind"), ResourceAction("unbind")]
-    public async Task<ApiResponse<object>> Unbind(long id) => ApiResponse<object>.Create(HttpContext, await service.Relationship(id, "unbind"));
+    public async Task<ApiResponse<object>> Unbind(long id, CoupleUnbindInput input) => ApiResponse<object>.Create(HttpContext, await service.Unbind(id, input));
     /// <summary>
     /// 更正在一起日期
     /// </summary>

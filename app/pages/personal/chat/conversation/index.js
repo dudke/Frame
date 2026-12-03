@@ -30,7 +30,7 @@ function getRecorder() {
 
 Page({
     data: {
-        messages: [], images: {}, name: "会话", peerInitial: "聊", selfInitial: "我", body: "",
+        messages: [], images: {}, imageStates: {}, mediaErrors: {}, voiceLoading: "", inputFocus: false, inputCursor: 0, name: "会话", peerInitial: "聊", selfInitial: "我", body: "",
         loadingHistory: false, hasMore: false, canSend: false, recording: false, startingVoice: false,
         saving: false, filePending: false, error: "", sendError: "", playing: "", anchor: ""
     },
@@ -63,6 +63,7 @@ Page({
     onShow() {
         if (!this.id || !session.guard("chat-messages:read")) return;
         this.visible = true;
+        this.loadRecentImages(this.data.messages);
         this.poll();
         if (this.refreshPeer && this.contactId && session.can("chat-contacts:read")) {
             this.refreshPeer = false;
@@ -97,7 +98,27 @@ Page({
         wx.navigateTo({ url: "/pages/personal/chat/contacts/index?detailId=" + this.contactId });
     },
     selfDetail() { wx.navigateTo({ url: "/pages/personal/profile/index" }); },
-    input(e) { this.setData({ body: e.detail.value }); },
+    input(e) { this.cursor = e.detail.cursor; this.setData({ body: e.detail.value }); },
+    blurInput(e) { this.cursor = e.detail.cursor; this.setData({ inputFocus: false }); },
+    confirmSend(e) {
+        this.setData({ body: e.detail.value });
+        this.send();
+    },
+    sendTap() {
+        if (Date.now() < (this.ignoreSendUntil || 0)) return;
+        this.send();
+    },
+    longSend() {
+        this.ignoreSendUntil = Date.now() + 800;
+        this.newline();
+    },
+    newline() {
+        if (this.data.recording || this.data.startingVoice || this.data.body.length >= 4000) return;
+        const body = this.data.body;
+        const cursor = Number.isInteger(this.cursor) && this.cursor >= 0 ? Math.min(this.cursor, body.length) : body.length;
+        this.cursor = cursor + 1;
+        this.setData({ body: body.slice(0, cursor) + "\n" + body.slice(cursor), inputCursor: this.cursor, inputFocus: true });
+    },
     async poll() {
         clearTimeout(this.pollTimer);
         const revision = this.pollRevision = (this.pollRevision || 0) + 1;
@@ -138,7 +159,7 @@ Page({
     },
     async load(older = false) {
         if (!this.visible || this.fetching) return;
-        const current = this.data.messages;
+        const current = this.data.messages.filter(item => !item.local);
         const edge = older ? current[0] : current[current.length - 1];
         if (older && !edge) return;
         this.fetching = true;
@@ -147,17 +168,23 @@ Page({
             const cursor = edge ? "&" + (older ? "before" : "after") + "=" + edge.sequence : "";
             const result = await http.request(base + "/" + this.id + "?pageSize=50" + cursor);
             if (this.disposed || !this.visible) return;
-            const seen = new Set(current.map(item => item.id));
+            // 使用响应到达时的列表，保留请求途中新增的本地发送记录。
+            const confirmed = new Set(result.items.map(item => item.clientRequestId));
+            const latest = this.data.messages.filter(item => !item.local || !confirmed.has(item.clientRequestId));
+            const existing = latest.filter(item => !item.local);
+            const pending = latest.filter(item => item.local);
+            const seen = new Set(existing.map(item => item.id));
             const added = result.items.filter(item => !seen.has(item.id)).map(item => this.present(item));
-            const messages = older ? added.concat(current) : current.concat(added);
+            const messages = (older ? added.concat(existing) : existing.concat(added)).concat(pending);
             if (added.length || !edge) {
                 const anchor = older ? edge : messages[messages.length - 1];
                 this.setData({ messages, hasMore: older || !edge ? result.hasMore : this.data.hasMore,
                     anchor: anchor ? "msg-" + anchor.id : "" });
-                if (!older) this.loadRecentImages(added);
+                this.loadRecentImages(added);
             }
             if (this.data.error) this.setData({ error: "" });
-            const last = messages[messages.length - 1];
+            const saved = messages.filter(item => !item.local);
+            const last = saved[saved.length - 1];
             if (!older && last && this.lastRead !== last.id && session.can("chat-messages:read-state")) {
                 await http.request(base + "/" + this.id + "/read", { method: "POST", data: { messageId: last.id } });
                 this.lastRead = last.id;
@@ -174,59 +201,112 @@ Page({
     localAttachment(attachment) {
         const id = attachment.id;
         if (!this.media.has(id)) {
-            this.media.set(id, files.local(this.attachmentPath(id), attachment.fileName).catch(error => {
+            this.media.set(id, files.local(this.attachmentPath(id), attachment.fileName, attachment.length).catch(error => {
                 this.media.delete(id);
                 throw error;
             }));
         }
         return this.media.get(id);
     },
-    async loadRecentImages(items) {
-        const recent = items.filter(item => item.kind === "image" && item.attachment.length <= 2 * 1024 * 1024).slice(-4);
-        for (const item of recent) {
-            if (!this.visible || this.disposed) return;
-            const id = item.attachment.id;
-            try {
-                const path = await this.localAttachment(item.attachment);
-                if (!this.disposed) this.setData({ ["images.file" + id]: path });
-            } catch (_) { /* 保留可手动重新打开的图片入口 */ }
+    loadRecentImages(items) {
+        this.imageQueue = this.imageQueue || [];
+        for (const item of items) {
+            if (item.local || item.kind !== "image") continue;
+            const key = "file" + item.attachment.id;
+            if (this.data.images[key] || this.data.imageStates[key]) continue;
+            this.setData({ ["imageStates." + key]: "loading" });
+            this.imageQueue.push(item.attachment);
+        }
+        this.drainImages();
+    },
+    drainImages() {
+        while (this.visible && !this.disposed && (this.imageWorkers || 0) < 3 && this.imageQueue?.length) {
+            const attachment = this.imageQueue.shift();
+            this.imageWorkers = (this.imageWorkers || 0) + 1;
+            this.loadImage(attachment).catch(() => {}).finally(() => {
+                this.imageWorkers -= 1;
+                this.drainImages();
+            });
+        }
+    },
+    async loadImage(attachment, retry = true) {
+        const key = "file" + attachment.id;
+        if (!this.disposed) this.setData({ ["imageStates." + key]: "loading", ["mediaErrors." + key]: "" });
+        try {
+            const path = await this.localAttachment(attachment);
+            if (!this.disposed) this.setData({ ["images." + key]: path, ["imageStates." + key]: "ready" });
+            return path;
+        } catch (error) {
+            if (retry && this.visible && !this.disposed && (!error.status || error.status >= 500)) return this.loadImage(attachment, false);
+            if (!this.disposed) this.setData({ ["imageStates." + key]: "failed", ["mediaErrors." + key]: error.message || "图片下载失败" });
+            throw error;
+        }
+    },
+    imageError(e) {
+        const item = this.data.messages.find(message => message.id === e.currentTarget.dataset.id);
+        if (!item) return;
+        if (item.local) {
+            this.setData({ messages: this.data.messages.map(message => message.id === item.id ? Object.assign({}, message, { preview: "" }) : message) });
+            return;
+        }
+        // 忽略旧图片组件晚到的错误，防止清掉重试后已经替换的图片。
+        const key = "file" + item.attachment.id;
+        if (e.currentTarget.dataset.src !== this.data.images[key]) return;
+        this.media.delete(item.attachment.id);
+        this.setData({ ["images." + key]: "", ["imageStates." + key]: "failed", ["mediaErrors." + key]: "图片显示失败" });
+        this.imageRetries = this.imageRetries || new Set();
+        if (!this.imageRetries.has(key) && this.visible) {
+            this.imageRetries.add(key);
+            this.loadImage(item.attachment, false).catch(() => {});
         }
     },
     async attachment(e) {
         const item = this.data.messages.find(message => message.id === e.currentTarget.dataset.id);
         if (!item || !item.attachment) return;
         try {
+            if (item.local) {
+                if (item.preview) wx.previewImage({ urls: [item.preview] });
+                return;
+            }
             if (item.kind === "file") return await files.open(this.attachmentPath(item.attachment.id), item.attachment.fileName);
             if (item.kind === "image") {
-                const path = await this.localAttachment(item.attachment);
+                const path = await this.loadImage(item.attachment);
                 if (this.visible && !this.disposed) wx.previewImage({ urls: [path] });
                 return;
             }
-            if (this.data.playing === item.id) return this.stopAudio();
+            if (this.data.playing === item.id || this.data.voiceLoading === item.id) return this.stopAudio();
             this.stopAudio();
             const revision = this.playRevision;
-            this.setData({ playing: item.id });
+            this.setData({ voiceLoading: item.id, ["mediaErrors.file" + item.attachment.id]: "" });
             const path = await this.localAttachment(item.attachment);
             if (revision !== this.playRevision || !this.visible || this.disposed) return;
-            if (!this.audio) {
-                this.audio = wx.createInnerAudioContext();
-                this.audio.onEnded(() => this.stopAudio());
-                this.audio.onError(() => {
-                    this.stopAudio();
-                    if (!this.disposed) this.setData({ error: "语音播放失败" });
-                });
-            }
-            this.audio.src = path;
-            this.audio.play();
+            const audio = this.audio = wx.createInnerAudioContext();
+            audio.onPlay(() => {
+                if (revision === this.playRevision && !this.disposed) this.setData({ voiceLoading: "", playing: item.id });
+            });
+            audio.onEnded(() => { if (revision === this.playRevision) this.stopAudio(); });
+            audio.onError(failure => {
+                if (revision !== this.playRevision) return;
+                this.media.delete(item.attachment.id);
+                this.stopAudio();
+                if (!this.disposed) this.setData({ ["mediaErrors.file" + item.attachment.id]: "语音播放失败" + (failure.errCode ? "（" + failure.errCode + "）" : "") + "，点击重新下载播放" });
+            });
+            audio.src = path;
+            audio.play();
         } catch (error) {
-            if (this.data.playing === item.id) this.stopAudio();
-            if (!this.disposed) this.setData({ error: error.message || "打开附件失败" });
+            if (this.data.playing === item.id || this.data.voiceLoading === item.id) this.stopAudio();
+            if (!this.disposed) this.setData({ ["mediaErrors.file" + item.attachment.id]: error.message || "打开附件失败，请重试" });
         }
     },
     stopAudio() {
         this.playRevision = (this.playRevision || 0) + 1;
-        if (this.audio) this.audio.stop();
-        if (!this.disposed && this.data.playing) this.setData({ playing: "" });
+        if (this.audio) {
+            const audio = this.audio;
+            this.audio = null;
+            audio.stop();
+            audio.destroy();
+        }
+        if (!this.disposed && (this.data.playing || this.data.voiceLoading)) this.setData({ playing: "", voiceLoading: "" });
     },
     async send() {
         const body = this.data.body;
@@ -290,26 +370,49 @@ Page({
     discardFiles() {
         if (this.data.saving) return;
         this.pendingFiles = [];
-        this.setData({ filePending: false, sendError: "" });
+        this.setData({ filePending: false, sendError: "", messages: this.data.messages.filter(item => !item.local || item.delivery === "已发送") });
+    },
+    delivery(pending, delivery) {
+        if (this.disposed) return;
+        this.setData({ messages: this.data.messages.map(item => item.local && item.clientRequestId === pending.sendKey ? Object.assign({}, item, { delivery }) : item) });
     },
     async sendFiles(selected = []) {
         if (this.disposed || this.data.saving || !session.can("chat-messages:send")) return;
-        if (selected.length) this.pendingFiles = selected.map(file => ({ file, uploadKey: ui.uuid(), sendKey: ui.uuid() }));
+        if (selected.length) {
+            // 后端以不带连字符的 GUID 返回幂等键，用同一格式合并本地占位消息。
+            this.pendingFiles = selected.map(file => ({ file, uploadKey: ui.uuid(), sendKey: ui.uuid().replace(/-/g, "") }));
+            const placeholders = this.pendingFiles.map(pending => {
+                const voice = /^聊天语音-/.test(pending.file.name);
+                return { id: "local-" + pending.sendKey, clientRequestId: pending.sendKey, local: true, mine: true,
+                    kind: voice ? "voice" : "image", preview: voice ? "" : pending.file.path,
+                    attachment: { fileName: pending.file.name }, delivery: "等待发送", time: ui.dateTime(new Date().toISOString()) };
+            });
+            this.setData({ messages: this.data.messages.concat(placeholders), anchor: "msg-" + placeholders[placeholders.length - 1].id });
+        }
         const queue = this.pendingFiles;
         if (!queue?.length) return;
         this.setData({ saving: true, sendError: "" });
         try {
             while (queue.length && !this.disposed) {
                 const pending = queue[0];
+                this.delivery(pending, "正在上传…");
                 if (!pending.attachment) pending.attachment = await http.multipart(base + "/" + this.id + "/attachments", { clientRequestId: pending.uploadKey }, [pending.file], "POST", "file");
                 if (this.disposed) return;
+                if (/^image\//.test(pending.attachment.contentType || "")) {
+                    this.media.set(pending.attachment.id, Promise.resolve(pending.file.path));
+                    this.setData({ ["images.file" + pending.attachment.id]: pending.file.path });
+                }
+                this.delivery(pending, "正在发送…");
                 await http.request(base + "/" + this.id + "/send", { method: "POST", data: {
                     body: "", attachmentId: pending.attachment.id, clientRequestId: pending.sendKey
                 } });
+                this.delivery(pending, "已发送");
                 queue.shift();
+                this.load();
             }
             if (!this.disposed) this.setData({ filePending: false });
         } catch (error) {
+            queue.forEach(pending => this.delivery(pending, "未确认发送，请重试"));
             if (!this.disposed) this.setData({ filePending: true, sendError: "剩余 " + queue.length + " 个附件未确认发送。" + (error.message || "") });
         } finally {
             if (!this.disposed) this.setData({ saving: false });

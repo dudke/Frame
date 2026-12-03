@@ -18,6 +18,10 @@ namespace API.Domains.Personal.Couple.Entities;
 [SugarTable("personal_couple")]
 public sealed class CoupleRelationship : BaseEntity
 {
+    /// <summary>双方各自给对象设置的昵称。</summary>
+    [SugarColumn(Length = 80, DefaultValue = "''")] public string FirstPartnerNickname { get; set; } = "";
+    // 新增非空列需要数据库默认值，C# 初始化值不会用于既有记录。
+    [SugarColumn(Length = 80, DefaultValue = "''")] public string SecondPartnerNickname { get; set; } = "";
     /// <summary>
     /// 在一起天数的日历时区 双方展示使用同一口径
     /// </summary>
@@ -30,6 +34,10 @@ public sealed class CoupleRelationship : BaseEntity
     /// 接受来源
     /// </summary>
     [SugarColumn(Length = 20)] public string AcceptedSource { get; set; } = "";
+    /// <summary>受邀人接受邀请的时间 UTC。旧记录可能没有保存该时间。</summary>
+    [SugarColumn(ColumnDataType = "timestamp with time zone", IsNullable = true)]
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? AcceptedAt { get; set; }
     /// <summary>
     /// 邀请人
     /// </summary>

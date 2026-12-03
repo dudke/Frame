@@ -1,0 +1,8 @@
+Use case: style-transfer
+Asset type: one preview illustration for a pregnancy week-by-week mini program.
+Input image: app/assets/pregnancy/week-20.jpg is the edit target and reference for gestational development, pose, body proportions and framing.
+Primary request: redraw this image as a gentle, reassuring children's picture-book illustration for expectant parents. Keep the reference's week-specific developmental features, body proportions, curled pose, limb count and composition. Do not turn the fetus into a full-term newborn.
+Style: refined hand-painted gouache, soft matte shapes, subtle paper texture, rounded contours, delicate detail. Clearly illustrated rather than photorealistic or glossy 3D.
+Palette: warm cream background, muted peach and pale blush skin, soft warm shadows. Low contrast, comfortable and welcoming.
+Simplify the umbilical cord and surrounding environment into gentle abstract shapes. Remove visible blood vessels, wet surfaces, translucent skin, anatomical cutaway textures and deep red uterine scenery. No clinical or frightening atmosphere.
+Keep the whole subject visible with breathing room. No labels, captions, letters, logos or decorative objects. Square 1024x1024 image.

@@ -90,6 +90,10 @@ export const modules: NavigationModule[] = [
   ...builtin,
   ...generatedRoutes.map((item) => ({ ...item, generated: true })),
 ]
+const modulesByResource = new Map(modules.map(module => [module.resource, module]))
+const featuresByResource = new Map(accountFeatures.map(feature => [feature.resource, feature]))
+const sectionsByResource = new Map<string, typeof coupleSections[number]>(coupleSections.map(section => [section.resource, section]))
+const generatedByResource = new Map(generatedRoutes.map(route => [route.resource, route]))
 // 内置和生成页面按所属功能模块组织路径
 const groupPaths: Record<string,string> = {
   '个人空间':'personal', '平台管理':'platform', '组织管理':'organization',
@@ -99,20 +103,33 @@ const groupPaths: Record<string,string> = {
 export function modulePath(resource: string) {
   if (resource === 'news-github') return '/personal/news/github'
   if (resource === 'news-chatgpt') return '/personal/news/chatgpt'
-  const feature=accountFeatures.find(item=>item.resource===resource);if(feature)return feature.path
-  const shared=coupleSections.find(item=>item.resource===resource)
+  const feature=featuresByResource.get(resource);if(feature)return feature.path
+  const shared=sectionsByResource.get(resource)
   if(shared)return couplePath(shared.section)
   const notePaths: Record<string,string> = {notes:'entries',notebooks:'notebooks','note-history':'history'}
   if(notePaths[resource])return '/personal/notes/'+notePaths[resource]
   const accountingPaths: Record<string,string> = {accounting:'entries','accounting-overview':'overview','accounting-accounts':'accounts','accounting-categories':'categories','accounting-templates':'templates','accounting-currencies':'currencies'}
   if(accountingPaths[resource])return '/personal/accounting/'+accountingPaths[resource]
-  const generated = generatedRoutes.find(item => item.resource === resource)
+  const generated = generatedByResource.get(resource)
   if (generated) return generated.path
-  const module = builtin.find(item => item.resource === resource)
+  const module = modulesByResource.get(resource)
   return '/' + (groupPaths[module?.group || ''] || 'system') + '/' + resource
 }
 export const moduleByResource = (resource: string) =>
-  modules.find((item) => item.resource === resource)
+  modulesByResource.get(resource)
+
+// 路由与菜单共用入口；合并页面只注册一次，子功能继续独立校验权限。
+export const moduleRoutes = [...new Map(modules.map(module => {
+  const path = modulePath(module.resource).split('?')[0]!
+  const group = coupleGroups.find(group => path === '/personal/couple/' + group.section)
+  return [path, {
+    path,
+    resource: group ? coupleSections.find(section => section.section === group.sections[0])!.resource : module.resource,
+    name: group ? 'couple-' + group.section : module.resource,
+    page: generatedByResource.get(module.resource)?.page ||
+      (module.resource.startsWith('news-') ? 'Personal/News/index.vue' : path.slice(1) + '/index.vue'),
+  }] as const
+})).values()]
 
 import type { Profile } from '@/api/Common/admin'
 
@@ -123,7 +140,7 @@ export function canOpen(module: NavigationModule, profile: Profile | null) {
   if (profile?.managementResources?.includes(module.resource)) return true
   if (module.resource === 'redis' && profile?.permissions.includes('redis:test')) return true
   if (module.resource === 'scheduled-jobs' && (profile?.permissions.includes('job-logs:read') || profile?.managementResources?.includes('job-logs'))) return true
-  const permission=coupleSections.some(item=>item.resource===module.resource)?'couple:read':`${module.resource}:read`
+  const permission=sectionsByResource.has(module.resource)?'couple:read':`${module.resource}:read`
   if (!profile?.permissions.includes(permission)) return false
   return (
     module.readonly ||
@@ -136,16 +153,19 @@ export function canOpen(module: NavigationModule, profile: Profile | null) {
 
 // 按已授权菜单构造导航层级
 export function accountHome(profile: Profile | null) {
-  return profile?.menus.find(menu => {
-    if (!menu.path.startsWith('/personal/') && !menu.path.startsWith('/games/')) return false
+  const menu = profile?.menus.find(menu => {
     const module = moduleByResource(menu.code)
-    return !!module && canOpen(module, profile)
-  })?.path || '/403'
+    return !!module && ['个人空间', '小游戏'].includes(module.group) && canOpen(module, profile)
+  })
+  return menu ? modulePath(menu.code) : '/403'
 }
 
 export function navigation(profile: Profile | null) {
+  const menusById = new Map(profile?.menus.map(menu => [menu.id, menu]))
+  const menusByCode = new Map(profile?.menus.map(menu => [menu.code, menu]))
+  const menusByPath = new Map(profile?.menus.map(menu => [menu.path, menu]))
   const visible = modules
-      .filter((module) => module.resource !== 'job-logs' && canOpen(module, profile))
+      .filter((module) => !['job-logs','couple-checklist','couple-reminders'].includes(module.resource) && canOpen(module, profile))
       // 生成模块的入口取决于当前组织菜单 关闭生成菜单时不自动添加侧栏入口
       .filter(
         (module) =>
@@ -156,16 +176,14 @@ export function navigation(profile: Profile | null) {
           ),
       )
       .map((module) => {
-        const menu = profile?.menus.find(
-          (item) => item.code === module.resource || item.path === modulePath(module.resource),
-        )
+        const menu = menusByCode.get(module.resource) || menusByPath.get(modulePath(module.resource))
         const label = menu?.name || module.title
         let parent = menu
         const trail = menu ? [{ id: menu.id, label }] : []
         const visited = new Set<string>()
         while (parent?.parentId && !visited.has(parent.id)) {
           visited.add(parent.id)
-          const ancestor = profile?.menus.find((item) => item.id === parent!.parentId)
+          const ancestor = menusById.get(parent.parentId)
           if (!ancestor) break
           if (visited.has(ancestor.id)) break
           trail.unshift({ id: ancestor.id, label: ancestor.name })
@@ -189,7 +207,7 @@ export function navigation(profile: Profile | null) {
           group,
           label,
           order: menu?.sort || 0,
-          path: coupleSections.some(item=>item.resource===module.resource) ? modulePath(module.resource) : menu?.path || modulePath(module.resource),
+          path: modulePath(module.resource),
         }
       })
       .sort((a, b) => (a.resource === 'positions' ? Number.MAX_SAFE_INTEGER : a.order)
@@ -210,6 +228,7 @@ export function navigation(profile: Profile | null) {
     if(!group)return true
     if(seen.has(group.section))return false
     seen.add(group.section)
+    item.path='/personal/couple/'+group.section
     item.label=group.title
     item.trail[item.trail.length-1]!.label=group.title
     return true

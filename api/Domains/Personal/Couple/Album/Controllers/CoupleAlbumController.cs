@@ -15,6 +15,11 @@ namespace API.Domains.Personal.Couple.Controllers;
 [ApiController, Authorize, Route("api/personal/couple"), ResourcePermission("couple")]
 public sealed class CoupleAlbumController(CoupleService service) : ControllerBase
 {
+    /// <summary>按月读取共享回忆日历标记，游标逐批读取，不返回正文。</summary>
+    [HttpGet("memory-calendar"), ResourceAction("read")]
+    public async Task<ApiResponse<object>> MemoryCalendar([FromQuery] string from, [FromQuery] string until, [FromQuery] long? cursor = null)
+        => ApiResponse<object>.Create(HttpContext, await service.MemoryCalendar(from, until, cursor));
+
     /// <summary>
     /// 回顾候选及已保存回忆册预览
     /// </summary>

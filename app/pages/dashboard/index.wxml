@@ -1,7 +1,13 @@
 <view class="page tab-page">
   <view class="home-header"><view class="home-greeting"><view class="title">你好，{{name || '朋友'}}</view></view><picker wx:if="{{modules.length}}" range="{{modules}}" range-key="name" value="{{moduleIndex}}" bindchange="switchModule"><view class="module-picker"><text>{{active.name}}</text><view class="picker-chevron"></view></view></picker></view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
-  <view class="card hero"><view class="row between hero-heading"><view class="hero-title">{{active.id === 'accounting' ? '记一笔' : active.name}}</view><button size="mini" wx:if="{{canCreate}}" class="small primary" bindtap="create">{{active.id === 'notes' ? '＋ 写一篇便签' : active.id === 'todos' ? '＋ 新增待办' : '＋ 添加'}}</button></view></view>
+  <view class="card hero"><view class="row between hero-heading"><view class="hero-title">{{active.id === 'accounting' ? '记一笔' : active.name}}</view><button size="mini" wx:if="{{canCreate}}" class="small primary" bindtap="create">{{active.id === 'notes' ? '＋ 写一篇便签' : active.id === 'todos' ? '＋ 新增待办' : '＋ 添加'}}</button>
+    <block wx:if="{{active.id === 'couple'}}">
+      <button wx:if="{{partner}}" class="partner-button" bindtap="openPartner" aria-label="查看{{partner.name}}的详情"><image wx:if="{{partner.avatar}}" src="{{partner.avatar}}" class="partner-avatar" mode="aspectFill"/><text wx:else class="partner-avatar partner-initial">{{partner.initial}}</text></button>
+      <button wx:elif="{{partnerReady && canInvite}}" size="mini" class="small primary" bindtap="openPartner">＋ 邀请伙伴</button>
+      <button wx:elif="{{partnerError}}" size="mini" class="small" bindtap="loadPartner" aria-label="{{partnerError}}，重试">↻ 重试</button>
+    </block>
+  </view></view>
   <view wx:if="{{active.id === 'todos' && showPinned}}" class="todo-home-slot">
     <swiper wx:if="{{overdueItems.length}}" class="pinned-carousel pinned-todo-carousel overdue-carousel"
       autoplay="{{overdueItems.length > 1}}" interval="4000" circular="{{overdueItems.length > 1 && !overdueHasMore}}"
@@ -28,3 +34,4 @@
   <view class="section-heading {{showPinned ? 'after-pinned' : ''}}"><view class="section">功能列表</view></view>
   <view class="grid"><view class="card" wx:for="{{sections}}" wx:key="path" data-path="{{item.path}}" bindtap="open"><view class="icon {{active.id === 'notes' ? 'amber' : ''}}">{{item.icon}}</view><view class="name">{{item.name}}</view><view class="card-arrow">↗</view></view></view>
 </view>
+<notification-banner/>

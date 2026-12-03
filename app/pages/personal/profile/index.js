@@ -31,8 +31,13 @@ Page({
     catch(failure){ui.error(this,failure)}finally{this.setData({authorizing:false})}
   },
   gender(event) { const index=Number(event.detail.value);this.setData({ genderIndex:index,'profile.gender': this.data.genders[index].code }) },
-  async save() {
+  async save(event) {
     if (this.data.loading || this.data.saving || this.data.authorizing || this.data.avatarBusy) return
+    const submittedName = event && event.detail && event.detail.value && event.detail.value.displayName
+    const displayName = (typeof submittedName === 'string' ? submittedName : this.data.profile.displayName || '').trim()
+    if (!displayName) return this.setData({ error: '请填写昵称' })
+    if (displayName.length > 100) return this.setData({ error: '昵称最多 100 个字符' })
+    this.setData({ 'profile.displayName': displayName })
     if (!['male', 'female'].includes(this.data.profile.gender)) return this.setData({ error: '请选择性别' })
     this.setData({ saving: true, error: '' })
     try { await http.request('/auth/profile', { method: 'PUT', data: Object.assign({},this.data.profile,{emailChallengeId:this.data.emailChallengeId,emailCode:this.data.emailCode}) }); getApp().globalData.personalProfile=Object.assign({},this.data.profile);await session.loadProfile(); wx.showToast({ title: '资料已保存' }); wx.navigateBack() } catch (failure) { ui.error(this, failure) } finally { this.setData({ saving: false }) }

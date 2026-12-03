@@ -32,13 +32,17 @@
                 <text wx:else>{{peerInitial}}</text>
               </view>
               <view wx:if="{{!item.kind}}" class="bubble text-bubble"><text user-select>{{item.body}}</text></view>
-              <view wx:elif="{{item.kind === 'image' && images['file' + item.attachment.id]}}" class="image-bubble" role="button" aria-label="查看图片" data-id="{{item.id}}" bindtap="attachment">
-                <image src="{{images['file' + item.attachment.id]}}" mode="widthFix"/>
+              <view wx:elif="{{item.kind === 'image'}}" class="image-bubble" role="button" aria-label="查看或重试加载图片" data-id="{{item.id}}" bindtap="attachment">
+                <image wx:if="{{item.preview || images['file' + item.attachment.id]}}" src="{{item.preview || images['file' + item.attachment.id]}}" mode="widthFix" data-id="{{item.id}}" data-src="{{item.preview || images['file' + item.attachment.id]}}" binderror="imageError"/>
+                <view wx:else class="image-placeholder">▧ {{item.local ? '图片预览不可用' : imageStates['file' + item.attachment.id] === 'failed' ? (mediaErrors['file' + item.attachment.id] || '加载失败') + '，点击重试' : '图片加载中…'}}</view>
+                <view wx:if="{{item.local}}" class="delivery">{{item.delivery}}</view>
               </view>
               <button wx:else class="bubble media-bubble" data-id="{{item.id}}" bindtap="attachment">
-                <block wx:if="{{item.kind === 'voice'}}">{{playing === item.id ? '■ 停止播放' : '▶ 语音消息'}}</block>
+                <block wx:if="{{item.kind === 'voice'}}">{{voiceLoading === item.id ? '◷ 正在加载语音…' : playing === item.id ? '■ 停止播放' : '▶ 语音消息'}}</block>
                 <block wx:elif="{{item.kind === 'image'}}">▧ 查看图片</block>
                 <block wx:else>↧ {{item.attachment.fileName}}</block>
+                <view wx:if="{{item.local}}" class="delivery">{{item.delivery}}</view>
+                <view wx:elif="{{mediaErrors['file' + item.attachment.id]}}" class="delivery media-error">{{mediaErrors['file' + item.attachment.id]}}</view>
               </button>
             </view>
           </block>
@@ -50,10 +54,11 @@
     <view wx:if="{{sendError}}" class="thread-error">{{sendError}}<block wx:if="{{filePending}}"><button size="mini" class="retry" bindtap="retryFile" disabled="{{saving}}">↻ 重试</button><button size="mini" class="retry" bindtap="discardFiles" disabled="{{saving}}">× 取消</button></block></view>
     <view class="compose-row">
       <view wx:if="{{recording}}" class="recording-label">正在录音，点麦克风发送</view>
-      <textarea wx:else class="compose-input" value="{{body}}" data-field="body" bindinput="input" placeholder="发消息" maxlength="4000" auto-height fixed cursor-spacing="16" show-confirm-bar="{{false}}"/>
-      <button class="tool send-button" bindtap="send" aria-label="发送消息" disabled="{{saving || recording || startingVoice || !body}}">发送</button>
+      <textarea wx:else class="compose-input" value="{{body}}" data-field="body" bindinput="input" bindblur="blurInput" bindconfirm="confirmSend" confirm-type="send" confirm-hold focus="{{inputFocus}}" cursor="{{inputCursor}}" placeholder="发消息" maxlength="4000" auto-height fixed cursor-spacing="16" show-confirm-bar="{{false}}"/>
+      <button class="tool send-button" bindtap="sendTap" bindlongpress="longSend" aria-label="发送消息，长按换行" disabled="{{saving || recording || startingVoice || !body}}">↑ 发送</button>
     </view>
     <view class="media-tools">
+      <button class="tool newline-tool" bindtap="newline" disabled="{{recording || startingVoice}}" aria-label="插入换行">↵</button>
       <button class="tool {{recording ? 'recording' : ''}}" bindtap="toggleRecord" disabled="{{startingVoice || saving}}" aria-label="{{recording ? '结束录音并发送' : '开始录音'}}"><view class="mic-icon"/></button>
       <button class="tool" bindtap="pickImage" data-source="album" disabled="{{saving || recording || startingVoice}}" aria-label="从相册选择图片"><view class="gallery-icon"/></button>
       <button class="tool" bindtap="pickImage" data-source="camera" disabled="{{saving || recording || startingVoice}}" aria-label="拍照"><view class="camera-icon"/></button>
@@ -64,3 +69,4 @@
     </view>
   </view>
 </view>
+<notification-banner/>

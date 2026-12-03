@@ -29,7 +29,7 @@ public sealed partial class CoupleService
     /// </summary>
     /// <param name="kind">类型</param>
     /// <returns>是否支持</returns>
-    internal static bool SupportedKind(string kind) => V2Kinds.Contains(kind) || kind is "anniversary" or "birthday" or "period" or "wish" or "profile";
+    internal static bool SupportedKind(string kind) => V2Kinds.Contains(kind) || kind is "anniversary" or "birthday" or "period" or "wish" or "profile" or "pregnancy";
     /// <summary>
     /// 统一校验第二版字段和关联 只接收 UTC 时间戳
     /// </summary>
@@ -69,7 +69,7 @@ public sealed partial class CoupleService
             {
                 if (!long.TryParse(selected, out var selectedId)) throw new BusinessException("关联记录无效");
                 var record = await Required(selectedId);
-                if (!AlbumEligible(record, input.Date, input.EndDate) || input.Visibility == "shared" && (record.Visibility != "shared" || record.CoupleId != (await Active())?.Id)) throw new BusinessException("回忆册收录项目不可共享");
+                if (!AlbumEligible(record, input.Date, input.EndDate) || input.Visibility == "shared" && (!CouplePolicy.Shared(record) || record.CoupleId != (await Active())?.Id)) throw new BusinessException("回忆册收录项目不可共享");
             }
         }
         // 不可复用客户端的隐藏字段开启提醒或跨类型揭晓
@@ -88,7 +88,7 @@ public sealed partial class CoupleService
     /// <returns>内容</returns>
     private static CoupleInteractionInput InteractionContent(CoupleInteraction row) => JsonSerializer.Deserialize<CoupleInteractionInput>(row.Payload)!;
     /// <summary>
-    /// 读取安全互动 问答双答后才向另一方返回答案
+    /// 读取安全互动 共享问题的回答由原空间双方查看
     /// </summary>
     /// <param name="id">父记录</param>
     /// <returns>互动</returns>
@@ -99,9 +99,8 @@ public sealed partial class CoupleService
         var rows = await repository.Query<CoupleInteraction>().Where(x => !x.IsDeleted && x.RecordId == id).OrderBy(x => x.CreatedAt).ToListAsync();
         await repository.LoadInteractions(rows);
         var pair = await RecordRelationship(parent);
-        var both = parent.Visibility == "shared" && pair is not null && parent.CoupleId == pair.Id && await Member(Partner(pair))
-            && rows.Any(x => x.Kind == "answer" && x.CreatedByUserId == pair.FirstUserId) && rows.Any(x => x.Kind == "answer" && x.CreatedByUserId == pair.SecondUserId)
-            && !rows.Any(x => x.Kind == "skip" && (x.CreatedByUserId == pair.FirstUserId || x.CreatedByUserId == pair.SecondUserId));
+        // 共享问题由对象回答，提交后双方即可查看，不再等待创建者也回答。
+        var both = parent.Visibility == "shared" && pair is not null && await Member(Partner(pair));
         return new { answersRevealed = both, items = rows.Where(x => x.Kind != "answer" || both || x.CreatedByUserId == current.Id).Select(x => new { id = x.Id.ToString(), x.Kind, x.Revision,
                 mine = x.CreatedByUserId == current.Id, authorId = x.CreatedByUserId?.ToString(), content = InteractionContent(x), x.CreatedAt, x.UpdatedAt }) };
     });
@@ -118,7 +117,7 @@ public sealed partial class CoupleService
         input.ClientRequestId = RequestKey(input.ClientRequestId, input.Source);
         var parent = await Required(parentId); await EnsureWritable(parent);
         if (!CouplePolicy.Body(parent) && parent.CreatedByUserId != current.Id) throw new BusinessException("胶囊尚未解锁");
-        var allowed = kind switch { "answer" or "skip" => parent.Kind == "question",
+        var allowed = kind switch { "answer" or "skip" => parent.Kind == "question" && (parent.Visibility == "private" ? parent.CreatedByUserId == current.Id : parent.CreatedByUserId != current.Id),
             "rsvp" => parent.Kind == "event" && Content(parent).RequireConfirmation && parent.CreatedByUserId != current.Id,
             "item" => parent.Kind == "checklist", _ => false };
         if (!allowed || kind is "answer" or "item" && string.IsNullOrWhiteSpace(input.Text)) throw new BusinessException("互动类型或内容无效");
@@ -259,7 +258,7 @@ public sealed partial class CoupleService
         await repository.LoadContent(rows);
         var items = new List<object>();
         foreach (var row in selection is null ? rows.OrderBy(x => Content(x).Date) : rows.Where(x => selection.Contains(x.Id.ToString())).OrderBy(x => Array.IndexOf(selection, x.Id.ToString())))
-            if (AlbumEligible(row, from, until) && await Readable(row) && (album is null || album.CreatedByUserId == current.Id || row.Visibility == "shared" && row.CoupleId == album.CoupleId))
+            if (AlbumEligible(row, from, until) && await Readable(row) && (album is null || album.CreatedByUserId == current.Id || CouplePolicy.Shared(row) && row.CoupleId == album.CoupleId))
             {
                 var memoryDate = row.Kind == "anniversary" ? CoupleDates.Occurrences(row.Kind, Content(row), CoupleDates.Parse(from))
                     .First(x => x >= CoupleDates.Parse(from) && x <= CoupleDates.Parse(until)).ToString("yyyy-MM-dd") : row.Kind == "wish" ? Content(row).EndDate

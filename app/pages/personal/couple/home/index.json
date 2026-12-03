@@ -1,7 +1,6 @@
 {
-  "navigationBarTitleText": "空间概览",
+  "navigationBarTitleText": "伴侣详情",
   "usingComponents": {
-    "search-box": "/components/search-box/index",
-    "form-dialog": "/components/form-dialog/index"
+    "search-box": "/components/search-box/index"
   }
 }

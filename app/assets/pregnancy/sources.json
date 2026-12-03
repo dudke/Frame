@@ -1,0 +1,230 @@
+{
+  "source": "HaiBunda",
+  "retrieved": "2026-12-04",
+  "usage": "用户指定个人自用；非开源素材，版权归原权利人。",
+  "processing": "完整画面等比例缩小至宽 560 像素，透明区域填充奶油色背景，JPEG 质量 85。",
+  "unavailableWeeks": [
+    39,
+    40,
+    41,
+    42
+  ],
+  "weeks": [
+    {
+      "week": 3,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-3",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-03.png?w=720&q=90",
+      "file": "week-03.jpg"
+    },
+    {
+      "week": 4,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-4",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-04.png?w=720&q=90",
+      "file": "week-04.jpg"
+    },
+    {
+      "week": 5,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-5",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-05.png?w=720&q=90",
+      "file": "week-05.jpg"
+    },
+    {
+      "week": 6,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-6",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-06.png?w=720&q=90",
+      "file": "week-06.jpg"
+    },
+    {
+      "week": 7,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-7",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-07.png?w=720&q=90",
+      "file": "week-07.jpg"
+    },
+    {
+      "week": 8,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-8",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-08.png?w=720&q=90",
+      "file": "week-08.jpg"
+    },
+    {
+      "week": 9,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-9",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-09.png?w=720&q=90",
+      "file": "week-09.jpg"
+    },
+    {
+      "week": 10,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-10",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-10.png?w=720&q=90",
+      "file": "week-10.jpg"
+    },
+    {
+      "week": 11,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-11",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-11.png?w=720&q=90",
+      "file": "week-11.jpg"
+    },
+    {
+      "week": 12,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-12",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-12.png?w=720&q=90",
+      "file": "week-12.jpg"
+    },
+    {
+      "week": 13,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-13",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-13.png?w=720&q=90",
+      "file": "week-13.jpg"
+    },
+    {
+      "week": 14,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-14",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-14.png?w=720&q=90",
+      "file": "week-14.jpg"
+    },
+    {
+      "week": 15,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-15",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-15.png?w=720&q=90",
+      "file": "week-15.jpg"
+    },
+    {
+      "week": 16,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-16",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-16.png?w=720&q=90",
+      "file": "week-16.jpg"
+    },
+    {
+      "week": 17,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-17",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-17.png?w=720&q=90",
+      "file": "week-17.jpg"
+    },
+    {
+      "week": 18,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-18",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-18.png?w=720&q=90",
+      "file": "week-18.jpg"
+    },
+    {
+      "week": 19,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-19",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-19.png?w=720&q=90",
+      "file": "week-19.jpg"
+    },
+    {
+      "week": 20,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-20",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-20.png?w=720&q=90",
+      "file": "week-20.jpg"
+    },
+    {
+      "week": 21,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-21",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-21.png?w=720&q=90",
+      "file": "week-21.jpg"
+    },
+    {
+      "week": 22,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-22",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-22.png?w=720&q=90",
+      "file": "week-22.jpg"
+    },
+    {
+      "week": 23,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-23",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-23.png?w=720&q=90",
+      "file": "week-23.jpg"
+    },
+    {
+      "week": 24,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-24",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-24.png?w=720&q=90",
+      "file": "week-24.jpg"
+    },
+    {
+      "week": 25,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-25",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-25.png?w=720&q=90",
+      "file": "week-25.jpg"
+    },
+    {
+      "week": 26,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-26",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-26.png?w=720&q=90",
+      "file": "week-26.jpg"
+    },
+    {
+      "week": 27,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-27",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-27.png?w=720&q=90",
+      "file": "week-27.jpg"
+    },
+    {
+      "week": 28,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-28",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-28.png?w=720&q=90",
+      "file": "week-28.jpg"
+    },
+    {
+      "week": 29,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-29",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-29.png?w=720&q=90",
+      "file": "week-29.jpg"
+    },
+    {
+      "week": 30,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-30",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-30.png?w=720&q=90",
+      "file": "week-30.jpg"
+    },
+    {
+      "week": 31,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-31",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-31.png?w=720&q=90",
+      "file": "week-31.jpg"
+    },
+    {
+      "week": 32,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-32",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-32.png?w=720&q=90",
+      "file": "week-32.jpg"
+    },
+    {
+      "week": 33,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-33",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-33.png?w=720&q=90",
+      "file": "week-33.jpg"
+    },
+    {
+      "week": 34,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-34",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-34.png?w=720&q=90",
+      "file": "week-34.jpg"
+    },
+    {
+      "week": 35,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-35",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-35.png?w=720&q=90",
+      "file": "week-35.jpg"
+    },
+    {
+      "week": 36,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-36",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-36.png?w=720&q=90",
+      "file": "week-36.jpg"
+    },
+    {
+      "week": 37,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-37",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-37.png?w=720&q=90",
+      "file": "week-37.jpg"
+    },
+    {
+      "week": 38,
+      "page": "https://www.haibunda.com/perkembangan-janin-minggu-ke-38",
+      "image": "https://akcdn.detik.net.id/haibundaasset/Fasekehamilan/Minggu-38.png?w=720&q=90",
+      "file": "week-38.jpg"
+    }
+  ]
+}

@@ -35,18 +35,24 @@ try {
     foreach ($file in Get-ChildItem -LiteralPath $publish -Recurse -File) {
         $baseFiles[$file.FullName.Substring($publish.Length + 1).Replace('\', '/')] = (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant()
     }
-    foreach ($scenario in @('first', 'unchanged', 'changed', 'full')) {
+    foreach ($scenario in @('first', 'unchanged', 'case-renamed', 'changed', 'full')) {
         $stage = Join-Path $fixture $scenario
         New-Item -ItemType Directory -Path $stage | Out-Null
         $FullBackend = $scenario -eq 'full'
         $script:inventory = @{version = 'base'; files = $baseFiles} | ConvertTo-Json
         if ($scenario -eq 'first') { $script:inventory = '{"version":null,"files":{}}' }
         $baseline = if ($FullBackend) { $null } else { $script:inventory | ConvertFrom-Json }
+        if ($scenario -eq 'case-renamed') {
+            # Same bytes under a differently cased Linux path are not reusable.
+            $baseline.files.PSObject.Properties.Remove('nested/native.so')
+            $baseline.files | Add-Member -NotePropertyName 'nested/Native.so' -NotePropertyValue $baseFiles['nested/native.so']
+        }
         if ($scenario -eq 'changed') { [IO.File]::WriteAllText((Join-Path $publish 'API.dll'), 'updated application') }
         & $pack
-        $expected = switch ($scenario) { 'first' {2} 'unchanged' {0} 'changed' {1} 'full' {2} }
+        $expected = switch ($scenario) { 'first' {2} 'unchanged' {0} 'case-renamed' {1} 'changed' {1} 'full' {2} }
         $entries = @(& tar -tzf (Join-Path $stage 'backend.tar.gz') | Where-Object { $_ })
         if ($entries.Count -ne $expected) { throw "$scenario archive contains $($entries.Count) files, expected $expected" }
+        if ($scenario -eq 'case-renamed' -and $entries[0] -cne './nested/native.so') { throw 'Case-only rename must be uploaded with the exact Linux path' }
         $manifest = [IO.File]::ReadAllText((Join-Path $stage 'backend-files.json')) | ConvertFrom-Json
         if (@($manifest.files.PSObject.Properties).Count -ne 2) { throw 'Incomplete file manifest' }
         if ($scenario -eq 'full' -and $manifest.base_version) { throw 'Full package depends on base' }

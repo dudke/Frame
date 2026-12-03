@@ -12,8 +12,15 @@ using System.ComponentModel.DataAnnotations;
 namespace API.Domains.Personal.Couple.Dtos;
 
 /// <summary>
-/// 接受邀请的来源及重试标识 关系状态机保证只绑定一次
+/// 解除关系前验证当前账号密码。
 /// </summary>
+public sealed class CoupleUnbindInput
+{
+    /// <summary>操作人的当前账号密码，仅用于本次验证。</summary>
+    [Required, StringLength(128)] public string Password { get; set; } = "";
+}
+
+/// <summary>接受邀请的来源及重试标识。</summary>
 public sealed class CoupleActionInput
 {
     /// <summary>
@@ -31,6 +38,7 @@ public sealed class CoupleActionInput
 /// </summary>
 public sealed class CoupleInviteInput
 {
+    [StringLength(80)] public string? PartnerNickname { get; set; }
     /// <summary>
     /// 日期计算时区 沿用项目时区编码
     /// </summary>
@@ -58,6 +66,13 @@ public sealed class CoupleInviteInput
 /// </summary>
 public sealed class CoupleInput
 {
+    [Required, MaxLength(100)] public CoupleEyeRecord[] EyeRecords { get; set; } = [];
+    /// <summary>记录不足时使用的通常月经周期。</summary>
+    [Range(15, 60)] public int CycleLength { get; set; } = 28;
+    /// <summary>零为孕期档案，1–42 为每周记录。</summary>
+    [Range(0, 42)] public int PregnancyWeek { get; set; }
+    /// <summary>每周记录所属孕期档案。</summary>
+    [StringLength(20)] public string PregnancyId { get; set; } = "";
     /// <summary>
     /// 地点文字 不进行距离推测
     /// </summary>
@@ -149,7 +164,7 @@ public sealed class CoupleInput
     /// <summary>
     /// 共享级别
     /// </summary>
-    [Required, StringLength(12)] public string Visibility { get; set; } = "private";
+    [Required, StringLength(12)] public string Visibility { get; set; } = "shared";
     /// <summary>
     /// 每年重复
     /// </summary>
@@ -289,4 +304,14 @@ public sealed class CoupleInteractionInput
     /// 来源
     /// </summary>
     [Required, StringLength(20)] public string Source { get; set; } = "web";
+}
+
+/// <summary>一次左右眼检查；视力按所用记法原样记录，散光使用屈光度。</summary>
+public sealed class CoupleEyeRecord
+{
+    [Required, StringLength(10)] public string Date { get; set; } = "";
+    [StringLength(20)] public string LeftVision { get; set; } = "";
+    [StringLength(20)] public string RightVision { get; set; } = "";
+    [Range(typeof(decimal), "-20", "20")] public decimal? LeftAstigmatism { get; set; }
+    [Range(typeof(decimal), "-20", "20")] public decimal? RightAstigmatism { get; set; }
 }

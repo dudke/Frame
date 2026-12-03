@@ -29,10 +29,11 @@ public sealed class PersonalDictionaryService(CurrentUser current, PersonalDicti
     /// <returns>操作结果。</returns>
     public Task<bool> SaveAsync(string type, PersonalDictionaryInput input) => unit.ExecuteAsync(async () =>
     {
-        await migration.EnsureReadyAsync();
         if (input.Action is not ("create" or "update") || type is not ("note_label" or "couple_mood" or "couple_anniversary_category" or "couple_wish_category" or "couple_event_category" or "couple_checklist_category")
             || string.IsNullOrWhiteSpace(input.Code) || input.Code.Length > 100 || input.Code.Any(x => !char.IsAsciiLetterOrDigit(x) && x is not ('_' or '-'))
             || string.IsNullOrWhiteSpace(input.Name) || input.Name.Trim().Length > 100) throw new BusinessException("字典类型或编码无效");
+        if (type == "note_label") await migration.EnsureReadyAsync();
+        else await migration.EnsureCoupleReadyAsync();
         if (type == "note_label")
         {
             if (input.SpaceId != null) throw new BusinessException("没有该操作的权限", HttpStatusCode.Forbidden);

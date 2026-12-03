@@ -6,6 +6,6 @@
 DTO 文件 CoupleDto
 -->
 <script setup lang="ts">
-import Page from '@/views/Personal/Couple/Shared/CouplePage.vue'
+import Page from '../Shared/CouplePeriod.vue'
 </script>
-<template><Page section="period" /></template>
+<template><Page/></template>

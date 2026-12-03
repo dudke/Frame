@@ -18,3 +18,4 @@
     <view wx:if="{{total > 20}}" class="actions pagination"><button size="mini" class="small" bindtap="prev" disabled="{{page <= 1 || loading}}">← 上一页</button><text>{{page}}</text><button size="mini" class="small" bindtap="next" disabled="{{page * 20 >= total || loading}}">下一页 →</button></view>
   </block>
 </view>
+<notification-banner/>

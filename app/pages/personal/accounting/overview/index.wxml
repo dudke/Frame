@@ -12,3 +12,4 @@
     <view wx:if="{{period === 'month'}}" class="card budget-card"><view class="chart-heading"><view><view class="chart-title">每月预算</view><view class="chart-subtitle">{{periodLabel}}</view></view><view class="budget-percent">{{overview.budget.percent}}%</view></view><view class="budget-amount"><text>{{overview.budget.spentText}}</text><text> / {{overview.budget.totalText}} CNY</text></view><view class="progress-track"><view class="progress-fill" style="width:{{overview.budget.percent}}%"></view></view><view class="budget-remaining">本月剩余 {{overview.budget.remainingText}} CNY</view><view wx:for="{{overview.budget.items}}" wx:key="id" class="budget-item"><text>{{item.name}}</text><text>{{item.spent}} / {{item.amount}}</text></view></view>
   </view>
 </view>
+<notification-banner/>

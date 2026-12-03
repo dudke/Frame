@@ -9,15 +9,15 @@ import DictionarySelect from '@/components/Common/Resource/DictionarySelect.vue'
 import { useCoupleDictionaries } from './dictionaries'
 const {entries:dictionaryEntries,label:dictionaryLabel}=useCoupleDictionaries()
 import { coupleApi, type CoupleRecord, type CoupleInteraction, type InteractionContent, type CoupleHome } from '@/api/Personal/Couple/couple'
-const props=defineProps<{record:CoupleRecord}>(),auth=useAuthStore(),rows=ref<CoupleInteraction[]>([]),home=ref<CoupleHome|null>(null)
-const loading=ref(false),busy=ref(false),error=ref(''),revealed=ref(false),editing=ref<CoupleInteraction|null>(null),kind=ref('answer')
+const props=defineProps<{record:CoupleRecord;readonly?:boolean}>(),auth=useAuthStore(),rows=ref<CoupleInteraction[]>([]),home=ref<CoupleHome|null>(null)
+const loading=ref(false),busy=ref(false),error=ref(''),editing=ref<CoupleInteraction|null>(null),kind=ref('answer')
 // 一次编辑生命周期固定幂等标识
 function fresh():InteractionContent{return{text:'',notes:'',assigneeId:null,dueDate:'',done:false,sort:0,revision:0,parentRevision:props.record.revision,source:'web',clientRequestId:createUuid()}}
-const draft=ref(fresh()),can=computed(()=>!props.record.readOnly&&auth.can('couple:respond'))
-const kinds=computed(()=>props.record.kind==='question'?['answer','skip']:props.record.kind==='checklist'?['item']:props.record.kind==='event'?props.record.mine?[]:['rsvp']:[])
+const draft=ref(fresh()),can=computed(()=>!props.readonly&&!props.record.readOnly&&auth.can('couple:respond'))
+const kinds=computed(()=>props.record.kind==='question'?(props.record.mine&&props.record.visibility==='shared'?[]:['answer','skip']):props.record.kind==='checklist'?['item']:props.record.kind==='event'?props.record.mine?[]:['rsvp']:[])
 const sorted=computed(()=>[...rows.value].sort((a,b)=>a.content.sort-b.content.sort))
 // 后端决定答案揭晓状态 前端不接收未揭晓的他人答案
-async function load(){loading.value=true;error.value='';try{const result=await coupleApi.interactions(props.record.id);rows.value=result.items;revealed.value=result.answersRevealed;home.value=await coupleApi.home()}catch(e){error.value=String(e)}finally{loading.value=false}}
+async function load(){loading.value=true;error.value='';try{const result=await coupleApi.interactions(props.record.id);rows.value=result.items;home.value=await coupleApi.home()}catch(e){error.value=String(e)}finally{loading.value=false}}
 // 条目共同编辑始终带原修订号 回应只能编辑本人内容
 function edit(row:CoupleInteraction){editing.value=row;kind.value=row.kind;draft.value={...row.content,revision:row.revision,parentRevision:props.record.revision}}
 function reset(){editing.value=null;draft.value=fresh();kind.value=kinds.value[0]||'answer'}
@@ -29,7 +29,7 @@ onMounted(()=>{reset();void load()})
 <template>
   <section v-loading="loading" class="interaction-panel">
     <el-alert v-if="error" :title="error" type="error" :closable="false"/>
-    <el-alert v-if="record.kind==='question'" :title="t(revealed?'双方已回答 答案已揭晓':'双方回答后才相互揭晓 可选择跳过')" :closable="false"/>
+    <el-alert v-if="record.kind==='question'" :title="t(record.visibility==='private'?'仅自己可见':record.mine?'邀请对象回答，回答后双方可见':'对象邀请你回答，也可以选择跳过')" :closable="false"/>
     <el-alert v-if="record.kind==='event'&&record.content.requireConfirmation&&!rows.some(r=>r.kind==='rsvp')" :title="t('待确认')" :closable="false"/>
     <el-empty v-if="!sorted.length&&!loading" :description="t('暂无记录')" :image-size="50"/>
     <article v-for="row in sorted" :key="row.id" class="interaction-row">

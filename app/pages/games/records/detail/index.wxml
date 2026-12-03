@@ -1,0 +1,21 @@
+<view class="page game-page detail-page">
+  <view class="detail-heading"><text class="title">{{row.gameName || '游戏'}}详情</text><text wx:if="{{row}}" class="result-tag">{{row.resultName}}</text></view>
+  <view wx:if="{{loading}}" class="empty">正在读取终局…</view>
+  <view wx:if="{{error}}" class="error">{{error}}<button size="mini" bindtap="load">↻ 重新加载</button></view>
+  <block wx:if="{{row && !loading && !error}}">
+    <block wx:if="{{row.game === 'twenty-forty-eight'}}">
+      <view class="game-stats"><view class="stat-main"><text class="stat-label">本局得分</text><view class="stat-value">{{row.score}}</view></view><view><text class="stat-label">最大数字</text><view class="stat-number">{{maxTile}}</view></view><view><text class="stat-label">已走步数</text><view class="stat-number">{{row.moves}}</view></view></view>
+      <view class="board2048" aria-label="2048最终棋盘"><view class="board-background"><view wx:for="{{tiles}}" wx:key="index" class="empty-tile"/></view><view class="tile-layer"><view wx:for="{{visualTiles}}" wx:key="index" class="tile-position" style="transform:translate({{(item.index % 4) * 100}}%,{{(item.index - item.index % 4) * 25}}%)"><view class="number-tile value-{{item.value}} {{item.value > 2048 ? 'value-super' : ''}} {{item.value >= 1024 ? 'small-number' : ''}}">{{item.value}}</view></view></view></view>
+      <view class="board-caption"><text>最终画面 · {{row.resultName}}</text><text>{{row.durationSeconds}} 秒</text></view>
+    </block>
+    <block wx:else>
+      <view class="turn-panel"><view class="player current-player"><view class="player-stone black"/><view><view class="player-name">{{blackName}}</view><view class="player-caption">黑棋 · 先行</view></view></view><view class="turn-center"><view class="turn-text">{{replaying ? playing ? '棋谱回放中' : '回放已暂停' : row.resultName}}</view><text class="turn-meta">{{replaying ? position : row.moves}} 手 · {{seconds}} 秒</text></view><view class="player player-right current-player"><view><view class="player-name">{{whiteName}}</view><view class="player-caption">{{modeName}}</view></view><view class="player-stone white"/></view></view>
+      <view class="board-frame"><view class="board15" aria-label="五子棋记录棋盘" catchtouchmove="stopScroll"><view wx:for="{{tiles}}" wx:key="index" class="intersection {{index === lastIndex ? 'last-point' : ''}} {{index === 48 || index === 56 || index === 112 || index === 168 || index === 176 ? 'star-point' : ''}}"><view wx:if="{{item.value}}" class="stone {{item.value === 1 ? 'black' : 'white'}}"/></view></view></view>
+      <view class="board-caption"><text>{{replaying ? '按落子顺序还原棋局' : '最终画面 · ' + row.resultName}}</text><text><text class="last-key"/> 最后一手</text></view>
+      <view wx:if="{{replayAvailable}}" class="replay-panel"><view class="replay-heading"><text>棋谱回放</text><text class="muted">{{position}} / {{totalSteps}} 手</text></view><slider value="{{position}}" min="0" max="{{totalSteps}}" step="1" activeColor="#527459" block-size="18" bindchange="seek" aria-label="回放进度"/><view class="replay-actions"><button class="play-control" bindtap="toggle">{{playing ? 'Ⅱ 暂停' : '▶ 播放'}}</button><picker range="{{speedOptions}}" value="{{speedIndex}}" bindchange="speed"><view class="speed-control">倍速 {{speedOptions[speedIndex]}} ▾</view></picker><button class="final-control" bindtap="finalBoard">▦ 看终局</button></view><view class="step-actions"><button data-delta="-1" bindtap="step" disabled="{{position === 0}}">← 上一步</button><button data-delta="1" bindtap="step" disabled="{{position >= totalSteps}}">→ 下一步</button></view></view>
+      <view wx:else class="game-tip">{{row.moves ? '该历史记录未保存完整棋谱，已展示最终棋盘。' : '本局尚未落子，无可回放棋谱。'}}</view>
+    </block>
+    <view class="detail-dates"><view>开始时间 <text>{{startedText}}</text></view><view>结束时间 <text>{{endedText}}</text></view></view>
+  </block>
+</view>
+<notification-banner/>

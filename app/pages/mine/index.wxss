@@ -1,0 +1,18 @@
+/* 账号页沿用全局表面和间距，首张卡片突出当前身份。 */
+.page > .card:first-child {
+  padding: 36rpx 30rpx;
+  background: linear-gradient(120deg, #e5f0e8, #ffffff);
+  border-color: #d2e3d7;
+}
+.page > .card.row.between {
+  min-height: 132rpx;
+  padding: 24rpx 28rpx;
+}
+.page > .card.row.between > text {
+  color: #80998a;
+  font-size: 36rpx;
+  padding-left: 20rpx;
+}
+.card .muted { margin-top: 6rpx; }
+.card .field { margin-top: 18rpx; }
+.card > .primary { margin-top: 22rpx; }

@@ -24,3 +24,4 @@ button.small.overdue-retry{margin-top:8rpx;background:#ffe0df;color:#9a2929}
 .todo-home-slot{position:relative;height:200rpx;margin-top:20rpx}
 .todo-home-slot .pinned-carousel,.todo-home-slot .pinned-status,.todo-home-slot .overdue-status{height:100%;margin:0}
 .todo-home-slot .overdue-retry{position:absolute;right:20rpx;bottom:14rpx;margin:0}
+.hero .partner-button{display:flex;flex:none;width:68rpx;height:68rpx;margin:0;padding:0;border-radius:50%;background:#edf4ef}.partner-avatar{display:block;width:68rpx;height:68rpx;border-radius:50%}.partner-initial{display:flex;align-items:center;justify-content:center;color:#26745d;font-weight:600}

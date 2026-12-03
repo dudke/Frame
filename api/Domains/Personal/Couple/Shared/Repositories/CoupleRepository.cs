@@ -25,7 +25,14 @@ namespace API.Domains.Personal.Couple.Repositories;
 /// <param name="migration">记账迁移仓储。</param>
 public sealed class CoupleRepository(DatabaseConnections connections, CurrentUser current, API.Domains.Personal.Repositories.PersonalDictionaryRepository dictionaries, IConfiguration configuration, API.Domains.Personal.Repositories.AccountingMigrationRepository migration)
 {
+    private readonly List<Func<Task>> afterCommit = [];
+    /// <summary>注册事务成功后执行的通知；回调负责记录失败并由持久化消息补偿。</summary>
+    public void AfterCommit(Func<Task> action) => afterCommit.Add(action);
     private readonly Dictionary<(string Type,long Space),Task<Dictionary<string,string>>> categoryNames=[];
+    public async Task<object> Invitations(long userId) => await Db.Queryable<CoupleRelationship>()
+        .InnerJoin<API.Domains.SystemManagement.Entities.User>((r,u) => r.FirstUserId == u.Id)
+        .Where((r,u) => !r.IsDeleted && r.SecondUserId == userId && r.Status == "pending" && r.ExpiresAt > DateTime.UtcNow && !u.IsDeleted && u.Enabled)
+        .OrderBy((r,u) => r.Id,OrderByType.Desc).Select((r,u) => new {r.Id,firstName=u.DisplayName,r.ExpiresAt}).Take(100).ToListAsync();
     /// <summary>
     /// 分类读取当前组织字典 不读取主库其他组织的业务设置
     /// </summary>
@@ -60,9 +67,13 @@ public sealed class CoupleRepository(DatabaseConnections connections, CurrentUse
     /// </summary>
     /// <param name="ids">已验证收件人的投递主键</param>
     /// <returns>最近五十条</returns>
-    public async Task<List<API.Domains.Configuration.Entities.UserNotification>> Messages(long[] ids) =>
-        (await Db.Queryable<CoupleDelivery>().Where(x => !x.IsDeleted && x.UserId == current.Id && ids.Contains(x.Id)).OrderBy(x => x.CreatedAt, OrderByType.Desc).Take(50).ToListAsync())
-        .Select(x => new API.Domains.Configuration.Entities.UserNotification { Id = x.Id, UserId = x.UserId, Title = "共享空间提醒 / Shared space reminder", Content = x.Content, CreatedAt = x.CreatedAt, ReadAt = x.ReadAt }).ToList();
+    public async Task<object> Messages(long[] ids) =>
+        (await Db.Queryable<CoupleDelivery>().Where(x => !x.IsDeleted && x.UserId == current.Id && ids.Contains(x.Id))
+        .Where(x => !x.DeliveryKey.StartsWith("question:") || SqlFunc.Subqueryable<CoupleRecord>()
+            .Where(r => r.Id == x.RecordId && !r.IsDeleted && r.Kind == "question" && r.Visibility == "shared"
+                && SqlFunc.Subqueryable<CoupleRelationship>().Where(p => p.Id == r.CoupleId && !p.IsDeleted && p.Status == "active"
+                    && (p.FirstUserId == current.Id || p.SecondUserId == current.Id)).Any()).Any()).OrderBy(x => x.CreatedAt, OrderByType.Desc).Take(50).ToListAsync())
+        .Select(x => new { id = x.Id.ToString(), userId = x.UserId.ToString(), title = x.DeliveryKey.StartsWith("question:") ? "邀请回答" : "共享空间提醒", content = x.Content, createdAt = x.CreatedAt, readAt = x.ReadAt, targetUrl = x.DeliveryKey.StartsWith("question:") ? "/pages/personal/couple/question/index?id=" + x.RecordId : "" }).ToList();
     /// <summary>共享空间：将提醒标记为已读。</summary>
     /// <param name="id">标识。</param>
     /// <returns>操作结果。</returns>
@@ -77,7 +88,7 @@ public sealed class CoupleRepository(DatabaseConnections connections, CurrentUse
     {
         if (typeof(T) == typeof(CoupleRelationship)) return (ISugarQueryable<T>)(object)Db.Queryable<CoupleRelationship>().Where(x => x.FirstUserId == current.Id || x.SecondUserId == current.Id);
         if (typeof(T) == typeof(CoupleRecord)) return (ISugarQueryable<T>)(object)Db.Queryable<CoupleRecord>().Where(x =>
-            x.CreatedByUserId == current.Id || x.Kind != "memo" && (x.Visibility == "shared" || x.Visibility == "dates" || x.Visibility == "detail")
+            x.CreatedByUserId == current.Id || x.Kind != "memo" && (x.Kind != "question" || x.Visibility == "shared")
             && SqlFunc.Subqueryable<CoupleRelationship>().Where(p => p.Id == x.CoupleId && !p.IsDeleted && (p.Status == "active" || p.Status == "ended") && (p.FirstUserId == current.Id || p.SecondUserId == current.Id)).Any());
         if (typeof(T) == typeof(CoupleDelivery)) return Db.Queryable<T>().Where(x => SqlFunc.Subqueryable<CoupleDelivery>().Where(d => d.Id == x.Id && d.UserId == current.Id).Any());
         // 附件及互动不提供独立内容入口 服务必须再次校验所属记录及生命周期
@@ -112,7 +123,7 @@ public sealed class CoupleRepository(DatabaseConnections connections, CurrentUse
     public async Task<T> Locked<T>(Func<Task<T>> action)
     {
         if (configuration.GetValue("PersonalData:Maintenance", false)) throw new API.Tools.Common.BusinessException("个人空间正在维护，请稍后重试", HttpStatusCode.ServiceUnavailable);
-        await migration.EnsureReadyAsync();
+        await migration.EnsureCoupleReadyAsync();
         if (await Db.Queryable<CoupleRecord>().Where(x => !x.ContentMigrated).AnyAsync() || await Db.Queryable<CoupleInteraction>().Where(x => !x.ContentMigrated).AnyAsync())
             throw new API.Tools.Common.BusinessException("共享空间历史内容待迁移，请管理员核对后授权迁移", HttpStatusCode.Conflict);
         await Db.Ado.BeginTranAsync();
@@ -121,9 +132,11 @@ public sealed class CoupleRepository(DatabaseConnections connections, CurrentUse
             await DatabaseFactory.LockTransactionAsync(Db, "personal-couple-v1");
             var result = await action();
             await Db.Ado.CommitTranAsync();
+            foreach (var callback in afterCommit) await callback();
+            afterCommit.Clear();
             return result;
         }
-        catch { await Db.Ado.RollbackTranAsync(); throw; }
+        catch { afterCommit.Clear(); await Db.Ado.RollbackTranAsync(); throw; }
     }
     /// <summary>
     /// 保存归属与操作审计 时间戳截断到数据库微秒

@@ -18,3 +18,4 @@
   <view wx:if="{{!rows.length && !loading && !error}}" class="empty">暂无归档记录</view>
   <include src="../shared/load-more.wxml"/>
 </view>
+<notification-banner/>

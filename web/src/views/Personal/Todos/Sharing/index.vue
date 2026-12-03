@@ -77,7 +77,7 @@ function remove(member:string){
   void run(async current=>{
     await ElMessageBox.confirm(t('成员将失去访问权限，已有待办继续保留。'),t('确认操作'),{type:'warning'})
     if(!current())return
-    await sharingApi.removeMember(id,member)
+    await sharingApi.remove(id,member)
     if(!current())return
     if(member===user.value){books.value=books.value.filter(item=>item.id!==id);selected.value=''}
     else await loadMembers(id,current)

@@ -1,7 +1,0 @@
-{
-  "navigationBarTitleText": "提醒中心",
-  "usingComponents": {
-    "search-box": "/components/search-box/index",
-    "form-dialog": "/components/form-dialog/index"
-  }
-}

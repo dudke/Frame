@@ -15,6 +15,9 @@ namespace API.Domains.Personal.Couple.Controllers;
 [ApiController, Authorize, Route("api/personal/couple"), ResourcePermission("couple")]
 public sealed class CoupleRecordsController(CoupleService service) : ControllerBase
 {
+    /// <summary>通知当前空间对象回答本人创建的问题。</summary>
+    [HttpPost("records/{id:long}/notify"), ResourceAction("respond")]
+    public async Task<ApiResponse<object>> Notify(long id, CoupleActionInput input) => ApiResponse<object>.Create(HttpContext, await service.NotifyQuestion(id, input));
 
     /// <summary>
     /// 获取安全评论 回应 答案和清单条目

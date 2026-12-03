@@ -20,7 +20,7 @@ public sealed class GameRecordsController(GamesService service) : ControllerBase
     /// <param name="result">游戏结果。</param>
     /// <param name="filters">筛选条件。</param>
     /// <returns>操作结果。</returns>
-    [HttpGet, ResourceAction("read")] public async Task<ApiResponse<object>> List(int page = 1, int pageSize = 20, string? game = null, string? result = null, string? filters = null) => ApiResponse<object>.Create(HttpContext, await service.Records(page, pageSize, game, result, filters));
+    [HttpGet, ResourceAction("read")] public async Task<ApiResponse<object>> List(int page = 1, int pageSize = 20, string? game = null, string? result = null, string? filters = null, bool? online = null) => ApiResponse<object>.Create(HttpContext, await service.Records(page, pageSize, game, result, filters, online));
     /// <summary>读取当前账号记录的棋谱详情。</summary>
     [HttpGet("{id:long}/replay"), ResourceAction("read")]
     public async Task<ApiResponse<GameReplayView>> Replay(long id)=>ApiResponse<GameReplayView>.Create(HttpContext,await service.Replay(id));

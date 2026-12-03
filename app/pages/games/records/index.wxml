@@ -1,25 +1,17 @@
-<view class="page">
-<view class="title">我的记录</view>
-<view class="row">
-<picker range="{{gameOptions}}" value="{{gameIndex}}" bindchange="game">
-<view class="field">{{gameOptions[gameIndex]}}</view>
-</picker>
-<picker range="{{resultOptions}}" value="{{resultIndex}}" bindchange="result">
-<view class="field">{{resultOptions[resultIndex]}}</view>
-</picker>
+<view class="page records-page">
+  <view class="title">我的记录</view>
+  <view class="record-filters">
+    <picker range="{{gameOptions}}" value="{{gameIndex}}" data-field="gameIndex" bindchange="filter"><view class="select-line"><text>{{gameOptions[gameIndex]}}</text><view class="down-arrow"/></view></picker>
+    <picker range="{{resultOptions}}" value="{{resultIndex}}" data-field="resultIndex" bindchange="filter"><view class="select-line"><text>{{resultOptions[resultIndex]}}</text><view class="down-arrow"/></view></picker>
+    <picker range="{{onlineOptions}}" value="{{onlineIndex}}" data-field="onlineIndex" bindchange="filter"><view class="select-line"><text>{{onlineOptions[onlineIndex]}}</text><view class="down-arrow"/></view></picker>
+  </view>
+  <view class="notes-filters"><text class="date-label">游戏时间</text><include src="../../personal/notes/shared/dates.wxml"/></view>
+  <view wx:if="{{error}}" class="error">{{error}}<button size="mini" bindtap="retry">↻ 重试</button></view>
+  <view class="muted">共 {{total}} 局</view>
+  <view wx:for="{{rows}}" wx:key="id" class="card record-row" data-id="{{item.id}}" bindtap="open" aria-label="查看{{item.gameName}}记录详情">
+    <view class="record-info"><view class="record-heading"><text class="name">{{item.gameName}}</text><text class="record-result">{{item.resultName}}</text></view><view class="record-meta">{{item.modeName}} · {{item.moves}} 步 · {{item.durationSeconds}} 秒{{item.game === 'twenty-forty-eight' ? ' · ' + item.score + ' 分' : ''}}</view><view class="muted">{{item.timeText}}</view></view>
+    <button wx:if="{{canDelete}}" size="mini" class="danger record-delete" data-id="{{item.id}}" catchtap="remove" aria-label="删除这条游戏记录">× 删除</button><text wx:else class="muted">›</text>
+  </view>
+  <view class="empty">{{loading ? '正在加载…' : !rows.length ? '暂无游戏记录' : !hasMore ? '已显示全部记录' : '继续上滑加载更多'}}</view>
 </view>
-
-<view wx:if="{{error}}" class="error">{{error}}</view>
-<view wx:for="{{rows}}" wx:key="id" class="card">
-<view class="name">{{item.game === 'gomoku' ? '五子棋' : '2048'}} · {{item.score}} 分</view>
-<view>{{item.resultName}} · {{item.moves}} 步 · {{item.durationSeconds}} 秒</view>
-<view class="muted">{{item.endedAt}}</view>
-<button size="mini" wx:if="{{canDelete}}" class="danger small" data-id="{{item.id}}" bindtap="remove">删除</button>
-</view>
-<view wx:if="{{!rows.length && !loading}}" class="empty">暂无游戏记录</view>
-<view class="actions">
-<button bindtap="prev" disabled="{{page <= 1 || loading}}">上一页</button>
-<text>{{page}} / {{total}} 条</text>
-<button bindtap="next" disabled="{{page * 20 >= total || loading}}">下一页</button>
-</view>
-</view>
+<notification-banner/>

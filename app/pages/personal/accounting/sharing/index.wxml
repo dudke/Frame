@@ -18,3 +18,4 @@
     <view class="actions form-actions"><button class="secondary" bindtap="closeSharing" disabled="{{busy}}"><text class="button-icon">×</text>取消</button><button class="primary" bindtap="sendInvitation" loading="{{busy}}" disabled="{{busy || !owner || !group || !selectedUser}}"><text class="button-icon">➤</text>发送邀请</button></view>
   </block>
 </view>
+<notification-banner/>

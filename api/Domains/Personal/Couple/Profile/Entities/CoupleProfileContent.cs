@@ -10,6 +10,8 @@ namespace API.Domains.Personal.Couple.Entities;
 [SugarTable("personal_couple_profile")]
 public sealed class CoupleProfileContent : CoupleContent
 {
+    /// <summary>左右眼检查历史。</summary>
+    [SugarColumn(IsJson = true, ColumnDataType = "text", DefaultValue = "'[]'")] public API.Domains.Personal.Couple.Dtos.CoupleEyeRecord[] EyeRecords { get; set; } = [];
     /// <summary>
     /// 口味
     /// </summary>

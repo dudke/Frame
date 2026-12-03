@@ -29,3 +29,4 @@
   <view class="sync-note {{error ? 'sync-error' : ''}}"><text class="sync-dot {{syncing || unsaved ? 'pending-dot' : ''}}" />{{error ? '同步暂停 · 请重试或读取云端' : busy ? '正在读取账号存档' : syncing || unsaved ? '进度正在同步，请稍候再离开' : hasSession ? '进度已保存到账号' : '账号存档 · 支持跨端继续'}}</view>
   <view wx:if="{{!canPlay}}" class="game-subtitle permission-note">当前账号尚未获得开始游戏权限</view>
 </view>
+<notification-banner/>
