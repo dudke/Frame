@@ -4,7 +4,7 @@
 
 ## 配置与发布
 
-- `config.js` 的 `apiBaseUrl` 是正式版 HTTPS 接口地址，包含 `/api`。开发版在它为空时使用 `developmentApiBaseUrl`；体验版优先使用显式配置的 `trialApiBaseUrl`，未配置时使用 `apiBaseUrl`。默认开发地址为 `http://127.0.0.1:6661/api`；体验地址留空，发布时填写自己的 HTTPS 域名。公共网页演示地址见根目录 README。
+- `config.js` 的 `apiBaseUrl` 是正式版 HTTPS 接口地址，包含 `/api`。开发版在它为空时使用 `developmentApiBaseUrl`；体验版优先使用显式配置的 `trialApiBaseUrl`，未配置时使用 `apiBaseUrl`。当前开发版与体验版共用 `selectedApiBaseUrl` 联调，发布时填写自己的 HTTPS 域名。公共网页演示地址见根目录 README。
 - 体验版通过 HTTP/IP 联调需同时设置 `allowTrialHttp: true` 并在手机端开启调试模式、重新进入小程序；代码开关不能代替微信的域名校验设置。未开启手机调试的正常体验和正式发布仍使用微信后台允许的 HTTPS 域名。正式版不会读取开发/体验地址，也不会允许 HTTP。
 - 登录页会区分接口不可达/HTTP 错误与服务端未启用微信登录，连接失败时可点击“重新连接”。公网接口返回 502 时，应检查后端部署和 Nginx 上游，不是修改微信 AppSecret 就能解决。
 - 本地开发需要先启动后台 API，再用微信开发者工具导入本目录并编译。本机开发配置 `project.private.config.json` 关闭域名检查以连接本地 HTTP，这不改变正式发布的 HTTPS 和合法域名要求。真机调试时 `127.0.0.1` 指手机自身，需将开发地址改为电脑的局域网地址并允许后端监听该地址。
