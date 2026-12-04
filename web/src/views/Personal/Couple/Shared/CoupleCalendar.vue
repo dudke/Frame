@@ -1,40 +1,68 @@
 <!-- 月历总览汇总已授权记录 点击日期在右侧查看当天事项 -->
 <script setup lang="ts">
-import { ref, watch, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { t } from '@/i18n'
 import { coupleApi, type CalendarEvent, type CoupleRecord } from '@/api/Personal/Couple/couple'
 import ResourceList from '@/components/Common/Resource/ResourceList.vue'
 import { useResourceList } from '@/components/Common/Resource/useResourceList'
+import { matchesLocalFields, queryField } from '@/components/Common/Resource/resource'
 import type { Module } from '@/components/Common/Resource/resource'
 import type { Row } from '@/api/Common/admin'
 import CoupleEntryDetail from './CoupleEntryDetail.vue'
 import { useCoupleDictionaries } from './dictionaries'
-const month=ref(new Date()),selected=ref(''),events=ref<CalendarEvent[]>([]),error=ref(''),loading=ref(false)
+const month=ref(new Date()),selected=computed(()=>date(month.value)),events=ref<CalendarEvent[]>([]),error=ref(''),loading=ref(false)
 const {label:dictionaryLabel,error:dictionaryError}=useCoupleDictionaries()
 let generation=0,loadedMonth=''
 // 日历按本地纯日期处理 不转换全天记录的日期
 function date(value:Date){return`${value.getFullYear()}-${String(value.getMonth()+1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`}
 function onDay(day:string){return events.value.filter(item=>item.date<=day&&(item.endDate||item.date)>=day)}
 const config:Module={resource:'couple-calendar',title:'当天事项',description:'',group:'个人空间',readonly:true,fields:[],columns:[{key:'title',label:'标题',width:200},{key:'kind',label:'类型',width:110},{key:'date',label:'开始日期',width:125},{key:'endDate',label:'结束日期',width:125},{key:'location',label:'地点',width:160}]}
-const state=useResourceList(config,{detailFromServer:true,can:action=>action==='read',
+const queryFields = [queryField('title', '标题'), queryField('location', '地点')]
+const state=useResourceList(config,{detailFromServer:true,can:action=>action==='read', beforeReload:load,
   format:(value,column)=>column.key==='kind'?dictionaryLabel('kind',String(value)):undefined,
-  requests:{fields:async()=>[],page:async q=>{const rows=onDay(selected.value);return{items:rows.slice((q.page-1)*q.pageSize,q.page*q.pageSize).map(item=>({...item.record,title:item.record.content.title,kind:item.record.kind,date:item.date,endDate:item.endDate,location:item.record.content.location})) as unknown as Row[],total:rows.length,page:q.page,pageSize:q.pageSize}},get:async id=>await coupleApi.detail(id) as unknown as Row}})
+  requests:{fields: async () => queryFields, page: async (query) => {
+    const rows = onDay(selected.value).map(item => ({ ...item.record, title: item.record.content.title, kind: item.record.kind, date: item.date, endDate: item.endDate, location: item.record.content.location }))
+      .filter(row => matchesLocalFields(row, query.filters || [], queryFields))
+    const start = (query.page - 1) * query.pageSize
+    return { items: rows.slice(start, start + query.pageSize), total: rows.length, page: query.page, pageSize: query.pageSize }
+  },get:async id=>await coupleApi.detail(id) as unknown as Row}})
 // 只有切月才重新请求 选日复用当月授权数据 空月份也不重复加载
-async function load(){const version=++generation;loading.value=true;error.value='';try{const value=month.value,from=date(new Date(value.getFullYear(),value.getMonth(),1)),until=date(new Date(value.getFullYear(),value.getMonth()+1,0));const result=await coupleApi.calendar(from,until);if(version!==generation)return;events.value=result;loadedMonth=from.slice(0,7);selected.value=date(value);await state.reset()}catch(e){if(version===generation)error.value=String(e)}finally{if(version===generation)loading.value=false}}
-watch(()=>date(month.value),()=>{selected.value=date(month.value);if(loadedMonth===selected.value.slice(0,7))void state.reset();else void load()},{immediate:true})
+async function load(){
+  const version=++generation
+  const value=month.value
+  const from=date(new Date(value.getFullYear(),value.getMonth(),1))
+  const until=date(new Date(value.getFullYear(),value.getMonth()+1,0))
+  loading.value=true
+  error.value=''
+  try {
+    const result=await coupleApi.calendar(from,until)
+    if(version!==generation)return
+    events.value=result
+    loadedMonth=from.slice(0,7)
+    state.page.value=1
+  } catch(e) {
+    if(version===generation)error.value=String(e)
+  } finally {
+    if(version===generation)loading.value=false
+  }
+}
+watch(selected, day=>{
+  if(loadedMonth===day.slice(0,7))state.search()
+  else void state.saved()
+})
 onBeforeUnmount(()=>{generation++})
 </script>
 <template>
   <ResourceList :state="state" class="couple-calendar-list">
-    <template #query-bar><div class="calendar-intro"><div><strong>{{t('月历总览')}}</strong><p>{{t('汇总纪念日 生日和共同日程 点击日期查看当天事项')}}</p></div><RefreshButton class="action-refresh" :loading="loading" @click="load" label="刷新" /></div></template>
     <template #aside>
       <section class="calendar-panel" v-loading="loading">
+        <div class="calendar-intro"><div><strong>{{t('月历总览')}}</strong><p>{{t('汇总纪念日 生日和共同日程 点击日期查看当天事项')}}</p></div></div>
         <el-alert v-if="error||dictionaryError" :title="error||dictionaryError" type="error" :closable="false"/>
         <el-calendar v-model="month"><template #date-cell="{data}"><div class="calendar-cell" :class="{'has-events':onDay(data.day).length}"><span>{{data.day.slice(-2)}}</span><small v-for="item in onDay(data.day).slice(0,2)" :key="item.record.id">{{item.record.content.title}}</small><small v-if="onDay(data.day).length>2">+{{onDay(data.day).length-2}}</small></div></template></el-calendar>
         <div class="calendar-legend"><i/>{{t('日期下方显示当天事项 点击后在右侧查看详情')}}</div>
       </section>
     </template>
-    <template #context><div class="day-heading"><div><span>{{t('当天事项')}}</span><strong>{{selected}}</strong></div><small>{{t('共 {0} 条',[onDay(selected).length])}}</small></div></template>
+    <template #context><div class="day-heading"><div><span>{{t('当天事项')}}</span><strong>{{selected}}</strong></div><small>{{t('共 {0} 条',[state.total.value])}}</small></div></template>
     <template #detail-dialog><el-dialog v-model="state.detailVisible.value" :title="(state.detailRecord.value as unknown as CoupleRecord)?.content?.title" width="760px"><CoupleEntryDetail v-if="state.detailRecord.value" :record="state.detailRecord.value as unknown as CoupleRecord"/></el-dialog></template>
   </ResourceList>
 </template>

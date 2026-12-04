@@ -11,7 +11,6 @@ import type { Module } from '@/components/Common/Resource/resource'
 import { accountRequests } from '@/views/Personal/Shared/accountResource'
 
 const router = useRouter()
-const keyword = ref('')
 const status = ref('')
 const shortcuts = [
   { key: 'open', label: '未完成', icon: 'todos-tasks' },
@@ -20,7 +19,7 @@ const shortcuts = [
 let listNames = new Map<string, string>()
 const module: Module = {
   resource: 'todos-tasks', title: '归档记录', description: '', group: '个人空间', readonly: true, fields: [],
-  queryFields: [{ key: 'createdAt' }],
+  queryFields: [{ key: 'title' }, { key: 'notes' }, { key: 'createdAt' }],
   columns: [
     { key: 'title', label: '标题', width: 240 },
     { key: 'status', label: '状态', width: 100 },
@@ -40,7 +39,6 @@ const state = useResourceList(module, {
     ...accountRequests('/personal/todos/tasks'),
     page: async (query, signal) => {
       const params = new URLSearchParams({ page: String(query.page), pageSize: String(query.pageSize), archived: 'true' })
-      if (keyword.value.trim()) params.set('keyword', keyword.value.trim())
       if (status.value) params.set('status', status.value)
       if (query.filters?.length) params.set('filters', JSON.stringify(query.filters))
       const result = await tasksApi.list(params, signal)
@@ -65,16 +63,12 @@ function selectStatus(value: string) {
   state.search()
 }
 function reset() {
-  keyword.value = ''
   status.value = ''
 }
 </script>
 
 <template>
-  <ResourceList :state="state" fixed-query-fields @reset="reset">
-    <template #query-conditions>
-      <el-input v-model="keyword" clearable :placeholder="t('搜索标题或备注')" :aria-label="t('搜索标题或备注')" @keyup.enter="state.search()" @clear="state.search()" />
-    </template>
+  <ResourceList :state="state" @reset="reset">
     <template #context>
       <div class="archive-filters">
         <el-button v-for="item in shortcuts" :key="item.key" size="small" :type="status === item.key ? 'primary' : 'default'" :aria-pressed="status === item.key" @click="selectStatus(item.key)">

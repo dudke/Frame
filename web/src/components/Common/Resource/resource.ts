@@ -1,5 +1,5 @@
 // 通用资源字段类型 表单辅助 查询配置转换 具体业务配置由页面维护
-import type { FieldDefinition } from '@/api/Common/admin'
+import type { FieldDefinition, FieldFilter } from '@/api/Common/admin'
 export interface Choice {
   label: string
   value: string | number
@@ -155,3 +155,27 @@ export function selectQueryFields(fields: FieldDefinition[], configured: QueryFi
 // 构造查询字段的通用属性 业务字段由所属功能声明
 export const queryField = (key: string, label: string, type: FieldDefinition['type'] = 'text', choices?: FieldDefinition['choices']): FieldDefinition =>
   ({ key, label, type, searchable: true, importable: false, ...(choices ? { choices } : {}) })
+
+// 已读取的有界列表也使用 FieldQuery 的条件格式，并限定可查询字段。
+export function matchesLocalFields<T extends object>(
+  row: T, filters: readonly FieldFilter[], fields: readonly FieldDefinition[],
+) {
+  return filters.every(({ field, operator, values }) => {
+    if (!fields.some((definition) => definition.searchable && definition.key === field)) return false
+    const raw = row[field as keyof T]
+    const actual = String(raw ?? '').toLowerCase()
+    const [value, end] = values.map((entry) => entry.toLowerCase())
+    if (value === undefined) return false
+    switch (operator) {
+      case 'eq': return actual === value
+      case 'in': return values.some((entry) => entry.toLowerCase() === actual)
+      case 'contains': return actual.includes(value)
+      case 'notContains': return !actual.includes(value)
+      case 'range': {
+        const timestamp = Date.parse(String(raw))
+        return end !== undefined && timestamp >= Date.parse(values[0]!) && timestamp < Date.parse(values[1]!)
+      }
+      default: return false
+    }
+  })
+}

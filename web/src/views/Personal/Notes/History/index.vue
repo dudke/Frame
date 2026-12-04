@@ -21,8 +21,6 @@ import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import NoteBody from '@/components/Common/Content/RichTextBody.vue'
 import PersonalViewer from '@/views/Personal/Shared/PersonalViewer.vue'
 import { personalOwners, canPersonal } from '@/api/Personal/Shared/personal-access'
-import NoteDates from '../Shared/NoteDates.vue'
-import { applyNoteDates } from '../Shared/noteDates'
 import { chosenNoteBook } from '../Shared/noteBookChoice'
 import { useAuthStore } from '@/stores/auth'
 
@@ -31,7 +29,7 @@ const single=computed(()=>selectedOrganizationIds.value.length===1)
 const noteId=computed(()=>typeof route.query.noteId==='string'&&/^[1-9]\d*$/.test(route.query.noteId)?route.query.noteId:null)
 const labels:Record<NoteOperation,string>={create:'新增',update:'修改',move:'移动',delete:'删除',import:'导入',baseline:'原有版本'}
 const auth=useAuthStore()
-const books=ref<Notebook[]>([]), notebookId=ref(''), fromDay=ref(''),toDay=ref('')
+const books=ref<Notebook[]>([]), notebookId=ref('')
 let booksVersion=0
 const fields:FieldDefinition[]=[
   {key:'keyword',label:'搜索标题、正文或标签',type:'text',searchable:true,importable:false},
@@ -41,7 +39,7 @@ const fields:FieldDefinition[]=[
   {key:'createdAt',label:'记录时间',type:'date',searchable:true,importable:false},
 ]
 const module:Module={resource:'note-history',title:'历史记录',description:'',group:'个人空间',readonly:true,
-  queryFields:[{key:'keyword'}],
+  queryFields:[{key:'keyword'},{key:'createdAt'}],
   fields:[{key:'operation',label:'操作类型',type:'dorp',dorp:'dictionary:personal_note_operation'}],
   columns:[{key:'title',label:'便签标题',width:260},{key:'notebookName',label:'便签本名称',width:180},
     {key:'operation',label:'操作类型',width:120},{key:'createdAt',label:'记录时间',format:'date',width:190},
@@ -67,11 +65,15 @@ const state:ReturnType<typeof useResourceList>=useResourceList(module,{
     page:async(query,signal)=>{
       if(!single.value)return{items:[],total:0,page:query.page,pageSize:query.pageSize}
       const filters=query.filters||[]
-      const parameters=new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize),filters:JSON.stringify(filters.filter(field=>field.field!=='keyword'))})
+      const parameters=new URLSearchParams({page:String(query.page),pageSize:String(query.pageSize)})
+      const date=filters.find(field=>field.field==='createdAt')
+      const [start,end]=date?.values||[]
+      if(date?.operator==='lt'){if(start)parameters.set('until',start)}
+      else {if(start)parameters.set('from',start);if(end)parameters.set('until',end)}
+      parameters.set('filters',JSON.stringify(filters.filter(field=>field.field!=='keyword' && field.field!=='createdAt')))
       const keyword=filters.find(field=>field.field==='keyword')?.values[0]
       if(keyword)parameters.set('keyword',keyword)
       if(notebookId.value)parameters.set('notebookId',notebookId.value)
-      applyNoteDates(parameters,fromDay.value,toDay.value)
       if(noteId.value)parameters.set('noteId',noteId.value)
       const result=await notesApi.history(parameters,signal)
       return{...result,items:result.items.map(row=>({...row,__rowKey:row.id,title:row.title||t('未命名便签'),notebookName:bookName(row)})) as unknown as Row[]}
@@ -89,7 +91,7 @@ watch(personalOwners.notes,()=>{if(noteId.value)void router.replace({name:'note-
 watch(queryKey,()=>{detailAbort?.abort();state.detailVisible.value=false;state.detailRecord.value=null;void state.reset()})
 watch(queryKey,async()=>{
   const revision=++booksVersion
-  books.value=[];notebookId.value='';fromDay.value='';toDay.value=''
+  books.value=[];notebookId.value=''
   if(!single.value||!canPersonal('notes','notebooks:read'))return
   try{
     const result=await notesApi.notebooks()
@@ -104,11 +106,10 @@ watch(queryKey,async()=>{
 onBeforeUnmount(()=>{booksVersion++;detailAbort?.abort()})
 </script>
 <template>
-  <ResourceList class="note-history-list" :state="state" fixed-query-fields append-pages @reset="personalOwners.notes.value=null;notebookId='';fromDay='';toDay=''">
+  <ResourceList class="note-history-list" :state="state" append-pages open-date-range @reset="personalOwners.notes.value=null;notebookId=''">
     <template #query-conditions><PersonalViewer resource="notes" /><el-select v-model="notebookId" :aria-label="t('所属便签本')" @change="state.search()"><el-option value="" :label="t('全部便签本')"/><el-option v-for="book in books" :key="book.id" :value="book.id" :label="book.name"/></el-select></template>
     <template #context>
       <el-alert v-if="!single" :title="t('请先选择一个组织再执行此操作')" type="info" :closable="false" show-icon />
-      <div class="history-context"><NoteDates v-model:start="fromDay" v-model:end="toDay" @change="state.search()" /></div>
       <div v-if="noteId" class="history-context"><span>{{t('正在查看单条便签的历史')}}</span><el-button class="action-history" link type="primary" @click="allHistory"><AppIcon name="logs" :size="16" />{{t('查看全部历史')}}</el-button></div>
     </template>
     <template #detail-dialog>

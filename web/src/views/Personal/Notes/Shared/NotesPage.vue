@@ -22,9 +22,7 @@ import ImportDialog from '@/components/Common/Resource/ImportDialog.vue'
 import type { Module } from '@/components/Common/Resource/resource'
 import type { FieldDefinition, FieldFilter } from '@/api/Common/admin'
 import NoteInlineBody from './NoteInlineBody.vue'
-import NoteDates from './NoteDates.vue'
 import NotesSharing from './NotesSharing.vue'
-import { applyNoteDates } from './noteDates'
 import { chosenNoteBook, explicitNoteBook, notebookIcons, storeNoteBook } from './noteBookChoice'
 import NoteAttachmentPreview from '@/views/Personal/Notes/Shared/NoteAttachmentPreview.vue'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
@@ -91,13 +89,13 @@ const transferBusy=ref(false),importVisible=ref(false)
 const importModule:Module={resource:'notes',title:'每日便签',description:'',group:'个人空间',fields:[],columns:[]}
 const items=ref<Note[]>([]),total=ref(0),page=ref(1),sort=ref('new')
 const appliedFilters=ref<FieldFilter[]>([])
-const fromDay=ref(''),toDay=ref('')
 const sentinel=ref<HTMLElement>()
 let observer:IntersectionObserver|undefined
 watch(sentinel,element=>{observer?.disconnect();if(element&&'IntersectionObserver' in window){observer=new IntersectionObserver(([entry])=>{if(entry?.isIntersecting)void loadMore()});observer.observe(element)}})
 const tag=computed(()=>appliedFilters.value.find(item=>item.field==='tag')?.values[0]||'')
 const queryFields:FieldDefinition[]=[
   {key:'keyword',label:'搜索标题、正文或标签',type:'text',searchable:true,importable:false},
+  {key:'createdAt',label:'记录日期',type:'date',searchable:true,importable:false},
 ]
 const viewerKey=computed(()=>selectedOrganizationIds.value.join(',')+':'+(owner.value||'self'))
 const queryKey=computed(()=>viewerKey.value+':'+(notebookId.value??'all'))
@@ -129,10 +127,13 @@ function queryParameters(){
       if(condition.operator==='in')for(const value of condition.values)query.append('keywords',value)
       else query.set('keyword',condition.values[0]||'')
     }else if(condition.field==='tag')query.set('tag',condition.values[0]||'')
-    else if(condition.field==='createdAt'){if(condition.values[0])query.set('from',condition.values[0]);if(condition.values[1])query.set('until',condition.values[1])}
+    else if(condition.field==='createdAt'){
+      const [start,end]=condition.values
+      if(condition.operator==='lt'){if(start)query.set('until',start)}
+      else {if(start)query.set('from',start);if(end)query.set('until',end)}
+    }
     else fields.push(condition)
   }
-  if(fromDay.value||toDay.value)applyNoteDates(query,fromDay.value,toDay.value)
   query.set('filters',JSON.stringify(fields))
   return query
 }
@@ -176,7 +177,6 @@ async function loadMore(retry=false){
   page.value++
   await load(true)
 }
-function changeDates(){if(filter.value==='today')filter.value='all';appliedFilters.value=appliedFilters.value.filter(item=>item.field!=='createdAt');resizePage()}
 function togglePinned(){filter.value=filter.value==='pinned'?'all':'pinned';resizePage()}
 // 调整每页数量后从第一页重新查询
 function resizePage(){page.value=1;void load()}
@@ -190,7 +190,6 @@ function search(value:FieldFilter[]){
 // 切换侧栏分类并同步公共查询组件中的日期和标签
 function selectFilter(value:string){
   filter.value=value
-  fromDay.value='';toDay.value=''
   const fields=appliedFilters.value.filter(item=>item.field!=='tag'&&item.field!=='createdAt')
   if(value==='today'){
     const from=new Date();from.setHours(0,0,0,0)
@@ -252,7 +251,7 @@ watch(()=>[selectedOrganizationIds.value.join(','),props.section,route.query.not
   const clearNotebook=!!previous&&value[3]!==previous[3]&&!!route.query.notebookId
   revision++;abort?.abort();pinnedRequest?.abort();pinnedNotes.value=[];pinnedError.value='';pinnedLoading.value=!shelf.value&&singleOrganization.value&&can('notes:read');loading.value=false;opening.value=false;moveVisible.value=false;importVisible.value=false;notebookId.value=typeof route.query.notebookId==='string'&&/^\d+$/.test(route.query.notebookId)?route.query.notebookId:null
   notebooks.value=[];bookCounts.value=[];booksLoading.value=false;reading.value=null;file.value=null;tags.value=[];tagNames.value={};items.value=[];error.value='';page.value=1
-  appliedFilters.value=[];filter.value='all';sort.value='new';fromDay.value='';toDay.value=''
+  appliedFilters.value=[];filter.value='all';sort.value='new'
   if(clearNotebook){void router.replace({name:route.name!,query:{}});return}
   if(!singleOrganization.value)return
   if(shelf.value){if(!sharing.value)void loadBooks();return}
@@ -297,11 +296,11 @@ onBeforeUnmount(()=>{scopeRevision++;revision++;abort?.abort();pinnedRequest?.ab
     <header class="note-workspace-heading"><h1>{{t('我的便签')}}</h1><el-button v-if="can('notes:create')" type="success" class="action-create" @click="newNote"><AppIcon name="plus" :size="16" />{{t('记一笔')}}</el-button><el-button v-if="!owner&&can('notebooks:read')" plain @click="router.push({name:'notebooks',query:{mode:'sharing'}})"><AppIcon name="permissions" :size="16"/>{{t('共同便签')}}</el-button></header>
     <div class="notes-layout"><aside class="notes-sidebar"><div class="notes-nav-label">{{t('我的记录')}}</div><button v-for="item in filterOptions" :key="item.key" :class="{active:filter===item.key&&!tag}" @click="selectFilter(item.key)"><AppIcon :name="item.icon" :size="15" /><span>{{t(item.label)}}</span></button><div class="notes-nav-label tag-label">{{t('按标签浏览')}}</div><button v-for="value in tags" :key="value" :class="{active:tag===value}" @click="selectTag(value)"><span class="tag-hash">#</span><span>{{tagLabel(value)}}</span></button><p v-if="!tags.length" class="notes-no-tags">{{t('写下第一条带标签的便签')}}</p><div class="notes-private"><AppIcon name="permissions" :size="13" />{{t('按便签本权限访问')}}</div></aside>
       <div class="notes-main">
-        <FieldQuery v-if="singleOrganization" :key="viewerKey" :refresh-key="queryKey" :fields="queryFields" :initial-filters="appliedFilters" :default-count="1" preference-key="personal-notes" consumer="notes" action="read" @search="search" @reset="owner=null;fromDay='';toDay='';filter='all';sort='new'">
+        <FieldQuery v-if="singleOrganization" :key="viewerKey" :refresh-key="queryKey" :fields="queryFields" :available-fields="queryFields" :initial-filters="appliedFilters" :default-count="2" open-date-range preference-key="personal-notes" consumer="notes" action="read" @search="search" @reset="owner=null;filter='all';sort='new'">
           <template #conditions><PersonalViewer resource="notes" /><div class="query-field"><span class="query-field-label">{{t('所属便签本')}}</span><el-select :model-value="notebookId??''" class="notebook-switch" :aria-label="t('所属便签本')" @change="enterBook($event||null)"><el-option value="" :label="t('全部便签')"/><el-option v-for="book in notebooks" :key="book.id" :value="book.id" :label="book.name"/></el-select></div></template>
           <template #actions><RefreshButton class="action-refresh" :loading="loading" :disabled="!singleOrganization"  :aria-label="t('刷新列表')" @click="refreshNotes" /><el-button class="action-import" v-if="can('notes:import')" type="warning" :disabled="!singleOrganization||transferBusy" @click="importVisible=true"><AppIcon name="upload" :size="16" />{{t('导入')}}</el-button><el-button class="action-export" v-if="can('notes:export')" type="success" :disabled="!singleOrganization||transferBusy" @click="exportQuery"><AppIcon name="download" :size="16" />{{t('导出')}}</el-button></template>
         </FieldQuery>
-        <div class="note-list-filters"><NoteDates v-model:start="fromDay" v-model:end="toDay" @change="changeDates" /><el-button :type="filter==='pinned'?'warning':'default'" plain @click="togglePinned"><AppIcon name="check" :size="16"/>{{t('只看置顶')}}</el-button></div>
+        <div class="note-list-filters"><el-button :type="filter==='pinned'?'warning':'default'" plain @click="togglePinned"><AppIcon name="check" :size="16"/>{{t('只看置顶')}}</el-button></div>
         <section v-if="singleOrganization&&can('notes:read')" class="pinned-notes" :aria-busy="pinnedLoading" :aria-label="t('置顶便签')" @focusin="pinnedFocus=true" @focusout="pinnedFocus=false">
           <header>
             <span><AppIcon name="notes" :size="16" />{{t('置顶便签')}}</span>

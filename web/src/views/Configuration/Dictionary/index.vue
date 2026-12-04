@@ -5,6 +5,9 @@
 DTO DictionaryInput DictionaryTypeInput
 -->
 <script setup lang="ts">
+import FieldQuery from '@/components/Common/Resource/FieldQuery.vue'
+import type { FieldFilter } from '@/api/Common/admin'
+import { matchesLocalFields, queryField } from '@/components/Common/Resource/resource'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { modules } from '@/modules/navigation'
@@ -23,7 +26,7 @@ const can = (action: string) => single.value && auth.can('dictionary:' + action)
 const definitions = ref<Definition[]>([]), selected = ref(''), rows = ref<Item[]>([])
 const category = ref('')
 const categories = computed(() => [...new Set(['公共', ...modules.flatMap(item => [item.group, ...(item.parent ? [item.parent] : [])]), ...definitions.value.map(item => item.category || '公共')])])
-const typeSearch = ref(''), itemSearch = ref(''), includeDisabled = ref(true), page = ref(1)
+const typeSearch = ref(''), itemFilters = ref<FieldFilter[]>([]), page = ref(1)
 const typeDialog = ref(false), itemDialog = ref(false), existingType = ref(false), existingItem = ref(false)
 const typeDraft = reactive<Definition>({ code: '', name: '', remark: '', enabled: true, category: '公共' })
 const itemDraft = reactive({ code: '', name: '', sort: 0, enabled: true, remark: '' })
@@ -34,7 +37,13 @@ const types = computed(() => definitions.value.filter(item => (!category.value |
 const visibleTypes=computed(()=>types.value.slice((typePage.value-1)*20,typePage.value*20))
 watch([typeSearch, category],()=>{typePage.value=1})
 watch(()=>types.value.length,()=>{typePage.value=Math.max(1,Math.min(typePage.value,Math.ceil(types.value.length/20)))})
-const filtered = computed(() => rows.value.filter(item => `${item.code} ${item.name}`.toLowerCase().includes(itemSearch.value.toLowerCase()) && (includeDisabled.value || item.enabled)))
+const itemFields = [
+  queryField('name', '显示名称'),
+  queryField('code', '业务值'),
+  queryField('enabled', '启用状态', 'boolean'),
+]
+const filtered = computed(() => rows.value.filter(item => matchesLocalFields(item, itemFilters.value, itemFields)))
+function searchItems(value: FieldFilter[]) { itemFilters.value = value; page.value = 1 }
 const items = computed(() => filtered.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
 // 校验业务编码后转换为路径参数
 function code(value: string) {
@@ -110,7 +119,10 @@ onMounted(() => void run(load))
           <div class="dictionary-toolbar"><div><h3>{{ current.name }}</h3><el-tag size="small">{{ t(current.category || '公共') }}</el-tag> <code>{{ current.code }}</code></div><div><el-button class="action-edit" v-if="can('update')" @click="openType(current)"><AppIcon name="edit" :size="16" />{{ t('编辑类型') }}</el-button><el-button class="action-delete" v-if="can('delete') && !current.isSystem && current.code !== dictionaryTypes.notificationCategory" type="danger" plain @click="run(removeType, '删除成功')"><AppIcon name="delete" :size="16" />{{ t('删除类型') }}</el-button></div></div>
           <p class="dictionary-description">{{ current.remark || t('尚未填写用途说明，请编辑类型补充。') }}</p>
           <el-alert v-if="!current.enabled" :title="t('此类型已停用，业务表单不会显示其选项。')" type="warning" :closable="false" />
-          <div class="dictionary-toolbar"><el-input v-model="itemSearch" clearable :placeholder="t('搜索显示名称或业务值')" style="max-width:260px" @input="page = 1" /><div class="dictionary-item-actions"><el-checkbox v-model="includeDisabled" @change="page = 1">{{ t('包含停用项') }}</el-checkbox><RefreshButton class="action-refresh" @click="run(load)" label="刷新" /><el-button class="action-create" v-if="can('update')" type="success" @click="openItem()"><AppIcon name="plus" :size="16" />{{ t('新增选项') }}</el-button></div></div>
+          <FieldQuery :fields="itemFields" :available-fields="itemFields" :initial-filters="itemFilters" @search="searchItems">
+            <template #after-query><el-button class="action-create" v-if="can('update')" type="success" @click="openItem()"><AppIcon name="plus" :size="16" />{{ t('新增选项') }}</el-button></template>
+            <template #actions><RefreshButton class="action-refresh" :loading="busy" @click="run(load)" label="刷新" /></template>
+          </FieldQuery>
           <el-table :data="items" border max-height="520">
             <el-table-column :label="t('来源')" width="100"><template #default="{ row }"><el-tag v-if="row.isSystem" size="small">{{ t('系统字典') }}</el-tag><span v-else>{{ t('自定义') }}</span></template></el-table-column><el-table-column prop="name" :label="t('显示名称')" min-width="150" /><el-table-column prop="code" :label="t('业务值')" min-width="150" /><el-table-column prop="sort" :label="t('排序')" width="85" />
             <el-table-column :label="t('状态')" width="100"><template #default="{ row }"><el-tag :type="row.enabled ? 'success' : 'info'">{{ t(row.enabled ? '启用' : '停用') }}</el-tag></template></el-table-column>
@@ -134,7 +146,6 @@ onMounted(() => void run(load))
 </template>
 <style scoped>
 .dictionary-intro,.dictionary-types,.dictionary-items{padding:22px}.dictionary-intro{margin-bottom:18px}.dictionary-intro p,.dictionary-description,.dictionary-preview p{font-size:13px;line-height:1.8;color:var(--el-text-color-secondary)}.dictionary-layout{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}.dictionary-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}.dictionary-toolbar h3{margin:0 0 6px}.dictionary-type{display:flex;flex-direction:column;align-items:flex-start;width:100%;gap:5px;margin-top:10px;padding:14px;border:1px solid var(--el-border-color-lighter);border-radius:8px;background:transparent;text-align:left;color:var(--el-text-color-primary);cursor:pointer}.dictionary-type.active{background:var(--el-color-primary-light-9);border-color:var(--el-color-primary)}.dictionary-type span{font-size:12px;color:var(--el-text-color-secondary)}.dictionary-preview{background:var(--el-fill-color-light);border-radius:8px;padding:18px;margin-top:22px}.dictionary-preview .el-select{max-width:360px}.el-pagination{margin-top:16px}small{color:var(--el-text-color-secondary)}@media(max-width:1000px){.dictionary-layout{grid-template-columns:1fr}.dictionary-types{display:flex;flex-wrap:wrap;gap:8px}.dictionary-types>.dictionary-toolbar,.dictionary-types>.el-input{width:100%}.dictionary-type{width:auto;min-width:180px}}
-.dictionary-item-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.dictionary-item-actions .el-button+.el-button{margin-left:0}.dictionary-item-actions .el-checkbox{margin-right:0}
 .dictionary-types{max-height:calc(100dvh - 260px);overflow-y:auto;scrollbar-gutter:stable}.dictionary-types>.dictionary-toolbar{position:sticky;top:-22px;background:var(--el-bg-color);z-index:1;padding:8px 0}.dictionary-items{min-width:0}.dictionary-preview{margin-top:18px;padding:14px}.dictionary-preview p{margin:7px 0}@media(max-width:1000px){.dictionary-types{max-height:300px}}
 .dictionary-type-pagination{position:sticky;bottom:-22px;z-index:1;background:var(--el-bg-color);padding:12px 0;display:flex;justify-content:center;flex-wrap:wrap;gap:6px}.dictionary-items>.el-pagination{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0}
 </style>

@@ -9,6 +9,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { request } from '@/api/Common/client'
 import type { FieldDefinition, FieldFilter } from '@/api/Common/admin'
+import { matchesLocalFields } from '@/components/Common/Resource/resource'
 import FieldQuery from '@/components/Common/Resource/FieldQuery.vue'
 import { selectedOrganizationIds } from '@/api/Common/management-context'
 import { useAuthStore } from '@/stores/auth'
@@ -39,17 +40,7 @@ const queryFields = computed(() => availableQueryFields.value.slice(0,3))
 // 应用查询条件并加载匹配数据
 function search(values:FieldFilter[]) { filters.value=values; page.value=1 }
 // 内置资源与组织覆盖在本页合并 按公共查询组件输出的条件执行相同匹配语义
-const filtered = computed(() => rows.value.filter(row => filters.value.every(filter => {
-  const field = availableQueryFields.value.find(item=>item.key===filter.field)
-  if (!field || !filter.values.length) return false
-  const actual=String(row[filter.field as keyof Resource]).toLowerCase()
-  const values=filter.values.map(value=>value.toLowerCase())
-  if (filter.operator==='eq') return actual===values[0]
-  if (filter.operator==='in') return values.includes(actual)
-  if (filter.operator==='contains') return actual.includes(values[0]!)
-  if (filter.operator==='notContains') return !actual.includes(values[0]!)
-  return false
-})))
+const filtered = computed(() => rows.value.filter(row => matchesLocalFields(row, filters.value, availableQueryFields.value)))
 const pageSize=ref(Math.min(20,auth.settings?.maxPageSize||20))
 const pageSizes=computed(()=>[...new Set([20,50,100,auth.settings?.maxPageSize||20].filter(size=>size<=(auth.settings?.maxPageSize||20)))].sort((a,b)=>a-b))
 const items=computed(()=>filtered.value.slice((page.value-1)*pageSize.value,page.value*pageSize.value))

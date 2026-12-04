@@ -10,6 +10,7 @@ import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import DorpSelect from '@/components/Common/Resource/DorpSelect.vue'
 const props = defineProps<{
   defaultCount?: number
+  openDateRange?: boolean
   fields: FieldDefinition[]
   availableFields?: FieldDefinition[]
   preferenceKey?: string
@@ -88,6 +89,10 @@ function initialCondition(field:FieldDefinition):Condition{
   if(filter?.operator==='range'&&filter.values.length===2){
     const end=new Date(filter.values[1]!);end.setDate(end.getDate()-1)
     value=[new Date(filter.values[0]!),end]
+  }else if(filter && props.openDateRange && field.type==='date' && filter.values[0]){
+    const day = new Date(filter.values[0])
+    if(filter.operator==='lt') day.setDate(day.getDate()-1)
+    if(Number.isFinite(day.getTime())) value=[day]
   }else if(filter)value=filter.operator==='in'?[...filter.values]:filter.values[0]||null
   return {key:field.key,operator:field.dorp||field.choices?'eq':filter?.operator||defaultOperator(field),value}
 }
@@ -152,6 +157,11 @@ function operatorChoices(item: Condition) {
     {value:'gte',label:'大于等于',icon:'greater-equal'},
     {value:'lte',label:'小于等于',icon:'less-equal'},
   ]
+  if(fieldFor(item.key)?.type==='date' && props.openDateRange) return [
+    {value:'range',label:'日期范围',icon:'calendar'},
+    {value:'gte',label:'开始日期',icon:'greater-equal'},
+    {value:'lt',label:'结束日期',icon:'less-equal'},
+  ]
   return fieldFor(item.key)?.type === 'text'
     ? textOperators
     : fieldFor(item.key)?.type === 'date'
@@ -168,7 +178,7 @@ function activeOperator(item: Condition) {
 // 切换匹配方式并清理不兼容的输入
 function changeOperator(item: Condition, operator: string) {
   if (!operatorChoices(item).some((option) => option.value === operator)) return
-  if ((item.operator === 'in') !== (operator === 'in')) item.value = null
+  if (fieldFor(item.key)?.type === 'date' || (item.operator === 'in') !== (operator === 'in')) item.value = null
   item.operator = operator
 }
 // 计算常用日期范围的起止边界
@@ -210,6 +220,14 @@ function search() {
     if (!field || value == null || value === '' || (Array.isArray(value) && !value.length)) continue
     if (field.type === 'date') {
       const dates = value as Date[]
+      if (props.openDateRange && (item.operator === 'gte' || item.operator === 'lt')) {
+        if (!dates[0] || !Number.isFinite(dates[0].getTime())) continue
+        const day = new Date(dates[0])
+        day.setHours(0, 0, 0, 0)
+        if (item.operator === 'lt') day.setDate(day.getDate() + 1)
+        filters.push({ field: item.key, operator: item.operator, values: [day.toISOString()] })
+        continue
+      }
       if (dates.length !== 2 || dates.some((date) => !Number.isFinite(date.getTime()))) continue
       // 本地日期转换为左闭右开的 UTC 区间 列表和导出复用同一条件
       const start = new Date(dates[0]!),
@@ -323,12 +341,19 @@ function reset() {
             />
           </el-select>
           <el-date-picker
-            v-else-if="fieldFor(item.key)?.type === 'date'"
+            v-else-if="fieldFor(item.key)?.type === 'date' && item.operator === 'range'"
             v-model="item.value as Date[]"
             type="daterange"
             :shortcuts="shortcuts"
             :start-placeholder="t('开始日期')"
             :end-placeholder="t('结束日期')"
+          />
+          <el-date-picker
+            v-else-if="fieldFor(item.key)?.type === 'date'"
+            :model-value="(item.value as Date[] | null)?.[0] ?? null"
+            type="date"
+            :placeholder="t(activeOperator(item).label)"
+            @update:model-value="item.value = $event instanceof Date ? [$event] : null"
           />
           <el-select
             v-else-if="fieldFor(item.key)?.type === 'boolean'"

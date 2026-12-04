@@ -19,7 +19,6 @@ const router = useRouter()
 const { auth, busy, error, run } = useAccountWork()
 const lists = ref<TodoList[]>([])
 const listId = ref('')
-const keyword = ref('')
 const quick = ref('')
 const pinned = ref(false)
 const quickOptions = [
@@ -31,7 +30,7 @@ const quickOptions = [
     ]
 const module: Module = {
   resource: 'todos-tasks', title: '我的待办', description: '', group: '个人空间', readonly: true, fields: [],
-  queryFields: [{ key: 'createdAt' }],
+  queryFields: [{ key: 'title' }, { key: 'notes' }, { key: 'createdAt' }],
   columns: [
     { key: 'title', label: '标题', width: 240 },
     { key: 'status', label: '状态', width: 100 },
@@ -69,7 +68,6 @@ const state = useResourceList(module, {
       const params = new URLSearchParams({
         page: String(query.page), pageSize: String(query.pageSize), archived: 'false',
       })
-      if (keyword.value.trim()) params.set('keyword', keyword.value.trim())
       if (filters.length) params.set('filters', JSON.stringify(filters))
       if (listId.value) params.set('listId', listId.value)
       if (pinned.value) params.set('pinnedOnly', 'true')
@@ -111,7 +109,6 @@ function selectQuick(key: string) {
   state.search()
 }
 function reset() {
-  keyword.value = ''
   quick.value = ''
   pinned.value = false
   const preferred = defaultTodoList(auth.profile?.user.id)
@@ -120,9 +117,8 @@ function reset() {
 </script>
 
 <template>
-  <ResourceList :state="state" fixed-query-fields @reset="reset">
+  <ResourceList :state="state" @reset="reset">
     <template #query-conditions>
-      <el-input v-model="keyword" clearable :placeholder="t('搜索标题或备注')" :aria-label="t('搜索标题或备注')" @keyup.enter="state.search()" @clear="state.search()" />
       <el-select v-model="listId" :aria-label="t('所属清单')" @change="state.search()">
         <el-option :label="t('全部清单')" value="" />
         <el-option v-for="list in lists" :key="list.id" :label="list.name" :value="list.id" />

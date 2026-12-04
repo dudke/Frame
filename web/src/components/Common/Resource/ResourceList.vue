@@ -16,6 +16,7 @@ const props = withDefaults(
     scope?: ReturnType<typeof useManagementScope>
     createLabel?: string
     fixedQueryFields?: boolean
+    openDateRange?: boolean
     appendPages?: boolean
     rowClass?: (context: { rowData: Row; rowIndex: number }) => string
   }>(),
@@ -66,6 +67,7 @@ const {
       :available-fields="fixedQueryFields ? undefined : availableQueryFields"
       :preference-key="queryPreferenceKey"
       :initial-filters="filters"
+      :open-date-range="openDateRange"
       @search="search"
       @reset="emit('reset')"
       ><template #conditions><slot name="query-conditions" /></template><template #after-query>

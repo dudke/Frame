@@ -5,6 +5,9 @@
 DTO RuntimeSettingItem SecurityPolicyInput ConfigInput
 -->
 <script setup lang="ts">
+import FieldQuery from '@/components/Common/Resource/FieldQuery.vue'
+import type { FieldFilter } from '@/api/Common/admin'
+import { matchesLocalFields, queryField } from '@/components/Common/Resource/resource'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import RegistrationPolicyPanel from './Shared/RegistrationPolicyPanel.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -20,7 +23,7 @@ interface Config { code: string; name: string; value: string; remark: string }
 const auth = useAuthStore(), { busy, error, run, confirm } = useIntegrationPage()
 const single = computed(() => selectedOrganizationIds.value.length === 1)
 const can = (action: string) => single.value && auth.can('system-config:' + action)
-const rows = ref<Config[]>([]), tab = ref('common'), keyword = ref(''), page = ref(1)
+const rows = ref<Config[]>([]), tab = ref('common'), filters = ref<FieldFilter[]>([]), page = ref(1)
 const editing = ref(false), existing = ref(false)
 const draft = reactive({ code: '', name: '', value: '', remark: '' })
 const definitions = [
@@ -29,7 +32,15 @@ const definitions = [
   { code: 'ui:welcome-message', name: '工作台欢迎语', defaultValue: '欢迎使用管理工作台', limit: 200, description: '显示在工作台的问候语下方，保存后立即生效。' },
 ]
 const values = reactive<Record<string, string>>({})
-const filtered = computed(() => rows.value.filter(row => !definitions.some(item => item.code === row.code) && `${row.name} ${row.code} ${row.remark}`.toLowerCase().includes(keyword.value.toLowerCase())))
+const queryFields = [
+  queryField('name', '参数名称'),
+  queryField('code', '参数键'),
+  queryField('remark', '用途说明'),
+]
+const filtered = computed(() => rows.value.filter(row =>
+  !definitions.some(item => item.code === row.code) && matchesLocalFields(row, filters.value, queryFields),
+))
+function search(value: FieldFilter[]) { filters.value = value; page.value = 1 }
 const items = computed(() => filtered.value.slice((page.value - 1) * 20, page.value * 20))
 // 读取当前功能数据并更新加载状态
 async function load() {
@@ -85,7 +96,10 @@ onMounted(() => void run(load))
       </template>
       <template v-else-if="tab === 'custom'">
         <el-alert :title="t('自定义参数不会自动改变系统行为，需要在对应业务功能中使用。')" :description="t('例如：订单超时时间 order:timeout-minutes = 30，供订单模块判断超时。请在用途说明中写明使用位置。')" type="info" :closable="false" show-icon />
-        <div class="config-toolbar"><el-input v-model="keyword" :placeholder="t('搜索参数名称、键或用途')" clearable @input="page = 1" /><RefreshButton class="action-refresh" :disabled="!single" :loading="busy" @click="run(load)" label="刷新" /><el-button class="action-create" v-if="can('update')" type="success" @click="open()"><AppIcon name="plus" :size="16" />{{ t('新增参数') }}</el-button></div>
+        <FieldQuery :fields="queryFields" :available-fields="queryFields" :initial-filters="filters" @search="search">
+          <template #after-query><el-button class="action-create" v-if="can('update')" type="success" @click="open()"><AppIcon name="plus" :size="16" />{{ t('新增参数') }}</el-button></template>
+          <template #actions><RefreshButton class="action-refresh" :disabled="!single" :loading="busy" @click="run(load)" label="刷新" /></template>
+        </FieldQuery>
         <el-table :data="items" v-loading="busy" border>
           <el-table-column prop="name" :label="t('参数名称')" min-width="160" /><el-table-column prop="code" :label="t('参数键')" min-width="180" show-overflow-tooltip /><el-table-column prop="value" :label="t('参数值')" min-width="180" show-overflow-tooltip /><el-table-column prop="remark" :label="t('用途说明')" min-width="240" show-overflow-tooltip />
           <el-table-column :label="t('操作')" width="150" fixed="right"><template #default="{ row }"><el-button class="action-edit" link type="primary" :disabled="busy" @click="open(row)"><AppIcon name="edit" :size="16" />{{ t(can('update') ? '编辑' : '查看') }}</el-button><el-button class="action-delete" v-if="can('delete')" link type="danger" :disabled="busy" @click="run(() => remove(row), '删除成功')"><AppIcon name="delete" :size="16" />{{ t('删除') }}</el-button></template></el-table-column>
@@ -105,5 +119,5 @@ onMounted(() => void run(load))
   </section>
 </template>
 <style scoped>
-.config-page{padding:24px}.muted{color:var(--el-text-color-secondary);font-size:13px;line-height:1.7}.setting-card{max-width:780px;padding:20px;margin:16px 0;border:1px solid var(--el-border-color-light);border-radius:10px}.setting-card h4{margin:0}.setting-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px}.config-toolbar{display:flex;gap:12px;margin:20px 0;flex-wrap:wrap}.config-toolbar>.el-input{max-width:360px}.el-pagination{margin-top:18px}
+.config-page{padding:24px}.muted{color:var(--el-text-color-secondary);font-size:13px;line-height:1.7}.setting-card{max-width:780px;padding:20px;margin:16px 0;border:1px solid var(--el-border-color-light);border-radius:10px}.setting-card h4{margin:0}.setting-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px}.el-pagination{margin-top:18px}
 </style>

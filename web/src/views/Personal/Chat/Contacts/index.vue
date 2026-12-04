@@ -22,7 +22,6 @@ const auth = useAuthStore(),
   tab = ref(route.query.tab==='requests'?'requests':'contacts'),
   adding = ref(false),
   name = ref(''),
-  keyword = ref(''),
   found = ref<ChatUser[]>([])
 const module = reactive<Module>({
   resource: 'chat-contacts',
@@ -31,7 +30,7 @@ const module = reactive<Module>({
   description: '',
   readonly: true,
   fields: [],
-  queryFields: [],
+  queryFields: [{ key: 'name' }, { key: 'remark' }, { key: 'userName' }],
   columns: [
     { key: 'name', label: '联系人', width: 230 },
     { key: 'userName', label: '登录账号', width: 180 },
@@ -49,6 +48,9 @@ watch(()=>auth.profile?.user.id,()=>{blocksVisible.value=false;tab.value='contac
 const baseColumns = [...module.columns]
 const requestColumns = baseColumns.filter(column => column.key !== 'remark')
 function updateColumns() {
+  module.queryFields = tab.value === 'settings' ? [{ key: 'userName' }]
+    : tab.value === 'requests' ? [{ key: 'name' }, { key: 'status' }, { key: 'incoming' }]
+    : [{ key: 'name' }, { key: 'remark' }, { key: 'userName' }]
   module.columns = tab.value === 'settings' ? [{ key: 'name', label: '账号', width: 320 }]
     : tab.value === 'requests' ? [...requestColumns.slice(0, 3), { key: 'incoming', label: '申请方向', width: 130 }, ...requestColumns.slice(3)]
     : [...baseColumns]
@@ -84,7 +86,6 @@ const state = useResourceList(module, {
         pageSize: String(q.pageSize),
       })
       if (q.filters?.length) params.set('filters', JSON.stringify(q.filters))
-      if (keyword.value.trim()) params.set('keyword', keyword.value.trim())
       return request<Page>('/personal/chat/contacts/page?' + params, { signal })
     },
   },
@@ -178,7 +179,6 @@ async function saveRemark() {
 }
 watch(()=>route.query.tab,value=>{if(value==='requests')tab.value='requests'})
 watch(tab, () => {
-  keyword.value = ''
   updateColumns()
   detailVisible.value = false
   state.search([])
@@ -194,10 +194,6 @@ function backToChat() {
   const contact = String(route.query.detail || '')
   const query = /^\d+$/.test(conversation) ? { conversation, ...(/^\d+$/.test(contact) ? { contact } : {}) } : {}
   void router.push({ path: '/personal/chat/messages', query })
-}
-function clearKeyword() {
-  keyword.value = ''
-  state.search([])
 }
 async function find() {
   if (!name.value.trim() || !auth.can('chat-contacts:apply')) return
@@ -266,13 +262,8 @@ onBeforeUnmount(stop)
       <div class="setting-row"><div><strong>{{t('显示联系人头像')}}</strong><p>{{t('在联系人列表中显示头像，方便识别账号。')}}</p></div><el-switch v-model="preferences.showAvatars" :aria-label="t('显示联系人头像')" /></div>
       <el-button class="blocked-entry action-reset" type="warning" plain @click="blocksVisible=!blocksVisible"><AppIcon name="close" :size="16" />{{t(blocksVisible?'收起屏蔽列表':'屏蔽账号')}}<span> →</span></el-button>
     </div>
-    <ResourceList v-if="tab!=='settings'||blocksVisible" :state="state" fixed-query-fields @reset="clearKeyword"
-      ><template #query-conditions>
-        <el-input v-model="keyword" class="contact-search" clearable maxlength="100"
-          :placeholder="t('搜索昵称、备注或账号')" @keyup.enter="state.search([])" @clear="clearKeyword">
-          <template #prefix><AppIcon name="search" :size="16" /></template>
-        </el-input>
-      </template><template #after-query
+    <ResourceList v-if="tab!=='settings'||blocksVisible" :state="state"
+      ><template #after-query
         ><el-button class="action-create" v-if="tab!=='settings' && auth.can('chat-contacts:apply')" type="success" @click="add"><AppIcon name="plus" :size="16" />{{
           t('添加联系人')
         }}</el-button></template>
@@ -331,8 +322,6 @@ onBeforeUnmount(stop)
 </template>
 <style scoped>
 .contact-nav { display: flex; align-items: center; }
-.contact-search { width: min(100%, 300px); }
-.contact-search :deep(.el-input__wrapper) { border-radius: 10px; }
 .contact-detail-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 .contact-detail-actions .el-button { min-width: 0; padding-inline: 4px; }
 .contacts-workspace :deep(.contact-name-button){border:0;background:transparent;padding:0;color:var(--el-text-color-primary);font:inherit;font-weight:600;cursor:pointer;text-align:left}.contacts-workspace :deep(.contact-name-button:hover){color:var(--el-color-primary)}.contact-profile{text-align:center;margin-bottom:24px}.contact-profile h3{margin:12px 0}.contact-profile p{margin:8px 0;color:var(--el-text-color-secondary);font-size:13px}.contact-detail-actions{gap:8px}.contact-detail-actions .el-button{margin:0}
