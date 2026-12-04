@@ -92,8 +92,10 @@ public static class ApiMessages
     {
         culture ??= CultureInfo.CurrentUICulture;
         var key = Key(message);
-        var language = culture.TwoLetterISOLanguageName == "en" ? "en-US" : "zh-CN";
-        var fallback = key is not null && Resources.TryGetValue(key, out var resource) ? resource[language] : message;
+        var language = culture.TwoLetterISOLanguageName switch { "en" => "en-US", "vi" => "vi-VN", _ => "zh-CN" };
+        // 未翻译的文案回退中文，仍允许组织提供对应语言的覆盖。
+        var fallback = key is not null && Resources.TryGetValue(key, out var resource)
+            ? resource.GetValueOrDefault(language) ?? resource["zh-CN"] : message;
         var template = fallback;
         var overrides = Overrides();
         if (key is not null && overrides is not null && overrides.TryGetValue(key, out var values))

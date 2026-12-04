@@ -32,7 +32,9 @@ public sealed class ChatMessagesController(ChatService service, ChatFileService 
     /// <param name="pageSize">每页条数。</param>
     /// <param name="filters">筛选条件。</param>
     /// <returns>操作结果。</returns>
-    [HttpGet("{id:long}"), ResourceAction("read")] public async Task<ApiResponse<object>> History(long id, long before = 0, long after = 0, int pageSize = 50, string? filters = null) => ApiResponse<object>.Create(HttpContext, await service.Messages(id, before, after, pageSize, filters));
+    [HttpGet("{id:long}"), ResourceAction("read")] public async Task<ApiResponse<object>> History(long id, long before = 0, long after = 0, int pageSize = 50, string? filters = null, string? kind = null) => ApiResponse<object>.Create(HttpContext, await service.Messages(id, before, after, pageSize, filters, kind));
+    /// <summary>读取本人联系人对应的会话标识，尚无会话返回空。</summary>
+    [HttpGet("contact/{contactId:long}"), ResourceAction("read")] public async Task<ApiResponse<object>> ContactConversation(long contactId) => ApiResponse<object>.Create(HttpContext, new { id = await service.ContactConversation(contactId) });
     /// <summary>聊天消息：保存已校验的上传附件。</summary>
     /// <param name="id">标识。</param>
     /// <param name="file">上传文件。</param>

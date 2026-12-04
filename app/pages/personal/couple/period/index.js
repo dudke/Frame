@@ -34,6 +34,13 @@ Page({
                 this.setData({ form, visibilityIndex: Math.max(0, ['none','dates','detail'].indexOf(form.visibility)), start: form.date, end: form.endDate, month: (form.date || this.data.today).slice(0, 7), selected: form.date || this.data.today });
                 this.initialized = true;
             }
+            if (this.options.id && !this.data.editor && !this.openedNotice) {
+                const detail = await http.request(base + '/records/' + encodeURIComponent(this.options.id));
+                if (detail.kind !== 'period') throw new Error('记录类型不匹配');
+                if (this.disposed) return;
+                this.setData({ month: detail.content.date.slice(0, 7), selected: detail.content.date, detail });
+                this.openedNotice = true;
+            }
             this.renderCalendar();
         } catch (e) { if (!this.disposed) this.setData({ error: e.message || '加载失败' }); }
         finally { if (!this.disposed) this.setData({ loading: false }); }

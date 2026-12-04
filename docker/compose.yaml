@@ -37,6 +37,7 @@ services:
     volumes:
       # 后端配置以只读方式挂载；环境变量可覆盖同名配置。
       - ../api/appsettings.json:/data/appsettings.json:ro
+      - ../api/appsettings.Local.json:/data/appsettings.Local.json:ro
       # 数据保护等持久密钥，重建容器不能丢失。
       - ../api/.secrets:/data/.secrets
       # 业务私有附件，不随容器重建删除。

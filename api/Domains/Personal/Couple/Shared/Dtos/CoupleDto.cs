@@ -114,9 +114,9 @@ public sealed class CoupleInput
     /// </summary>
     [MaxLength(100)] public string[] SelectedIds { get; set; } = [];
     /// <summary>
-    /// 标题或本人昵称
+    /// 记录标题；个人档案不使用此字段
     /// </summary>
-    [Required, StringLength(120)] public string Title { get; set; } = "";
+    [StringLength(120)] public string Title { get; set; } = "";
     /// <summary>
     /// 事件或经期开始日期
     /// </summary>
@@ -133,9 +133,9 @@ public sealed class CoupleInput
     /// 备注或档案内容
     /// </summary>
     [StringLength(4000)] public string Notes { get; set; } = "";
-    /// <summary>
-    /// 口味
-    /// </summary>
+    /// <summary>档案独立头像；旧客户端省略时保留原值。</summary>
+    [StringLength(90000)] public string? AvatarData { get; set; }
+    /// <summary>口味。</summary>
     [StringLength(300)] public string Taste { get; set; } = "";
     /// <summary>
     /// 忌口

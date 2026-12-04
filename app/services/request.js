@@ -1,4 +1,5 @@
 const config = require('../config')
+const { getLanguage, t } = require('./i18n')
 let tokens = null
 let refreshing = null
 let revision = 0
@@ -34,15 +35,15 @@ function raw(path, options = {}) {
   if (!/^https:\/\//.test(baseUrl) && !(allowHttp && /^http:\/\//.test(baseUrl))) return Promise.reject(new Error(envVersion() === 'trial' ? '请配置体验版接口地址；HTTP 联调需开启 allowTrialHttp 和手机调试模式' : '请先在 app/config.js 配置 HTTPS 接口地址'))
   return new Promise((resolve, reject) => wx.request({
     url: baseUrl + path, method: options.method || 'GET', data: options.data,
-    header: options.header || {}, timeout: options.timeout || config.requestTimeout, responseType: options.responseType || 'text',
+    header: Object.assign({ 'Accept-Language': getLanguage(), 'X-Client-Type': 'mini-program' }, options.header), timeout: options.timeout || config.requestTimeout, responseType: options.responseType || 'text',
     dataType: options.responseType === 'arraybuffer' ? 'text' : 'json',
-    success: resolve, fail: failure => { const error = new Error('网络连接失败 请检查网络后重试'); error.detail = failure.errMsg || ''; reject(error) },
+    success: resolve, fail: failure => { const error = new Error(t('网络连接失败 请检查网络后重试')); error.detail = failure.errMsg || ''; reject(error) },
   }))
 }
 function unwrap(response) {
   if (response.statusCode < 200 || response.statusCode >= 300) {
     const body = response.data || {}
-    const error = new Error(body.message || '请求失败 请重试')
+    const error = new Error(body.message || t('请求失败 请重试'))
     error.status = response.statusCode
     throw error
   }
@@ -54,9 +55,9 @@ function refresh() {
     const version = revision
     const credential = tokens && tokens.refreshToken
     const pending = (async () => {
-      if (!credential) throw new Error('请重新登录')
+      if (!credential) throw new Error(t('请重新登录'))
       const result = unwrap(await raw('/auth/refresh', { method: 'POST', data: { refreshToken: credential } }))
-      if (version !== revision) throw new Error('登录状态已改变')
+      if (version !== revision) throw new Error(t('登录状态已改变'))
       tokens = result
       wx.setStorageSync('frame.session', result)
     })().catch(error => { if (version === revision) expire(); throw error }).finally(() => { if (refreshing === pending) refreshing = null })
@@ -66,20 +67,20 @@ function refresh() {
 }
 async function perform(path, options = {}) {
   if (!options.public) {
-    if (!tokens) { expire(); throw new Error('请先登录') }
+    if (!tokens) { expire(); throw new Error(t('请先登录')) }
     if (Date.parse(tokens.expiresAt) - Date.now() < 30000) await refresh()
   }
   const version = revision
   const profile = getApp().globalData.profile
   const organizationId = profile && profile.organizationId
-  const header = Object.assign({ 'Accept-Language': 'zh-CN', 'X-Client-Type': 'mini-program' }, options.header)
+  const header = Object.assign({ 'Accept-Language': getLanguage(), 'X-Client-Type': 'mini-program' }, options.header)
   if (!options.public && tokens) header.Authorization = 'Bearer ' + tokens.accessToken
   if (profile && path.indexOf('/personal/') === 0) header['X-Organization-Id'] = String(profile.organizationId)
   const response = await raw(path, Object.assign({}, options, { header }))
-  if (!options.public && version !== revision) throw new Error('登录状态已改变')
+  if (!options.public && version !== revision) throw new Error(t('登录状态已改变'))
   // 丢弃组织切换前的响应
   const currentProfile = getApp().globalData.profile
-  if (!options.public && organizationId !== (currentProfile && currentProfile.organizationId)) throw new Error('组织已切换 请刷新后重试')
+  if (!options.public && organizationId !== (currentProfile && currentProfile.organizationId)) throw new Error(t('组织已切换 请刷新后重试'))
   if (response.statusCode === 401 && !options.public && !options.retried) {
     await refresh()
     return request(path, Object.assign({}, options, { retried: true }))
@@ -99,7 +100,7 @@ async function perform(path, options = {}) {
 function request(path, options = {}) {
   if ((options.method && options.method !== 'GET') || options.responseType === 'arraybuffer') return perform(path, options)
   const profile = getApp().globalData.profile
-  const key = JSON.stringify([revision, profile && profile.organizationId, path, !!options.public, !!options.retried, options.header, options.data])
+  const key = JSON.stringify([revision, getLanguage(), profile && profile.organizationId, path, !!options.public, !!options.retried, options.header, options.data])
   if (pendingReads.has(key)) return pendingReads.get(key)
   const pending = perform(path, options).finally(() => { if (pendingReads.get(key) === pending) pendingReads.delete(key) })
   pendingReads.set(key, pending)

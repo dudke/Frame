@@ -54,7 +54,9 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
     /// <param name="size">每页条数。</param>
     /// <param name="filters">筛选条件。</param>
     /// <returns>操作结果。</returns>
-    public Task<object> Messages(long id, long before, long after, int size, string? filters = null) => repository.Messages(id, before, after, size, filters);
+    public Task<object> Messages(long id, long before, long after, int size, string? filters = null, string? kind = null) => repository.Messages(id, before, after, size, filters, kind);
+    /// <summary>只读定位联系人历史，不检查发送权限或改变隐藏状态。</summary>
+    public Task<long?> ContactConversation(long contactId) => repository.ContactConversation(contactId);
     /// <summary>聊天：读取未读消息总数。</summary>
     /// <returns>操作结果。</returns>
     public Task<object> Unread() => repository.UnreadTotal();
@@ -132,7 +134,17 @@ public sealed class ChatService(ChatRepository repository, ChatPushService push)
     {
         var low = Math.Min(Store.Actor, input.TargetUserId); var high = Math.Max(Store.Actor, input.TargetUserId);
         var row = await Store.Db.Queryable<ChatContact>().Where(x => x.LowUserId == low && x.HighUserId == high && !x.IsDeleted && x.Active).FirstAsync() ?? throw new BusinessException("联系人关系不可用");
-        AccountFeatureRepository.Check(row, input.Version); row.Active = false; row.IsDeleted = true; await Store.Save(row); return row.Id;
+        AccountFeatureRepository.Check(row, input.Version); row.Active = false; row.IsDeleted = true; await Store.Save(row);
+        var conversation = await Store.Db.Queryable<ChatConversation>().Where(x => x.LowUserId == low && x.HighUserId == high && !x.IsDeleted).FirstAsync();
+        if (conversation != null)
+        {
+            var (_, member) = await repository.Participant(conversation.Id);
+            member.ClearedSequence = conversation.LastSequence;
+            member.ReadSequence = Math.Max(member.ReadSequence, member.ClearedSequence);
+            member.Hidden = true; member.LastMessageAt = null;
+            await Store.Save(member);
+        }
+        return row.Id;
     }));
     /// <summary>聊天：更新联系人屏蔽状态。</summary>
     /// <param name="input">请求数据。</param>

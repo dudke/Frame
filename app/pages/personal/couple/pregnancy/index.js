@@ -1,4 +1,5 @@
 const http = require('../../../../services/request');
+const config = require('../../../../config');
 const session = require('../../../../services/session');
 const ui = require('../../../../services/ui');
 const dates = require('../../../../services/couple-dates');
@@ -48,10 +49,25 @@ Page({
             }
             this.updateWeek();
             this.rememberWeek();
+            if (this.options.id && !this.data.editor && !this.openedNotice) {
+                const detail = await http.request(base + '/records/' + encodeURIComponent(this.options.id));
+                if (detail.kind !== 'pregnancy') throw new Error('记录类型不匹配');
+                if (this.disposed) return;
+                if (detail.content.pregnancyWeek) this.selectWeek(detail.content.pregnancyWeek);
+                this.setData({ detail }); this.openedNotice = true;
+            }
         } catch(e) { if(!this.disposed) this.setData({error:e.message || '读取失败'}); }
         finally { if(!this.disposed) this.setData({loading:false}); }
     },
-    updateWeek() { this.setData({tips:selectTips(this.data.week,(this.data.tips || []).map(item=>item.id)),guide:guide.guide(this.data.week),selectedEntry:this.data.weeks.find(x=>x.pregnancyWeek===this.data.week)||null,detail:null}); },
+    updateWeek() {
+        const assetBaseUrl = (config.assetBaseUrl || http.apiBaseUrl().replace(/\/api$/, '')).replace(/\/+$/, '');
+        const nextGuide = guide.guide(this.data.week, assetBaseUrl);
+        this.setData({tips:selectTips(this.data.week,(this.data.tips || []).map(item=>item.id)),guide:nextGuide,selectedEntry:this.data.weeks.find(x=>x.pregnancyWeek===this.data.week)||null,detail:null});
+    },
+    imageError(e) {
+        const url = e.currentTarget.dataset.url;
+        if (url === this.data.guide.image) this.setData({ failedImage: url });
+    },
     rememberWeek() {
         if (!this.data.editor && this.preferenceKey) wx.setStorageSync(this.preferenceKey, { week: this.data.week, tipIds: (this.data.tips || []).map(item=>item.id) });
     },
@@ -63,7 +79,6 @@ Page({
     },
     step(e) { this.selectWeek(Math.max(1, Math.min(42, this.data.week + Number(e.currentTarget.dataset.step)))); },
     pickWeek(e) { this.selectWeek(Number(e.detail.value) + 1); },
-    source(e) { wx.setClipboardData({data:e.currentTarget.dataset.url}); },
     input(e) {
         const field=e.currentTarget.dataset.field,value=e.detail.value;
         this.setData({['form.'+field]:value});

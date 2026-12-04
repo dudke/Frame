@@ -8,7 +8,24 @@ function Read-DeploymentJson {
         if ($match.Value.StartsWith('"')) { return $match.Value }
         return ''
     })
-    return $json | ConvertFrom-Json
+    $settings = $json | ConvertFrom-Json
+    $localPath = Join-Path (Split-Path -Parent $Path) 'appsettings.Local.json'
+    if ((Split-Path -Leaf $Path) -eq 'appsettings.json' -and (Test-Path -LiteralPath $localPath)) {
+        $localSettings = Read-DeploymentJson -Path $localPath
+        Merge-LocalDeploymentSettings -Target $settings -Overrides $localSettings
+    }
+    return $settings
+}
+function Merge-LocalDeploymentSettings {
+    param($Target, $Overrides)
+    foreach ($property in $Overrides.PSObject.Properties) {
+        $existing = $Target.PSObject.Properties[$property.Name]
+        if ($existing -and $existing.Value -is [pscustomobject] -and $property.Value -is [pscustomobject]) {
+            Merge-LocalDeploymentSettings -Target $existing.Value -Overrides $property.Value
+        } else {
+            $Target | Add-Member -NotePropertyName $property.Name -NotePropertyValue $property.Value -Force
+        }
+    }
 }
 function Read-FullPublishSetting {
     param([Parameter(Mandatory)][string]$Path)

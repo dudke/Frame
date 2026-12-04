@@ -26,10 +26,10 @@
 <form-dialog wx:if="{{detail}}" title="联系人详情" busy="{{saving}}" bind:close="closeDetail">
   <view class="contact-profile"><image wx:if="{{detail.avatarData}}" class="contact-avatar profile-avatar" src="{{detail.avatarData}}" mode="aspectFill"/><view wx:else class="contact-avatar profile-avatar avatar-fallback">{{detail.initial}}</view><view class="contact-name">{{detail.displayName}}</view><view class="muted">昵称：{{detail.name || detail.userName}}</view><view class="muted">账号：{{detail.userName}}</view></view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
-  <view class="label">备注名称</view><input class="field" value="{{remark}}" placeholder="设置备注，仅自己可见" maxlength="50" data-field="remark" bindinput="input" disabled="{{!permissions.remark || saving}}"/>
-  <view class="muted remark-hint">留空保存可恢复显示昵称。</view>
-  <button size="mini" wx:if="{{permissions.remark}}" class="small edit-button save-remark" bindtap="saveRemark" loading="{{saving}}" disabled="{{saving || remark === detail.remark}}"><text class="button-icon">✎</text>保存备注</button>
-  <view class="actions"><button size="mini" wx:if="{{permissions.send && !detail.blocked}}" class="small chat-button" data-user="{{detail.targetUserId}}" bindtap="chat" disabled="{{saving}}">✉ 发消息</button><button size="mini" wx:if="{{permissions.block}}" class="small edit-button" data-user="{{detail.targetUserId}}" data-version="{{detail.blockVersion}}" data-action="{{detail.ownBlocked ? 'unblock' : 'block'}}" bindtap="act" disabled="{{saving}}">⊘ {{detail.ownBlocked ? '取消屏蔽' : '屏蔽'}}</button>
+  <view class="label">备注名称</view><input class="field" value="{{remark}}" placeholder="设置备注，仅自己可见" maxlength="50" data-field="remark" bindinput="input" bindblur="saveRemark" disabled="{{!permissions.remark || saving}}"/>
+  <view class="muted remark-hint">修改后离开输入框自动保存，留空恢复显示昵称。</view>
+  <view class="actions"><button size="mini" wx:if="{{permissions.send && !detail.blocked}}" class="small chat-button" data-user="{{detail.targetUserId}}" bindtap="chat" disabled="{{saving}}">✉ 发消息</button><button size="mini" wx:if="{{permissions.history}}" class="small query-button" data-id="{{detail.id}}" bindtap="history" disabled="{{saving}}">↶ 聊天记录</button></view>
+  <view class="actions"><button size="mini" wx:if="{{permissions.block}}" class="small edit-button" data-user="{{detail.targetUserId}}" data-version="{{detail.blockVersion}}" data-action="{{detail.ownBlocked ? 'unblock' : 'block'}}" bindtap="act" disabled="{{saving}}">⊘ {{detail.ownBlocked ? '取消屏蔽' : '屏蔽'}}</button>
   <button size="mini" wx:if="{{permissions.remove}}" class="small danger delete-contact" data-user="{{detail.targetUserId}}" data-version="{{detail.version}}" data-action="remove" bindtap="act" disabled="{{saving}}"><text class="button-icon">⌫</text>删除</button></view>
 </form-dialog>
 <notification-banner/>

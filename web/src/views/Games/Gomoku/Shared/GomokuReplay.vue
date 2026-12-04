@@ -142,7 +142,7 @@ onBeforeUnmount(pause)
         ><AppIcon name="check" :size="16" />{{ t('查看终盘') }}</el-button
       ><el-select v-model="speed" :aria-label="t('播放倍速')" style="width: 125px"
         ><el-option
-          v-for="value in [0.5, 1, 2, 4]"
+          v-for="value in [0.5, 1, 2, 4, 8, 16]"
           :key="value"
           :value="value"
           :label="value + '×'" /></el-select

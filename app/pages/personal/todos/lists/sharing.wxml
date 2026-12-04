@@ -1,24 +1,11 @@
 <view class="page sharing-page">
   <view class="accounting-heading">
-    <view class="title">共同待办</view>
+    <view class="title">邀请共享</view>
     <button wx:if="{{canShare && !sharing}}" size="mini" class="small create-button" bindtap="openSharing">♧ 共享待办清单</button>
-    <button wx:if="{{sharing}}" size="mini" class="small secondary" bindtap="closeSharing">‹ 返回邀请</button>
+    <button wx:if="{{sharing}}" size="mini" class="small secondary" bindtap="closeSharing">‹ 返回</button>
   </view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
-  <block wx:if="{{!sharing}}">
-    <view class="section">收到的邀请</view>
-    <view wx:if="{{!invitations.length}}" class="empty">暂无邀请</view>
-    <view class="card invitation-card" wx:for="{{invitations}}" wx:key="id">
-      <view class="name">{{item.listName}}</view>
-      <view class="muted">邀请你共同编辑待办</view>
-      <view wx:if="{{canShare}}" class="actions">
-        <button size="mini" class="small primary" data-id="{{item.id}}" data-action="accept" bindtap="reply" disabled="{{shareBusy}}">✓ 接受</button>
-        <button size="mini" class="small danger" data-id="{{item.id}}" data-action="reject" bindtap="reply" disabled="{{shareBusy}}">× 拒绝</button>
-      </view>
-    </view>
-    <view wx:if="{{!canShare}}" class="muted">请联系管理员开通共同待办权限。</view>
-  </block>
-  <block wx:else>
+  <block wx:if="{{sharing}}">
     <view class="section">选择待办清单</view>
     <view wx:if="{{loading && !shareLists.length}}" class="empty">正在读取待办清单…</view>
     <view wx:if="{{!loading && !shareLists.length}}" class="empty">暂无可共享的待办清单</view>

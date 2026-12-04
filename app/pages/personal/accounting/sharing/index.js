@@ -7,7 +7,7 @@ Page({
   onShow() {
     if (!session.guard('accounting-accounts:read')) return
     this.setData({ canShare: session.can('accounting-accounts:share'), userId: getApp().globalData.profile.user.id })
-    this.loadInvitations()
+    if (!this.data.sharing) this.openSharing()
   },
   onUnload() { this.searchRevision = (this.searchRevision || 0) + 1; this.accountRevision = (this.accountRevision || 0) + 1; this.accountListRevision = (this.accountListRevision || 0) + 1 },
   async loadInvitations() {
@@ -25,13 +25,7 @@ Page({
     this.setData({ sharing: true, accounts: [], accountsPage: 0, accountsTotal: 0, loadingAccounts: false, selectedAccount: null, group: null, owner: false, keyword: '', users: [], selectedUser: null, searched: false, error: '' })
     this.loadAccounts(true)
   },
-  closeSharing() {
-    if (this.data.busy) return
-    this.searchRevision = (this.searchRevision || 0) + 1
-    this.accountRevision = (this.accountRevision || 0) + 1
-    this.accountListRevision = (this.accountListRevision || 0) + 1
-    this.setData({ sharing: false, selectedAccount: null, selectedUser: null, group: null, searching: false, error: '' })
-  },
+  closeSharing() { if (!this.data.busy) wx.navigateBack() },
   async loadAccounts(reset) {
     if (this.data.loadingAccounts) return
     const page = reset ? 1 : this.data.accountsPage + 1

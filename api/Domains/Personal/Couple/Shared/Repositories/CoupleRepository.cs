@@ -67,13 +67,24 @@ public sealed class CoupleRepository(DatabaseConnections connections, CurrentUse
     /// </summary>
     /// <param name="ids">已验证收件人的投递主键</param>
     /// <returns>最近五十条</returns>
-    public async Task<object> Messages(long[] ids) =>
-        (await Db.Queryable<CoupleDelivery>().Where(x => !x.IsDeleted && x.UserId == current.Id && ids.Contains(x.Id))
+    public async Task<object> Messages(long[] ids)
+    {
+        var deliveries = await Db.Queryable<CoupleDelivery>().Where(x => !x.IsDeleted && x.UserId == current.Id && ids.Contains(x.Id))
         .Where(x => !x.DeliveryKey.StartsWith("question:") || SqlFunc.Subqueryable<CoupleRecord>()
             .Where(r => r.Id == x.RecordId && !r.IsDeleted && r.Kind == "question" && r.Visibility == "shared"
                 && SqlFunc.Subqueryable<CoupleRelationship>().Where(p => p.Id == r.CoupleId && !p.IsDeleted && p.Status == "active"
-                    && (p.FirstUserId == current.Id || p.SecondUserId == current.Id)).Any()).Any()).OrderBy(x => x.CreatedAt, OrderByType.Desc).Take(50).ToListAsync())
-        .Select(x => new { id = x.Id.ToString(), userId = x.UserId.ToString(), title = x.DeliveryKey.StartsWith("question:") ? "邀请回答" : "共享空间提醒", content = x.Content, createdAt = x.CreatedAt, readAt = x.ReadAt, targetUrl = x.DeliveryKey.StartsWith("question:") ? "/pages/personal/couple/question/index?id=" + x.RecordId : "" }).ToList();
+                    && (p.FirstUserId == current.Id || p.SecondUserId == current.Id)).Any()).Any()).OrderBy(x => x.CreatedAt, OrderByType.Desc).Take(50).ToListAsync();
+        var recordIds = deliveries.Select(x => x.RecordId).Distinct().ToArray();
+        var records = recordIds.Length == 0 ? new Dictionary<long, string>() : (await Db.Queryable<CoupleRecord>()
+            .Where(x => recordIds.Contains(x.Id) && !x.IsDeleted).Select(x => new { x.Id, x.Kind }).ToListAsync()).ToDictionary(x => x.Id, x => x.Kind);
+        return deliveries.Select(x => new { id = x.Id.ToString(), userId = x.UserId.ToString(), title = x.DeliveryKey.StartsWith("question:") ? "邀请回答" : "共享空间提醒", content = x.Content, createdAt = x.CreatedAt, readAt = x.ReadAt, targetUrl = ReminderTarget(x.RecordId, records.GetValueOrDefault(x.RecordId)) }).ToList();
+    }
+    // 仅生成已知页面；页面详情仍校验记录及当前共享关系的访问权限。
+    private static string ReminderTarget(long id, string? kind)
+    {
+        var group = kind switch { "anniversary" or "birthday" or "event" => "calendar", "wish" or "gift" => "plans", "album" or "capsule" or "question" or "period" or "pregnancy" or "profile" => kind, _ => "" };
+        return group.Length == 0 ? "" : "/pages/personal/couple/" + group + "/index?id=" + id + "&tab=" + kind;
+    }
     /// <summary>共享空间：将提醒标记为已读。</summary>
     /// <param name="id">标识。</param>
     /// <returns>操作结果。</returns>

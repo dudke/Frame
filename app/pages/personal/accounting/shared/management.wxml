@@ -6,7 +6,7 @@
 </template>
 <view class="page accounting-page">
 
-  <view class="accounting-heading"><view><view class="title">{{title}}</view></view><button size="mini" wx:if="{{canCreate}}" class="small create-button" bindtap="create"><text class="button-icon">＋</text>添加</button></view>
+  <view class="accounting-heading"><view><view class="title">{{title}}</view></view><button size="mini" wx:if="{{canCreate}}" class="small create-button" bindtap="create"><text class="button-icon">＋</text>添加</button><button size="mini" wx:if="{{canShare}}" class="small query-button" bindtap="inviteSharing">♧ 邀请共享</button></view>
   <view wx:if="{{error && !draft && !budgetDraft}}" class="error">{{error}}</view>
   <block wx:if="{{section === 'categories'}}">
     <view class="card budget-hero">

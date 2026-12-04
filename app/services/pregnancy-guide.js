@@ -45,15 +45,16 @@ const growth = [
 '超过预产期后，需要与产科团队讨论监测和分娩计划。',
 '应由产科团队密切评估，不依赖应用决定继续等待。'
 ];
-function guide(week) {
+function guide(week, assetBaseUrl = '') {
     const early = week <= 13, middle = week <= 27;
+    const image = assetBaseUrl && week >= 3 && week <= 42
+        ? assetBaseUrl + '/assets/pregnancy/week-' + String(week).padStart(2, '0') + '.jpg' : '';
     return {
         growth: growth[week - 1], stage: early ? '孕早期' : middle ? '孕中期' : '孕晚期',
         care: week >= 40 ? '按产科团队约定复诊，讨论胎儿监测及分娩安排。出现胎动减少、出血或疑似破水时及时联系医院。' : early ? '确认怀孕后预约产检，告知既往病史和正在使用的药物；药物与补充剂请向医护人员确认。' : middle ? '按当地流程完成产检与筛查。逐渐认识自己的胎动规律，检查时间由你的产科团队安排。' : '准备待产物品、医院联系方式和出行安排；关注平时的胎动规律，明显减少时及时联系产科。',
         diet: early ? '尝试少量多餐。选择全谷物、蔬果、熟鸡蛋、豆类和巴氏杀菌奶；叶酸等补充剂按当地孕期建议及医嘱使用。' : middle ? '均衡搭配主食、蔬菜、蛋白质和奶类。可选瘦肉、豆腐、低汞熟鱼及深色蔬菜，不必为两个人吃双倍份量。' : '继续均衡饮食，适量分餐；选择富含纤维的食物并补充水分，个体化饮食限制听从产检建议。',
-        image: week >= 3 && week <= 38 ? '/assets/pregnancy/week-' + String(week).padStart(2, '0') + '.jpg' : '',
+        image,
         imageCaption: '孕 ' + week + ' 周成长示意',
-        imageSource: week >= 3 && week <= 38 ? 'https://www.haibunda.com/perkembangan-janin-minggu-ke-' + week : '',
         preparationTitle: week === 1 ? '从这一周开始计算' : week === 2 ? '等待新生命的开始' : '一起等待见面的日子',
         preparationNote: week === 1 ? '孕周从末次月经开始计算' : week === 2 ? '身体正在准备排卵与受孕' : '孕 ' + week + ' 周 · 记录此刻的点滴',
         illustration: early ? 'seed' : middle ? 'growing' : 'nest',

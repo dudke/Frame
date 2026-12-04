@@ -16,6 +16,7 @@ Page({
         if (!session.guard("chat-contacts:read")) return;
         const permissions = {};
         ["apply", "handle", "remark", "remove", "block"].forEach(action => permissions[action] = session.can("chat-contacts:" + action));
+        permissions.history = session.can("chat-messages:read");
         permissions.send = session.can("chat-messages:send") && session.can("chat-messages:read");
         this.setData({ permissions });
         if (/^\d+$/.test(options.detailId || "")) {
@@ -96,11 +97,7 @@ Page({
         try {
             await http.request(base + "/" + detail.id + "/remark", { method: "PUT", data });
             this.pending = null;
-            if (this.data.detailOnly) {
-                this.setData({ detail: present(Object.assign({}, detail, { remark: data.remark, version: detail.version + 1 })) });
-            } else {
-                this.setData({ detail: null });
-            }
+            this.setData({ detail: present(Object.assign({}, detail, { remark: data.remark, version: detail.version + 1 })) });
             wx.showToast({ title: "备注已保存", icon: "success" });
             if (!this.data.detailOnly) await this.load();
         } catch (error) { if (!this.disposed) this.setData({ error: error.message || "保存失败，请重试" }); }
@@ -109,7 +106,7 @@ Page({
     async act(e) {
         const d = e.currentTarget.dataset, action = d.action;
         if (this.data.saving || !session.can("chat-contacts:" + (action === "unblock" ? "block" : action))) return;
-        if (["remove", "block", "unblock"].includes(action) && !await ui.confirm(action === "remove" ? "删除此联系人？之后需要重新申请添加才能聊天。" : action === "block" ? "屏蔽此联系人？双方将无法发送消息。" : "确认取消屏蔽此联系人？")) return;
+        if (["remove", "block", "unblock"].includes(action) && !await ui.confirm(action === "remove" ? "删除此联系人并清除自己这边的聊天记录？对方的记录不会删除，之后需要重新申请添加才能聊天。" : action === "block" ? "屏蔽此联系人？双方将无法发送消息。" : "确认取消屏蔽此联系人？")) return;
         const data = { version: Number(d.version) || 0 };
         if (action === "handle") data.accept = d.accept === "yes";
         else data.targetUserId = d.user;
@@ -121,10 +118,14 @@ Page({
             if (action === "apply") this.setData({ found: this.data.found.map(row => Object.assign({}, row, { requested: row.id === d.user || row.requested })) });
             else if (!this.data.detailOnly) this.setData({ detail: null });
             wx.showToast({ title: action === "apply" ? "申请已发送" : action === "remove" ? "联系人已删除" : "操作成功", icon: "success" });
+            require("../../../../services/notifications").refresh();
             if (this.data.detailOnly) wx.navigateBack();
             else await this.load();
         } catch (error) { if (!this.disposed) this.setData({ error: error.message || "操作失败，请重试" }); }
         finally { if (!this.disposed) this.setData({ saving: false }); }
+    },
+    history(e) {
+        if (session.can("chat-messages:read") && !this.data.saving) wx.navigateTo({ url: "/pages/personal/chat/conversation/index?contactId=" + e.currentTarget.dataset.id + "&history=1" });
     },
     async chat(e) {
         if (!session.can("chat-messages:send") || !session.can("chat-messages:read") || this.data.saving) return;

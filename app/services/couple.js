@@ -148,7 +148,7 @@ module.exports = function (group) {
             partner: null, partnerEditing: false, unbindOpen: false, unbindPassword: "", unbindError: "",
             partnerFields: [],
             editLoading: false,
-            form: {},
+            form: {}, editorFiles: [], pendingPhotos: [], avatarBusy: false,
             fields: [],
             keyword: "",
             searchFrom: "", searchUntil: "", creator: "", creatorIndex: 0, creatorNames: ["全部创建人", "我创建的", "对方创建的"], partnerNickname: "",
@@ -317,25 +317,57 @@ module.exports = function (group) {
         },
         fields() {
             const k = this.data.kind;
-            const keys = k === "anniversary"
-                ? ["title", "date", "counter", "annual", "remindBoth", "milestones", "reminder", "reminderTime", "aheadDays", "notes"]
-                : ["title"].concat((extra[k] || []).filter(id => id !== "mood")).concat(k === "profile" ? [] : ["reminder", "remindBoth", "reminderTime", "aheadDays"]).concat("notes");
+            const writing = !this.data.viewingRecord && k !== "profile";
+            const details = k === "anniversary"
+                ? ["date", "counter", "annual", "remindBoth", "milestones", "reminder", "reminderTime", "aheadDays"]
+                : (extra[k] || []).filter(id => id !== "mood").concat("reminder", "remindBoth", "reminderTime", "aheadDays");
+            const keys = k === "profile" ? ["notes"]
+                : writing ? ["title", "notes", ...details] : ["title", ...details, "notes"];
             this.setData({ fields: keys.map(id => {
                     const [name, type, options] = specs[id];
                     const value = this.data.form[id];
                     return {
                         id,
-                        name,
+                        name: k === "capsule" && id === "notes" ? "正文" : writing && k === "question" && id === "title" ? "问题" : name,
                         type,
                         half: ["bool", "number", "select", "time", "numbers", "date"].includes(type),
                         options: options || [],
                         optionNames: (options || []).map(x => labels[x] || x),
                         displayValue: type === "datetime" ? ui.dateTime(value) : value,
                         index: options ? options.indexOf(value) : 0,
-                        readValue: type === "bool" ? (value ? "是" : "否") : type === "select" ? labels[value] || value : type === "datetime" ? ui.dateTime(value) || "未设置" : Array.isArray(value) ? value.join("、") || "未填写" : value === "" || value === null || value === undefined ? "未填写" : String(value),
+                        readValue: type === "bool" ? (value ? "是" : "否") : type === "select" ? labels[value] || value : type === "datetime" ? ui.dateTime(value) || "" : Array.isArray(value) ? value.join("、") || "" : value === "" || value === null || value === undefined ? "" : String(value),
                         value: Array.isArray(value) ? value.join(",") : value
                     };
                 }), visibilityOptions: k === "period" ? ["none", "dates", "detail"] : ["private", "shared"], visibilityNames: ["仅自己", "让对象回答"], visibilityIndex: (k === "period" ? ["none", "dates", "detail"] : ["private", "shared"]).indexOf(this.data.form.visibility) });
+        },
+        async chooseProfileAvatar(e) {
+            if (this.data.saving || this.data.avatarBusy || this.data.viewingRecord || !e.detail.avatarUrl) return;
+            this.setData({ avatarBusy: true, error: "" });
+            try {
+                const compressed = await new Promise((resolve, reject) => wx.compressImage({ src: e.detail.avatarUrl, quality: 70, compressedWidth: 160, compressedHeight: 160, success: resolve, fail: reject }));
+                const file = await new Promise((resolve, reject) => wx.getFileSystemManager().readFile({ filePath: compressed.tempFilePath, encoding: "base64", success: resolve, fail: reject }));
+                if (file.data.length > 87384) throw new Error("头像不能超过 64 KB，请重新选择");
+                this.setData({ "form.avatarData": "data:image/" + (file.data.startsWith("/9j/") ? "jpeg" : "png") + ";base64," + file.data });
+            } catch (error) { this.setData({ error: error.message || "头像读取失败，请重试" }); }
+            finally { this.setData({ avatarBusy: false }); }
+        },
+        async pickEditorPhotos() {
+            if (this.data.saving || this.data.viewingRecord || this.pickingPhotos) return;
+            this.pickingPhotos = true;
+            try {
+                const remaining = 5 - (this.data.editorFiles || []).length - (this.data.pendingPhotos || []).length;
+                if (remaining < 1) throw new Error("每条记录最多添加五张照片");
+                const photos = await ui.choosePhotos(remaining);
+                this.setData({ pendingPhotos: (this.data.pendingPhotos || []).concat(photos.map(file => ({ file, key: ui.uuid() }))) });
+            } catch (error) { this.setData({ error: error.message || "选择图片失败" }); }
+            finally { this.pickingPhotos = false; }
+        },
+        discardEditorPhoto(e) { if (!this.data.saving) this.setData({ pendingPhotos: this.data.pendingPhotos.filter(row => row.key !== e.currentTarget.dataset.key) }); },
+        async removeEditorFile(e) {
+            if (this.data.saving || this.data.viewingRecord || !await ui.confirm("删除这张图片？")) return;
+            this.setData({ saving: true });
+            try { await http.request(base + "/files/" + e.currentTarget.dataset.id, { method: "DELETE" }); this.setData({ editorFiles: this.data.editorFiles.filter(row => row.id !== e.currentTarget.dataset.id) }); }
+            catch (error) { ui.error(this, error); } finally { this.setData({ saving: false }); }
         },
         async memories() {
             if (this.data.kind !== "album")
@@ -389,7 +421,7 @@ module.exports = function (group) {
                     return;
                 this.editId = id;
                 this.pending = null;
-                this.setData({ form, editor: true, categories: [], moods: [], memories: [], typeIndex: this.data.tabs.findIndex(x => x.id === kind), editingExisting: !!id });
+                this.setData({ form, editorFiles: record?.files || [], pendingPhotos: [], editor: true, categories: [], moods: [], memories: [], typeIndex: this.data.tabs.findIndex(x => x.id === kind), editingExisting: !!id });
                 this.fields();
                 if (this.data.viewingRecord) await this.view({currentTarget:{dataset:{id}}}, record);
                 const types = { anniversary: "anniversary_category", wish: "wish_category", event: "event_category", checklist: "checklist_category" };
@@ -457,12 +489,13 @@ module.exports = function (group) {
         },
         async save() {
             if (this.data.viewingRecord) return;
-            if (this.data.saving || this.data.editLoading || !this.data.editor || !session.can(this.data.code + ":" + (this.editId ? "update" : "create")))
+            if (this.data.saving || this.data.avatarBusy || this.pickingPhotos || this.data.editLoading || !this.data.editor || !session.can(this.data.code + ":" + (this.editId ? "update" : "create")))
                 return;
             const data = Object.assign({}, this.data.form, { source: "app", timeZone: deviceTimeZone(), visibility: this.data.kind === "question" ? this.data.form.visibility : this.data.kind === "period" ? "detail" : "shared" });
-            if (!data.title.trim())
+            if (this.data.kind !== "profile" && !data.title.trim())
                 return this.setData({ error: "请填写标题" });
             if(this.data.kind === "profile") {
+                delete data.title;
                 data.eyeRecords=(data.eyeRecords || []).map(row=>({...row,leftAstigmatism:row.leftAstigmatism === null || row.leftAstigmatism === "" ? null : Number(row.leftAstigmatism),rightAstigmatism:row.rightAstigmatism === null || row.rightAstigmatism === "" ? null : Number(row.rightAstigmatism)}));
                 if(data.eyeRecords.some(row=>!row.date || row.date > ui.date() || [row.leftAstigmatism,row.rightAstigmatism].some(v=>v!==null && (!Number.isFinite(v) || Math.abs(v)>20)))) return this.setData({error:"请核对检查日期和散光度数（屈光度 D）"});
             }
@@ -471,8 +504,15 @@ module.exports = function (group) {
                 this.pending = { fingerprint, data: Object.assign({}, data, { clientRequestId: ui.uuid() }) };
             this.setData({ saving: true, error: "" });
             try {
-                await http.request(base + "/records/" + this.data.kind + (this.editId ? "/" + this.editId : ""), { method: this.editId ? "PUT" : "POST", data: this.pending.data });
+                const saved = await http.request(base + "/records/" + this.data.kind + (this.editId ? "/" + this.editId : ""), { method: this.editId ? "PUT" : "POST", data: this.pending.data });
+                this.editId = saved.id;
+                this.setData({ "form.revision": saved.revision, editingExisting: true, editorFiles: saved.files || [] });
                 this.pending = null;
+                while (this.data.pendingPhotos?.length) {
+                    const next = this.data.pendingPhotos[0];
+                    const uploaded = await http.multipart(base + "/records/" + saved.id + "/files", { clientRequestId: next.key }, [next.file], "POST", "file");
+                    this.setData({ pendingPhotos: this.data.pendingPhotos.slice(1), editorFiles: this.data.editorFiles.concat({ id: uploaded.id, name: next.file.name }) });
+                }
                 if (this.data.editorPage) { wx.showToast({ title: "已保存" }); wx.navigateBack(); return; }
                 this.setData({ editor: false });
                 await this.load();
@@ -515,7 +555,7 @@ module.exports = function (group) {
                         {name:"饮食习惯",icon:"♧",ids:["taste","avoid","allergies"]},
                         {name:"穿戴尺码",icon:"◇",ids:["clothing","shoe"]},
                         {name:"喜好与心意",icon:"♡",ids:["preferences","giftClues"]}
-                    ].map(group=>({...group,items:group.ids.map(id=>({id,name:specs[id][0],value:detail.content[id] || "未填写"}))})) : [],
+                    ].map(group=>({...group,items:group.ids.map(id=>({id,name:specs[id][0],value:detail.content[id] || ""}))})) : [],
                     interactions: [],
                     albumItems: [],
                     interactionId: "",

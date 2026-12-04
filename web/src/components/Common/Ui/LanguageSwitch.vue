@@ -10,9 +10,11 @@ function selectLanguage(value: unknown) {
 </script>
 <template>
   <el-dropdown class="language-switch" trigger="click" @command="selectLanguage">
-    <el-tooltip :content="t('切换语言')+' · '+supportedLanguages[language].label" placement="bottom"><el-button class="icon-button" :aria-label="t('切换语言')" :title="t('切换语言') + ' · ' + supportedLanguages[language].label">
+    <el-button class="language-trigger" :aria-label="t('切换语言') + ' · ' + supportedLanguages[language].label" :title="t('切换语言') + ' · ' + supportedLanguages[language].label">
       <AppIcon name="language" />
-    </el-button></el-tooltip>
+      <span>{{ supportedLanguages[language].label }}</span>
+      <AppIcon name="chevron" :size="14" />
+    </el-button>
     <template #dropdown>
       <el-dropdown-menu>
         <el-dropdown-item v-for="(item, code) in supportedLanguages" :key="code" :command="code" :disabled="language === code" :lang="code">
@@ -23,3 +25,6 @@ function selectLanguage(value: unknown) {
     </template>
   </el-dropdown>
 </template>
+<style scoped>
+.language-trigger{display:inline-flex;align-items:center;gap:6px;padding:8px 10px}
+</style>

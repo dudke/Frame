@@ -9,7 +9,7 @@
 | API.csproj | 目标框架与 NuGet 依赖 |
 | API.slnx | IDE 解决方案入口 |
 | Program.cs | DI 注册、请求管道、结构同步及启动入口 |
-| appsettings.json | 唯一默认配置，按五个 region 分组；环境变量覆盖相应值 |
+| appsettings.json | 公开默认配置；本机凭据放 appsettings.Local.json，环境变量优先 |
 | Properties/launchSettings.json | IDE 和 dotnet run 的开发监听配置 |
 | API.http | 手工接口请求示例 |
 | Authentication/ | 登录、令牌、当前身份、Identity 存储及数据权限 |
@@ -35,6 +35,8 @@
 ## 配置文件阅读方式
 
 `appsettings.json` 按配置项给出用途、单位和生效条件，已有注释继续保留。环境变量覆盖同名层级，例如 `Wechat__AppSecret` 对应 `Wechat:AppSecret`；修改配置不会自动更新已运行的容器，需在明确授权后按发布流程应用。
+
+`appsettings.Local.json` 被 Git 忽略，运行和发布读取时覆盖默认配置；环境变量对应用运行配置继续拥有最高优先级。真实连接和密钥只放在本机文件或环境变量中。
 
 云端发布读取 `Deployment.FullBackend`（`false` 增量、`true` 全量），并自动采用 `Deployment.Cloud.ConnectionStrings.Default` 和 `Deployment.Cloud.Infrastructure.Redis`。本机运行仍使用根级的数据库与 Redis 配置；无需切换注释，也无需在服务器手工填写连接字符串。修改后执行原发布命令即可应用。
 

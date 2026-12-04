@@ -16,7 +16,7 @@
   "compileType": "miniprogram",
   "simulatorPluginLibVersion": {},
   "packOptions": {
-    "ignore": [],
+    "ignore": [{ "type": "folder", "value": "assets/pregnancy" }],
     "include": []
   },
   "appid": "wxc343d46543eb742a",

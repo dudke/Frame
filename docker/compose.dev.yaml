@@ -1,0 +1,15 @@
+# 仅用于本机开发；密码是公开示例，端口只监听回环地址。
+name: frame-dev
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: frame_local_dev
+      POSTGRES_DB: frame
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - frame-dev-postgres:/var/lib/postgresql/data
+volumes:
+  frame-dev-postgres:

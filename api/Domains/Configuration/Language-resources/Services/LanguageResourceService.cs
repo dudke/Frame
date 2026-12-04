@@ -28,11 +28,12 @@ public sealed class LanguageResourceService(RuntimeSettingsRepository repository
         var saved = (await repository.LanguagesAsync()).ToDictionary(x => (x.Code, x.Culture));
         var result = new List<LanguageResourceItem>();
         foreach (var item in ApiMessages.Definitions())
-            foreach (var value in item.Values)
+            foreach (var culture in new[] { "zh-CN", "en-US", "vi-VN" })
             {
-                saved.Remove((item.Code, value.Key), out var row);
-                result.Add(new(item.Code, item.Module, value.Key, item.Values["zh-CN"], row?.Value ?? value.Value,
-                    value.Value, row is not null, row?.Enabled ?? true));
+                var value = item.Values.GetValueOrDefault(culture) ?? item.Values["zh-CN"];
+                saved.Remove((item.Code, culture), out var row);
+                result.Add(new(item.Code, item.Module, culture, item.Values["zh-CN"], row?.Value ?? value,
+                    value, row is not null, row?.Enabled ?? true));
             }
         result.AddRange(saved.Values.Select(x => new LanguageResourceItem(x.Code, x.Module, x.Culture, x.Source, x.Value, "", true, x.Enabled)));
         return result.OrderBy(x => x.Module).ThenBy(x => x.Code).ThenBy(x => x.Culture).ToList();
@@ -99,7 +100,7 @@ public sealed class LanguageResourceService(RuntimeSettingsRepository repository
     /// <param name="culture">语言编码</param>
     private static void ValidateKey(string code, string culture)
     {
-        if (culture is not ("zh-CN" or "en-US") || code.Length > 150
+        if (culture is not ("zh-CN" or "en-US" or "vi-VN") || code.Length > 150
             || !Regex.IsMatch(code, "^[A-Za-z][A-Za-z0-9_.:-]*$", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)))
             throw new BusinessException("文案键或语言编码无效");
     }

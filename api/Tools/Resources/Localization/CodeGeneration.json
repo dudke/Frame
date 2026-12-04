@@ -1,154 +1,192 @@
 {
   "api.message.0011": {
     "zh-CN": "上级菜单已失效",
-    "en-US": "Parent menu is no longer available"
+    "en-US": "Parent menu is no longer available",
+    "vi-VN": "Trình đơn phụ huynh không còn rảnh nữa"
   },
   "api.message.0018": {
     "zh-CN": "不支持的历史查询字段",
-    "en-US": "Unsupported history query field"
+    "en-US": "Unsupported history query field",
+    "vi-VN": "Trường tìm kiếm lịch sử không được hỗ trợ"
   },
   "api.message.0019": {
     "zh-CN": "不支持的字段类型 {0}",
-    "en-US": "Unsupported field type: {0}"
+    "en-US": "Unsupported field type: {0}",
+    "vi-VN": "Kiểu trường không được hỗ trợ: {0}"
   },
   "api.message.0032": {
     "zh-CN": "主表与子表名称不能相同",
-    "en-US": "Master and detail table names must be different"
+    "en-US": "Master and detail table names must be different",
+    "vi-VN": "Tên bảng cao cấp và chi tiết phải khác nhau"
   },
   "api.message.0033": {
     "zh-CN": "主键固定为框架生成的 id 雪花主键",
-    "en-US": "The primary key must be the framework-generated Snowflake id"
+    "en-US": "The primary key must be the framework-generated Snowflake id",
+    "vi-VN": "Chìa khóa chính phải là mã định vị tuyết được cấu tạo theo khuôn khổ"
   },
   "api.message.0037": {
     "zh-CN": "代码生成未启用",
-    "en-US": "Code generation is disabled"
+    "en-US": "Code generation is disabled",
+    "vi-VN": "Chưa bật tính năng sinh mã"
   },
   "api.message.0038": {
     "zh-CN": "代码生成源码根目录无效 请检查 CodeGeneration SourceRoot",
-    "en-US": "Invalid code generation source directory; check CodeGeneration SourceRoot"
+    "en-US": "Invalid code generation source directory; check CodeGeneration SourceRoot",
+    "vi-VN": "Thư mục mã hóa không hợp lệ; kiểm tra mã hóa mã nguồn"
   },
   "api.message.0054": {
     "zh-CN": "历史记录不存在",
-    "en-US": "History record does not exist"
+    "en-US": "History record does not exist",
+    "vi-VN": "Lịch sử không tồn tại"
   },
   "api.message.0056": {
     "zh-CN": "只有全局管理员可以生成代码",
-    "en-US": "Only global administrators can generate code"
+    "en-US": "Only global administrators can generate code",
+    "vi-VN": "Chỉ quản trị toàn cục mới có thể tạo ra mã"
   },
   "api.message.0061": {
     "zh-CN": "备注或英文名称过长",
-    "en-US": "Remarks or English name are too long"
+    "en-US": "Remarks or English name are too long",
+    "vi-VN": "Dấu ấn hoặc tên tiếng Anh là quá dài"
   },
   "api.message.0063": {
     "zh-CN": "字段参数不能为空",
-    "en-US": "Field parameters are required"
+    "en-US": "Field parameters are required",
+    "vi-VN": "Tham số trường không được để trống"
   },
   "api.message.0064": {
     "zh-CN": "字段名称无效 重复或与公共字段冲突 {0}",
-    "en-US": "Invalid field name, duplicate name or conflict with a common field: {0}"
+    "en-US": "Invalid field name, duplicate name or conflict with a common field: {0}",
+    "vi-VN": "Tên trường không hợp lệ, tên trùng hoặc xung đột với một trường chung: {0}"
   },
   "api.message.0065": {
     "zh-CN": "字段数量超过代码生成配置范围",
-    "en-US": "The number of fields exceeds the code generation limit"
+    "en-US": "The number of fields exceeds the code generation limit",
+    "vi-VN": "Số trường vượt giới hạn đã đặt cho trình sinh mã"
   },
   "api.message.0066": {
     "zh-CN": "字段查询格式错误",
-    "en-US": "Invalid field query format"
+    "en-US": "Invalid field query format",
+    "vi-VN": "Định dạng truy vấn trường không hợp lệ"
   },
   "api.message.0095": {
     "zh-CN": "必填字段必须允许新增填写 {0}",
-    "en-US": "Required fields must be available when creating records: {0}"
+    "en-US": "Required fields must be available when creating records: {0}",
+    "vi-VN": "Các trường cần thiết phải sẵn sàng khi tạo hồ sơ: {0}"
   },
   "api.message.0101": {
     "zh-CN": "数据库已存在同名表 不覆盖 {0}",
-    "en-US": "A table with this name already exists; it will not be overwritten: {0}"
+    "en-US": "A table with this name already exists; it will not be overwritten: {0}",
+    "vi-VN": "Một bảng tên này đã có; nó sẽ không bị ghi đè: {0}"
   },
   "api.message.0109": {
     "zh-CN": "无默认值的必填字段必须允许编辑填写 {0}",
-    "en-US": "Required fields without defaults must be available when editing: {0}"
+    "en-US": "Required fields without defaults must be available when editing: {0}",
+    "vi-VN": "Các trường cần thiết không cần thiết mặc định phải sẵn sàng khi sửa đổi: {0}"
   },
   "api.message.0118": {
     "zh-CN": "有明细字段时必须填写子表名称",
-    "en-US": "A detail table name is required when detail fields are present"
+    "en-US": "A detail table name is required when detail fields are present",
+    "vi-VN": "Phải nhập tên bảng chi tiết nếu có trường chi tiết"
   },
   "api.message.0124": {
     "zh-CN": "查询类型必须与存储类型一致 {0}",
-    "en-US": "Query type must match the storage type: {0}"
+    "en-US": "Query type must match the storage type: {0}",
+    "vi-VN": "Kiểu truy vấn phải khớp với kiểu lưu trữ: {0}"
   },
   "api.message.0128": {
     "zh-CN": "每页数量超过配置上限",
-    "en-US": "Page size exceeds the configured limit"
+    "en-US": "Page size exceeds the configured limit",
+    "vi-VN": "Cỡ trang vượt quá giới hạn đã cấu hình"
   },
   "api.message.0134": {
     "zh-CN": "生成参数不能为空",
-    "en-US": "Generation parameters are required"
+    "en-US": "Generation parameters are required",
+    "vi-VN": "Tham số thế hệ cần thiết"
   },
   "api.message.0135": {
     "zh-CN": "生成名称与已有类型冲突 {0}",
-    "en-US": "Generated name conflicts with an existing type: {0}"
+    "en-US": "Generated name conflicts with an existing type: {0}",
+    "vi-VN": "Tạo xung đột tên với kiểu đã có: {0}"
   },
   "api.message.0136": {
     "zh-CN": "生成路径不能包含符号链接",
-    "en-US": "Generated paths cannot contain symbolic links"
+    "en-US": "Generated paths cannot contain symbolic links",
+    "vi-VN": "Các đường dẫn được tạo ra không thể chứa liên kết tượng trưng"
   },
   "api.message.0137": {
     "zh-CN": "生成路径越界",
-    "en-US": "Generated path is outside the permitted directory"
+    "en-US": "Generated path is outside the permitted directory",
+    "vi-VN": "Đường dẫn đã tạo ra bên ngoài thư mục được phép"
   },
   "api.message.0142": {
     "zh-CN": "目标文件已存在 不覆盖 {0}",
-    "en-US": "Target file already exists; it will not be overwritten: {0}"
+    "en-US": "Target file already exists; it will not be overwritten: {0}",
+    "vi-VN": "Tập tin đích đã tồn tại; nó sẽ không bị ghi đè: {0}"
   },
   "api.message.0145": {
     "zh-CN": "索引字段必须来自当前表且不能重复 最多三十二个字段",
-    "en-US": "Index fields must belong to the current table and be unique; at most 32 fields are allowed"
+    "en-US": "Index fields must belong to the current table and be unique; at most 32 fields are allowed",
+    "vi-VN": "Các trường phụ lục phải thuộc vào bảng hiện tại và độc nhất vô nhị; ở hầu hết 32 trường được phép"
   },
   "api.message.0162": {
     "zh-CN": "编码关联字段必须是 NAME 且指定有效资源编码",
-    "en-US": "Code reference fields must use the NAME type and specify a valid resource code"
+    "en-US": "Code reference fields must use the NAME type and specify a valid resource code",
+    "vi-VN": "Các trường tham chiếu mã phải dùng kiểu NAME và chỉ ra một mã tài nguyên hợp lệ"
   },
   "api.message.0163": {
     "zh-CN": "编码字段必须是不可为空的 NAME 类型",
-    "en-US": "The code field must be a non-nullable NAME field"
+    "en-US": "The code field must be a non-nullable NAME field",
+    "vi-VN": "Trường mã phải có kiểu NAME và không được để trống"
   },
   "api.message.0164": {
     "zh-CN": "编码默认值不能为空或超过一百字符",
-    "en-US": "Default code cannot be empty or exceed 100 characters"
+    "en-US": "Default code cannot be empty or exceed 100 characters",
+    "vi-VN": "Mã mặc định không thể rỗng hoặc vượt quá 100 kí tự"
   },
   "api.message.0167": {
     "zh-CN": "英文字段名称过长",
-    "en-US": "English field name is too long"
+    "en-US": "English field name is too long",
+    "vi-VN": "Tên trường tiếng Anh là quá dài"
   },
   "api.message.0173": {
     "zh-CN": "菜单编码已被使用",
-    "en-US": "Menu code is already in use"
+    "en-US": "Menu code is already in use",
+    "vi-VN": "Mã trình đơn đang được dùng"
   },
   "api.message.0175": {
     "zh-CN": "表名必须包含模块前缀 使用小写字母数字及单下划线 长度须符合配置限制",
-    "en-US": "Table name must include a module prefix and use lowercase letters, digits and single underscores within configured length limits"
+    "en-US": "Table name must include a module prefix and use lowercase letters, digits and single underscores within configured length limits",
+    "vi-VN": "Tên bảng phải gồm có tiền tố mô- đun và dùng chữ thường, chữ số và lời nhấn mạnh đơn trong giới hạn đã cấu hình"
   },
   "api.message.0176": {
     "zh-CN": "表名格式无效",
-    "en-US": "Invalid table name format"
+    "en-US": "Invalid table name format",
+    "vi-VN": "Định dạng tên bảng không hợp lệ"
   },
   "api.message.0177": {
     "zh-CN": "表和字段描述必须包含中文且不含标点 长度须符合配置限制",
-    "en-US": "Table and field descriptions must contain Chinese characters without punctuation and comply with configured length limits"
+    "en-US": "Table and field descriptions must contain Chinese characters without punctuation and comply with configured length limits",
+    "vi-VN": "Bảng và ô mô tả phải chứa ký tự Trung Quốc không đánh dấu và tuân theo giới hạn đã cấu hình"
   },
   "api.message.0195": {
     "zh-CN": "请选择当前组织内启用的目录或页面作为上级菜单",
-    "en-US": "Select an enabled directory or page in the current organization as the parent menu"
+    "en-US": "Select an enabled directory or page in the current organization as the parent menu",
+    "vi-VN": "Chọn một thư mục hay trang đã bật trong tổ chức hiện thời làm trình đơn phụ huynh"
   },
   "api.message.0220": {
     "zh-CN": "默认值不能包含空字符",
-    "en-US": "Default values cannot contain null characters"
+    "en-US": "Default values cannot contain null characters",
+    "vi-VN": "Giá trị mặc định không thể chứa ký tự vô giá trị"
   },
   "schema.invalidDefault": {
     "zh-CN": "默认值与字段类型不匹配 {0} 日期必须带时区 不支持函数表达式",
-    "en-US": "Default value does not match field type for {0}; dates require a time zone and function expressions are unsupported"
+    "en-US": "Default value does not match field type for {0}; dates require a time zone and function expressions are unsupported",
+    "vi-VN": "Giá trị mặc định không khớp kiểu trường cho {0}; ngày tháng cần thiết múi giờ và biểu thức hàm số không được hỗ trợ"
   },
   "codegen.history.running": {
     "zh-CN": "正在生成的记录不能删除",
-    "en-US": "A generation in progress cannot be deleted"
+    "en-US": "A generation in progress cannot be deleted",
+    "vi-VN": "Không thể xoá thế hệ đang tiến hành"
   }
 }

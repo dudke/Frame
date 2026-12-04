@@ -1,10 +1,12 @@
 {
   "api.message.0071": {
     "zh-CN": "审计日志不存在",
-    "en-US": "Audit log does not exist"
+    "en-US": "Audit log does not exist",
+    "vi-VN": "Nhật ký kiểm tra không tồn tại"
   },
   "api.message.0092": {
     "zh-CN": "异常日志不存在",
-    "en-US": "Exception log does not exist"
+    "en-US": "Exception log does not exist",
+    "vi-VN": "Bản ghi ngoại lệ không tồn tại"
   }
 }

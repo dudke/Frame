@@ -2,6 +2,8 @@
 $ErrorActionPreference = 'Stop'
 $root = Join-Path ([IO.Path]::GetTempPath()) ('frame-orchestration-test-' + [guid]::NewGuid().ToString('N'))
 $oldPath = $env:PATH
+$oldServer = $env:FRAME_DEPLOY_SERVER
+$env:FRAME_DEPLOY_SERVER = 'test@example.invalid'
 try {
     New-Item -ItemType Directory -Path $root | Out-Null
     Copy-Item (Join-Path $PSScriptRoot '../publish-cloud.ps1') $root
@@ -97,6 +99,7 @@ exit /b 0
     Write-Host 'PASS: backend failure after early upload does not activate'
 } finally {
     $env:PATH = $oldPath
+    $env:FRAME_DEPLOY_SERVER = $oldServer
     Remove-Item Env:FRAME_TEST_LOG,Env:FRAME_TEST_FAIL,Env:FRAME_TEST_FULL,Env:FRAME_TEST_SYNC -ErrorAction SilentlyContinue
     $resolved = [IO.Path]::GetFullPath($root)
     $allowed = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar

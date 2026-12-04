@@ -5,6 +5,7 @@ const listPreference = require("../../../../services/todo-list-preference");
 Page({
     ...lists,
     ...sharing,
+    inviteSharing() { wx.navigateTo({ url: "/pages/personal/todos/lists/index?mode=sharing" }); },
     data: { ...lists.data, ...sharing.data, sharingMode: false },
     onLoad(options) {
         if (options.mode === "sharing") {
@@ -14,6 +15,7 @@ Page({
         } else lists.onLoad.call(this, options);
     },
     onShow() {
+        this.setData({ canShare: require("../../../../services/session").can("todos-lists:share") });
         if (!this.data.sharingMode) lists.onShow.call(this);
     },
     onReachBottom() {

@@ -11,10 +11,11 @@ module.exports = function management(section) {
     data: { section, title: titles[section], items: [], page: 0, total: 0, draft: null, loading: false, saving: false, ready: false, error: '', month: ui.month(), budgetRows: [], budgetVersion: null, groups: [], expanded: {}, budgetTotal: 0, budgetAllocated: '0', budgetRemaining: '0', budgetDraft: null, canCreate: false, canUpdate: false, canDelete: false, accounts: [], accountIndex: 0, categoryOptions: [], categorySearch: '', categoryMatches: [], categorySelecting: false, currencyOptions: [], parentOptions: [], parentIndex: 0, categoryIndex: 0, currencyIndex: 0 },
     onShow() {
       if (!session.guard(resource + ':read')) return
-      this.setData({ canCreate: session.can(resource + ':create'), canUpdate: session.can(resource + ':update'), canDelete: section !== 'currencies' && session.can(resource + ':delete') })
+      this.setData({ canShare: section === "accounts" && session.can("accounting-accounts:share"), canCreate: session.can(resource + ':create'), canUpdate: session.can(resource + ':update'), canDelete: section !== 'currencies' && session.can(resource + ':delete') })
       if (section === 'categories' && this.data.month !== ui.month()) { this.setData({ month: ui.month() }); this._loadedAt = 0 }
       pageState.show(this, 'accounting', () => this.load(true))
     },
+    inviteSharing() { wx.navigateTo({ url: "/pages/personal/accounting/sharing/index" }) },
     async load(reset) {
       if (this.data.loading) return
       this.setData({ loading: true, error: '' })

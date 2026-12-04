@@ -1,558 +1,697 @@
 {
   "api.message.0002": {
     "zh-CN": "Excel 内容无法读取",
-    "en-US": "Unable to read Excel content"
+    "en-US": "Unable to read Excel content",
+    "vi-VN": "Không thể đọc nội dung Excel"
   },
   "api.message.0003": {
     "zh-CN": "Excel 内容无法读取 请使用本接口模板",
-    "en-US": "Unable to read Excel content; use the template provided by this endpoint"
+    "en-US": "Unable to read Excel content; use the template provided by this endpoint",
+    "vi-VN": "Không thể đọc nội dung Excel. Hãy dùng mẫu của chức năng này."
   },
   "api.message.0005": {
     "zh-CN": "Redis连接配置缓存已满，请重启服务释放旧配置连接",
-    "en-US": "Redis connection cache is full; restart the service to release old connections"
+    "en-US": "Redis connection cache is full; restart the service to release old connections",
+    "vi-VN": "Bộ nhớ tạm kết nối Redis đầy đủ; hãy khởi chạy lại dịch vụ để thoát ra các kết nối cũ"
   },
   "api.message.0006": {
     "zh-CN": "Webhook 正文过大",
-    "en-US": "Webhook payload is too large"
+    "en-US": "Webhook payload is too large",
+    "vi-VN": "Nội dung Webhook quá lớn"
   },
   "api.message.0007": {
     "zh-CN": "Webhook 目标未配置",
-    "en-US": "Webhook destination is not configured"
+    "en-US": "Webhook destination is not configured",
+    "vi-VN": "Chưa cấu hình đích cho Webhook"
   },
   "api.message.0014": {
     "zh-CN": "下拉来源不存在或缺少字符串 code name 字段 {0}",
-    "en-US": "Dropdown source does not exist or lacks string code and name fields: {0}"
+    "en-US": "Dropdown source does not exist or lacks string code and name fields: {0}",
+    "vi-VN": "Nguồn của danh sách thả xuống không tồn tại hoặc thiếu trường chuỗi code, name: {0}"
   },
   "api.message.0015": {
     "zh-CN": "下拉查询内容过长或无效",
-    "en-US": "Dropdown query is too long or invalid"
+    "en-US": "Dropdown query is too long or invalid",
+    "vi-VN": "Nội dung tìm kiếm trong danh sách thả xuống quá dài hoặc không hợp lệ"
   },
   "api.message.0020": {
     "zh-CN": "不支持的查询字段 {0}",
-    "en-US": "Unsupported query field: {0}"
+    "en-US": "Unsupported query field: {0}",
+    "vi-VN": "Trường truy vấn {0} không được hỗ trợ"
   },
   "api.message.0025": {
     "zh-CN": "不能向其他组织写入数据",
-    "en-US": "You cannot write data to another organization"
+    "en-US": "You cannot write data to another organization",
+    "vi-VN": "Không thể ghi dữ liệu vào tổ chức khác"
   },
   "api.message.0027": {
     "zh-CN": "不能操作其他组织的数据",
-    "en-US": "You cannot access another organization's data"
+    "en-US": "You cannot access another organization's data",
+    "vi-VN": "Không thể thao tác trên dữ liệu của tổ chức khác"
   },
   "api.message.0030": {
     "zh-CN": "业务数据只能写入本次登录的组织库",
-    "en-US": "Business data can only be written to the organization database selected at sign-in"
+    "en-US": "Business data can only be written to the organization database selected at sign-in",
+    "vi-VN": "Chỉ có thể ghi dữ liệu nghiệp vụ vào cơ sở dữ liệu của tổ chức đang đăng nhập"
   },
   "api.message.0031": {
     "zh-CN": "主库名称加组织编码超过 PostgreSQL 六十三字节限制",
-    "en-US": "The main database name plus organization code exceeds the PostgreSQL limit of 63 bytes"
+    "en-US": "The main database name plus organization code exceeds the PostgreSQL limit of 63 bytes",
+    "vi-VN": "Tên cơ sở dữ liệu chính cộng với mã tổ chức vượt quá giới hạn PostgreSQL của 63 byte"
   },
   "api.message.0034": {
     "zh-CN": "事务中的部分操作失败 本次修改已全部撤销",
-    "en-US": "Some operations in the transaction failed; all changes have been rolled back"
+    "en-US": "Some operations in the transaction failed; all changes have been rolled back",
+    "vi-VN": "Một số thao tác trong giao dịch thất bại. Mọi thay đổi đã được hoàn tác."
   },
   "api.message.0049": {
     "zh-CN": "分页位置过大 请缩小页码或每页数量",
-    "en-US": "Pagination offset is too large; reduce the page number or page size"
+    "en-US": "Pagination offset is too large; reduce the page number or page size",
+    "vi-VN": "Vị trí phân trang quá lớn. Hãy giảm số trang hoặc số mục mỗi trang."
   },
   "api.message.0053": {
     "zh-CN": "刷新令牌格式错误",
-    "en-US": "Invalid refresh token format"
+    "en-US": "Invalid refresh token format",
+    "vi-VN": "Định dạng mã làm mới không hợp lệ"
   },
   "api.message.0067": {
     "zh-CN": "字段查询运算符或值不正确",
-    "en-US": "Invalid field query operator or value"
+    "en-US": "Invalid field query operator or value",
+    "vi-VN": "Toán tử hoặc giá trị truy vấn của trường không hợp lệ"
   },
   "api.message.0068": {
     "zh-CN": "字符字段只支持模糊 准确 不包含 多选",
-    "en-US": "String fields only support contains, exact match, does not contain and multiple selection"
+    "en-US": "String fields only support contains, exact match, does not contain and multiple selection",
+    "vi-VN": "Trường văn bản chỉ hỗ trợ tìm gần đúng, khớp chính xác, không chứa và chọn nhiều mục"
   },
   "api.message.0072": {
     "zh-CN": "密码不能为空且长度须符合配置限制",
-    "en-US": "Password is required and its length must comply with configured limits"
+    "en-US": "Password is required and its length must comply with configured limits",
+    "vi-VN": "Mật khẩu không được để trống và phải đáp ứng giới hạn độ dài đã đặt"
   },
   "api.message.0073": {
     "zh-CN": "密码长度超过配置限制",
-    "en-US": "Password exceeds the configured length limit"
+    "en-US": "Password exceeds the configured length limit",
+    "vi-VN": "Mật khẩu dài hơn giới hạn đã đặt"
   },
   "api.message.0075": {
     "zh-CN": "导入列必须一对一匹配 不能重复来源列或目标字段",
-    "en-US": "Import columns must match one-to-one; duplicate source or destination columns are not allowed"
+    "en-US": "Import columns must match one-to-one; duplicate source or destination columns are not allowed",
+    "vi-VN": "Ánh xạ cột nhập phải là một-một. Cột nguồn và trường đích không được lặp."
   },
   "api.message.0076": {
     "zh-CN": "导入列映射格式错误",
-    "en-US": "Invalid import column mapping"
+    "en-US": "Invalid import column mapping",
+    "vi-VN": "Định dạng ánh xạ cột nhập không hợp lệ"
   },
   "api.message.0077": {
     "zh-CN": "导入编码重复 {0}",
-    "en-US": "Duplicate import code: {0}"
+    "en-US": "Duplicate import code: {0}",
+    "vi-VN": "Mã nhập bị trùng: {0}"
   },
   "api.message.0080": {
     "zh-CN": "岗位名称不能为空且长度须符合配置限制",
-    "en-US": "Position name is required and its length must comply with configured limits"
+    "en-US": "Position name is required and its length must comply with configured limits",
+    "vi-VN": "Tên chức danh không được để trống và phải đáp ứng giới hạn độ dài đã đặt"
   },
   "api.message.0081": {
     "zh-CN": "岗位编码格式错误",
-    "en-US": "Invalid position code format"
+    "en-US": "Invalid position code format",
+    "vi-VN": "Định dạng mã chức danh không hợp lệ"
   },
   "api.message.0082": {
     "zh-CN": "工作簿内容过大",
-    "en-US": "Workbook content is too large"
+    "en-US": "Workbook content is too large",
+    "vi-VN": "Nội dung sổ làm việc quá lớn"
   },
   "api.message.0083": {
     "zh-CN": "工作簿没有工作表",
-    "en-US": "Workbook has no worksheets"
+    "en-US": "Workbook has no worksheets",
+    "vi-VN": "Sổ làm việc không có trang tính"
   },
   "api.message.0084": {
     "zh-CN": "工作簿没有表头",
-    "en-US": "Workbook has no header row"
+    "en-US": "Workbook has no header row",
+    "vi-VN": "Sổ làm việc không có hàng tiêu đề"
   },
   "api.message.0085": {
     "zh-CN": "工作表不存在",
-    "en-US": "Worksheet does not exist"
+    "en-US": "Worksheet does not exist",
+    "vi-VN": "Trang tính không tồn tại"
   },
   "api.message.0086": {
     "zh-CN": "工作表不能包含公式",
-    "en-US": "Worksheets cannot contain formulas"
+    "en-US": "Worksheets cannot contain formulas",
+    "vi-VN": "Trang tính không được chứa công thức"
   },
   "api.message.0087": {
     "zh-CN": "工作表关系无效",
-    "en-US": "Invalid worksheet relationship"
+    "en-US": "Invalid worksheet relationship",
+    "vi-VN": "Quan hệ của trang tính không hợp lệ"
   },
   "api.message.0088": {
     "zh-CN": "工作表列数超出模板范围",
-    "en-US": "Worksheet has more columns than the template allows"
+    "en-US": "Worksheet has more columns than the template allows",
+    "vi-VN": "Số cột của trang tính vượt giới hạn của mẫu"
   },
   "api.message.0089": {
     "zh-CN": "工作表名称无效",
-    "en-US": "Invalid worksheet name"
+    "en-US": "Invalid worksheet name",
+    "vi-VN": "Tên trang tính không hợp lệ"
   },
   "api.message.0099": {
     "zh-CN": "数据不存在或无权访问",
-    "en-US": "Record does not exist or access is denied"
+    "en-US": "Record does not exist or access is denied",
+    "vi-VN": "Dữ liệu không tồn tại hoặc không có quyền truy cập"
   },
   "api.message.0100": {
     "zh-CN": "数据已删除或不存在 请刷新后重试",
-    "en-US": "Record was deleted or does not exist; refresh and try again"
+    "en-US": "Record was deleted or does not exist; refresh and try again",
+    "vi-VN": "Dữ liệu đã bị xóa hoặc không tồn tại. Hãy làm mới rồi thử lại."
   },
   "api.message.0102": {
     "zh-CN": "数据范围无效",
-    "en-US": "Invalid data scope"
+    "en-US": "Invalid data scope",
+    "vi-VN": "Phạm vi dữ liệu không hợp lệ"
   },
   "api.message.0103": {
     "zh-CN": "文件不存在",
-    "en-US": "File does not exist"
+    "en-US": "File does not exist",
+    "vi-VN": "Tệp không tồn tại"
   },
   "api.message.0105": {
     "zh-CN": "文件标识无效或不属于当前组织",
-    "en-US": "Invalid file identifier or file does not belong to the current organization"
+    "en-US": "Invalid file identifier or file does not belong to the current organization",
+    "vi-VN": "Mã tệp không hợp lệ hoặc tệp không thuộc tổ chức hiện tại"
   },
   "api.message.0106": {
     "zh-CN": "文件超过上传大小限制",
-    "en-US": "File exceeds the upload size limit"
+    "en-US": "File exceeds the upload size limit",
+    "vi-VN": "Tệp vượt giới hạn dung lượng tải lên"
   },
   "api.message.0107": {
     "zh-CN": "新增主表不能引用已有明细",
-    "en-US": "A new master record cannot reference existing details"
+    "en-US": "A new master record cannot reference existing details",
+    "vi-VN": "Một bản ghi thay thế không thể tham khảo chi tiết đã có"
   },
   "api.message.0110": {
     "zh-CN": "时区偏移量无效",
-    "en-US": "Invalid time zone offset"
+    "en-US": "Invalid time zone offset",
+    "vi-VN": "Độ lệch múi giờ không hợp lệ"
   },
   "api.message.0112": {
     "zh-CN": "明细不属于当前主表",
-    "en-US": "Detail does not belong to the current master record"
+    "en-US": "Detail does not belong to the current master record",
+    "vi-VN": "Chi tiết không thuộc về hồ sơ chủ hiện thời"
   },
   "api.message.0113": {
     "zh-CN": "明细数量超过配置上限",
-    "en-US": "The number of details exceeds the configured limit"
+    "en-US": "The number of details exceeds the configured limit",
+    "vi-VN": "Số chi tiết vượt quá giới hạn đã cấu hình"
   },
   "api.message.0114": {
     "zh-CN": "明细标识重复或无效",
-    "en-US": "Duplicate or invalid detail identifier"
+    "en-US": "Duplicate or invalid detail identifier",
+    "vi-VN": "Nhận diện chi tiết trùng hoặc không hợp lệ"
   },
   "api.message.0115": {
     "zh-CN": "映射包含无效列或禁止导入的字段",
-    "en-US": "Mapping contains invalid columns or fields that cannot be imported"
+    "en-US": "Mapping contains invalid columns or fields that cannot be imported",
+    "vi-VN": "Ánh xạ chứa cột không hợp lệ hoặc trường không được phép nhập"
   },
   "api.message.0116": {
     "zh-CN": "显示名称不能为空且长度须符合配置限制",
-    "en-US": "Display name is required and its length must comply with configured limits"
+    "en-US": "Display name is required and its length must comply with configured limits",
+    "vi-VN": "Tên hiển thị không được để trống và phải đáp ứng giới hạn độ dài đã đặt"
   },
   "api.message.0120": {
     "zh-CN": "权限编码长度超过配置限制",
-    "en-US": "Permission code exceeds the configured length limit"
+    "en-US": "Permission code exceeds the configured length limit",
+    "vi-VN": "Mã quyền dài hơn giới hạn đã đặt"
   },
   "api.message.0121": {
     "zh-CN": "查询值数量或长度超限",
-    "en-US": "Query values exceed the count or length limit"
+    "en-US": "Query values exceed the count or length limit",
+    "vi-VN": "Số lượng hoặc độ dài giá trị truy vấn vượt giới hạn"
   },
   "api.message.0122": {
     "zh-CN": "查询字段不能为空",
-    "en-US": "Query field is required"
+    "en-US": "Query field is required",
+    "vi-VN": "Trường truy vấn không được để trống"
   },
   "api.message.0123": {
     "zh-CN": "查询条件数量超限",
-    "en-US": "Too many query conditions"
+    "en-US": "Too many query conditions",
+    "vi-VN": "Số điều kiện truy vấn vượt giới hạn"
   },
   "api.message.0125": {
     "zh-CN": "模块缺少关联名称查询服务",
-    "en-US": "Module is missing an association name lookup service"
+    "en-US": "Module is missing an association name lookup service",
+    "vi-VN": "Module thiếu một dịch vụ tra tìm tên liên kết"
   },
   "api.message.0126": {
     "zh-CN": "模板没有列名",
-    "en-US": "Template has no column names"
+    "en-US": "Template has no column names",
+    "vi-VN": "Mẫu không có tên cột"
   },
   "api.message.0138": {
     "zh-CN": "登录账号不能为空且长度须符合配置限制",
-    "en-US": "Login account is required and its length must comply with configured limits"
+    "en-US": "Login account is required and its length must comply with configured limits",
+    "vi-VN": "Tài khoản đăng nhập không được để trống và phải đáp ứng giới hạn độ dài đã đặt"
   },
   "api.message.0146": {
     "zh-CN": "组件长度超过配置限制",
-    "en-US": "Component exceeds the configured length limit"
+    "en-US": "Component exceeds the configured length limit",
+    "vi-VN": "Độ dài tên thành phần vượt giới hạn đã đặt"
   },
   "api.message.0147": {
     "zh-CN": "组织不可用",
-    "en-US": "Organization is unavailable"
+    "en-US": "Organization is unavailable",
+    "vi-VN": "Tổ chức không khả dụng"
   },
   "api.message.0149": {
     "zh-CN": "组织不能删除，请停用组织",
-    "en-US": "Organizations cannot be deleted; disable the organization instead"
+    "en-US": "Organizations cannot be deleted; disable the organization instead",
+    "vi-VN": "Không thể xóa tổ chức. Hãy tắt tổ chức."
   },
   "api.message.0150": {
     "zh-CN": "组织名称不能为空且长度须符合配置限制",
-    "en-US": "Organization name is required and its length must comply with configured limits"
+    "en-US": "Organization name is required and its length must comply with configured limits",
+    "vi-VN": "Tên tổ chức không được để trống và phải đáp ứng giới hạn độ dài đã đặt"
   },
   "api.message.0152": {
     "zh-CN": "组织数据库尚未初始化",
-    "en-US": "Organization database has not been initialized"
+    "en-US": "Organization database has not been initialized",
+    "vi-VN": "Cơ sở dữ liệu của tổ chức chưa được khởi tạo"
   },
   "api.message.0154": {
     "zh-CN": "组织无效",
-    "en-US": "Invalid organization"
+    "en-US": "Invalid organization",
+    "vi-VN": "Tổ chức không hợp lệ"
   },
   "api.message.0159": {
     "zh-CN": "组织编码格式错误",
-    "en-US": "Invalid organization code format"
+    "en-US": "Invalid organization code format",
+    "vi-VN": "Định dạng mã tổ chức không hợp lệ"
   },
   "api.message.0160": {
     "zh-CN": "组织需要逐个创建独立数据库 不支持批量导入",
-    "en-US": "Organizations require separate database creation and cannot be imported in bulk"
+    "en-US": "Organizations require separate database creation and cannot be imported in bulk",
+    "vi-VN": "Các tổ chức cần thiết tạo cơ sở dữ liệu riêng và không thể được nhập vào với số lượng lớn"
   },
   "api.message.0165": {
     "zh-CN": "缺少工作簿信息",
-    "en-US": "Workbook information is missing"
+    "en-US": "Workbook information is missing",
+    "vi-VN": "Thiếu thông tin sổ làm việc"
   },
   "api.message.0166": {
     "zh-CN": "缺少工作表关系",
-    "en-US": "Worksheet relationships are missing"
+    "en-US": "Worksheet relationships are missing",
+    "vi-VN": "Thiếu quan hệ của trang tính"
   },
   "api.message.0169": {
     "zh-CN": "菜单名称不能为空且长度须符合配置限制",
-    "en-US": "Menu name is required and its length must comply with configured limits"
+    "en-US": "Menu name is required and its length must comply with configured limits",
+    "vi-VN": "Tên menu không được để trống và phải đáp ứng giới hạn độ dài đã đặt"
   },
   "api.message.0172": {
     "zh-CN": "菜单类型必须为 directory menu 或 button",
-    "en-US": "Menu type must be directory, menu or button"
+    "en-US": "Menu type must be directory, menu or button",
+    "vi-VN": "Loại menu phải là directory, menu hoặc button"
   },
   "api.message.0174": {
     "zh-CN": "菜单编码格式错误",
-    "en-US": "Invalid menu code format"
+    "en-US": "Invalid menu code format",
+    "vi-VN": "Định dạng mã menu không hợp lệ"
   },
   "api.message.0180": {
     "zh-CN": "角色名称不能为空且长度须符合配置限制",
-    "en-US": "Role name is required and its length must comply with configured limits"
+    "en-US": "Role name is required and its length must comply with configured limits",
+    "vi-VN": "Tên vai trò không được để trống và phải đáp ứng giới hạn độ dài đã đặt"
   },
   "api.message.0182": {
     "zh-CN": "角色编码格式错误",
-    "en-US": "Invalid role code format"
+    "en-US": "Invalid role code format",
+    "vi-VN": "Định dạng mã vai trò không hợp lệ"
   },
   "api.message.0189": {
     "zh-CN": "请先登录",
-    "en-US": "Sign in first"
+    "en-US": "Sign in first",
+    "vi-VN": "Vui lòng đăng nhập trước"
   },
   "api.message.0190": {
     "zh-CN": "请先选择组织并登录",
-    "en-US": "Select an organization and sign in first"
+    "en-US": "Select an organization and sign in first",
+    "vi-VN": "Hãy chọn tổ chức và đăng nhập trước"
   },
   "api.message.0193": {
     "zh-CN": "请填写查询值",
-    "en-US": "Enter a query value"
+    "en-US": "Enter a query value",
+    "vi-VN": "Nhập giá trị truy vấn"
   },
   "api.message.0201": {
     "zh-CN": "账号或密码不符合要求 ",
-    "en-US": "Account or password does not meet requirements: "
+    "en-US": "Account or password does not meet requirements: ",
+    "vi-VN": "Tài khoản hoặc mật khẩu không đáp ứng yêu cầu"
   },
   "api.message.0203": {
     "zh-CN": "账号长度或字符不符合配置规则",
-    "en-US": "Account length or characters do not comply with configured rules"
+    "en-US": "Account length or characters do not comply with configured rules",
+    "vi-VN": "Độ dài hoặc ký tự trong tài khoản không đáp ứng quy tắc đã đặt"
   },
   "api.message.0204": {
     "zh-CN": "路径长度超过配置限制",
-    "en-US": "Path exceeds the configured length limit"
+    "en-US": "Path exceeds the configured length limit",
+    "vi-VN": "Đường dẫn dài hơn giới hạn đã đặt"
   },
   "api.message.0214": {
     "zh-CN": "部门编码不符合配置规则",
-    "en-US": "Department code does not comply with configured rules"
+    "en-US": "Department code does not comply with configured rules",
+    "vi-VN": "Mã phòng ban không đáp ứng quy tắc đã đặt"
   },
   "api.message.0221": {
     "zh-CN": "默认值与字段类型不匹配 ",
-    "en-US": "Default value does not match the field type: "
+    "en-US": "Default value does not match the field type: ",
+    "vi-VN": "Giá trị mặc định không khớp với kiểu trường"
   },
   "result.success": {
     "zh-CN": "成功",
-    "en-US": "Success"
+    "en-US": "Success",
+    "vi-VN": "Thành công"
   },
   "request.validationFailed": {
     "zh-CN": "参数验证失败",
-    "en-US": "Validation failed"
+    "en-US": "Validation failed",
+    "vi-VN": "Xác thực tham số thất bại"
   },
   "request.invalidField": {
     "zh-CN": "参数 {0} 无效",
-    "en-US": "Invalid parameter {0}"
+    "en-US": "Invalid parameter {0}",
+    "vi-VN": "Tham số {0} không hợp lệ"
   },
   "request.invalid": {
     "zh-CN": "请求格式错误",
-    "en-US": "Invalid request format"
+    "en-US": "Invalid request format",
+    "vi-VN": "Định dạng yêu cầu không hợp lệ"
   },
   "request.unauthorized": {
     "zh-CN": "请先登录或令牌已失效",
-    "en-US": "Sign in first or your token has expired"
+    "en-US": "Sign in first or your token has expired",
+    "vi-VN": "Hãy đăng nhập. Mã xác thực có thể đã hết hạn."
   },
   "request.notFound": {
     "zh-CN": "接口不存在",
-    "en-US": "Endpoint does not exist"
+    "en-US": "Endpoint does not exist",
+    "vi-VN": "API không tồn tại"
   },
   "request.methodNotAllowed": {
     "zh-CN": "请求方法不支持",
-    "en-US": "Request method is not supported"
+    "en-US": "Request method is not supported",
+    "vi-VN": "Phương thức yêu cầu không được hỗ trợ"
   },
   "request.rateLimited": {
     "zh-CN": "请求过于频繁 请稍后重试",
-    "en-US": "Too many requests; try again later"
+    "en-US": "Too many requests; try again later",
+    "vi-VN": "Có quá nhiều yêu cầu. Hãy thử lại sau."
   },
   "request.failed": {
     "zh-CN": "请求未成功",
-    "en-US": "Request failed"
+    "en-US": "Request failed",
+    "vi-VN": "Yêu cầu thất bại"
   },
   "server.internal": {
     "zh-CN": "服务器内部错误",
-    "en-US": "Internal server error"
+    "en-US": "Internal server error",
+    "vi-VN": "Lỗi nội bộ máy chủ"
   },
   "data.duplicate": {
     "zh-CN": "账号或编码已存在 软删除后编码仍保留",
-    "en-US": "Account or code already exists; codes remain reserved after soft deletion"
+    "en-US": "Account or code already exists; codes remain reserved after soft deletion",
+    "vi-VN": "Tài khoản hoặc mã đã tồn tại. Mã vẫn được giữ sau khi xóa mềm."
   },
   "health.healthy": {
     "zh-CN": "健康",
-    "en-US": "Healthy"
+    "en-US": "Healthy",
+    "vi-VN": "Hoạt động bình thường"
   },
   "health.unavailable": {
     "zh-CN": "暂不可用",
-    "en-US": "Temporarily unavailable"
+    "en-US": "Temporarily unavailable",
+    "vi-VN": "Tạm thời không khả dụng"
   },
   "import.maxFileSize": {
     "zh-CN": "请选择不超过 {0} MiB 的 xlsx 文件",
-    "en-US": "Select an xlsx file no larger than {0} MiB"
+    "en-US": "Select an xlsx file no larger than {0} MiB",
+    "vi-VN": "Chọn tệp .xlsx không quá {0} MiB"
   },
   "export.maxRows": {
     "zh-CN": "单次最多导出 {0} 行",
-    "en-US": "Export at most {0} rows at a time"
+    "en-US": "Export at most {0} rows at a time",
+    "vi-VN": "Mỗi lần xuất tối đa {0} hàng"
   },
   "import.maxRows": {
     "zh-CN": "单次最多导入 {0} 行",
-    "en-US": "Import at most {0} rows at a time"
+    "en-US": "Import at most {0} rows at a time",
+    "vi-VN": "Mỗi lần nhập tối đa {0} hàng"
   },
   "import.invalidCell": {
     "zh-CN": "第 {0} 行 {1} 格式错误",
-    "en-US": "Invalid format in row {0}, field {1}"
+    "en-US": "Invalid format in row {0}, field {1}",
+    "vi-VN": "Định dạng {1} ở hàng {0} không hợp lệ"
   },
   "query.invalidValue": {
     "zh-CN": "{0}查询值格式错误",
-    "en-US": "Invalid query value for {0}"
+    "en-US": "Invalid query value for {0}",
+    "vi-VN": "Giá trị truy vấn của {0} sai định dạng"
   },
   "validation.required": {
     "zh-CN": "{0}不能为空",
-    "en-US": "{0} is required"
+    "en-US": "{0} is required",
+    "vi-VN": "{0} không được để trống"
   },
   "validation.codeLength": {
     "zh-CN": "编码长度超过配置限制",
-    "en-US": "Code exceeds the configured length limit"
+    "en-US": "Code exceeds the configured length limit",
+    "vi-VN": "Mã dài hơn giới hạn đã đặt"
   },
   "validation.pagination": {
     "zh-CN": "分页参数无效 请缩小页码或每页数量",
-    "en-US": "Invalid pagination parameters; reduce the page number or page size"
+    "en-US": "Invalid pagination parameters; reduce the page number or page size",
+    "vi-VN": "Tham số phân trang không hợp lệ. Hãy giảm số trang hoặc số mục mỗi trang."
   },
   "result.created": {
     "zh-CN": "创建成功",
-    "en-US": "Created successfully"
+    "en-US": "Created successfully",
+    "vi-VN": "Đã tạo thành công"
   },
   "result.deleted": {
     "zh-CN": "删除成功",
-    "en-US": "Deleted successfully"
+    "en-US": "Deleted successfully",
+    "vi-VN": "Đã xóa thành công"
   },
   "data.lockTimeout": {
     "zh-CN": "数据正在被其他操作处理 请稍后重试",
-    "en-US": "Another operation is using this data; try again shortly"
+    "en-US": "Another operation is using this data; try again shortly",
+    "vi-VN": "Dữ liệu đang được thao tác khác xử lý. Hãy thử lại sau."
   },
   "excel.file.formats": {
     "zh-CN": "请选择不超过 {0} MB 的 xlsx 文件",
-    "en-US": "Choose an xlsx file no larger than {0} MB"
+    "en-US": "Choose an xlsx file no larger than {0} MB",
+    "vi-VN": "Chọn tệp .xlsx không quá {0} MB"
   },
   "profile.11": {
     "zh-CN": "请填写完整账号",
-    "en-US": "Enter the full account name"
+    "en-US": "Enter the full account name",
+    "vi-VN": "Nhập đầy đủ tài khoản"
   },
   "profile.12": {
     "zh-CN": "个人资料格式不正确",
-    "en-US": "Invalid personal profile"
+    "en-US": "Invalid personal profile",
+    "vi-VN": "Định dạng hồ sơ cá nhân không hợp lệ"
   },
   "profile.13": {
     "zh-CN": "头像不能超过 64 KB",
-    "en-US": "Avatar must not exceed 64 KB"
+    "en-US": "Avatar must not exceed 64 KB",
+    "vi-VN": "Ảnh đại diện không được lớn hơn 64 KB"
   },
   "profile.14": {
     "zh-CN": "头像仅支持 PNG 或 JPEG 图片",
-    "en-US": "Avatar supports PNG or JPEG images only"
+    "en-US": "Avatar supports PNG or JPEG images only",
+    "vi-VN": "Ảnh đại diện phải ở định dạng PNG hoặc JPEG"
   },
   "profile.15": {
     "zh-CN": "头像格式不正确",
-    "en-US": "Invalid avatar format"
+    "en-US": "Invalid avatar format",
+    "vi-VN": "Định dạng ảnh đại diện không hợp lệ"
   },
   "profile.avatar.dimensions": {
     "zh-CN": "头像尺寸不能超过 512 像素",
-    "en-US": "Avatar dimensions must not exceed 512 pixels"
+    "en-US": "Avatar dimensions must not exceed 512 pixels",
+    "vi-VN": "Kích thước ảnh đại diện không được vượt quá 512 pixel"
   },
   "users.membership.0": {
     "zh-CN": "账号全局唯一 不区分大小写",
-    "en-US": "Accounts are globally unique and case insensitive"
+    "en-US": "Accounts are globally unique and case insensitive",
+    "vi-VN": "Tài khoản phải là duy nhất trên toàn hệ thống, không phân biệt chữ hoa và chữ thường"
   },
   "users.membership.1": {
     "zh-CN": "统一维护用户与组织归属 移出最后一个组织时同时删除账号 删除账号会影响全部组织",
-    "en-US": "Manage users and memberships Removing the last membership also deletes the account Deleting an account affects all organizations"
+    "en-US": "Manage users and memberships Removing the last membership also deletes the account Deleting an account affects all organizations",
+    "vi-VN": "Quản lý người dùng và thành viên gỡ bỏ thành viên cuối cùng cũng xoá tài khoản này khỏi tài khoản ảnh hưởng đến mọi tổ chức"
   },
   "users.membership.2": {
     "zh-CN": "默认加入当前组织 可选择有管理权限的组织",
-    "en-US": "Defaults to the current organization Choose an organization you can manage"
+    "en-US": "Defaults to the current organization Choose an organization you can manage",
+    "vi-VN": "Mặc định là tổ chức hiện thời Chọn một tổ chức bạn có thể quản lý"
   },
   "users.membership.3": {
     "zh-CN": "选择所属组织",
-    "en-US": "Choose an organization"
+    "en-US": "Choose an organization",
+    "vi-VN": "Chọn tổ chức trực thuộc"
   },
   "users.membership.4": {
     "zh-CN": "跨组织新增请先留空部门岗位 加入后按组织设置",
-    "en-US": "Leave department and position empty when adding across organizations Configure each organization afterwards"
+    "en-US": "Leave department and position empty when adding across organizations Configure each organization afterwards",
+    "vi-VN": "Để cho bộ phận và vị trí trống khi thêm vào các tổ chức cấu hình mỗi tổ chức sau đó"
   },
   "users.membership.5": {
     "zh-CN": "成员启用状态",
-    "en-US": "Membership enabled"
+    "en-US": "Membership enabled",
+    "vi-VN": "Trạng thái thành viên"
   },
   "users.membership.6": {
     "zh-CN": "账号启用状态",
-    "en-US": "Account enabled"
+    "en-US": "Account enabled",
+    "vi-VN": "Trạng thái tài khoản"
   },
   "users.membership.7": {
     "zh-CN": "添加已有用户",
-    "en-US": "Add existing user"
+    "en-US": "Add existing user",
+    "vi-VN": "Thêm người dùng hiện có"
   },
   "users.membership.8": {
     "zh-CN": "移出组织",
-    "en-US": "Remove from organization"
+    "en-US": "Remove from organization",
+    "vi-VN": "Xóa khỏi tổ chức"
   },
   "users.membership.9": {
     "zh-CN": "确定移出当前组织吗 如果该用户没有其他组织归属 将同时删除账号",
-    "en-US": "Remove this user from the current organization The account will also be deleted if no other memberships remain"
+    "en-US": "Remove this user from the current organization The account will also be deleted if no other memberships remain",
+    "vi-VN": "Gỡ bỏ người dùng này khỏi tổ chức hiện thời tài khoản cũng sẽ bị xoá bỏ nếu không còn có thành viên khác"
   },
   "users.membership.10": {
     "zh-CN": "已移出组织",
-    "en-US": "Removed from organization"
+    "en-US": "Removed from organization",
+    "vi-VN": "Đã xóa khỏi tổ chức"
   },
   "users.membership.11": {
     "zh-CN": "请填写完整账号并选择组织",
-    "en-US": "Enter the full account name and choose an organization"
+    "en-US": "Enter the full account name and choose an organization",
+    "vi-VN": "Nhập đầy đủ tài khoản và chọn tổ chức"
   },
   "users.membership.12": {
     "zh-CN": "用户已加入组织",
-    "en-US": "User added to organization"
+    "en-US": "User added to organization",
+    "vi-VN": "Người dùng đã tham gia tổ chức"
   },
   "users.membership.13": {
     "zh-CN": "图片像素过大 请选择较小的图片",
-    "en-US": "Image dimensions are too large Choose a smaller image"
+    "en-US": "Image dimensions are too large Choose a smaller image",
+    "vi-VN": "Kích thước ảnh quá lớn. Hãy chọn ảnh nhỏ hơn."
   },
   "users.membership.14": {
     "zh-CN": "头像无法显示 请重新选择图片",
-    "en-US": "Unable to display avatar Choose another image"
+    "en-US": "Unable to display avatar Choose another image",
+    "vi-VN": "Không thể hiển thị ảnh đại diện. Hãy chọn lại ảnh."
   },
   "users.membership.15": {
     "zh-CN": "查询字段无效或无权使用",
-    "en-US": "Invalid or unauthorized query field"
+    "en-US": "Invalid or unauthorized query field",
+    "vi-VN": "Trường truy vấn không hợp lệ hoặc bạn không có quyền dùng"
   },
   "users.membership.16": {
     "zh-CN": "没有维护平台账号设置的权限",
-    "en-US": "You cannot manage platform account settings"
+    "en-US": "You cannot manage platform account settings",
+    "vi-VN": "Bạn không có quyền quản lý cài đặt tài khoản nền tảng"
   },
   "users.membership.17": {
     "zh-CN": "登录账号已存在 请添加已有用户",
-    "en-US": "Account already exists Add the existing user instead"
+    "en-US": "Account already exists Add the existing user instead",
+    "vi-VN": "Tài khoản đăng nhập đã tồn tại. Hãy thêm người dùng hiện có."
   },
   "users.membership.18": {
     "zh-CN": "编辑只能维护当前组织关系",
-    "en-US": "Editing can only change the current organization membership"
+    "en-US": "Editing can only change the current organization membership",
+    "vi-VN": "Chỉ có thể chỉnh sửa quan hệ với tổ chức hiện tại"
   },
   "users.membership.19": {
     "zh-CN": "请选择有效组织",
-    "en-US": "Choose a valid organization"
+    "en-US": "Choose a valid organization",
+    "vi-VN": "Hãy chọn tổ chức hợp lệ"
   },
   "users.membership.20": {
     "zh-CN": "请在选定组织中操作",
-    "en-US": "Perform this action in the selected organization"
+    "en-US": "Perform this action in the selected organization",
+    "vi-VN": "Hãy thực hiện trong tổ chức đã chọn"
   },
   "users.membership.21": {
     "zh-CN": "没有所选组织的用户新增权限",
-    "en-US": "You cannot add users in the selected organization"
+    "en-US": "You cannot add users in the selected organization",
+    "vi-VN": "Bạn không có quyền thêm người dùng vào tổ chức đã chọn"
   },
   "users.membership.22": {
     "zh-CN": "用户不属于当前组织",
-    "en-US": "User does not belong to the current organization"
+    "en-US": "User does not belong to the current organization",
+    "vi-VN": "Người dùng không thuộc tổ chức hiện tại"
   },
   "users.membership.23": {
     "zh-CN": "该用户已加入此组织",
-    "en-US": "User already belongs to this organization"
+    "en-US": "User already belongs to this organization",
+    "vi-VN": "Người dùng này đã tham gia tổ chức"
   },
   "users.membership.24": {
     "zh-CN": "账号不可用或不存在",
-    "en-US": "Account is unavailable or does not exist"
+    "en-US": "Account is unavailable or does not exist",
+    "vi-VN": "Tài khoản không khả dụng hoặc không tồn tại"
   },
   "users.membership.25": {
     "zh-CN": "不能移出当前登录用户",
-    "en-US": "Cannot remove the currently signed in user"
+    "en-US": "Cannot remove the currently signed in user",
+    "vi-VN": "Không thể xóa người dùng đang đăng nhập khỏi tổ chức"
   },
   "users.membership.26": {
     "zh-CN": "全局账号只能由平台管理员删除",
-    "en-US": "Only a platform administrator can delete a global account"
+    "en-US": "Only a platform administrator can delete a global account",
+    "vi-VN": "Chỉ quản trị viên nền tảng có thể xóa tài khoản toàn hệ thống"
   },
   "users.management.1": {
     "zh-CN": "不能禁用自己或修改自己的管理员标记",
-    "en-US": "You cannot disable yourself or change your own administrator flag"
+    "en-US": "You cannot disable yourself or change your own administrator flag",
+    "vi-VN": "Bạn không thể tự tắt tài khoản hoặc đổi trạng thái quản trị viên của mình"
   },
   "contacts.validation.0": {
     "zh-CN": "手机号格式不正确",
-    "en-US": "Invalid mobile number"
+    "en-US": "Invalid mobile number",
+    "vi-VN": "Định dạng số điện thoại không hợp lệ"
   },
   "contacts.validation.1": {
     "zh-CN": "邮箱格式不正确",
-    "en-US": "Invalid email address"
+    "en-US": "Invalid email address",
+    "vi-VN": "Định dạng email không hợp lệ"
   },
   "contacts.validation.2": {
     "zh-CN": "不能禁用当前登录用户",
-    "en-US": "Cannot disable the currently signed in user"
+    "en-US": "Cannot disable the currently signed in user",
+    "vi-VN": "Không thể tắt tài khoản đang đăng nhập"
   },
   "menu.visits.0": {
     "zh-CN": "菜单编码无效",
-    "en-US": "Invalid menu code"
+    "en-US": "Invalid menu code",
+    "vi-VN": "Mã menu không hợp lệ"
   },
   "menu.visits.1": {
     "zh-CN": "菜单不存在或无权访问",
-    "en-US": "Menu does not exist or access is denied"
+    "en-US": "Menu does not exist or access is denied",
+    "vi-VN": "Menu không tồn tại hoặc bạn không có quyền truy cập"
   }
 }

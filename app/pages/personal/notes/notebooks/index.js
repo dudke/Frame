@@ -13,6 +13,7 @@ const icons = [
 ]
 Page({
   ...sharing,
+  inviteSharing() { wx.navigateTo({ url: "/pages/personal/notes/notebooks/index?mode=sharing" }) },
   data: { ...sharing.data, sharingMode: false, books: [], icons, iconIndex: 0, name: '', editing: null, editorOpen: false, error: '', saving: false, canCreate: false, canUpdate: false, canDelete: false, canReadNotes: false, canConvert: false },
   onLoad(options) {
     if (options.mode === 'sharing') {
@@ -20,7 +21,7 @@ Page({
       wx.setNavigationBarTitle({ title: '共同便签' })
     }
   },
-  onShow() { if (this.data.sharingMode) return this.showSharing(); if (!session.guard('notebooks:read')) return; this.setData({ canCreate: session.can('notebooks:create'), canUpdate: session.can('notebooks:update'), canDelete: session.can('notebooks:delete'), canReadNotes: session.can('notes:read'), canConvert: session.can('notebooks:create') && session.can('notebooks:update') && session.can('notes:move') }); this.load() },
+  onShow() { if (this.data.sharingMode) return this.showSharing(); if (!session.guard('notebooks:read')) return; this.setData({ canShare: session.can('notebooks:share'), canCreate: session.can('notebooks:create'), canUpdate: session.can('notebooks:update'), canDelete: session.can('notebooks:delete'), canReadNotes: session.can('notes:read'), canConvert: session.can('notebooks:create') && session.can('notebooks:update') && session.can('notes:move') }); this.load() },
   async load() {
     try {
       const result = await http.request(base)

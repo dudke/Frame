@@ -18,6 +18,7 @@ import { request, authenticatedBlob } from '@/api/Common/client'
 import type { FieldFilter } from '@/api/Common/admin'
 
 export interface CoupleContent {
+  avatarData?:string;
   cycleLength?:number; pregnancyWeek?:number; pregnancyId?:string;
   eyeRecords?:{date:string;leftVision:string;rightVision:string;leftAstigmatism:number|null;rightAstigmatism:number|null}[];
   location:string;allDay:boolean;startsAtUtc:string|null;endsAtUtc:string|null;requireConfirmation:boolean;

@@ -1,118 +1,147 @@
 {
   "accounting-sharing.1": {
     "zh-CN": "邮箱不能直接清空，请验证新邮箱",
-    "en-US": "Verify a new email address instead of clearing the current one."
+    "en-US": "Verify a new email address instead of clearing the current one.",
+    "vi-VN": "Hãy xác minh địa chỉ email mới trước khi thay thế email hiện tại"
   },
   "accounting-sharing.2": {
     "zh-CN": "邮箱验证码配置超出范围",
-    "en-US": "Email verification settings are outside the allowed range."
+    "en-US": "Email verification settings are outside the allowed range.",
+    "vi-VN": "Cấu hình mã xác minh email vượt phạm vi cho phép"
   },
   "accounting-sharing.3": {
     "zh-CN": "组织编码已存在，请更换后提交",
-    "en-US": "This organization code already exists. Choose another code."
+    "en-US": "This organization code already exists. Choose another code.",
+    "vi-VN": "Mã tổ chức đã tồn tại. Hãy dùng mã khác rồi gửi lại."
   },
   "accounting-sharing.4": {
     "zh-CN": "申请账号已存在，请更换后提交",
-    "en-US": "This account name is already in use. Choose another name."
+    "en-US": "This account name is already in use. Choose another name.",
+    "vi-VN": "Tài khoản gửi yêu cầu đã tồn tại. Hãy dùng tài khoản khác rồi gửi lại."
   },
   "accounting-sharing.5": {
     "zh-CN": "账本不存在",
-    "en-US": "Ledger not found."
+    "en-US": "Ledger not found.",
+    "vi-VN": "Sổ thu chi không tồn tại"
   },
   "accounting-sharing.6": {
     "zh-CN": "共享空间不可用",
-    "en-US": "The shared space is unavailable."
+    "en-US": "The shared space is unavailable.",
+    "vi-VN": "Không gian dùng chung không khả dụng"
   },
   "accounting-sharing.7": {
     "zh-CN": "无权访问账本",
-    "en-US": "You do not have access to this ledger."
+    "en-US": "You do not have access to this ledger.",
+    "vi-VN": "Bạn không có quyền truy cập sổ thu chi"
   },
   "accounting-sharing.8": {
     "zh-CN": "受邀账号不存在或不可用",
-    "en-US": "The invitee account does not exist or is unavailable."
+    "en-US": "The invitee account does not exist or is unavailable.",
+    "vi-VN": "Tài khoản được mời không tồn tại hoặc không khả dụng"
   },
   "accounting-sharing.9": {
     "zh-CN": "不能邀请自己",
-    "en-US": "You cannot invite yourself."
+    "en-US": "You cannot invite yourself.",
+    "vi-VN": "Bạn không thể tự mời mình"
   },
   "accounting-sharing.10": {
     "zh-CN": "该用户已加入或正在等待确认",
-    "en-US": "This user is already a member or has a pending invitation."
+    "en-US": "This user is already a member or has a pending invitation.",
+    "vi-VN": "Người dùng này đã tham gia hoặc đang chờ xác nhận"
   },
   "accounting-sharing.11": {
     "zh-CN": "邀请不存在",
-    "en-US": "Invitation not found."
+    "en-US": "Invitation not found.",
+    "vi-VN": "Lời mời không tồn tại"
   },
   "accounting-sharing.12": {
     "zh-CN": "邀请已处理",
-    "en-US": "This invitation has already been processed."
+    "en-US": "This invitation has already been processed.",
+    "vi-VN": "Lời mời đã được xử lý"
   },
   "accounting-sharing.13": {
     "zh-CN": "共享空间不存在",
-    "en-US": "Shared space not found."
+    "en-US": "Shared space not found.",
+    "vi-VN": "Không gian dùng chung không tồn tại"
   },
   "accounting-sharing.14": {
     "zh-CN": "创建人需保留共同记录，不能退出或移除自己",
-    "en-US": "The owner retains shared records and cannot leave or remove themselves."
+    "en-US": "The owner retains shared records and cannot leave or remove themselves.",
+    "vi-VN": "Người tạo phải giữ các bản ghi chung và không thể tự rời hoặc xóa mình"
   },
   "accounting-sharing.15": {
     "zh-CN": "成员不存在",
-    "en-US": "Member not found."
+    "en-US": "Member not found.",
+    "vi-VN": "Thành viên không tồn tại"
   },
   "accounting-sharing.16": {
     "zh-CN": "此账户存在跨账户转账，请先建立独立共享账本，避免共享其他私人账户的信息",
-    "en-US": "This account has transfers to other accounts. Create a separate shared ledger to protect private account data."
+    "en-US": "This account has transfers to other accounts. Create a separate shared ledger to protect private account data.",
+    "vi-VN": "Tài khoản này có giao dịch chuyển khoản liên tài khoản. Hãy tạo sổ dùng chung riêng để tránh chia sẻ thông tin tài khoản cá nhân khác."
   },
   "accounting-sharing.17": {
     "zh-CN": "不同共享空间或个人与共享账本之间不能直接转账，请分别记录收支",
-    "en-US": "Transfers across shared spaces or between personal and shared ledgers require separate income and expense entries."
+    "en-US": "Transfers across shared spaces or between personal and shared ledgers require separate income and expense entries.",
+    "vi-VN": "Không thể chuyển khoản trực tiếp giữa hai không gian dùng chung hoặc giữa sổ cá nhân và sổ dùng chung. Hãy ghi riêng khoản thu và khoản chi."
   },
   "accounting-sharing.18": {
     "zh-CN": "不能将流水移出原共享空间",
-    "en-US": "Entries cannot be moved out of their original shared space."
+    "en-US": "Entries cannot be moved out of their original shared space.",
+    "vi-VN": "Không thể chuyển giao dịch ra khỏi không gian dùng chung ban đầu"
   },
   "accounting-sharing.19": {
     "zh-CN": "分类不可用",
-    "en-US": "Category unavailable."
+    "en-US": "Category unavailable.",
+    "vi-VN": "Danh mục không khả dụng"
   },
   "accounting-sharing.20": {
     "zh-CN": "分类不属于此共享账本",
-    "en-US": "The category does not belong to this shared ledger."
+    "en-US": "The category does not belong to this shared ledger.",
+    "vi-VN": "Danh mục không thuộc sổ thu chi dùng chung này"
   },
   "accounting-sharing.21": {
     "zh-CN": "分类不能移出原个人或共享空间",
-    "en-US": "A category cannot be moved out of its original personal or shared space."
+    "en-US": "A category cannot be moved out of its original personal or shared space.",
+    "vi-VN": "Không thể chuyển danh mục ra khỏi không gian cá nhân hoặc dùng chung ban đầu"
   },
   "accounting-sharing.22": {
     "zh-CN": "共享账本须保留共同记录，请使用退出共享功能",
-    "en-US": "Shared ledger records must be retained. Use Leave instead."
+    "en-US": "Shared ledger records must be retained. Use Leave instead.",
+    "vi-VN": "Sổ thu chi dùng chung phải giữ các bản ghi chung. Hãy sử dụng chức năng rời chia sẻ."
   },
   "accounting-sharing.23": {
     "zh-CN": "记账请求标识已用于不再可访问的共享记录",
-    "en-US": "This request identifier belongs to a shared entry you can no longer access."
+    "en-US": "This request identifier belongs to a shared entry you can no longer access.",
+    "vi-VN": "Mã yêu cầu ghi sổ đã được dùng cho bản ghi chung hiện không thể truy cập"
   },
   "accounting-sharing.24": {
     "zh-CN": "账本名称重复或不存在，请核对后导入",
-    "en-US": "The ledger name is ambiguous or missing. Check the import."
+    "en-US": "The ledger name is ambiguous or missing. Check the import.",
+    "vi-VN": "Tên sổ thu chi bị trùng hoặc không tồn tại. Hãy kiểm tra rồi nhập lại."
   },
   "accounting-sharing.25": {
     "zh-CN": "记账数据待迁移至平台库，请管理员备份后授权迁移；原数据仍保留",
-    "en-US": "Accounting data requires migration to the platform database. Ask an administrator to back up and authorize migration. Source data is retained."
+    "en-US": "Accounting data requires migration to the platform database. Ask an administrator to back up and authorize migration. Source data is retained.",
+    "vi-VN": "Dữ liệu thu chi đang chờ chuyển sang cơ sở dữ liệu nền tảng. Quản trị viên cần sao lưu và cấp quyền chuyển. Dữ liệu gốc vẫn được giữ lại."
   },
   "accounting-sharing.26": {
     "zh-CN": "记账迁移存在主键冲突，请人工核对来源，不自动覆盖",
-    "en-US": "Accounting migration has a primary key conflict. Reconcile source data; records will not be overwritten."
+    "en-US": "Accounting migration has a primary key conflict. Reconcile source data; records will not be overwritten.",
+    "vi-VN": "Có xung đột khóa chính khi chuyển dữ liệu thu chi. Hãy kiểm tra nguồn trước khi ghi đè."
   },
   "accounting-sharing.27": {
     "zh-CN": "记账个人默认配置来自多个组织，请先明确合并规则",
-    "en-US": "Personal accounting defaults come from multiple organizations. Define a reconciliation rule before migration."
+    "en-US": "Personal accounting defaults come from multiple organizations. Define a reconciliation rule before migration.",
+    "vi-VN": "Cấu hình thu chi cá nhân mặc định đến từ nhiều tổ chức. Hãy xác định quy tắc hợp nhất trước."
   },
   "accounting-sharing.28": {
     "zh-CN": "同一账号的币种配置来自多个组织，请先明确合并规则",
-    "en-US": "Currency settings for this account come from multiple organizations. Reconcile before migration."
+    "en-US": "Currency settings for this account come from multiple organizations. Reconcile before migration.",
+    "vi-VN": "Cấu hình tiền tệ của cùng một tài khoản đến từ nhiều tổ chức. Hãy xác định quy tắc hợp nhất trước."
   },
   "accounting-sharing.29": {
     "zh-CN": "来源账本有重复请求标识，请核对后迁移",
-    "en-US": "Source ledgers contain duplicate request identifiers. Reconcile before migration."
+    "en-US": "Source ledgers contain duplicate request identifiers. Reconcile before migration.",
+    "vi-VN": "Sổ thu chi nguồn có mã yêu cầu trùng. Hãy kiểm tra trước khi chuyển dữ liệu."
   }
 }

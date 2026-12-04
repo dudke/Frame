@@ -41,11 +41,11 @@ const module = reactive<Module>({
   ],
 })
 const blocksVisible=ref(false)
-const preferences=reactive({showAvatars:true,confirmRemoval:true})
+const preferences=reactive({showAvatars:true})
 const preferenceKey=()=> 'frame.contacts.settings.'+String(auth.profile?.user.id||'')
 try{Object.assign(preferences,JSON.parse(localStorage.getItem(preferenceKey())||'{}'))}catch{/* 存储不可用时使用默认设置 */}
 watch(preferences,()=>{try{localStorage.setItem(preferenceKey(),JSON.stringify(preferences))}catch{/* 不影响当前设置 */}})
-watch(()=>auth.profile?.user.id,()=>{blocksVisible.value=false;tab.value='contacts';Object.assign(preferences,{showAvatars:true,confirmRemoval:true});try{Object.assign(preferences,JSON.parse(localStorage.getItem(preferenceKey())||'{}'))}catch{}})
+watch(()=>auth.profile?.user.id,()=>{blocksVisible.value=false;tab.value='contacts';Object.assign(preferences,{showAvatars:true});try{Object.assign(preferences,JSON.parse(localStorage.getItem(preferenceKey())||'{}'))}catch{}})
 const baseColumns = [...module.columns]
 const requestColumns = baseColumns.filter(column => column.key !== 'remark')
 function updateColumns() {
@@ -218,7 +218,7 @@ async function act(action: string, id: string, version = 0) {
 }
 async function remove(row: Row) {
   try {
-    if(preferences.confirmRemoval) await ElMessageBox.confirm(t('确认移除此联系人？'), t('提示'), { type: 'warning' })
+    await ElMessageBox.confirm(t('删除联系人并清除自己这边的聊天记录？对方的记录不会删除。'), t('提示'), { type: 'warning' })
   } catch {
     return
   }
@@ -264,7 +264,6 @@ onBeforeUnmount(stop)
     <div v-if="tab==='settings'" class="contact-settings content-card">
       <h3>{{t('联系人设置')}}</h3>
       <div class="setting-row"><div><strong>{{t('显示联系人头像')}}</strong><p>{{t('在联系人列表中显示头像，方便识别账号。')}}</p></div><el-switch v-model="preferences.showAvatars" :aria-label="t('显示联系人头像')" /></div>
-      <div class="setting-row"><div><strong>{{t('移除联系人前确认')}}</strong><p>{{t('避免误操作移除联系人；取消屏蔽始终需要确认。')}}</p></div><el-switch v-model="preferences.confirmRemoval" :aria-label="t('移除联系人前确认')" /></div>
       <el-button class="blocked-entry action-reset" type="warning" plain @click="blocksVisible=!blocksVisible"><AppIcon name="close" :size="16" />{{t(blocksVisible?'收起屏蔽列表':'屏蔽账号')}}<span> →</span></el-button>
     </div>
     <ResourceList v-if="tab!=='settings'||blocksVisible" :state="state" fixed-query-fields @reset="clearKeyword"

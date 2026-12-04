@@ -1,22 +1,27 @@
 {
   "service-files.path": {
     "zh-CN": "文件路径无效",
-    "en-US": "Invalid file path"
+    "en-US": "Invalid file path",
+    "vi-VN": "Đường dẫn tập tin không hợp lệ"
   },
   "service-files.link": {
     "zh-CN": "不支持链接目录",
-    "en-US": "Linked directories are not supported"
+    "en-US": "Linked directories are not supported",
+    "vi-VN": "Không hỗ trợ thư mục liên kết"
   },
   "service-files.missing": {
     "zh-CN": "目录不存在",
-    "en-US": "Directory does not exist"
+    "en-US": "Directory does not exist",
+    "vi-VN": "Thư mục không tồn tại"
   },
   "dictionary.category": {
     "zh-CN": "请选择有效的字典分类",
-    "en-US": "Select a valid dictionary category"
+    "en-US": "Select a valid dictionary category",
+    "vi-VN": "Chọn nhóm danh mục hợp lệ"
   },
   "couple.mood": {
     "zh-CN": "请选择有效的心情",
-    "en-US": "Select a valid mood"
+    "en-US": "Select a valid mood",
+    "vi-VN": "Chọn một tâm trạng hợp lệ"
   }
 }

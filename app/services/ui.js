@@ -1,5 +1,6 @@
-function error(page, failure) { page.setData({ error: failure.message || '操作失败 请重试', loading: false, saving: false }) }
-function confirm(content) { return new Promise(resolve => wx.showModal({ title: '请确认', content, confirmColor: '#26745d', success: result => resolve(result.confirm), fail: () => resolve(false) })) }
+const { t } = require('./i18n')
+function error(page, failure) { page.setData({ error: t(failure.message || '操作失败 请重试'), loading: false, saving: false }) }
+function confirm(content) { return new Promise(resolve => wx.showModal({ title: t('请确认'), content: t(content), confirmText: t('确定'), cancelText: t('取消'), confirmColor: '#26745d', success: result => resolve(result.confirm), fail: () => resolve(false) })) }
 function uuid() { return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, value => { const random = Math.floor(Math.random() * 16); return (value === 'x' ? random : (random & 3) | 8).toString(16) }) }
 function monthRange(month) { const parts = month.split('-').map(Number); return { month, from: new Date(parts[0], parts[1] - 1, 1).toISOString(), until: new Date(parts[0], parts[1], 1).toISOString() } }
 function month() { const now = new Date(); return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') }

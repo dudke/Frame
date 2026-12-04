@@ -1,114 +1,142 @@
 {
   "notes.backup.limit": {
     "zh-CN": "便签备份超过文件大小限制",
-    "en-US": "Note backup exceeds the file size limit"
+    "en-US": "Note backup exceeds the file size limit",
+    "vi-VN": "Ghi chú việc sao lưu vượt quá giới hạn kích cỡ tập tin"
   },
   "notes.backup.rows": {
     "zh-CN": "便签数量超过备份处理上限",
-    "en-US": "Note count exceeds the backup processing limit"
+    "en-US": "Note count exceeds the backup processing limit",
+    "vi-VN": "Ghi chú đếm quá giới hạn xử lý sao lưu"
   },
   "notes.backup.format": {
     "zh-CN": "便签备份格式无效",
-    "en-US": "Invalid note backup format"
+    "en-US": "Invalid note backup format",
+    "vi-VN": "Định dạng sao lưu chú không hợp lệ"
   },
   "notes.backup.count": {
     "zh-CN": "便签备份格式或数量无效",
-    "en-US": "Invalid note backup format or note count"
+    "en-US": "Invalid note backup format or note count",
+    "vi-VN": "Định dạng sao lưu lưu chú không hợp lệ hoặc đếm số đếm chú thích"
   },
   "notes.backup.content": {
     "zh-CN": "便签备份内容无效",
-    "en-US": "Invalid note backup contents"
+    "en-US": "Invalid note backup contents",
+    "vi-VN": "Thư mục sao lưu không hợp lệ"
   },
   "notes.tags.invalid": {
     "zh-CN": "请选择有效的便签标签",
-    "en-US": "Select valid note tags"
+    "en-US": "Select valid note tags",
+    "vi-VN": "Chọn các thẻ chú thích hợp lệ"
   },
   "notes.tags.limit": {
     "zh-CN": "便签标签最多二十个，每个不超过一百字，总长度不超过一千字且不能包含竖线",
-    "en-US": "Use up to 20 tags, each at most 100 characters, with a total of 1000 characters and no vertical bars"
+    "en-US": "Use up to 20 tags, each at most 100 characters, with a total of 1000 characters and no vertical bars",
+    "vi-VN": "Sử dụng lên đến 20 thẻ, mỗi với 100 ký tự, với tổng 1000 ký tự và không có thanh dọc"
   },
   "notes.workbook.invalid": {
     "zh-CN": "便签工作簿格式无效",
-    "en-US": "Invalid note workbook format"
+    "en-US": "Invalid note workbook format",
+    "vi-VN": "Định dạng sổ làm việc ghi chú không hợp lệ"
   },
   "notes.notebook.0": {
     "zh-CN": "便签本不存在",
-    "en-US": "Notebook not found"
+    "en-US": "Notebook not found",
+    "vi-VN": "Không tìm thấy sổ ghi chú"
   },
   "notes.notebook.1": {
     "zh-CN": "便签本已变化，请刷新后重试",
-    "en-US": "This notebook has changed. Refresh and try again."
+    "en-US": "This notebook has changed. Refresh and try again.",
+    "vi-VN": "Sổ tay này đã thay đổi. Cập nhật và thử lại."
   },
   "notes.notebook.2": {
     "zh-CN": "请填写便签本名称",
-    "en-US": "Enter a notebook name"
+    "en-US": "Enter a notebook name",
+    "vi-VN": "Nhập tên sổ tay"
   },
   "notes.notebook.3": {
     "zh-CN": "请先移动本内便签再删除便签本",
-    "en-US": "Move all notes out before deleting this notebook"
+    "en-US": "Move all notes out before deleting this notebook",
+    "vi-VN": "Đem mọi ghi chú ra trước khi xoá sổ tay này"
   },
   "notes.navigation.0": {
     "zh-CN": "个人便签",
-    "en-US": "Personal notes"
+    "en-US": "Personal notes",
+    "vi-VN": "Ghi chú cá nhân"
   },
   "notes.navigation.1": {
     "zh-CN": "我的便签本",
-    "en-US": "My notebooks"
+    "en-US": "My notebooks",
+    "vi-VN": "Sổ tay của tôi"
   },
   "notes.navigation.2": {
     "zh-CN": "全部便签",
-    "en-US": "All notes"
+    "en-US": "All notes",
+    "vi-VN": "Tất cả ghi chú"
   },
   "notes.navigation.4": {
     "zh-CN": "默认便签本",
-    "en-US": "Default notebook"
+    "en-US": "Default notebook",
+    "vi-VN": "Sổ tay mặc định"
   },
   "notes.navigation.6": {
     "zh-CN": "移动",
-    "en-US": "Move"
+    "en-US": "Move",
+    "vi-VN": "Chuyển"
   },
   "notes.navigation.7": {
     "zh-CN": "重命名",
-    "en-US": "Rename"
+    "en-US": "Rename",
+    "vi-VN": "Thay tên"
   },
   "personal.viewer.0": {
     "zh-CN": "查看他人",
-    "en-US": "View others"
+    "en-US": "View others",
+    "vi-VN": "Xem các cửa sổ khác"
   },
   "personal.viewer.1": {
     "zh-CN": "查看本人",
-    "en-US": "View my data"
+    "en-US": "View my data",
+    "vi-VN": "Xem dữ liệu của tôi"
   },
   "personal.viewer.2": {
     "zh-CN": "查看对象",
-    "en-US": "View user"
+    "en-US": "View user",
+    "vi-VN": "Xem người dùng"
   },
   "personal.viewer.3": {
     "zh-CN": "仅查看当前组织成员的数据",
-    "en-US": "Read-only view of a member of the selected organization"
+    "en-US": "Read-only view of a member of the selected organization",
+    "vi-VN": "Xem chỉ một thành viên của tổ chức đã chọn"
   },
   "personal.viewer.4": {
     "zh-CN": "查看对象无效",
-    "en-US": "Invalid viewing user"
+    "en-US": "Invalid viewing user",
+    "vi-VN": "Người dùng xem không hợp lệ"
   },
   "personal.viewer.5": {
     "zh-CN": "查看对象不属于当前所选组织",
-    "en-US": "This user does not belong to the selected organization"
+    "en-US": "This user does not belong to the selected organization",
+    "vi-VN": "Người dùng này không thuộc về tổ chức đã chọn"
   },
   "personal.viewer.6": {
     "zh-CN": "查看他人数据时仅允许只读操作",
-    "en-US": "Only read-only operations are allowed when viewing another user"
+    "en-US": "Only read-only operations are allowed when viewing another user",
+    "vi-VN": "Chỉ thao tác chỉ đọc được khi xem người dùng khác"
   },
   "accounting.currency.code.invalid": {
     "zh-CN": "币种编码无效",
-    "en-US": "Invalid currency code"
+    "en-US": "Invalid currency code",
+    "vi-VN": "Mã tiền tệ không hợp lệ"
   },
   "accounting.currency.code.exists": {
     "zh-CN": "币种编码已存在",
-    "en-US": "Currency code already exists"
+    "en-US": "Currency code already exists",
+    "vi-VN": "Mã tiền tệ đã có"
   },
   "accounting.currency.direction.invalid": {
     "zh-CN": "汇率报价方向无效",
-    "en-US": "Invalid exchange rate quote direction"
+    "en-US": "Invalid exchange rate quote direction",
+    "vi-VN": "Tỷ lệ trao đổi không hợp lệ hướng trích dẫn"
   }
 }

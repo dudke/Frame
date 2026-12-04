@@ -1,0 +1,15 @@
+.page.writing-editor {
+  --writing-tint: #edf7f6;
+  --writing-border: #d8eae7;
+  --writing-ink: #365a56;
+  --writing-accent: #286b63;
+  background: linear-gradient(160deg, var(--writing-tint), #f7fbfa 440rpx);
+}
+
+.writing-editor .entry-body,
+.writing-editor .health-editor-card {
+  border: 1rpx solid var(--writing-border);
+  border-radius: 26rpx;
+  background: #fff;
+  box-shadow: 0 8rpx 28rpx rgba(36, 85, 79, .06);
+}

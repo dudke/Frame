@@ -2,3 +2,5 @@
 .tab-icon{height:48rpx;display:flex;align-items:center;justify-content:center}
 .chat-bubble{position:relative;width:38rpx;height:30rpx;box-sizing:border-box;border:3rpx solid currentColor;border-radius:9rpx;margin-top:-5rpx}
 .chat-bubble::after{content:"";position:absolute;bottom:-7rpx;left:5rpx;width:7rpx;height:7rpx;border-left:3rpx solid currentColor;border-bottom:3rpx solid currentColor;transform:skewY(-28deg)}
+
+.tab-icon{position:relative}.chat-count{position:absolute;z-index:1;top:-8rpx;left:calc(50% + 10rpx);min-width:26rpx;height:30rpx;line-height:30rpx;padding:0 7rpx;border-radius:18rpx;background:#df514c;color:#fff;font-size:20rpx;text-align:center}

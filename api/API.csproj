@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <Folder Include="Tools\GeneratedDefinitions\" />
+    <Content Update="appsettings.Local.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
     <EmbeddedResource Include="Tools\Resources\Localization\*.json" LogicalName="API.Localization.%(Filename).json" />
   </ItemGroup>
 

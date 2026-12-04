@@ -1,1 +1,1 @@
-/* pages/notifications/index.wxss */
+.notification-card{background:#fff}.notification-card.is-read{background:#eef0f1}

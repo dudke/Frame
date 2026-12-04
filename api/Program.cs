@@ -48,13 +48,17 @@ internal static class Program
         {
             var startupWatch = Stopwatch.StartNew();
             // migrate 参数是应用开关 不交给键值形式的配置参数解析器
-            var builder = WebApplication.CreateBuilder(args.Where(x =>
-                !x.StartsWith("--personal-data-", StringComparison.OrdinalIgnoreCase) && !string.Equals(x, "--migrate", StringComparison.OrdinalIgnoreCase) && !string.Equals(x, "--schema-plan", StringComparison.OrdinalIgnoreCase)).ToArray());
+            var configurationArgs = args.Where(x =>
+                !x.StartsWith("--personal-data-", StringComparison.OrdinalIgnoreCase) && !string.Equals(x, "--migrate", StringComparison.OrdinalIgnoreCase) && !string.Equals(x, "--schema-plan", StringComparison.OrdinalIgnoreCase)).ToArray();
+            var builder = WebApplication.CreateBuilder(configurationArgs);
+            // 本机凭据不进入 Git；环境变量和显式命令行参数覆盖本机配置。
+            builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: false)
+                .AddEnvironmentVariables().AddCommandLine(configurationArgs);
             #region 服务注册
             builder.Services.Configure<RequestLocalizationOptions>(options =>
             {
-                options.SetDefaultCulture("zh-CN").AddSupportedCultures("zh-CN", "en-US", "zh", "en")
-                    .AddSupportedUICultures("zh-CN", "en-US", "zh", "en");
+                options.SetDefaultCulture("zh-CN").AddSupportedCultures("zh-CN", "en-US", "vi-VN", "zh", "en", "vi")
+                    .AddSupportedUICultures("zh-CN", "en-US", "vi-VN", "zh", "en", "vi");
                 options.RequestCultureProviders = [new AcceptLanguageHeaderRequestCultureProvider()];
                 options.ApplyCurrentCultureToResponseHeaders = true;
             });

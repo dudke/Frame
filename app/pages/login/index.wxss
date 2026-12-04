@@ -6,3 +6,5 @@
 .auth-submit,.wechat-button{display:block;width:100%;text-align:center;margin-left:auto;margin-right:auto}
 
 .wechat-status{text-align:center;margin-top:14rpx}
+.language-picker{margin-top:24rpx}.language-choice{gap:24rpx;min-height:72rpx;color:#26745d;font-size:26rpx}
+.language-label,.language-value{display:flex;align-items:center;gap:12rpx;line-height:1.3}.language-chevron{width:10rpx;height:10rpx;border-right:2rpx solid currentColor;border-bottom:2rpx solid currentColor;transform:translateY(-2rpx) rotate(45deg);flex:none}

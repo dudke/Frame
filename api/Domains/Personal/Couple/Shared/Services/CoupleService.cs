@@ -398,6 +398,13 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         if (!SupportedKind(kind)) throw new BusinessException("记录类型无效");
         var existing = id is long existingId ? await Required(existingId, true) : null;
         if (existing is not null && (existing.Kind != kind || existing.Revision != input.Revision)) throw new BusinessException("记录已变更 请刷新后重试");
+        if (kind == "profile")
+        {
+            input.Title = "";
+            input.AvatarData ??= existing is null ? "" : Content(existing).AvatarData ?? "";
+            AvatarImages.Validate(input.AvatarData);
+        }
+        else if (string.IsNullOrWhiteSpace(input.Title)) throw new BusinessException("请填写标题");
         input.ClientRequestId = RequestKey(input.ClientRequestId, input.Source);
         if (kind != "question") input.Visibility = kind == "period" ? "detail" : "shared";
         if (kind == "birthday") input.Annual = true;
@@ -405,6 +412,7 @@ public sealed partial class CoupleService(CoupleRepository repository, CurrentUs
         if (kind is "profile" or "pregnancy") { input.Reminder = false; input.RemindBoth = false; }
         // 新增健康字段不改变其他类型以及默认周期旧请求的幂等指纹。
         var fingerprintContent = JsonSerializer.SerializeToNode(input)!.AsObject();
+        if (kind != "profile") fingerprintContent.Remove(nameof(CoupleInput.AvatarData));
         if (kind != "profile" || input.EyeRecords.Length == 0) fingerprintContent.Remove(nameof(CoupleInput.EyeRecords));
         if (kind != "period" || input.CycleLength == 28) fingerprintContent.Remove(nameof(CoupleInput.CycleLength));
         if (kind != "pregnancy")

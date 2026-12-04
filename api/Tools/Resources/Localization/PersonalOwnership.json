@@ -1,106 +1,132 @@
 {
   "personal-ownership.missing-id": {
     "zh-CN": "历史数据缺少有效主键，请核对后迁移",
-    "en-US": "Historical data has no valid primary key. Review it before migration."
+    "en-US": "Historical data has no valid primary key. Review it before migration.",
+    "vi-VN": "Dữ liệu lịch sử không có chìa khóa chính, hãy xem lại trước khi di cư."
   },
   "personal-ownership.unready-source": {
     "zh-CN": "存在尚未就绪的组织数据库，请先核对迁移范围",
-    "en-US": "Some organization databases are not ready. Review the migration scope first."
+    "en-US": "Some organization databases are not ready. Review the migration scope first.",
+    "vi-VN": "Một số cơ sở dữ liệu chưa sẵn sàng."
   },
   "personal-ownership.maintenance": {
     "zh-CN": "个人空间正在维护，请稍后重试",
-    "en-US": "Personal space is under maintenance. Please try again later."
+    "en-US": "Personal space is under maintenance. Please try again later.",
+    "vi-VN": "Không gian cá nhân đang được bảo trì, xin hãy thử lại sau."
   },
   "personal-ownership.pending": {
     "zh-CN": "共享空间历史内容待迁移，请管理员核对后授权迁移",
-    "en-US": "Shared history requires an explicitly authorized migration after review."
+    "en-US": "Shared history requires an explicitly authorized migration after review.",
+    "vi-VN": "Việc chia sẻ lịch sử đòi hỏi phải có một cuộc di cư rõ ràng sau khi xem xét."
   },
   "personal-ownership.switches": {
     "zh-CN": "请先备份并显式开启个人数据维护和迁移开关",
-    "en-US": "Back up the data and explicitly enable personal data maintenance and migration first."
+    "en-US": "Back up the data and explicitly enable personal data maintenance and migration first.",
+    "vi-VN": "Quay lại dữ liệu và xác định rõ ràng cho phép bảo trì dữ liệu cá nhân và di cư trước."
   },
   "personal-ownership.source-changed": {
     "zh-CN": "历史迁移来源已变化，请核对后迁移",
-    "en-US": "The migration source has changed. Review it before migrating."
+    "en-US": "The migration source has changed. Review it before migrating.",
+    "vi-VN": "Nguồn di cư đã thay đổi."
   },
   "personal-ownership.target-changed": {
     "zh-CN": "迁移目标已变化，不能恢复或覆盖",
-    "en-US": "The migration target has changed and cannot be restored or overwritten automatically."
+    "en-US": "The migration target has changed and cannot be restored or overwritten automatically.",
+    "vi-VN": "Mục tiêu di cư đã thay đổi và không thể tự động phục hồi hoặc viết quá nhiều."
   },
   "personal-ownership.state": {
     "zh-CN": "迁移状态无效",
-    "en-US": "Invalid migration state."
+    "en-US": "Invalid migration state.",
+    "vi-VN": "Tình trạng di trú không hợp lệ."
   },
   "personal-ownership.owner": {
     "zh-CN": "历史数据缺少有效账号归属，请核对后迁移",
-    "en-US": "Historical data has no valid account owner. Review it before migrating."
+    "en-US": "Historical data has no valid account owner. Review it before migrating.",
+    "vi-VN": "Dữ liệu lịch sử không phải là người sở hữu tài khoản hợp lệ. Hãy xem lại nó trước khi di tản."
   },
   "personal-ownership.relations": {
     "zh-CN": "历史数据关联不完整或账号归属冲突，请核对后迁移",
-    "en-US": "Historical references are incomplete or account ownership conflicts. Review them before migrating."
+    "en-US": "Historical references are incomplete or account ownership conflicts. Review them before migrating.",
+    "vi-VN": "Tham khảo lịch sử không đầy đủ hoặc xung đột quyền sở hữu tài khoản. Xem lại chúng trước khi di tản."
   },
   "personal-ownership.category": {
     "zh-CN": "不同来源的个人或空间分类编码冲突，请人工选择映射",
-    "en-US": "Personal or space category codes conflict across sources. Choose the mapping manually."
+    "en-US": "Personal or space category codes conflict across sources. Choose the mapping manually.",
+    "vi-VN": "Mã phân loại cá nhân hay không gian xung đột qua các nguồn. Chọn bản đồ bằng tay."
   },
   "personal-ownership.files": {
     "zh-CN": "历史附件缺失或大小不一致，请核对后迁移",
-    "en-US": "A historical attachment is missing or its size differs. Review it before migrating."
+    "en-US": "A historical attachment is missing or its size differs. Review it before migrating.",
+    "vi-VN": "Người ta thiếu một sự gắn bó lịch sử hoặc kích thước của nó, hãy xem lại trước khi di cư."
   },
   "personal-ownership.file-digest": {
     "zh-CN": "历史附件摘要已变化，请人工核对",
-    "en-US": "Historical attachment digests have changed. Manual review is required."
+    "en-US": "Historical attachment digests have changed. Manual review is required.",
+    "vi-VN": "Sự kết nối lịch sử đã thay đổi. Cần phải xem lại bằng thủ công."
   },
   "personal-ownership.receipt": {
     "zh-CN": "迁移收据缺少关联清单，请先核对",
-    "en-US": "The migration receipt is missing its reference manifest. Review it first."
+    "en-US": "The migration receipt is missing its reference manifest. Review it first.",
+    "vi-VN": "Hóa đơn di cư bị thiếu danh sách tham khảo."
   },
   "personal-ownership.dependent": {
     "zh-CN": "迁移副本已被后续数据引用，不能自动撤回",
-    "en-US": "Later data references migrated copies. They cannot be withdrawn automatically."
+    "en-US": "Later data references migrated copies. They cannot be withdrawn automatically.",
+    "vi-VN": "Sau đó dữ liệu tham khảo di chuyển các bản sao. Không thể tự động thu hồi chúng."
   },
   "personal-ownership.relationship": {
     "zh-CN": "同一账号来自多个组织的有效共享关系冲突，请人工选择",
-    "en-US": "An account has conflicting active shared relationships from different organizations. Choose manually."
+    "en-US": "An account has conflicting active shared relationships from different organizations. Choose manually.",
+    "vi-VN": "Một lời tường thuật có những mối quan hệ khác nhau với các tổ chức khác nhau, và chọn bằng tay."
   },
   "personal-ownership.request": {
     "zh-CN": "共享历史存在重复请求标识，请人工核对",
-    "en-US": "Shared history contains duplicate request identifiers. Manual review is required."
+    "en-US": "Shared history contains duplicate request identifiers. Manual review is required.",
+    "vi-VN": "Lịch sử chia sẻ chứa các yêu cầu nhận diện trùng. Cần phải xem lại bằng tay."
   },
   "personal-ownership.shared-relations": {
     "zh-CN": "共享历史关联或参与者归属不一致，请人工核对",
-    "en-US": "Shared historical references or participant ownership are inconsistent. Manual review is required."
+    "en-US": "Shared historical references or participant ownership are inconsistent. Manual review is required.",
+    "vi-VN": "Tham chiếu lịch sử chia sẻ hoặc tham gia quyền sở hữu là không nhất quán. Cần phải xem lại bằng tay."
   },
   "personal-ownership.organization": {
     "zh-CN": "历史数据来源组织与记录归属不一致，请核对后迁移",
-    "en-US": "The source organization differs from the recorded origin. Review it before migrating."
+    "en-US": "The source organization differs from the recorded origin. Review it before migrating.",
+    "vi-VN": "Tổ chức nguồn có nguồn khác với nguồn gốc được ghi chép, hãy xem lại trước khi di tản."
   },
   "personal-ownership.system-dictionary": {
     "zh-CN": "系统字典来源冲突，请人工选择平台值并保留来源快照",
-    "en-US": "System dictionary sources conflict. Explicitly select platform values and retain the source snapshot."
+    "en-US": "System dictionary sources conflict. Explicitly select platform values and retain the source snapshot.",
+    "vi-VN": "Các nguồn danh mục hệ thống xung đột. Hãy chọn giá trị nền tảng và giữ bản chụp dữ liệu nguồn."
   },
   "personal-ownership.new-history": {
     "zh-CN": "共享历史出现新的未迁移内容，请人工核对",
-    "en-US": "New unmigrated shared history was found. Manual review is required."
+    "en-US": "New unmigrated shared history was found. Manual review is required.",
+    "vi-VN": "Đã tìm thấy lịch sử chia sẻ không thay đổi. Cần phải xem lại bằng tay."
   },
   "personal-ownership.dictionary-code": {
     "zh-CN": "字典类型或编码无效",
-    "en-US": "Invalid dictionary type or code."
+    "en-US": "Invalid dictionary type or code.",
+    "vi-VN": "Loại hoặc mã danh mục không hợp lệ"
   },
   "personal-ownership.account": {
     "zh-CN": "请选择有效账号",
-    "en-US": "Select a valid account."
+    "en-US": "Select a valid account.",
+    "vi-VN": "Chọn một tài khoản hợp lệ."
   },
   "personal-ownership.selection-changed": {
     "zh-CN": "迁移默认配置选择已变化，请人工核对既有收据",
-    "en-US": "Default configuration selections changed. Review the existing migration receipts."
+    "en-US": "Default configuration selections changed. Review the existing migration receipts.",
+    "vi-VN": "Cấu hình mặc định đã thay đổi. Xem lại các biên nhận di trú đã có."
   },
   "personal-ownership.profile-selection": {
     "zh-CN": "默认配置来源需要人工选择：{0}，可选来源：{1}",
-    "en-US": "Choose a default configuration source for {0}. Available sources: {1}."
+    "en-US": "Choose a default configuration source for {0}. Available sources: {1}.",
+    "vi-VN": "Hãy chọn nguồn cấu hình mặc định cho {0}. Các nguồn có thể chọn: {1}."
   },
   "personal-ownership.currency-selection": {
     "zh-CN": "币种配置来源需要人工选择：{0}/{1}，可选来源：{2}",
-    "en-US": "Choose a currency configuration source for {0}/{1}. Available sources: {2}."
+    "en-US": "Choose a currency configuration source for {0}/{1}. Available sources: {2}.",
+    "vi-VN": "Hãy chọn một nguồn tiền tệ cấu hình {0}/{1} có sẵn: {2}."
   }
 }

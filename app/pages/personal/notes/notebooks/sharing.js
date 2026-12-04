@@ -14,7 +14,7 @@ module.exports = {
     if (!session.guard()) return
     if (!session.can('notebooks:read')) { this.setData({ error: '当前账号没有便签本查看权限' }); return }
     this.setData({ canShare: session.can('notebooks:share') })
-    this.loadInvitations()
+    this.openSharing()
   },
   async openSharing() {
     if (!this.data.canShare) return
@@ -24,10 +24,7 @@ module.exports = {
     if (this.data.books.some(book => book.id === last))
       await this.selectBook({ currentTarget: { dataset: { id: last } } })
   },
-  closeSharing() {
-    if (!this.data.shareBusy && !this.data.searching && !this.data.loading)
-      this.setData({ sharing: false, sharedBook: null, shareError: '', error: '' })
-  },
+  closeSharing() { if (!this.data.shareBusy) wx.navigateBack() },
   async loadShareBooks() {
     this.setData({ loading: true, error: '' })
     try {

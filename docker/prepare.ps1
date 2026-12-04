@@ -5,6 +5,8 @@ param()
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $settingsPath = Join-Path $projectRoot 'api/appsettings.json'
+$localSettingsPath = Join-Path $projectRoot 'api/appsettings.Local.json'
+if (!(Test-Path -LiteralPath $localSettingsPath)) { [IO.File]::WriteAllText($localSettingsPath, '{}', [Text.UTF8Encoding]::new($false)) }
 foreach ($relative in @('api/.secrets', 'api/storage', 'api/logs')) {
     New-Item -ItemType Directory -Path (Join-Path $projectRoot $relative) -Force | Out-Null
 }

@@ -62,7 +62,7 @@ async function load(){
   const byCode=new Map(result.map(row=>[row.code+':'+row.culture,row]))
   for(const item of translationDefinitions()){
     const code=sourceCodes.get(item.source) || item.code
-    for(const [culture,value] of [['zh-CN',item.source],['en-US',item.english]]){
+    for(const [culture,value] of Object.entries(item.values)){
       const id=code+':'+culture, saved=byCode.get(id)
       if(saved){
         if(saved.source!==item.source)throw new Error(t('语言资源键冲突，请使用独立文案键'))

@@ -1,178 +1,222 @@
 {
   "gomoku-online.d57e29bbe5ff98d2": {
     "zh-CN": "搜索联系人名称",
-    "en-US": "Search contacts by name"
+    "en-US": "Search contacts by name",
+    "vi-VN": "Tìm theo tên liên hệ"
   },
   "gomoku-online.1ed9b8829e97ac1a": {
     "zh-CN": "没有匹配的联系人",
-    "en-US": "No matching contacts"
+    "en-US": "No matching contacts",
+    "vi-VN": "Không tìm thấy liên hệ phù hợp"
   },
   "gomoku-online.f809a4cd00b6bf6d": {
     "zh-CN": "批量确认",
-    "en-US": "Confirm selected"
+    "en-US": "Confirm selected",
+    "vi-VN": "Xác nhận hàng loạt"
   },
   "gomoku-online.dd4fcb2d38b00be6": {
     "zh-CN": "已确认 {0} 条异常",
-    "en-US": "Confirmed {0} exceptions"
+    "en-US": "Confirmed {0} exceptions",
+    "vi-VN": "Đã xác nhận {0} bất thường"
   },
   "gomoku-online.9d0251e4ede440c8": {
     "zh-CN": "已确认 {0} 条，其余确认失败：{1}",
-    "en-US": "Confirmed {0}; the remaining confirmations failed: {1}"
+    "en-US": "Confirmed {0}; the remaining confirmations failed: {1}",
+    "vi-VN": "Đã xác nhận {0} mục. Các mục còn lại thất bại: {1}"
   },
   "gomoku-online.d2cd8b26100952f9": {
     "zh-CN": "设置待办的提醒时间后，到点会在这里显示站内提醒，可标记已读。",
-    "en-US": "Set a task reminder time to receive an inbox reminder here. You can mark it as read."
+    "en-US": "Set a task reminder time to receive an inbox reminder here. You can mark it as read.",
+    "vi-VN": "Lời nhắc sẽ xuất hiện tại đây vào thời điểm đã đặt. Bạn có thể đánh dấu đã đọc."
   },
   "gomoku-online.669959c3c8fdb034": {
     "zh-CN": "本地双人",
-    "en-US": "Local multiplayer"
+    "en-US": "Local multiplayer",
+    "vi-VN": "Hai người trên cùng thiết bị"
   },
   "gomoku-online.97c53b2726a2c7d5": {
     "zh-CN": "好友联机",
-    "en-US": "Play with friends"
+    "en-US": "Play with friends",
+    "vi-VN": "Chơi trực tuyến với bạn bè"
   },
   "gomoku-online.0c0d02052a7d660a": {
     "zh-CN": "邀请好友后，对方在五子棋的好友联机页签接受邀请即可开始。黑棋先行，邀请十分钟内有效。",
-    "en-US": "Invite a friend, who can accept in the Play with friends tab. Black plays first. Invitations expire after ten minutes."
+    "en-US": "Invite a friend, who can accept in the Play with friends tab. Black plays first. Invitations expire after ten minutes.",
+    "vi-VN": "Bạn bè có thể chấp nhận lời mời trong tab chơi trực tuyến của Cờ Caro. Quân đen đi trước. Lời mời có hiệu lực trong 10 phút."
   },
   "gomoku-online.5c4a449cee0ed2b4": {
     "zh-CN": "好友对局",
-    "en-US": "Friend matches"
+    "en-US": "Friend matches",
+    "vi-VN": "Ván đấu với bạn bè"
   },
   "gomoku-online.0cb63dc1f68b92d0": {
     "zh-CN": "选择好友",
-    "en-US": "Choose a friend"
+    "en-US": "Choose a friend",
+    "vi-VN": "Chọn bạn"
   },
   "gomoku-online.1955b265d56843b1": {
     "zh-CN": "邀请",
-    "en-US": "Invite"
+    "en-US": "Invite",
+    "vi-VN": "Mời"
   },
   "gomoku-online.22495022516458fa": {
     "zh-CN": "暂无好友对局",
-    "en-US": "No friend matches yet"
+    "en-US": "No friend matches yet",
+    "vi-VN": "Chưa có ván đấu với bạn bè"
   },
   "gomoku-online.9ae4ec57518e8839": {
     "zh-CN": "好友邀请",
-    "en-US": "Friend invitation"
+    "en-US": "Friend invitation",
+    "vi-VN": "Lời mời từ bạn bè"
   },
   "gomoku-online.0e52cc701eefe73d": {
     "zh-CN": "我的邀请",
-    "en-US": "My invitation"
+    "en-US": "My invitation",
+    "vi-VN": "Lời mời của tôi"
   },
   "gomoku-online.251ef41b40d0914f": {
     "zh-CN": "待接受",
-    "en-US": "Awaiting acceptance"
+    "en-US": "Awaiting acceptance",
+    "vi-VN": "Chờ chấp nhận"
   },
   "gomoku-online.82cfac4ce655d705": {
     "zh-CN": "等待接受",
-    "en-US": "Awaiting acceptance"
+    "en-US": "Awaiting acceptance",
+    "vi-VN": "Chờ chấp nhận"
   },
   "gomoku-online.a37778f17c5f3ee5": {
     "zh-CN": "已取消",
-    "en-US": "Cancelled"
+    "en-US": "Cancelled",
+    "vi-VN": "Đã hủy"
   },
   "gomoku-online.2fe0e3339ac4d1bb": {
     "zh-CN": "已过期",
-    "en-US": "Expired"
+    "en-US": "Expired",
+    "vi-VN": "Đã hết hạn"
   },
   "gomoku-online.d79b1d0e5c61745b": {
     "zh-CN": "已结束",
-    "en-US": "Finished"
+    "en-US": "Finished",
+    "vi-VN": "Đã kết thúc"
   },
   "gomoku-online.1c370ecd3462540f": {
     "zh-CN": "你执黑棋",
-    "en-US": "You play black"
+    "en-US": "You play black",
+    "vi-VN": "Bạn cầm quân đen"
   },
   "gomoku-online.c16e1e31322a4e59": {
     "zh-CN": "你执白棋",
-    "en-US": "You play white"
+    "en-US": "You play white",
+    "vi-VN": "Bạn cầm quân trắng"
   },
   "gomoku-online.5e4d911089711913": {
     "zh-CN": "轮到你落子",
-    "en-US": "Your turn"
+    "en-US": "Your turn",
+    "vi-VN": "Đến lượt bạn"
   },
   "gomoku-online.a45ca880ebf6ffe5": {
     "zh-CN": "等待好友落子",
-    "en-US": "Waiting for your friend"
+    "en-US": "Waiting for your friend",
+    "vi-VN": "Đang chờ bạn chơi đi quân"
   },
   "gomoku-online.a34e26a2e1d9e188": {
     "zh-CN": "接受邀请",
-    "en-US": "Accept invitation"
+    "en-US": "Accept invitation",
+    "vi-VN": "Chấp nhận lời mời"
   },
   "gomoku-online.57be5396614dc935": {
     "zh-CN": "取消邀请",
-    "en-US": "Cancel invitation"
+    "en-US": "Cancel invitation",
+    "vi-VN": "Hủy lời mời"
   },
   "gomoku-online.723a6c54ab51ab9c": {
     "zh-CN": "联机五子棋棋盘",
-    "en-US": "Online Gomoku board"
+    "en-US": "Online Gomoku board",
+    "vi-VN": "Bàn cờ Caro trực tuyến"
   },
   "gomoku-online.173ddc8a25a19e6d": {
     "zh-CN": "确定认输并结束本局？",
-    "en-US": "Resign and end this match?"
+    "en-US": "Resign and end this match?",
+    "vi-VN": "Chịu thua và kết thúc ván này?"
   },
   "gomoku-online.5f03fecac8095f65": {
     "zh-CN": "认输",
-    "en-US": "Resign"
+    "en-US": "Resign",
+    "vi-VN": "Chịu thua"
   },
   "gomoku-online.9dcce98a8711fb1c": {
     "zh-CN": "你获胜了",
-    "en-US": "You won"
+    "en-US": "You won",
+    "vi-VN": "Bạn đã thắng"
   },
   "gomoku-online.8c97db1069c60de1": {
     "zh-CN": "好友获胜",
-    "en-US": "Your friend won"
+    "en-US": "Your friend won",
+    "vi-VN": "Bạn chơi đã thắng"
   },
   "gomoku-online.3bd3d93eb26cd363": {
     "zh-CN": "选择好友对局，或发送新的邀请",
-    "en-US": "Select a match or send a new invitation"
+    "en-US": "Select a match or send a new invitation",
+    "vi-VN": "Chọn một ván với bạn bè hoặc gửi lời mời mới"
   },
   "gomoku-online.c90da7ce73f46e07": {
     "zh-CN": "对局不存在或无权访问",
-    "en-US": "Match not found or access denied"
+    "en-US": "Match not found or access denied",
+    "vi-VN": "Ván đấu không tồn tại hoặc bạn không có quyền truy cập"
   },
   "gomoku-online.929c5968443928ca": {
     "zh-CN": "好友尚未开通五子棋游戏权限",
-    "en-US": "Your friend does not have Gomoku access yet"
+    "en-US": "Your friend does not have Gomoku access yet",
+    "vi-VN": "Bạn chơi chưa có quyền chơi Cờ Caro"
   },
   "gomoku-online.f1861c916efab9f1": {
     "zh-CN": "与该好友已有邀请或进行中的对局",
-    "en-US": "You already have an invitation or active match with this friend"
+    "en-US": "You already have an invitation or active match with this friend",
+    "vi-VN": "Đã có lời mời hoặc ván đang chơi với người này"
   },
   "gomoku-online.ce5f8c4daf78c14f": {
     "zh-CN": "邀请已失效或无权处理",
-    "en-US": "Invitation expired or access denied"
+    "en-US": "Invitation expired or access denied",
+    "vi-VN": "Lời mời đã hết hiệu lực hoặc bạn không có quyền xử lý"
   },
   "gomoku-online.c31830498f168b6a": {
     "zh-CN": "邀请已失效或无权取消",
-    "en-US": "Invitation expired or cancellation not allowed"
+    "en-US": "Invitation expired or cancellation not allowed",
+    "vi-VN": "Lời mời đã hết hiệu lực hoặc bạn không có quyền hủy"
   },
   "gomoku-online.978b0a350419a8fb": {
     "zh-CN": "对局尚未开始或已结束",
-    "en-US": "The match has not started or has already ended"
+    "en-US": "The match has not started or has already ended",
+    "vi-VN": "Ván đấu chưa bắt đầu hoặc đã kết thúc"
   },
   "gomoku-online.a18e77b841c3e020": {
     "zh-CN": "落子位置无效",
-    "en-US": "Invalid move position"
+    "en-US": "Invalid move position",
+    "vi-VN": "Vị trí đặt quân không hợp lệ"
   },
   "gomoku-online.29466456ab06711e": {
     "zh-CN": "尚未轮到你落子",
-    "en-US": "It is not your turn"
+    "en-US": "It is not your turn",
+    "vi-VN": "Chưa đến lượt bạn"
   },
   "gomoku-online.c31e982441a7a86d": {
     "zh-CN": "此处已有棋子",
-    "en-US": "This position is occupied"
+    "en-US": "This position is occupied",
+    "vi-VN": "Vị trí này đã có quân cờ"
   },
   "gomoku-online.d0fb11ba06285bd8": {
     "zh-CN": "支持本地双人和好友联机；邀请好友对弈，黑棋先行，连续五子获胜。",
-    "en-US": "Play locally or invite a friend online. Black starts; connect five stones to win."
+    "en-US": "Play locally or invite a friend online. Black starts; connect five stones to win.",
+    "vi-VN": "Chơi hai người trên cùng thiết bị hoặc trực tuyến với bạn bè. Quân đen đi trước. Ai xếp được năm quân liên tiếp sẽ thắng."
   },
   "gomoku-online.b53fe261dba51c5c": {
     "zh-CN": "个人娱乐记录，不用于竞技排名；本地对局由客户端上报，联机对局由服务器记录。",
-    "en-US": "Personal entertainment records, not competitive rankings. Local results are client reported; online matches are recorded by the server."
+    "en-US": "Personal entertainment records, not competitive rankings. Local results are client reported; online matches are recorded by the server.",
+    "vi-VN": "Lịch sử dùng để theo dõi các ván chơi giải trí. Ứng dụng gửi kết quả ván chơi cùng thiết bị, còn máy chủ lưu ván trực tuyến."
   },
   "api.gomoku.replay.unsupported": {
     "zh-CN": "该游戏不支持棋谱回放",
-    "en-US": "This game does not support move replays"
+    "en-US": "This game does not support move replays",
+    "vi-VN": "Trò chơi này không hỗ trợ phát lại ván đấu"
   }
 }

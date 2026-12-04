@@ -1,7 +1,7 @@
 <view class="tab-bar">
   <block wx:for="{{tabs}}" wx:key="path">
-    <view wx:if="{{item.text !== '聊天' || canChat}}" class="tab-item {{selected === item.path ? 'selected' : ''}}" data-path="{{item.path}}" bindtap="select" role="button" aria-label="{{item.text}}">
-      <view class="tab-icon"><view wx:if="{{item.bubble}}" class="chat-bubble"/><text wx:else>{{item.icon}}</text></view><view>{{item.text}}</view>
+    <view wx:if="{{!item.bubble || canChat}}" class="tab-item {{selected === item.path ? 'selected' : ''}}" data-path="{{item.path}}" bindtap="select" role="button" aria-label="{{item.text}}">
+      <view class="tab-icon"><text wx:if="{{item.bubble && unread > 0}}" class="chat-count">{{unread > 99 ? '99+' : unread}}</text><view wx:if="{{item.bubble}}" class="chat-bubble"/><text wx:else>{{item.icon}}</text></view><view>{{item.text}}</view>
     </view>
   </block>
 </view>

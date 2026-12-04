@@ -1,13 +1,7 @@
 <view class="page sharing-page">
-  <view class="accounting-heading"><view class="title">共同记账</view><button wx:if="{{canShare && !sharing}}" size="mini" class="small create-button" bindtap="openSharing"><text class="button-icon">＋</text>分享账本</button></view>
+  <view class="accounting-heading"><view class="title">邀请共享</view><button wx:if="{{canShare && !sharing}}" size="mini" class="small create-button" bindtap="openSharing"><text class="button-icon">＋</text>分享账本</button></view>
   <view wx:if="{{error}}" class="error">{{error}}</view>
-  <block wx:if="{{!sharing}}">
-    <view class="sharing-intro card"><view class="name">一起记录，共同管理</view><view class="muted">选择账本并邀请对方，接受后即可共同记账。</view></view>
-    <view class="section">收到的邀请</view><view wx:if="{{loadingInvitations}}" class="empty">正在读取邀请…</view><view wx:if="{{!loadingInvitations && !invitations.length}}" class="empty">暂无邀请</view>
-    <view wx:for="{{invitations}}" wx:key="id" class="card invitation-card"><view class="name">{{item.inviter}} 邀请你共同记账</view><view class="muted">账本：{{item.accountName}}</view><view wx:if="{{canShare}}" class="actions"><button size="mini" class="small primary" data-id="{{item.id}}" data-action="accept" bindtap="replyInvitation" disabled="{{busy}}"><text class="button-icon">✓</text>接受</button><button size="mini" class="small danger" data-id="{{item.id}}" data-action="reject" bindtap="replyInvitation" disabled="{{busy}}"><text class="button-icon">×</text>拒绝</button></view><view wx:else class="muted">请联系管理员开通共同记账权限后处理邀请。</view></view>
-    <view wx:if="{{!canShare}}" class="muted">如需分享账本，请联系管理员开通共同记账权限。</view>
-  </block>
-  <block wx:else>
+  <block wx:if="{{sharing}}">
     <view class="section">① 选择账本</view><view wx:if="{{loadingAccounts && !accounts.length}}" class="empty">正在读取账本…</view><view wx:if="{{!loadingAccounts && !accounts.length}}" class="empty">暂无可分享的账本</view>
     <view wx:for="{{accounts}}" wx:key="id" class="card sharing-choice {{selectedAccount.id === item.id ? 'is-selected' : ''}}" data-id="{{item.id}}" bindtap="selectAccount"><view class="grow"><view class="name">{{item.name}}</view><view class="muted">{{item.sharedSpaceId ? '共享账本' : '个人账本'}}</view></view><text class="choice-mark">{{selectedAccount.id === item.id ? '✓' : '›'}}</text></view>
     <button wx:if="{{accountsPage * 20 < accountsTotal}}" class="secondary more-accounts" bindtap="moreAccounts" loading="{{loadingAccounts}}" disabled="{{loadingAccounts}}"><text class="button-icon">↓</text>加载更多账本</button>

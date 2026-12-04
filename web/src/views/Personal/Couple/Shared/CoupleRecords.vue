@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { createUuid } from '@/api/Common/uuid'
+import AvatarPicker from '@/components/Common/Files/AvatarPicker.vue'
 import AppIcon from '@/components/Common/Ui/AppIcon.vue'
 import { computed, h, ref, watch, onBeforeUnmount } from 'vue'
 import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
@@ -20,6 +21,7 @@ const props=defineProps<{kind:string;title:string;kinds?:string[]}>(), emit=defi
 const kind=ref(props.kind), selectedId=ref(''), opened=ref<CoupleRecord|null>(null), opening=ref(false)
 const hasProfile=ref(false),profileChecked=ref(props.kind!=='profile')
 const kindNames:Record<string,string>={anniversary:'纪念日',birthday:'生日',event:'日程',wish:'心愿',gift:'礼物',profile:'个人档案',question:'自由问答',capsule:'时间胶囊'}
+const avatarBusy=ref(false)
 const rows=computed(()=>state.rows.value.map(row=>records.get(row.id)).filter((row):row is CoupleRecord=>!!row))
 let detailVersion=0
 async function toggleRecord(row:CoupleRecord){
@@ -51,7 +53,7 @@ function albumRange(value:unknown,unit:string){if(!value)return;const date=value
 // 撤销分享时同步关闭伴侣提醒 避免私密开关与旧提醒状态冲突
 watch(()=>draft.value.visibility,value=>{if(['private','none'].includes(value))draft.value.remindBoth=false})
 const config:Module={resource:'couple-'+props.kind,title:props.title,description:'',group:'个人空间',fields:[],importable:false,
-  queryFields:[{key:'title'},...(['profile','capsule'].includes(props.kind)?[]:[{key:'date'}]),...(props.kind==='question'?[{key:'creator'}]:[])],columns:[{key:'title',label:'标题',width:220},{key:'date',label:'日期',width:130},
+  queryFields:[...(props.kind==='profile'?[]:[{key:'title'}]),...(['profile','capsule'].includes(props.kind)?[]:[{key:'date'}]),...(props.kind==='question'?[{key:'creator'}]:[])],columns:[{key:'title',label:'标题',width:220},{key:'date',label:'日期',width:130},
     {key:'nextDate',label:'下一次日期',width:130},{key:'remainingDays',label:'剩余天数',width:100},{key:'visibility',label:'可见范围',width:140},{key:'status',label:'状态',width:120}]}
 if(props.kind!=='wish')config.columns=config.columns.filter(c=>c.key!=='status')
 if(props.kind==='profile')config.columns=config.columns.filter(c=>['title','visibility'].includes(c.key))
@@ -100,7 +102,7 @@ async function edit(row:CoupleRecord){const version=++detailVersion;try{const va
 // 新建表单生成固定请求标识
 watch(state.editVisible,visible=>{if(visible&&!editing.value){kind.value=props.kind;draft.value=newCoupleContent(kind.value);savedRecord.value=undefined;uploadFiles.value=[]}if(!visible){editing.value=null;selectedQuestion.value=''}})
 // 保存成功后逐个上传 图片失败保留已保存标识以便安全重试
-async function save(){if(saving.value||!auth.can('couple:'+(editing.value?'update':'create')))return;saving.value=true;try{
+async function save(){if(saving.value||avatarBusy.value||!auth.can('couple:'+(editing.value?'update':'create')))return;saving.value=true;try{
   draft.value.aheadDays=draft.value.aheadDays.map(Number);draft.value.date=draft.value.date||'';draft.value.endDate=draft.value.endDate||'';
   let id=savedRecord.value
   if(!id){const result=await coupleApi.save(kind.value,draft.value,editing.value?.id);id=result.id;savedRecord.value=id}
@@ -131,7 +133,7 @@ const profileFields:{key:'taste'|'avoid'|'allergies'|'clothing'|'shoe'|'preferen
         <div v-if="props.kind==='profile'" class="record-tabs"><el-button v-for="row in rows" :key="row.id" :type="selectedId===row.id?'primary':'default'" @click="toggleRecord(row)"><AppIcon name="couple-profile" :size="16"/>{{t(row.mine?'我的档案':'对象档案')}}</el-button></div>
         <el-empty v-if="!rows.length&&!state.loading.value" :description="t('暂无记录')"/>
         <article v-for="row in rows" v-show="props.kind!=='profile'||selectedId===row.id||!selectedId" :key="row.id" class="space-record">
-          <div class="record-main"><span class="record-symbol"><AppIcon :name="'couple-'+row.kind" :size="24"/></span><button class="record-summary" :aria-expanded="selectedId===row.id" @click="toggleRecord(row)"><strong>{{row.content.title}}</strong><small>{{t(kindNames[row.kind]||row.kind)}} · {{row.content.date || (row.createdAt ? new Date(row.createdAt).toLocaleDateString() : '')}} <template v-if="row.remainingDays!==null"> · {{row.remainingDays}} {{t('天')}}</template></small><small v-if="row.kind==='question'">{{t('创建人')}}：{{row.creatorName}} · {{t(row.visibility==='private'?'仅自己':row.mine?'邀请对象回答':'邀请你回答')}}</small></button><AppIcon name="chevron" :size="16"/></div>
+          <div class="record-main"><span class="record-symbol"><AppIcon :name="'couple-'+row.kind" :size="24"/></span><button class="record-summary" :aria-expanded="selectedId===row.id" @click="toggleRecord(row)"><strong>{{row.kind==='profile'?row.creatorName:row.content.title}}</strong><small>{{t(kindNames[row.kind]||row.kind)}} · {{row.content.date || (row.createdAt ? new Date(row.createdAt).toLocaleDateString() : '')}} <template v-if="row.remainingDays!==null"> · {{row.remainingDays}} {{t('天')}}</template></small><small v-if="row.kind==='question'">{{t('创建人')}}：{{row.creatorName}} · {{t(row.visibility==='private'?'仅自己':row.mine?'邀请对象回答':'邀请你回答')}}</small></button><AppIcon name="chevron" :size="16"/></div>
           <div class="record-actions"><el-button v-if="row.kind==='question'&&row.mine&&row.visibility==='shared'&&!row.readOnly&&auth.can('couple:respond')" type="primary" plain :disabled="!!state.busy.value" @click="notify(row)"><AppIcon name="mail" :size="15"/>{{t('通知对方回答')}}</el-button><el-button v-if="row.mine&&!row.readOnly&&auth.can('couple:update')&&(row.kind!=='capsule'||row.lifecycle==='draft')" type="warning" plain @click="edit(row)"><AppIcon name="edit" :size="15"/>{{t('编辑')}}</el-button><el-button v-if="row.kind!=='profile'&&row.mine&&!row.readOnly&&auth.can('couple:delete')" type="danger" plain @click="remove(row)"><AppIcon name="delete" :size="15"/>{{t('删除')}}</el-button></div>
           <div v-if="selectedId===row.id" class="record-expanded"><p v-if="opening">{{t('正在加载…')}}</p><CoupleProfileDetail v-else-if="opened?.kind==='profile'" :record="opened"/><CoupleEntryDetail v-else-if="opened" :record="opened" @changed="reloadOpened"/></div>
         </article>
@@ -140,7 +142,7 @@ const profileFields:{key:'taste'|'avoid'|'allergies'|'clothing'|'shoe'|'preferen
     <template v-if="kind==='period'" #aside><section class="cycle-calendar"><div class="panel-caption"><span>{{t('生理周期')}}</span><small>{{t('已记录的日期会在月历中标记')}}</small></div><el-calendar v-model="calendarMonth"><template #date-cell="{data}"><div class="calendar-day" :class="{'has-record':inPeriod(data.day)}">{{data.day.slice(-2)}}<small>{{inPeriod(data.day)}}</small></div></template></el-calendar></section></template>
     <template #context>
       <el-alert v-if="dictionaryError" :title="dictionaryError" type="error" :closable="false"/>
-      <el-alert v-if="kind==='profile'" :title="t('本人填写并共享的资料')" :description="t('头像沿用账号资料 此处只维护口味 忌口 过敏 衣服鞋码 喜好和礼物线索')" :closable="false" />
+      <el-alert v-if="kind==='profile'" :title="t('本人填写并共享的资料')" :description="t('可设置档案头像，记录口味、忌口、过敏、尺码、喜好和礼物线索')" :closable="false" />
       <template v-if="kind==='period'">
         <el-alert :title="t('估计不构成医疗诊断 不提供安全期判断')" :description="stats?.average?t('平均周期 {0} 天 下次经期估计 {1}',[stats.average,stats.estimatedDate]):t('数据不足或周期不规则 暂不预测')" :closable="false" />
       </template>
@@ -149,10 +151,10 @@ const profileFields:{key:'taste'|'avoid'|'allergies'|'clothing'|'shoe'|'preferen
       <el-dialog v-model="state.editVisible.value" :title="t(title)" width="min(760px, 94vw)" :close-on-click-modal="!saving" :show-close="!saving" :close-on-press-escape="!saving" destroy-on-close>
         <div v-if="props.kinds && !editing" class="record-tabs"><el-button v-for="option in props.kinds" :key="option" :type="kind===option?'primary':'default'" :disabled="saving||!!savedRecord" @click="chooseType(option)"><AppIcon :name="'couple-'+option" :size="16"/>{{t(kindNames[option]||option)}}</el-button></div>
         <el-form label-position="left" label-width="120px" class="couple-form" :disabled="saving||!!savedRecord">
-          <el-form-item :label="t(kind==='profile'?'昵称':'标题')"><el-input v-model="draft.title" maxlength="120" /></el-form-item>
+          <el-form-item v-if="kind!=='profile'" :label="t('标题')"><el-input v-model="draft.title" maxlength="120" /></el-form-item>
           <el-form-item v-if="kind==='question'" :label="t('预设问题')"><DictionarySelect :model-value="selectedQuestion" type="couple_question_preset" @update:model-value="chooseQuestion"/></el-form-item>
           <el-form-item v-if="kind==='question'" :label="t('可见范围')"><DictionarySelect v-model="draft.visibility" type="couple_visibility"/></el-form-item>
-          <template v-if="kind==='profile'"><el-form-item v-for="field in profileFields" :key="field.key" :label="t(field.label)"><el-input v-model="draft[field.key]" :maxlength="field.max" /></el-form-item></template>
+          <el-form-item v-if="kind==='profile'" :label="t('头像')"><AvatarPicker :model-value="draft.avatarData || ''" @update:model-value="value=>draft.avatarData=value || ''" @busy="value=>avatarBusy=value" :disabled="saving"/></el-form-item><template v-if="kind==='profile'"><el-form-item v-for="field in profileFields" :key="field.key" :label="t(field.label)"><el-input v-model="draft[field.key]" :maxlength="field.max" /></el-form-item></template>
           <section v-if="kind==='profile'" class="wide eye-history"><h3>{{t('左右眼检查记录')}}</h3><p>{{t('视力按检查单原样填写，散光单位为屈光度 D。')}}</p><div v-for="(eye,index) in draft.eyeRecords" :key="index" class="eye-record"><el-date-picker v-model="eye.date" type="date" value-format="YYYY-MM-DD"/><el-button type="danger" text @click="draft.eyeRecords?.splice(index,1)"><AppIcon name="delete" :size="16"/>{{t('删除检查记录')}}</el-button><div class="eye-grid"><span>{{t('项目')}}</span><span>{{t('左眼')}}</span><span>{{t('右眼')}}</span><span>{{t('视力')}}</span><el-input v-model="eye.leftVision" maxlength="20"/><el-input v-model="eye.rightVision" maxlength="20"/><span>{{t('散光 D')}}</span><el-input-number v-model="eye.leftAstigmatism" :precision="2"/><el-input-number v-model="eye.rightAstigmatism" :precision="2"/></div></div><el-button type="success" plain @click="addEyeRecord"><AppIcon name="plus" :size="16"/>{{t('添加检查记录')}}</el-button></section>
           <el-form-item v-if="['anniversary','wish'].includes(kind)" :label="t('分类')"><DictionarySelect v-model="draft.category" :type="'couple_'+kind+'_category'"/></el-form-item>
           <el-form-item v-if="['event','checklist'].includes(kind)" :label="t('分类')"><DictionarySelect v-model="draft.category" :type="'couple_'+kind+'_category'"/></el-form-item>
@@ -192,7 +194,7 @@ const profileFields:{key:'taste'|'avoid'|'allergies'|'clothing'|'shoe'|'preferen
             <el-form-item :label="t('优先级')"><DictionarySelect :model-value="String(draft.priority)" type="couple_priority" @update:model-value="(value: unknown)=>draft.priority=Number(value)"/></el-form-item>
             <el-form-item :label="t('链接')"><el-input v-model="draft.link" maxlength="1000" /></el-form-item>
           </template>
-          <el-form-item class="wide" :label="t(kind==='question'?'问题内容':kind==='gift'?'准备事项':kind==='capsule'?'信件正文':'备注')"><el-input v-model="draft.notes" type="textarea" :rows="4" maxlength="4000" /></el-form-item>
+          <el-form-item class="wide" :label="t(kind==='question'?'问题内容':kind==='gift'?'准备事项':kind==='capsule'?'正文':'备注')"><el-input v-model="draft.notes" type="textarea" :rows="kind==='capsule'?12:4" maxlength="4000" /></el-form-item>
           <template v-if="['anniversary','birthday','period','wish','event','gift','checklist'].includes(kind)">
             <el-form-item :label="t('启用提醒')"><el-switch v-model="draft.reminder" /></el-form-item>
             <el-form-item :label="t('同时提醒伴侣')"><el-switch v-model="draft.remindBoth" :disabled="kind==='gift'||['private','none'].includes(draft.visibility)" /></el-form-item>
@@ -203,7 +205,7 @@ const profileFields:{key:'taste'|'avoid'|'allergies'|'clothing'|'shoe'|'preferen
           <CoupleMemories v-if="kind==='album'" class="wide" v-model:selected-ids="draft.selectedIds" :from="draft.date" :until="draft.endDate"/>
         </el-form>
         <el-alert v-if="savedRecord" :title="t('记录已保存 图片上传失败可直接重试保存')" type="info" :closable="false" />
-        <template #footer><el-button class="action-close" :disabled="saving" @click="state.editVisible.value=false"><AppIcon name="close" :size="16" />{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="saving" @click="save"><AppIcon name="check" :size="16" />{{t('保存')}}</el-button></template>
+        <template #footer><el-button class="action-close" :disabled="saving" @click="state.editVisible.value=false"><AppIcon name="close" :size="16" />{{t('取消')}}</el-button><el-button class="action-save" type="primary" :loading="saving" :disabled="avatarBusy" @click="save"><AppIcon name="check" :size="16" />{{t('保存')}}</el-button></template>
       </el-dialog>
     </template>
     <template #detail-dialog>

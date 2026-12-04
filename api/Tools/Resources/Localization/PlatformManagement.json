@@ -1,46 +1,57 @@
 {
   "api.message.0010": {
     "zh-CN": "上级组织不存在",
-    "en-US": "Parent organization does not exist"
+    "en-US": "Parent organization does not exist",
+    "vi-VN": "Tổ chức cha mẹ không tồn tại"
   },
   "api.message.0057": {
     "zh-CN": "只有管理员可以创建其他组织",
-    "en-US": "Only administrators can create other organizations"
+    "en-US": "Only administrators can create other organizations",
+    "vi-VN": "Chỉ nhà quản trị mới có khả năng tạo ra các tổ chức khác"
   },
   "api.message.0093": {
     "zh-CN": "当前未开放注册",
-    "en-US": "Registration is currently disabled"
+    "en-US": "Registration is currently disabled",
+    "vi-VN": "Đăng ký hiện bị tắt"
   },
   "api.message.0140": {
     "zh-CN": "登录账号已存在",
-    "en-US": "Login account already exists"
+    "en-US": "Login account already exists",
+    "vi-VN": "Tài khoản đăng nhập đã có"
   },
   "api.message.0151": {
     "zh-CN": "组织名称长度不符合配置限制",
-    "en-US": "Organization name length does not comply with configured limits"
+    "en-US": "Organization name length does not comply with configured limits",
+    "vi-VN": "Độ dài tên tổ chức không tuân theo những giới hạn đã cấu hình"
   },
   "api.message.0153": {
     "zh-CN": "组织数据库已存在 请更换组织编码",
-    "en-US": "Organization database already exists; choose another organization code"
+    "en-US": "Organization database already exists; choose another organization code",
+    "vi-VN": "Cơ sở dữ liệu tổ chức đã có; hãy chọn một mã tổ chức khác"
   },
   "api.message.0155": {
     "zh-CN": "组织编码不符合配置规则",
-    "en-US": "Organization code does not comply with configured rules"
+    "en-US": "Organization code does not comply with configured rules",
+    "vi-VN": "Mã tổ chức không tuân theo quy tắc đã cấu hình"
   },
   "api.message.0157": {
     "zh-CN": "组织编码对应的数据库已存在 请更换组织编码",
-    "en-US": "A database matching this organization code already exists; choose another code"
+    "en-US": "A database matching this organization code already exists; choose another code",
+    "vi-VN": "Một cơ sở dữ liệu tương ứng với mã tổ chức này đã có; hãy chọn một mã khác"
   },
   "api.message.0158": {
     "zh-CN": "组织编码已被使用 包括已软删除的组织",
-    "en-US": "Organization code is already in use, including by a soft-deleted organization"
+    "en-US": "Organization code is already in use, including by a soft-deleted organization",
+    "vi-VN": "Mã tổ chức đang được sử dụng, bao gồm cả một tổ chức mềm mại."
   },
   "api.message.0184": {
     "zh-CN": "该组织正在创建 请稍后重试",
-    "en-US": "Organization is being created; try again later"
+    "en-US": "Organization is being created; try again later",
+    "vi-VN": "Tổ chức đang được tạo ra; hãy thử lại sau"
   },
   "organizations.catalog.admin": {
     "zh-CN": "只有管理员可以查看主库",
-    "en-US": "Only administrators can view the main database"
+    "en-US": "Only administrators can view the main database",
+    "vi-VN": "Chỉ nhà quản trị có khả năng xem cơ sở dữ liệu chính"
   }
 }

@@ -13,17 +13,14 @@ module.exports = {
     if (!session.guard()) return
     if (!session.can('todos-lists:read')) { this.setData({ error: '当前账号没有待办清单查看权限' }); return }
     this.setData({ canShare: session.can('todos-lists:share') })
-    this.loadInvitations()
+    this.openSharing()
   },
   async openSharing() {
     if (!this.data.canShare || this.data.loading) return
     this.setData({ sharing: true, sharedList: null })
     await this.loadShareLists()
   },
-  closeSharing() {
-    if (!this.data.shareBusy && !this.data.searching && !this.data.loading)
-      this.setData({ sharing: false, sharedList: null, shareError: '', error: '' })
-  },
+  closeSharing() { if (!this.data.shareBusy) wx.navigateBack() },
   async loadShareLists() {
     this.setData({ loading: true, error: '' })
     try {

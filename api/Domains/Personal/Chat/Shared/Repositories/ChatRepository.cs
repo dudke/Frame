@@ -223,7 +223,7 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
                     && !later.IsDeleted && later.Sequence > message.Sequence).Any())
             .Select(message => new ChatMessage
             {
-                Id = message.Id, ConversationId = message.ConversationId, CreatedAt = message.CreatedAt,
+                Id = message.Id, Sequence = message.Sequence, ConversationId = message.ConversationId, CreatedAt = message.CreatedAt,
                 Body = SqlFunc.IIF(message.Body == "" && SqlFunc.Subqueryable<ChatAttachment>()
                     .Where(a => a.MessageId == message.Id && a.ConversationId == message.ConversationId && !a.IsDeleted).Any(),
                     "[附件]", message.Body.Substring(0, 120))
@@ -232,7 +232,7 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
         var unreadCounts = ids.Length == 0 ? new Dictionary<long, int>() : (await store.Db.Queryable<ChatMessage>()
             .Where(message => ids.Contains(message.ConversationId) && !message.IsDeleted && message.OwnerUserId != actor
                 && SqlFunc.Subqueryable<ChatMember>().Where(member => member.OwnerUserId == actor && !member.IsDeleted
-                    && member.ConversationId == message.ConversationId && member.ReadSequence < message.Sequence).Any())
+                    && member.ConversationId == message.ConversationId && member.ReadSequence < message.Sequence && member.ClearedSequence < message.Sequence).Any())
             .GroupBy(x => x.ConversationId).Select(x => new { x.ConversationId, Count = SqlFunc.AggregateCount(x.Id) }).ToListAsync())
             .ToDictionary(x => x.ConversationId, x => x.Count);
         var byId = conversations.ToDictionary(x => x.Id);
@@ -242,6 +242,7 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
             if (!byId.TryGetValue(member.ConversationId, out var conversation)) continue;
             users.TryGetValue(conversation.LowUserId == actor ? conversation.HighUserId : conversation.LowUserId, out var user);
             lastMessages.TryGetValue(conversation.Id, out var last);
+            if (last != null && last.Sequence <= member.ClearedSequence) last = null;
             var contact = remarks.GetValueOrDefault(user?.Id ?? 0);
             items.Add(new { id = conversation.Id, contactId = contact.Id, member = new { member.Id, member.Version, member.Pinned, member.Hidden, member.ReadSequence },
                 user = user == null ? null : Public(user, contact.Remark ?? ""), last = last == null ? null : new { last.Body, last.CreatedAt }, unread = unreadCounts.GetValueOrDefault(conversation.Id) });
@@ -257,31 +258,38 @@ public sealed class ChatRepository(AccountFeatureRepository store, API.Tools.Com
         var unread = await store.Db.Queryable<ChatMessage>()
             .Where(message => !message.IsDeleted && message.OwnerUserId != actor
                 && SqlFunc.Subqueryable<ChatMember>().Where(member => !member.IsDeleted && member.OwnerUserId == actor
-                    && member.ConversationId == message.ConversationId && member.ReadSequence < message.Sequence).Any()
+                    && member.ConversationId == message.ConversationId && member.ReadSequence < message.Sequence && member.ClearedSequence < message.Sequence).Any()
                 && SqlFunc.Subqueryable<ChatConversation>().Where(conversation => !conversation.IsDeleted
                     && conversation.Id == message.ConversationId && (conversation.LowUserId == actor || conversation.HighUserId == actor)).Any())
             .CountAsync();
         return new { unread };
     }
-    /// <summary>聊天：按消息游标读取会话历史。</summary>
-    /// <param name="id">标识。</param>
-    /// <param name="before">向前分页的消息序号。</param>
-    /// <param name="after">向后分页的消息序号。</param>
-    /// <param name="size">每页条数。</param>
-    /// <param name="filters">筛选条件。</param>
+    /// <summary>通过当前账号的联系人关系定位已有会话。</summary>
+    /// <param name="contactId">联系人关系标识。</param>
     /// <returns>操作结果。</returns>
-    public async Task<object> Messages(long id, long before, long after, int size, string? filters = null)
+    public async Task<long?> ContactConversation(long contactId)
     {
-        var (conversation, _) = await Participant(id);
+        var contact = await Contact(contactId);
+        return await store.Db.Queryable<ChatConversation>().Where(x => !x.IsDeleted && x.LowUserId == contact.LowUserId && x.HighUserId == contact.HighUserId)
+            .Select(x => (long?)x.Id).FirstAsync();
+    }
+    /// <summary>按当前账号清除边界及消息筛选条件读取历史。</summary>
+    public async Task<object> Messages(long id, long before, long after, int size, string? filters = null, string? kind = null)
+    {
+        var (conversation, member) = await Participant(id);
         if (before < 0 || after < 0 || before > 0 && after > 0 || before > conversation.LastSequence || after > conversation.LastSequence || size is < 1 or > 100) throw new BusinessException("消息游标无效");
-        var query = store.Db.Queryable<ChatMessage>().Where(x => !x.IsDeleted && x.ConversationId == id)
+        var query = store.Db.Queryable<ChatMessage>().Where(x => !x.IsDeleted && x.ConversationId == id && x.Sequence > member.ClearedSequence)
             .WhereIF(before > 0, x => x.Sequence < before).WhereIF(after > 0, x => x.Sequence > after);
+        if (kind is not (null or "" or "image" or "voice" or "file")) throw new BusinessException("消息类型无效");
+        if (kind == "image") query = query.Where(m => SqlFunc.Subqueryable<ChatAttachment>().Where(a => !a.IsDeleted && a.ConversationId == id && a.MessageId == m.Id && a.ContentType.StartsWith("image/")).Any());
+        if (kind == "voice") query = query.Where(m => SqlFunc.Subqueryable<ChatAttachment>().Where(a => !a.IsDeleted && a.ConversationId == id && a.MessageId == m.Id && a.ContentType.StartsWith("audio/") && a.FileName.StartsWith("聊天语音-")).Any());
+        if (kind == "file") query = query.Where(m => SqlFunc.Subqueryable<ChatAttachment>().Where(a => !a.IsDeleted && a.ConversationId == id && a.MessageId == m.Id && !a.ContentType.StartsWith("image/") && !(a.ContentType.StartsWith("audio/") && a.FileName.StartsWith("聊天语音-"))).Any());
         var predicate=FieldCatalog.Predicate<ChatMessage>(filters,options,definitions:[new("body","消息内容","text",true,false),new("createdAt","发送时间","date",true,false)]);
         if(predicate != null) query=query.Where(predicate);
         var items = after > 0 ? await query.OrderBy(x => x.Sequence).Take(size).ToListAsync() : await query.OrderBy(x => x.Sequence, OrderByType.Desc).Take(size).ToListAsync();
         var ids=items.Select(x=>x.Id).ToArray();
         var attachments=ids.Length==0?new List<ChatAttachment>():await store.Db.Queryable<ChatAttachment>().Where(x=>x.ConversationId==id && x.MessageId!=null && ids.Contains(x.MessageId.Value) && !x.IsDeleted).ToListAsync();
         foreach(var row in items) row.Attachment=attachments.FirstOrDefault(x=>x.MessageId==row.Id);
-        return new { items = items.OrderBy(x => x.Sequence).Select(API.Domains.Personal.Chat.Dtos.ChatMessageView.From), lastSequence = conversation.LastSequence, hasMore = items.Count == size };
+        return new { items = items.OrderBy(x => x.Sequence).Select(API.Domains.Personal.Chat.Dtos.ChatMessageView.From), lastSequence = conversation.LastSequence, clearedSequence = member.ClearedSequence, hasMore = items.Count == size };
     }
 }

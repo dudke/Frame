@@ -1,162 +1,202 @@
 {
   "couple.message.1": {
     "zh-CN": "查询条件无效",
-    "en-US": "Invalid query filters"
+    "en-US": "Invalid query filters",
+    "vi-VN": "Bộ lọc truy vấn không hợp lệ"
   },
   "couple.message.2": {
     "zh-CN": "存在待处理邀请 请先接受或撤销",
-    "en-US": "A pending invitation exists. Accept or revoke it first."
+    "en-US": "A pending invitation exists. Accept or revoke it first.",
+    "vi-VN": "Có một lời mời đang chờ. Chấp nhận hoặc thu hồi nó trước."
   },
   "couple.message.3": {
     "zh-CN": "分享级别无效",
-    "en-US": "Invalid sharing level"
+    "en-US": "Invalid sharing level",
+    "vi-VN": "Cấp chia sẻ không hợp lệ"
   },
   "couple.message.4": {
     "zh-CN": "分享需要有效情侣关系",
-    "en-US": "Sharing requires an active couple relationship"
+    "en-US": "Sharing requires an active couple relationship",
+    "vi-VN": "Chia sẻ đòi hỏi một mối quan hệ vợ chồng tích cực"
   },
   "couple.message.5": {
     "zh-CN": "分页或查询参数无效",
-    "en-US": "Invalid pagination or query parameters"
+    "en-US": "Invalid pagination or query parameters",
+    "vi-VN": "Đang tạo thông tin cần truy vấn không hợp lệ"
   },
   "couple.message.6": {
     "zh-CN": "关系不存在",
-    "en-US": "Relationship not found"
+    "en-US": "Relationship not found",
+    "vi-VN": "Không tìm thấy quan hệ"
   },
   "couple.message.7": {
     "zh-CN": "关系不是绑定状态",
-    "en-US": "The relationship is not active"
+    "en-US": "The relationship is not active",
+    "vi-VN": "Mối quan hệ này không được kết nối."
   },
   "couple.message.8": {
     "zh-CN": "记录不存在或无权访问",
-    "en-US": "Record not found or access denied"
+    "en-US": "Record not found or access denied",
+    "vi-VN": "Bản ghi không tồn tại hoặc bạn không có quyền truy cập"
   },
   "couple.message.9": {
     "zh-CN": "记录类型无效",
-    "en-US": "Invalid record type"
+    "en-US": "Invalid record type",
+    "vi-VN": "Kiểu hồ sơ không hợp lệ"
   },
   "couple.message.10": {
     "zh-CN": "记录选项无效",
-    "en-US": "Invalid record options"
+    "en-US": "Invalid record options",
+    "vi-VN": "Tùy chọn hồ sơ không hợp lệ"
   },
   "couple.message.11": {
     "zh-CN": "记录已变更 请刷新后重试",
-    "en-US": "The record has changed. Refresh and try again."
+    "en-US": "The record has changed. Refresh and try again.",
+    "vi-VN": "Kỷ lục đã thay đổi, làm tươi tỉnh và thử lại."
   },
   "couple.message.12": {
     "zh-CN": "仅受邀人可以接受",
-    "en-US": "Only the invited user can accept"
+    "en-US": "Only the invited user can accept",
+    "vi-VN": "Chỉ có người được mời mới có thể chấp nhận"
   },
   "couple.message.13": {
     "zh-CN": "经期记录日期重叠",
-    "en-US": "Period records overlap"
+    "en-US": "Period records overlap",
+    "vi-VN": "Ngày trong các bản ghi kỳ kinh bị trùng"
   },
   "couple.message.14": {
     "zh-CN": "经期日期范围无效",
-    "en-US": "Invalid period date range"
+    "en-US": "Invalid period date range",
+    "vi-VN": "Phạm vi ngày chu kỳ không hợp lệ"
   },
   "couple.message.15": {
     "zh-CN": "历史关系内容不能分享给新伴侣 请另建记录",
-    "en-US": "Historical relationship records cannot be shared with a new partner. Create a new record."
+    "en-US": "Historical relationship records cannot be shared with a new partner. Create a new record.",
+    "vi-VN": "Không thể chia sẻ hồ sơ quan hệ lịch sử với một đối tác mới. Tạo một kỷ lục mới."
   },
   "couple.message.16": {
     "zh-CN": "链接必须使用 HTTP 或 HTTPS",
-    "en-US": "Links must use HTTP or HTTPS"
+    "en-US": "Links must use HTTP or HTTPS",
+    "vi-VN": "Liên kết phải dùng HTTP hay HTTPS"
   },
   "couple.message.17": {
     "zh-CN": "启用提醒必须设置日期和提前天数",
-    "en-US": "Set an event date and advance days before enabling reminders"
+    "en-US": "Set an event date and advance days before enabling reminders",
+    "vi-VN": "Đặt ngày sự kiện và số ngày báo trước để bật lời nhắc"
   },
   "couple.message.18": {
     "zh-CN": "请编辑已有本人档案",
-    "en-US": "Edit your existing profile"
+    "en-US": "Edit your existing profile",
+    "vi-VN": "Sửa hồ sơ đã có"
   },
   "couple.message.19": {
     "zh-CN": "请求标识或来源无效",
-    "en-US": "Invalid request ID or source"
+    "en-US": "Invalid request ID or source",
+    "vi-VN": "Mã số hay nguồn yêu cầu không hợp lệ"
   },
   "couple.message.20": {
     "zh-CN": "请求标识已用于其他内容",
-    "en-US": "The request ID has already been used for different content"
+    "en-US": "The request ID has already been used for different content",
+    "vi-VN": "ID yêu cầu đã được dùng cho nội dung khác"
   },
   "couple.message.21": {
     "zh-CN": "请填写有效完成日期",
-    "en-US": "Enter a valid completion date"
+    "en-US": "Enter a valid completion date",
+    "vi-VN": "Nhập một ngày hoàn tất hợp lệ"
   },
   "couple.message.22": {
     "zh-CN": "请选择本组织有效用户",
-    "en-US": "Select an active user in this organization"
+    "en-US": "Select an active user in this organization",
+    "vi-VN": "Chọn một người dùng hoạt động trong tổ chức này"
   },
   "couple.message.23": {
     "zh-CN": "日期必须在1901至2099年之间",
-    "en-US": "Dates must be between 1901 and 2099"
+    "en-US": "Dates must be between 1901 and 2099",
+    "vi-VN": "Ngày phải nằm trong khoảng từ năm 1901 đến năm 2099"
   },
   "couple.message.24": {
     "zh-CN": "私人内容不能提醒双方",
-    "en-US": "Private content cannot remind both partners"
+    "en-US": "Private content cannot remind both partners",
+    "vi-VN": "Nội dung riêng tư không thể gửi lời nhắc cho cả hai người"
   },
   "couple.message.25": {
     "zh-CN": "提醒不存在",
-    "en-US": "Reminder not found"
+    "en-US": "Reminder not found",
+    "vi-VN": "Lời nhắc không tồn tại"
   },
   "couple.message.26": {
     "zh-CN": "提醒时间或提前天数无效",
-    "en-US": "Invalid reminder time or advance days"
+    "en-US": "Invalid reminder time or advance days",
+    "vi-VN": "Thời điểm nhắc hoặc số ngày báo trước không hợp lệ"
   },
   "couple.message.27": {
     "zh-CN": "图片不存在",
-    "en-US": "Image not found"
+    "en-US": "Image not found",
+    "vi-VN": "Không tìm thấy ảnh"
   },
   "couple.message.28": {
     "zh-CN": "图片大小无效",
-    "en-US": "Invalid image size"
+    "en-US": "Invalid image size",
+    "vi-VN": "Cỡ ảnh không hợp lệ"
   },
   "couple.message.29": {
     "zh-CN": "图片数量已达上限",
-    "en-US": "The image limit has been reached"
+    "en-US": "The image limit has been reached",
+    "vi-VN": "Đã tới giới hạn ảnh"
   },
   "couple.message.30": {
     "zh-CN": "无效关系动作",
-    "en-US": "Invalid relationship action"
+    "en-US": "Invalid relationship action",
+    "vi-VN": "Hành động quan hệ không hợp lệ"
   },
   "couple.message.31": {
     "zh-CN": "邀请已失效",
-    "en-US": "The invitation has expired or is no longer valid"
+    "en-US": "The invitation has expired or is no longer valid",
+    "vi-VN": "Giấy mời đã hết hạn hoặc không còn giá trị"
   },
   "couple.message.32": {
     "zh-CN": "在一起日期不能晚于今天",
-    "en-US": "The relationship start date cannot be in the future"
+    "en-US": "The relationship start date cannot be in the future",
+    "vi-VN": "Mối quan hệ bắt đầu không thể trong tương lai"
   },
   "couple.message.33": {
     "zh-CN": "账号已有有效情侣关系",
-    "en-US": "An account already has an active couple relationship"
+    "en-US": "An account already has an active couple relationship",
+    "vi-VN": "Một tài khoản đã có một mối quan hệ vợ chồng tích cực"
   },
   "couple.message.34": {
     "zh-CN": "只能撤销待处理邀请",
-    "en-US": "Only pending invitations can be revoked"
+    "en-US": "Only pending invitations can be revoked",
+    "vi-VN": "Chỉ có thể hủy bỏ giấy mời tạm hoãn"
   },
   "couple.message.35": {
     "zh-CN": "只能上传 JPG 或 PNG 图片",
-    "en-US": "Only JPG or PNG images are allowed"
+    "en-US": "Only JPG or PNG images are allowed",
+    "vi-VN": "Chỉ cho phép ảnh JPG hay PNG"
   },
   "couple.message.36": {
     "zh-CN": "只允许心愿照片和本人头像",
-    "en-US": "Images are allowed only for wishes and your own profile"
+    "en-US": "Images are allowed only for wishes and your own profile",
+    "vi-VN": "Ảnh được cho phép chỉ cho mong muốn và hồ sơ riêng của bạn"
   },
   "couple.navigation.plans": {
     "zh-CN": "共同计划",
-    "en-US": "Shared plans"
+    "en-US": "Shared plans",
+    "vi-VN": "Kế hoạch chia sẻ"
   },
   "couple.navigation.profile": {
     "zh-CN": "个人档案",
-    "en-US": "Personal profile"
+    "en-US": "Personal profile",
+    "vi-VN": "Hồ sơ cá nhân"
   },
   "couple.refinement.38": {
     "zh-CN": "请选择有效的业务分类",
-    "en-US": "Choose an enabled category."
+    "en-US": "Choose an enabled category.",
+    "vi-VN": "Chọn phân loại đã bật."
   },
   "couple.refinement.39": {
     "zh-CN": "个人档案使用账号头像",
-    "en-US": "Personal profiles use the account avatar"
+    "en-US": "Personal profiles use the account avatar",
+    "vi-VN": "Các hồ sơ cá nhân sử dụng chức năng tài khoản"
   }
 }

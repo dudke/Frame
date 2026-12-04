@@ -1,4 +1,4 @@
-﻿#requires -Version 5.1
+#requires -Version 5.1
 # 本机回环端口通过 SSH 连接云端翻译服务；不向公网开放翻译端口。
 $ErrorActionPreference = 'Stop'
 function Test-TranslationConnection {
@@ -12,9 +12,13 @@ function Test-TranslationConnection {
     } catch { return $false }
 }
 if (Test-TranslationConnection) { Write-Host '[完成] 本机翻译连接已可用。'; exit 0 }
+$server = $env:FRAME_DEPLOY_SERVER
+if ([string]::IsNullOrWhiteSpace($server) -or $server.StartsWith('-') -or $server -notmatch '^[a-zA-Z0-9_.@:-]+$') { throw '请设置 FRAME_DEPLOY_SERVER（user@host）。' }
+$remote = $env:FRAME_TRANSLATION_TARGET
+if ([string]::IsNullOrWhiteSpace($remote) -or $remote -notmatch '^[a-zA-Z0-9_.-]+:[0-9]{1,5}$') { throw '请设置 FRAME_TRANSLATION_TARGET（内网主机:端口）。' }
 $ssh = (Get-Command ssh.exe -ErrorAction Stop).Source
 $arguments = @('-N', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ExitOnForwardFailure=yes', '-o', 'ClearAllForwardings=no',
-    '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=3', '-L', '127.0.0.1:15000:172.18.0.1:5000', 'root@8.134.213.31')
+    '-o', 'ServerAliveInterval=30', '-o', 'ServerAliveCountMax=3', '-L', ("127.0.0.1:15000:" + $remote), $server)
 $process = Start-Process -FilePath $ssh -ArgumentList $arguments -WindowStyle Hidden -PassThru
 for ($attempt = 0; $attempt -lt 15; $attempt++) {
     Start-Sleep -Seconds 1

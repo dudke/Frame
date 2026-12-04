@@ -25,6 +25,8 @@ public sealed class ChatMember : AccountFeatureEntity
     public bool Pinned { get; set; }
     /// <summary>是否隐藏会话。</summary>
     public bool Hidden { get; set; }
+    /// <summary>本人清除历史的截止序号，不影响另一方记录。</summary>
+    [SugarColumn(DefaultValue = "0")] public long ClearedSequence { get; set; }
     /// <summary>已读消息序号。</summary>
     public long ReadSequence { get; set; }
     /// <summary>最新消息时间。</summary>

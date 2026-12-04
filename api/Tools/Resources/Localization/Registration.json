@@ -1,106 +1,132 @@
 {
   "registration.1": {
     "zh-CN": "验证码发送过于频繁 请稍后重试",
-    "en-US": "Verification codes are being requested too frequently. Try again later."
+    "en-US": "Verification codes are being requested too frequently. Try again later.",
+    "vi-VN": "Đã gửi mã xác minh quá thường xuyên. Hãy thử lại sau."
   },
   "registration.2": {
     "zh-CN": "验证码用途无效",
-    "en-US": "Invalid verification purpose"
+    "en-US": "Invalid verification purpose",
+    "vi-VN": "Mục đích sử dụng mã xác minh không hợp lệ"
   },
   "registration.3": {
     "zh-CN": "验证码无效或已过期 请重新获取",
-    "en-US": "Invalid or expired code. Request a new code."
+    "en-US": "Invalid or expired code. Request a new code.",
+    "vi-VN": "Mã xác minh không hợp lệ hoặc đã hết hạn. Hãy yêu cầu mã mới."
   },
   "registration.4": {
     "zh-CN": "短信供应商尚未配置",
-    "en-US": "The SMS provider has not been configured"
+    "en-US": "The SMS provider has not been configured",
+    "vi-VN": "Chưa cấu hình nhà cung cấp SMS"
   },
   "registration.5": {
     "zh-CN": "演示组织暂不可用",
-    "en-US": "The demo organization is unavailable"
+    "en-US": "The demo organization is unavailable",
+    "vi-VN": "Tổ chức mẫu tạm thời không khả dụng"
   },
   "registration.6": {
     "zh-CN": "手机号已注册 请直接登录或绑定已有账号",
-    "en-US": "This phone is registered. Sign in or bind the existing account."
+    "en-US": "This phone is registered. Sign in or bind the existing account.",
+    "vi-VN": "Số điện thoại đã được đăng ký. Hãy đăng nhập hoặc liên kết với tài khoản hiện có."
   },
   "registration.7": {
     "zh-CN": "小程序注册尚未开放",
-    "en-US": "Mini program registration is disabled"
+    "en-US": "Mini program registration is disabled",
+    "vi-VN": "Chưa mở đăng ký trong chương trình nhỏ"
   },
   "registration.8": {
     "zh-CN": "账号或显示名称格式无效",
-    "en-US": "Invalid account or display name"
+    "en-US": "Invalid account or display name",
+    "vi-VN": "Định dạng tài khoản hoặc tên hiển thị không hợp lệ"
   },
   "registration.9": {
     "zh-CN": "当前账号未开放小程序组织选择",
-    "en-US": "Organization selection is disabled for this account"
+    "en-US": "Organization selection is disabled for this account",
+    "vi-VN": "Tài khoản này chưa được phép chọn tổ chức trong chương trình nhỏ"
   },
   "registration.10": {
     "zh-CN": "没有该组织的登录资格",
-    "en-US": "You cannot sign in to this organization"
+    "en-US": "You cannot sign in to this organization",
+    "vi-VN": "Bạn không có quyền đăng nhập vào tổ chức này"
   },
   "registration.11": {
     "zh-CN": "登录账号格式无效",
-    "en-US": "Invalid account name"
+    "en-US": "Invalid account name",
+    "vi-VN": "Định dạng tài khoản đăng nhập không hợp lệ"
   },
   "registration.12": {
     "zh-CN": "该账号已设置登录凭据",
-    "en-US": "This account already has login credentials"
+    "en-US": "This account already has login credentials",
+    "vi-VN": "Tài khoản này đã có thông tin đăng nhập"
   },
   "registration.13": {
     "zh-CN": "手机号不能直接清空 请验证新手机号",
-    "en-US": "Verify a new phone number before replacing the existing one"
+    "en-US": "Verify a new phone number before replacing the existing one",
+    "vi-VN": "Hãy xác minh số điện thoại mới trước khi thay thế số hiện tại"
   },
   "registration.14": {
     "zh-CN": "仅平台管理员可操作",
-    "en-US": "Only platform administrators may perform this operation"
+    "en-US": "Only platform administrators may perform this operation",
+    "vi-VN": "Chỉ quản trị viên nền tảng có thể thực hiện"
   },
   "registration.15": {
     "zh-CN": "请输入有效的网站网址",
-    "en-US": "Enter a valid website URL"
+    "en-US": "Enter a valid website URL",
+    "vi-VN": "Nhập URL trang web hợp lệ"
   },
   "registration.16": {
     "zh-CN": "该组织或账号已有申请记录",
-    "en-US": "An application already exists for this organization or account"
+    "en-US": "An application already exists for this organization or account",
+    "vi-VN": "Tổ chức hoặc tài khoản này đã có yêu cầu đăng ký"
   },
   "registration.17": {
     "zh-CN": "申请正在处理中",
-    "en-US": "The application is being processed"
+    "en-US": "The application is being processed",
+    "vi-VN": "Yêu cầu đang được xử lý"
   },
   "registration.18": {
     "zh-CN": "申请不存在",
-    "en-US": "Application does not exist"
+    "en-US": "Application does not exist",
+    "vi-VN": "Yêu cầu không tồn tại"
   },
   "registration.19": {
     "zh-CN": "组织申请尚未开放",
-    "en-US": "Organization applications are disabled"
+    "en-US": "Organization applications are disabled",
+    "vi-VN": "Chưa mở đăng ký tổ chức"
   },
   "registration.20": {
     "zh-CN": "组织或申请账号格式无效",
-    "en-US": "Invalid organization or account details"
+    "en-US": "Invalid organization or account details",
+    "vi-VN": "Định dạng tổ chức hoặc tài khoản gửi yêu cầu không hợp lệ"
   },
   "registration.21": {
     "zh-CN": "组织编码或申请账号已存在",
-    "en-US": "The organization code or account already exists"
+    "en-US": "The organization code or account already exists",
+    "vi-VN": "Mã tổ chức hoặc tài khoản gửi yêu cầu đã tồn tại"
   },
   "registration.22": {
     "zh-CN": "申请已驳回",
-    "en-US": "The application was rejected"
+    "en-US": "The application was rejected",
+    "vi-VN": "Yêu cầu đã bị từ chối"
   },
   "registration.23": {
     "zh-CN": "已通过或正在创建的申请不能驳回",
-    "en-US": "An approved or processing application cannot be rejected"
+    "en-US": "An approved or processing application cannot be rejected",
+    "vi-VN": "Không thể từ chối yêu cầu đã duyệt hoặc đang tạo tổ chức"
   },
   "registration.24": {
     "zh-CN": "请先配置注册通知中的网站网址",
-    "en-US": "Configure the website URL for registration notices first"
+    "en-US": "Configure the website URL for registration notices first",
+    "vi-VN": "Hãy cấu hình URL trang web trong thông báo đăng ký trước"
   },
   "registration.25": {
     "zh-CN": "系统字典由代码维护 不能删除",
-    "en-US": "System dictionaries are maintained in code and cannot be deleted"
+    "en-US": "System dictionaries are maintained in code and cannot be deleted",
+    "vi-VN": "Danh mục hệ thống được quản lý trong mã nguồn và không thể xóa"
   },
   "registration.26": {
     "zh-CN": "系统字典条目不能删除",
-    "en-US": "System dictionary items cannot be deleted"
+    "en-US": "System dictionary items cannot be deleted",
+    "vi-VN": "Không thể xóa mục trong danh mục hệ thống"
   }
 }

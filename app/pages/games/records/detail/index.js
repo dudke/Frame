@@ -1,6 +1,6 @@
 const http = require('../../../../services/request'), session = require('../../../../services/session'), ui = require('../../../../services/ui');
 Page({
-    data: { loading: true, error: '', row: null, tiles: [], visualTiles: [], position: 0, lastIndex: -1, seconds: 0, playing: false, replaying: false, replayAvailable: false, speedIndex: 1, speedOptions: ['0.5×', '1×', '2×', '4×'], totalSteps: 0 },
+    data: { loading: true, error: '', row: null, tiles: [], visualTiles: [], position: 0, lastIndex: -1, seconds: 0, playing: false, replaying: false, replayAvailable: false, speedIndex: 1, speedOptions: ['0.5×', '1×', '2×', '4×', '8×', '16×'], totalSteps: 0 },
     onLoad(options) { this.id = options.id; if (session.guard('games-records:read')) this.load(); },
     onHide() { this.pause(); },
     onUnload() { this.disposed = true; this.pause(); },
@@ -46,7 +46,7 @@ Page({
         clearTimeout(this.timer);
         if (!this.data.playing || this.data.position >= this.data.totalSteps) return this.pause();
         // 按棋谱时间间隔播放，长考最多停留三秒，倍速与暂停互不绑定。
-        const next = this.board.steps[this.data.position], delay = Math.max(300, Math.min(3000, (next.seconds - this.data.seconds) * 1000)) / [0.5, 1, 2, 4][this.data.speedIndex];
+        const next = this.board.steps[this.data.position], delay = Math.max(300, Math.min(3000, (next.seconds - this.data.seconds) * 1000)) / [0.5, 1, 2, 4, 8, 16][this.data.speedIndex];
         this.timer = setTimeout(() => { if (this.disposed) return; this.paint(this.data.position + 1); this.schedule(); }, delay);
     },
     speed(e) { this.setData({ speedIndex: Number(e.detail.value) }); if (this.data.playing) this.schedule(); },

@@ -52,9 +52,10 @@ public sealed class ChatFileRepository(ChatRepository chat,IWebHostEnvironment e
     /// <param name="id">标识。</param>
     /// <returns>操作结果。</returns>
     public async Task<(Stream Stream,ChatAttachment File)> Download(long conversationId,long id){
-        await chat.Participant(conversationId);
+        var (_, member) = await chat.Participant(conversationId);
         var row=await Store.Db.Queryable<ChatAttachment>().Where(x=>x.Id==id&&x.ConversationId==conversationId&&!x.IsDeleted).FirstAsync()??throw new BusinessException("文件不存在",HttpStatusCode.NotFound);
         if(row.MessageId==null&&row.OwnerUserId!=Store.Actor)throw new BusinessException("文件不存在",HttpStatusCode.NotFound);
+        if (row.MessageId is long messageId && !await Store.Db.Queryable<ChatMessage>().Where(x => x.Id == messageId && !x.IsDeleted && x.ConversationId == conversationId && x.Sequence > member.ClearedSequence).AnyAsync()) throw new BusinessException("文件不存在",HttpStatusCode.NotFound);
         var path=Resolve(row.StorageKey);if(!File.Exists(path))throw new BusinessException("文件不存在",HttpStatusCode.NotFound);
         return(new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,81920,true),row);
     }

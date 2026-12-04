@@ -422,7 +422,7 @@ def main():
             'Infrastructure__Redis__ConnectionString': source_settings['Infrastructure']['Redis']['ConnectionString'],
             'Security__KnownProxies__0': inspect('nginx')['NetworkSettings']['Networks'][NETWORK]['IPAddress'],
             'Swagger__OpenOnStartup': 'false',
-            'Registration__PublicWebUrl': 'http://8.134.213.31',
+            'Registration__PublicWebUrl': source_settings.get('Registration', {}).get('PublicWebUrl', ''),
         }
         # Optional server-only overrides, including business credentials; never upload local .env.
         overrides = ROOT / 'app.env'
@@ -432,7 +432,7 @@ def main():
                    'networks': ['existing']}
         # Compose interpolates dollar signs even in JSON values. Preserve literal credentials.
         service['environment'] = {key: value.replace('$', '$$') for key, value in settings.items()}
-        (release / 'appsettings.json').chmod(0o644)
+        (release / 'appsettings.json').chmod(0o600)
         if overrides.exists():
             service['env_file'] = [str(overrides)]
         write_json(candidate, {'services': {'backend': service}, 'networks': {'existing': {'external': True, 'name': NETWORK}}})

@@ -1,890 +1,1112 @@
 {
   "workbook.0": {
     "zh-CN": "上级部门",
-    "en-US": "Parent department"
+    "en-US": "Parent department",
+    "vi-VN": "Bộ phận phụ huynh"
   },
   "workbook.1": {
     "zh-CN": "上线时间",
-    "en-US": "Connected at"
+    "en-US": "Connected at",
+    "vi-VN": "Đã kết nối tại"
   },
   "workbook.2": {
     "zh-CN": "上线记录",
-    "en-US": "Presence records"
+    "en-US": "Presence records",
+    "vi-VN": "Hồ sơ về sự hiện diện"
   },
   "workbook.3": {
     "zh-CN": "业务对象",
-    "en-US": "Business target"
+    "en-US": "Business target",
+    "vi-VN": "Mục tiêu kinh doanh"
   },
   "workbook.4": {
     "zh-CN": "业务模块",
-    "en-US": "Module"
+    "en-US": "Module",
+    "vi-VN": "Mô-đun nghiệp vụ"
   },
   "workbook.5": {
     "zh-CN": "个人记账",
-    "en-US": "Personal accounting"
+    "en-US": "Personal accounting",
+    "vi-VN": "Thu chi cá nhân"
   },
   "workbook.6": {
     "zh-CN": "主机",
-    "en-US": "Host"
+    "en-US": "Host",
+    "vi-VN": "Máy"
   },
   "workbook.7": {
     "zh-CN": "主键",
-    "en-US": "Primary key"
+    "en-US": "Primary key",
+    "vi-VN": "Khóa chính"
   },
   "workbook.8": {
     "zh-CN": "主题",
-    "en-US": "Subject"
+    "en-US": "Subject",
+    "vi-VN": "Đối tượng"
   },
   "workbook.9": {
     "zh-CN": "仅本人",
-    "en-US": "Self only"
+    "en-US": "Self only",
+    "vi-VN": "Chỉ mình"
   },
   "workbook.10": {
     "zh-CN": "任务名称",
-    "en-US": "Task name"
+    "en-US": "Task name",
+    "vi-VN": "Tên tác vụ"
   },
   "workbook.11": {
     "zh-CN": "任务组",
-    "en-US": "Task group"
+    "en-US": "Task group",
+    "vi-VN": "Nhóm tác vụ"
   },
   "workbook.12": {
     "zh-CN": "便签标题",
-    "en-US": "Note title"
+    "en-US": "Note title",
+    "vi-VN": "Đầu đề"
   },
   "workbook.13": {
     "zh-CN": "停用",
-    "en-US": "Disabled"
+    "en-US": "Disabled",
+    "vi-VN": "Tắt"
   },
   "workbook.14": {
     "zh-CN": "允许同端多处登录",
-    "en-US": "Allow concurrent sessions within each client type"
+    "en-US": "Allow concurrent sessions within each client type",
+    "vi-VN": "Cho phép phiên chạy đồng thời trong mỗi kiểu ứng dụng khách"
   },
   "workbook.15": {
     "zh-CN": "分类",
-    "en-US": "Category"
+    "en-US": "Category",
+    "vi-VN": "Loại"
   },
   "workbook.16": {
     "zh-CN": "创建时间",
-    "en-US": "Created at"
+    "en-US": "Created at",
+    "vi-VN": "Thời gian tạo"
   },
   "workbook.17": {
     "zh-CN": "初始密码",
-    "en-US": "Initial password"
+    "en-US": "Initial password",
+    "vi-VN": "Mật khẩu ban đầu"
   },
   "workbook.18": {
     "zh-CN": "加密方式",
-    "en-US": "Encryption"
+    "en-US": "Encryption",
+    "vi-VN": "Mã hóa"
   },
   "workbook.19": {
     "zh-CN": "发件人",
-    "en-US": "Sender"
+    "en-US": "Sender",
+    "vi-VN": "Người gửi"
   },
   "workbook.20": {
     "zh-CN": "发送时间",
-    "en-US": "Sent at"
+    "en-US": "Sent at",
+    "vi-VN": "Gửi tại"
   },
   "workbook.21": {
     "zh-CN": "发送结果",
-    "en-US": "Send result"
+    "en-US": "Send result",
+    "vi-VN": "Gửi kết quả"
   },
   "workbook.22": {
     "zh-CN": "名称",
-    "en-US": "Name"
+    "en-US": "Name",
+    "vi-VN": "Tên"
   },
   "workbook.23": {
     "zh-CN": "否",
-    "en-US": "No"
+    "en-US": "No",
+    "vi-VN": "Không"
   },
   "workbook.24": {
     "zh-CN": "启用",
-    "en-US": "Enabled"
+    "en-US": "Enabled",
+    "vi-VN": "Bật"
   },
   "workbook.25": {
     "zh-CN": "启用状态",
-    "en-US": "Enabled"
+    "en-US": "Enabled",
+    "vi-VN": "Trạng thái kích hoạt"
   },
   "workbook.26": {
     "zh-CN": "告警确认人",
-    "en-US": "Acknowledged by"
+    "en-US": "Acknowledged by",
+    "vi-VN": "Xác nhận bởi"
   },
   "workbook.27": {
     "zh-CN": "告警确认时间",
-    "en-US": "Acknowledged at"
+    "en-US": "Acknowledged at",
+    "vi-VN": "Xác nhận tại"
   },
   "workbook.28": {
     "zh-CN": "商户或交易对象",
-    "en-US": "Merchant or counterparty"
+    "en-US": "Merchant or counterparty",
+    "vi-VN": "Thương gia hoặc tương ứng"
   },
   "workbook.29": {
     "zh-CN": "在线时长秒",
-    "en-US": "Online duration in seconds"
+    "en-US": "Online duration in seconds",
+    "vi-VN": "Thời gian trực tuyến trong giây"
   },
   "workbook.30": {
     "zh-CN": "处理器",
-    "en-US": "Handler"
+    "en-US": "Handler",
+    "vi-VN": "Bộ điều khiển"
   },
   "workbook.31": {
     "zh-CN": "备注",
-    "en-US": "Remarks"
+    "en-US": "Remarks",
+    "vi-VN": "Ghi chú"
   },
   "workbook.32": {
     "zh-CN": "头像",
-    "en-US": "Avatar"
+    "en-US": "Avatar",
+    "vi-VN": "Ảnh đại diện"
   },
   "workbook.33": {
     "zh-CN": "女",
-    "en-US": "Female"
+    "en-US": "Female",
+    "vi-VN": "Nữ"
   },
   "workbook.34": {
     "zh-CN": "字典类型",
-    "en-US": "Dictionary type"
+    "en-US": "Dictionary type",
+    "vi-VN": "Loại danh mục"
   },
   "workbook.35": {
     "zh-CN": "审计日志",
-    "en-US": "Audit logs"
+    "en-US": "Audit logs",
+    "vi-VN": "Nhật ký kiểm tra"
   },
   "workbook.36": {
     "zh-CN": "客户端地址",
-    "en-US": "Client IP"
+    "en-US": "Client IP",
+    "vi-VN": "Địa chỉ IP khách"
   },
   "workbook.37": {
     "zh-CN": "岗位",
-    "en-US": "Position"
+    "en-US": "Position",
+    "vi-VN": "Chức vụ"
   },
   "workbook.38": {
     "zh-CN": "岗位名称",
-    "en-US": "Position name"
+    "en-US": "Position name",
+    "vi-VN": "Tên chức danh"
   },
   "workbook.39": {
     "zh-CN": "岗位编码",
-    "en-US": "Position code"
+    "en-US": "Position code",
+    "vi-VN": "Mã chức danh"
   },
   "workbook.40": {
     "zh-CN": "序号",
-    "en-US": "No."
+    "en-US": "No.",
+    "vi-VN": "STT"
   },
   "workbook.41": {
     "zh-CN": "异常日志",
-    "en-US": "Exception logs"
+    "en-US": "Exception logs",
+    "vi-VN": "Bản ghi ngoại lệ"
   },
   "workbook.42": {
     "zh-CN": "异常类型",
-    "en-US": "Exception type"
+    "en-US": "Exception type",
+    "vi-VN": "Kiểu ngoại lệ"
   },
   "workbook.43": {
     "zh-CN": "异常说明",
-    "en-US": "Exception summary"
+    "en-US": "Exception summary",
+    "vi-VN": "Tóm tắt ngoại lệ"
   },
   "workbook.44": {
     "zh-CN": "性别",
-    "en-US": "Gender"
+    "en-US": "Gender",
+    "vi-VN": "Giới"
   },
   "workbook.45": {
     "zh-CN": "所属岗位",
-    "en-US": "Position"
+    "en-US": "Position",
+    "vi-VN": "Chức danh"
   },
   "workbook.46": {
     "zh-CN": "所属组织",
-    "en-US": "Organization"
+    "en-US": "Organization",
+    "vi-VN": "Tổ chức"
   },
   "workbook.47": {
     "zh-CN": "所属部门",
-    "en-US": "Department"
+    "en-US": "Department",
+    "vi-VN": "Phòng ban trực thuộc"
   },
   "workbook.48": {
     "zh-CN": "手机号",
-    "en-US": "Phone"
+    "en-US": "Phone",
+    "vi-VN": "Số điện thoại"
   },
   "workbook.49": {
     "zh-CN": "排序",
-    "en-US": "Sort order"
+    "en-US": "Sort order",
+    "vi-VN": "Thứ tự"
   },
   "workbook.50": {
     "zh-CN": "操作",
-    "en-US": "Actions"
+    "en-US": "Actions",
+    "vi-VN": "Thao tác"
   },
   "workbook.51": {
     "zh-CN": "操作审计",
-    "en-US": "Operation audit"
+    "en-US": "Operation audit",
+    "vi-VN": "Nhật ký hoạt động"
   },
   "workbook.52": {
     "zh-CN": "操作类型",
-    "en-US": "Operation type"
+    "en-US": "Operation type",
+    "vi-VN": "Loại thao tác"
   },
   "workbook.53": {
     "zh-CN": "操作账号",
-    "en-US": "Account"
+    "en-US": "Account",
+    "vi-VN": "Tài khoản"
   },
   "workbook.54": {
     "zh-CN": "支出",
-    "en-US": "Expense"
+    "en-US": "Expense",
+    "vi-VN": "Chi tiêu"
   },
   "workbook.55": {
     "zh-CN": "收件人",
-    "en-US": "Recipient"
+    "en-US": "Recipient",
+    "vi-VN": "Người nhận"
   },
   "workbook.56": {
     "zh-CN": "收入",
-    "en-US": "Income"
+    "en-US": "Income",
+    "vi-VN": "Thu nhập"
   },
   "workbook.57": {
     "zh-CN": "数据库占用大小",
-    "en-US": "Database size"
+    "en-US": "Database size",
+    "vi-VN": "Dung lượng cơ sở dữ liệu"
   },
   "workbook.58": {
     "zh-CN": "数据库编号",
-    "en-US": "Database number"
+    "en-US": "Database number",
+    "vi-VN": "Số cơ sở dữ liệu"
   },
   "workbook.59": {
     "zh-CN": "数据范围",
-    "en-US": "Data scope"
+    "en-US": "Data scope",
+    "vi-VN": "Phạm vi dữ liệu"
   },
   "workbook.60": {
     "zh-CN": "时区",
-    "en-US": "Time zone"
+    "en-US": "Time zone",
+    "vi-VN": "múi giờ"
   },
   "workbook.61": {
     "zh-CN": "是",
-    "en-US": "Yes"
+    "en-US": "Yes",
+    "vi-VN": "Có"
   },
   "workbook.62": {
     "zh-CN": "是否管理员",
-    "en-US": "Administrator"
+    "en-US": "Administrator",
+    "vi-VN": "Là quản trị viên"
   },
   "workbook.63": {
     "zh-CN": "显示名称",
-    "en-US": "Display label"
+    "en-US": "Display label",
+    "vi-VN": "Tên hiển thị"
   },
   "workbook.64": {
     "zh-CN": "最后心跳",
-    "en-US": "Last heartbeat"
+    "en-US": "Last heartbeat",
+    "vi-VN": "Nhịp tim cuối cùng"
   },
   "workbook.65": {
     "zh-CN": "未设置",
-    "en-US": "Not set"
+    "en-US": "Not set",
+    "vi-VN": "Chưa thiết lập"
   },
   "workbook.66": {
     "zh-CN": "本组织全部",
-    "en-US": "All in organization"
+    "en-US": "All in organization",
+    "vi-VN": "Tất cả đều có tổ chức"
   },
   "workbook.67": {
     "zh-CN": "本部门",
-    "en-US": "Own department"
+    "en-US": "Own department",
+    "vi-VN": "Sở hữu"
   },
   "workbook.68": {
     "zh-CN": "本部门及下级",
-    "en-US": "Own department and descendants"
+    "en-US": "Own department and descendants",
+    "vi-VN": "Sở hữu bộ phận và con cháu"
   },
   "workbook.69": {
     "zh-CN": "标签",
-    "en-US": "Tags"
+    "en-US": "Tags",
+    "vi-VN": "Thẻ"
   },
   "workbook.70": {
     "zh-CN": "正文",
-    "en-US": "Body"
+    "en-US": "Body",
+    "vi-VN": "Thân"
   },
   "workbook.71": {
     "zh-CN": "每日便签",
-    "en-US": "Daily notes"
+    "en-US": "Daily notes",
+    "vi-VN": "Ghi chú hằng ngày"
   },
   "workbook.72": {
     "zh-CN": "浏览器与设备",
-    "en-US": "Browser and device"
+    "en-US": "Browser and device",
+    "vi-VN": "Bộ duyệt và thiết bị"
   },
   "workbook.73": {
     "zh-CN": "状态",
-    "en-US": "Status"
+    "en-US": "Status",
+    "vi-VN": "Trạng thái"
   },
   "workbook.74": {
     "zh-CN": "状态码",
-    "en-US": "Status code"
+    "en-US": "Status code",
+    "vi-VN": "Mã Trạng thái"
   },
   "workbook.75": {
     "zh-CN": "用户",
-    "en-US": "User"
+    "en-US": "User",
+    "vi-VN": "Người dùng"
   },
   "workbook.76": {
     "zh-CN": "用户名",
-    "en-US": "Username"
+    "en-US": "Username",
+    "vi-VN": "Tên người dùng"
   },
   "workbook.77": {
     "zh-CN": "男",
-    "en-US": "Male"
+    "en-US": "Male",
+    "vi-VN": "Nam"
   },
   "workbook.78": {
     "zh-CN": "登录方式",
-    "en-US": "Login method"
+    "en-US": "Login method",
+    "vi-VN": "Phương pháp đăng nhập"
   },
   "workbook.79": {
     "zh-CN": "登录账号",
-    "en-US": "Login account"
+    "en-US": "Login account",
+    "vi-VN": "Tài khoản đăng nhập"
   },
   "workbook.80": {
     "zh-CN": "确认断开时间",
-    "en-US": "Disconnect confirmed at"
+    "en-US": "Disconnect confirmed at",
+    "vi-VN": "Xác nhận kết nối bị ngắt tại"
   },
   "workbook.81": {
     "zh-CN": "端口",
-    "en-US": "Port"
+    "en-US": "Port",
+    "vi-VN": "Cổng"
   },
   "workbook.82": {
     "zh-CN": "管理端口",
-    "en-US": "Management port"
+    "en-US": "Management port",
+    "vi-VN": "Cổng quản lý"
   },
   "workbook.83": {
     "zh-CN": "类型",
-    "en-US": "Type"
+    "en-US": "Type",
+    "vi-VN": "Loại"
   },
   "workbook.84": {
     "zh-CN": "组织",
-    "en-US": "Organizations"
+    "en-US": "Organizations",
+    "vi-VN": "Tổ chức"
   },
   "workbook.85": {
     "zh-CN": "组织名称",
-    "en-US": "Organization name"
+    "en-US": "Organization name",
+    "vi-VN": "Tên tổ chức"
   },
   "workbook.86": {
     "zh-CN": "组织编码",
-    "en-US": "Organization code"
+    "en-US": "Organization code",
+    "vi-VN": "Mã tổ chức"
   },
   "workbook.87": {
     "zh-CN": "结束时间",
-    "en-US": "Completed at"
+    "en-US": "Completed at",
+    "vi-VN": "Hoàn tất tại"
   },
   "workbook.88": {
     "zh-CN": "结果说明",
-    "en-US": "Result description"
+    "en-US": "Result description",
+    "vi-VN": "Mô tả kết quả"
   },
   "workbook.89": {
     "zh-CN": "编码",
-    "en-US": "Encoding"
+    "en-US": "Encoding",
+    "vi-VN": "Mã"
   },
   "workbook.90": {
     "zh-CN": "置顶",
-    "en-US": "Pinned"
+    "en-US": "Pinned",
+    "vi-VN": "Ghim"
   },
   "workbook.91": {
     "zh-CN": "菜单",
-    "en-US": "Menu"
+    "en-US": "Menu",
+    "vi-VN": "Menu"
   },
   "workbook.92": {
     "zh-CN": "菜单名称",
-    "en-US": "Menu name"
+    "en-US": "Menu name",
+    "vi-VN": "Tên menu"
   },
   "workbook.93": {
     "zh-CN": "菜单编码",
-    "en-US": "Menu code"
+    "en-US": "Menu code",
+    "vi-VN": "Mã menu"
   },
   "workbook.94": {
     "zh-CN": "表数量",
-    "en-US": "Table count"
+    "en-US": "Table count",
+    "vi-VN": "Số bảng"
   },
   "workbook.95": {
     "zh-CN": "角色",
-    "en-US": "Role"
+    "en-US": "Role",
+    "vi-VN": "Vai trò"
   },
   "workbook.96": {
     "zh-CN": "角色名称",
-    "en-US": "Role name"
+    "en-US": "Role name",
+    "vi-VN": "Tên vai trò"
   },
   "workbook.97": {
     "zh-CN": "角色编码",
-    "en-US": "Role code"
+    "en-US": "Role code",
+    "vi-VN": "Mã vai trò"
   },
   "workbook.98": {
     "zh-CN": "触发方式",
-    "en-US": "Trigger"
+    "en-US": "Trigger",
+    "vi-VN": "Cách kích hoạt"
   },
   "workbook.99": {
     "zh-CN": "记录状态",
-    "en-US": "Record status"
+    "en-US": "Record status",
+    "vi-VN": "Trạng thái ghi âm"
   },
   "workbook.100": {
     "zh-CN": "详细说明",
-    "en-US": "Details"
+    "en-US": "Details",
+    "vi-VN": "Mô tả chi tiết"
   },
   "workbook.101": {
     "zh-CN": "请求方法",
-    "en-US": "HTTP method"
+    "en-US": "HTTP method",
+    "vi-VN": "Phương pháp HTTP"
   },
   "workbook.102": {
     "zh-CN": "请求路径",
-    "en-US": "Request path"
+    "en-US": "Request path",
+    "vi-VN": "Yêu cầu đường"
   },
   "workbook.103": {
     "zh-CN": "账户",
-    "en-US": "Account"
+    "en-US": "Account",
+    "vi-VN": "Tài khoản"
   },
   "workbook.104": {
     "zh-CN": "转入账户",
-    "en-US": "Destination account"
+    "en-US": "Destination account",
+    "vi-VN": "Tài khoản nhận"
   },
   "workbook.105": {
     "zh-CN": "转账",
-    "en-US": "Transfer"
+    "en-US": "Transfer",
+    "vi-VN": "Chuyển khoản"
   },
   "workbook.106": {
     "zh-CN": "连接别名",
-    "en-US": "Database alias"
+    "en-US": "Database alias",
+    "vi-VN": "Bí danh co sở dữ liệu"
   },
   "workbook.107": {
     "zh-CN": "连接结果",
-    "en-US": "Connection result"
+    "en-US": "Connection result",
+    "vi-VN": "Kết quả kết quả kết quả"
   },
   "workbook.108": {
     "zh-CN": "邮件配置",
-    "en-US": "Email configuration"
+    "en-US": "Email configuration",
+    "vi-VN": "Cấu hình thư"
   },
   "workbook.109": {
     "zh-CN": "邮箱",
-    "en-US": "Email"
+    "en-US": "Email",
+    "vi-VN": "Thư điện tử"
   },
   "workbook.110": {
     "zh-CN": "部门",
-    "en-US": "Department"
+    "en-US": "Department",
+    "vi-VN": "Phòng ban"
   },
   "workbook.111": {
     "zh-CN": "部门名称",
-    "en-US": "Department name"
+    "en-US": "Department name",
+    "vi-VN": "Tên phòng ban"
   },
   "workbook.112": {
     "zh-CN": "部门编码",
-    "en-US": "Department code"
+    "en-US": "Department code",
+    "vi-VN": "Bộ mã"
   },
   "workbook.113": {
     "zh-CN": "配置名称",
-    "en-US": "Configuration name"
+    "en-US": "Configuration name",
+    "vi-VN": "Tên cấu hình"
   },
   "workbook.114": {
     "zh-CN": "金额",
-    "en-US": "Amount"
+    "en-US": "Amount",
+    "vi-VN": "Số lượng"
   },
   "workbook.115": {
     "zh-CN": "链路标识",
-    "en-US": "Trace ID"
+    "en-US": "Trace ID",
+    "vi-VN": "ID theo dõi"
   },
   "workbook.116": {
     "zh-CN": "附件",
-    "en-US": "Attachments"
+    "en-US": "Attachments",
+    "vi-VN": "Gắn kết"
   },
   "workbook.117": {
     "zh-CN": "默认配置",
-    "en-US": "Default configuration"
+    "en-US": "Default configuration",
+    "vi-VN": "Cấu hình mặc định"
   },
   "workbook.118": {
     "zh-CN": "AMQP消息端口",
-    "en-US": "AMQP port"
+    "en-US": "AMQP port",
+    "vi-VN": "Cổng AMQP"
   },
   "workbook.119": {
     "zh-CN": "Cron表达式",
-    "en-US": "Cron expression"
+    "en-US": "Cron expression",
+    "vi-VN": "Biểu thức sắt"
   },
   "workbook.120": {
     "zh-CN": "HTML正文",
-    "en-US": "HTML body"
+    "en-US": "HTML body",
+    "vi-VN": "Nội dung HTML"
   },
   "workbook.121": {
     "zh-CN": "Markdown 正文 无业务字数上限",
-    "en-US": "Markdown content"
+    "en-US": "Markdown content",
+    "vi-VN": "Đánh dấu nội dung"
   },
   "workbook.122": {
     "zh-CN": "SSL加密",
-    "en-US": "SSL encryption"
+    "en-US": "SSL encryption",
+    "vi-VN": "Mã hóa SSL"
   },
   "workbook.123": {
     "zh-CN": "上级组织标识",
-    "en-US": "Parent organization ID"
+    "en-US": "Parent organization ID",
+    "vi-VN": "Mã tổ chức cha mẹ"
   },
   "workbook.124": {
     "zh-CN": "上级菜单标识",
-    "en-US": "Parent menu ID"
+    "en-US": "Parent menu ID",
+    "vi-VN": "Mã số trình đơn phụ huynh"
   },
   "workbook.125": {
     "zh-CN": "上线记录标识",
-    "en-US": "Presence record ID"
+    "en-US": "Presence record ID",
+    "vi-VN": "ID hồ sơ hiện diện"
   },
   "workbook.126": {
     "zh-CN": "主表名称",
-    "en-US": "Main table name"
+    "en-US": "Main table name",
+    "vi-VN": "Tên bảng chính"
   },
   "workbook.127": {
     "zh-CN": "令牌使用时间",
-    "en-US": "Token used at"
+    "en-US": "Token used at",
+    "vi-VN": "Thời điểm dùng mã xác thực"
   },
   "workbook.128": {
     "zh-CN": "令牌到期时间",
-    "en-US": "Token expires at"
+    "en-US": "Token expires at",
+    "vi-VN": "Thời điểm hết hạn mã xác thực"
   },
   "workbook.129": {
     "zh-CN": "令牌摘要",
-    "en-US": "Token hash"
+    "en-US": "Token hash",
+    "vi-VN": "Giá trị băm của mã xác thực"
   },
   "workbook.130": {
     "zh-CN": "任务参数",
-    "en-US": "Job arguments"
+    "en-US": "Job arguments",
+    "vi-VN": "Đối số công việc"
   },
   "workbook.131": {
     "zh-CN": "任务标识",
-    "en-US": "Job ID"
+    "en-US": "Job ID",
+    "vi-VN": "ID công việc"
   },
   "workbook.132": {
     "zh-CN": "会话到期时间",
-    "en-US": "Session expires at"
+    "en-US": "Session expires at",
+    "vi-VN": "Phiên chạy kết thúc tại"
   },
   "workbook.133": {
     "zh-CN": "会话标识",
-    "en-US": "Session ID"
+    "en-US": "Session ID",
+    "vi-VN": "ID phiên chạy"
   },
   "workbook.134": {
     "zh-CN": "便签",
-    "en-US": "Notes"
+    "en-US": "Notes",
+    "vi-VN": "Ghi chú"
   },
   "workbook.135": {
     "zh-CN": "便签序号",
-    "en-US": "Note number"
+    "en-US": "Note number",
+    "vi-VN": "Số Ghi chú"
   },
   "workbook.136": {
     "zh-CN": "共享账号",
-    "en-US": "Shared account"
+    "en-US": "Shared account",
+    "vi-VN": "Tài khoản chia sẻ"
   },
   "workbook.137": {
     "zh-CN": "关联权限编码",
-    "en-US": "Related permission code"
+    "en-US": "Related permission code",
+    "vi-VN": "Mã quyền hạn liên quan"
   },
   "workbook.138": {
     "zh-CN": "内容",
-    "en-US": "Data"
+    "en-US": "Data",
+    "vi-VN": "Dữ liệu"
   },
   "workbook.139": {
     "zh-CN": "分段序号",
-    "en-US": "Part number"
+    "en-US": "Part number",
+    "vi-VN": "Số phần"
   },
   "workbook.140": {
     "zh-CN": "创建用户标识",
-    "en-US": "Created by user ID"
+    "en-US": "Created by user ID",
+    "vi-VN": "Tạo bởi ID người dùng"
   },
   "workbook.141": {
     "zh-CN": "前端组件",
-    "en-US": "Frontend component"
+    "en-US": "Frontend component",
+    "vi-VN": "Thành phần trước"
   },
   "workbook.142": {
     "zh-CN": "前端路径",
-    "en-US": "Frontend path"
+    "en-US": "Frontend path",
+    "vi-VN": "Đường dẫn trước"
   },
   "workbook.143": {
     "zh-CN": "加密凭据",
-    "en-US": "Encrypted credentials"
+    "en-US": "Encrypted credentials",
+    "vi-VN": "Thông tin đã mã hóa"
   },
   "workbook.144": {
     "zh-CN": "加密密码",
-    "en-US": "Encrypted password"
+    "en-US": "Encrypted password",
+    "vi-VN": "Mật khẩu đã mã hóa"
   },
   "workbook.145": {
     "zh-CN": "加密连接",
-    "en-US": "Encrypted connection"
+    "en-US": "Encrypted connection",
+    "vi-VN": "Kết nối mã hóa"
   },
   "workbook.146": {
     "zh-CN": "发生时间UTC",
-    "en-US": "Occurred at UTC"
+    "en-US": "Occurred at UTC",
+    "vi-VN": "Được tổ chức tại UTC"
   },
   "workbook.147": {
     "zh-CN": "响应状态码",
-    "en-US": "Response status code"
+    "en-US": "Response status code",
+    "vi-VN": "Mã trả lời trạng thái"
   },
   "workbook.148": {
     "zh-CN": "失败原因",
-    "en-US": "Failure reason"
+    "en-US": "Failure reason",
+    "vi-VN": "Không thành công."
   },
   "workbook.149": {
     "zh-CN": "失败访问次数",
-    "en-US": "Failed visits"
+    "en-US": "Failed visits",
+    "vi-VN": "Thăm thất bại"
   },
   "workbook.150": {
     "zh-CN": "安全标识",
-    "en-US": "Security stamp"
+    "en-US": "Security stamp",
+    "vi-VN": "Dấu bảo mật"
   },
   "workbook.151": {
     "zh-CN": "完成时间",
-    "en-US": "Completed at"
+    "en-US": "Completed at",
+    "vi-VN": "Thời điểm hoàn thành"
   },
   "workbook.152": {
     "zh-CN": "密码摘要",
-    "en-US": "Password hash"
+    "en-US": "Password hash",
+    "vi-VN": "Giá trị băm của mật khẩu"
   },
   "workbook.153": {
     "zh-CN": "导入模板",
-    "en-US": "Import template"
+    "en-US": "Import template",
+    "vi-VN": "Nhập mẫu"
   },
   "workbook.154": {
     "zh-CN": "总段数",
-    "en-US": "Total parts"
+    "en-US": "Total parts",
+    "vi-VN": "Tổng phần"
   },
   "workbook.155": {
     "zh-CN": "成功标记",
-    "en-US": "Success flag"
+    "en-US": "Success flag",
+    "vi-VN": "Cờ thành công"
   },
   "workbook.156": {
     "zh-CN": "所属组织标识",
-    "en-US": "Organization ID"
+    "en-US": "Organization ID",
+    "vi-VN": "ID tổ chức"
   },
   "workbook.157": {
     "zh-CN": "执行状态",
-    "en-US": "Execution status"
+    "en-US": "Execution status",
+    "vi-VN": "Trạng thái thực hiện"
   },
   "workbook.158": {
     "zh-CN": "接口访问次数",
-    "en-US": "API visits"
+    "en-US": "API visits",
+    "vi-VN": "Số lượt gọi API"
   },
   "workbook.159": {
     "zh-CN": "接收用户标识",
-    "en-US": "Recipient user ID"
+    "en-US": "Recipient user ID",
+    "vi-VN": "Mã số người dùng nhận diện"
   },
   "workbook.160": {
     "zh-CN": "提交指纹",
-    "en-US": "Submission fingerprint"
+    "en-US": "Submission fingerprint",
+    "vi-VN": "Gửi dấu vân tay"
   },
   "workbook.161": {
     "zh-CN": "提交租约到期时间",
-    "en-US": "Submission lease expires at"
+    "en-US": "Submission lease expires at",
+    "vi-VN": "Thời hạn thuê nhà chấm dứt tại"
   },
   "workbook.162": {
     "zh-CN": "操作人",
-    "en-US": "Operator"
+    "en-US": "Operator",
+    "vi-VN": "Toán tử"
   },
   "workbook.163": {
     "zh-CN": "操作名称",
-    "en-US": "Operation name"
+    "en-US": "Operation name",
+    "vi-VN": "Tên thao tác"
   },
   "workbook.164": {
     "zh-CN": "数据",
-    "en-US": "Data"
+    "en-US": "Data",
+    "vi-VN": "Dữ liệu"
   },
   "workbook.165": {
     "zh-CN": "数据库初始化完成",
-    "en-US": "Database initialized"
+    "en-US": "Database initialized",
+    "vi-VN": "Đã khởi tạo co sở dữ liệu"
   },
   "workbook.166": {
     "zh-CN": "文件名",
-    "en-US": "File name"
+    "en-US": "File name",
+    "vi-VN": "Tên tập tin"
   },
   "workbook.167": {
     "zh-CN": "是否成功",
-    "en-US": "Successful"
+    "en-US": "Successful",
+    "vi-VN": "Thành công"
   },
   "workbook.168": {
     "zh-CN": "是否生成菜单",
-    "en-US": "Generate menu"
+    "en-US": "Generate menu",
+    "vi-VN": "Tạo trình đơn"
   },
   "workbook.169": {
     "zh-CN": "最后修改用户",
-    "en-US": "Last modified by"
+    "en-US": "Last modified by",
+    "vi-VN": "Sửa đổi cuối cùng bởi"
   },
   "workbook.170": {
     "zh-CN": "最后访问时间",
-    "en-US": "Last visited at"
+    "en-US": "Last visited at",
+    "vi-VN": "Lần cuối đến thăm"
   },
   "workbook.171": {
     "zh-CN": "服务地址",
-    "en-US": "Service URL"
+    "en-US": "Service URL",
+    "vi-VN": "URL dịch vụ"
   },
   "workbook.172": {
     "zh-CN": "标题",
-    "en-US": "Title"
+    "en-US": "Title",
+    "vi-VN": "Tựa"
   },
   "workbook.173": {
     "zh-CN": "模块中文名称",
-    "en-US": "Module display name"
+    "en-US": "Module display name",
+    "vi-VN": "Tên hiển thị môđun"
   },
   "workbook.174": {
     "zh-CN": "正文续页",
-    "en-US": "Content continuation"
+    "en-US": "Content continuation",
+    "vi-VN": "Tiếp tục nội dung"
   },
   "workbook.175": {
     "zh-CN": "流水",
-    "en-US": "Transactions"
+    "en-US": "Transactions",
+    "vi-VN": "Truyền:"
   },
   "workbook.176": {
     "zh-CN": "测试通过时间",
-    "en-US": "Tests passed at"
+    "en-US": "Tests passed at",
+    "vi-VN": "Thử ra đã qua"
   },
   "workbook.177": {
     "zh-CN": "源码快照",
-    "en-US": "Source snapshot"
+    "en-US": "Source snapshot",
+    "vi-VN": "Hình chụp Nguồn"
   },
   "workbook.178": {
     "zh-CN": "用户标识",
-    "en-US": "User ID"
+    "en-US": "User ID",
+    "vi-VN": "ID người dùng"
   },
   "workbook.179": {
     "zh-CN": "登录会话",
-    "en-US": "Login sessions"
+    "en-US": "Login sessions",
+    "vi-VN": "Phiên chạy đăng nhập"
   },
   "workbook.180": {
     "zh-CN": "登录会话标识",
-    "en-US": "Login session ID"
+    "en-US": "Login session ID",
+    "vi-VN": "ID phiên chạy đăng nhập"
   },
   "workbook.181": {
     "zh-CN": "登录失败次数",
-    "en-US": "Failed login attempts"
+    "en-US": "Failed login attempts",
+    "vi-VN": "Lỗi đăng nhập"
   },
   "workbook.182": {
     "zh-CN": "登录锁定截止时间",
-    "en-US": "Login lockout ends at"
+    "en-US": "Login lockout ends at",
+    "vi-VN": "Kết thúc khoá đăng nhập tại"
   },
   "workbook.183": {
     "zh-CN": "租约到期",
-    "en-US": "Lease expires at"
+    "en-US": "Lease expires at",
+    "vi-VN": "Thoát ra ngoài"
   },
   "workbook.184": {
     "zh-CN": "竖线分隔的标签",
-    "en-US": "Tags"
+    "en-US": "Tags",
+    "vi-VN": "Thẻ"
   },
   "workbook.185": {
     "zh-CN": "管理接口HTTPS",
-    "en-US": "Management API HTTPS"
+    "en-US": "Management API HTTPS",
+    "vi-VN": "HTTPS cho giao diện quản trị"
   },
   "workbook.186": {
     "zh-CN": "组织数据库名",
-    "en-US": "Organization database name"
+    "en-US": "Organization database name",
+    "vi-VN": "Tên cơ sở dữ liệu"
   },
   "workbook.187": {
     "zh-CN": "统计日期",
-    "en-US": "Statistics date"
+    "en-US": "Statistics date",
+    "vi-VN": "Thống kê"
   },
   "workbook.188": {
     "zh-CN": "耗时毫秒",
-    "en-US": "Duration ms"
+    "en-US": "Duration ms",
+    "vi-VN": "Thời gian ms"
   },
   "workbook.189": {
     "zh-CN": "菜单标识",
-    "en-US": "Menu ID"
+    "en-US": "Menu ID",
+    "vi-VN": "Mã định danh menu"
   },
   "workbook.190": {
     "zh-CN": "菜单类型 目录 菜单 按钮",
-    "en-US": "Menu type"
+    "en-US": "Menu type",
+    "vi-VN": "Kiểu trình đơn"
   },
   "workbook.191": {
     "zh-CN": "虚拟主机",
-    "en-US": "Virtual host"
+    "en-US": "Virtual host",
+    "vi-VN": "Máy chủ ảo"
   },
   "workbook.192": {
     "zh-CN": "表结构快照",
-    "en-US": "Schema snapshot"
+    "en-US": "Schema snapshot",
+    "vi-VN": "Bản chụp cấu trúc bảng"
   },
   "workbook.193": {
     "zh-CN": "规范登录账号",
-    "en-US": "Normalized username"
+    "en-US": "Normalized username",
+    "vi-VN": "Tên người dùng chuẩn"
   },
   "workbook.194": {
     "zh-CN": "角色标识",
-    "en-US": "Role ID"
+    "en-US": "Role ID",
+    "vi-VN": "ID vai trò"
   },
   "workbook.195": {
     "zh-CN": "认证用户名",
-    "en-US": "Authentication username"
+    "en-US": "Authentication username",
+    "vi-VN": "Tên người dùng"
   },
   "workbook.196": {
     "zh-CN": "访问次数",
-    "en-US": "Visit count"
+    "en-US": "Visit count",
+    "vi-VN": "Số điểm"
   },
   "workbook.197": {
     "zh-CN": "访问账号",
-    "en-US": "Visiting account"
+    "en-US": "Visiting account",
+    "vi-VN": "Thăm tài khoản"
   },
   "workbook.198": {
     "zh-CN": "请求标识",
-    "en-US": "Request ID"
+    "en-US": "Request ID",
+    "vi-VN": "ID yêu cầu"
   },
   "workbook.199": {
     "zh-CN": "请求链路",
-    "en-US": "Request trace"
+    "en-US": "Request trace",
+    "vi-VN": "Yêu cầu theo dõi"
   },
   "workbook.200": {
     "zh-CN": "请求链路标识",
-    "en-US": "Request trace ID"
+    "en-US": "Request trace ID",
+    "vi-VN": "Yêu cầu ID theo dõi"
   },
   "workbook.201": {
     "zh-CN": "软删除标记",
-    "en-US": "Deleted flag"
+    "en-US": "Deleted flag",
+    "vi-VN": "Đã xoá cờ"
   },
   "workbook.202": {
     "zh-CN": "连接主机",
-    "en-US": "Connection host"
+    "en-US": "Connection host",
+    "vi-VN": "Máy kết nối"
   },
   "workbook.203": {
     "zh-CN": "连接标识",
-    "en-US": "Connection ID"
+    "en-US": "Connection ID",
+    "vi-VN": "ID kết nối"
   },
   "workbook.204": {
     "zh-CN": "通知内容",
-    "en-US": "Notification content"
+    "en-US": "Notification content",
+    "vi-VN": "Thông báo nội dung"
   },
   "workbook.205": {
     "zh-CN": "通知标题",
-    "en-US": "Notification title"
+    "en-US": "Notification title",
+    "vi-VN": "Thông báo"
   },
   "workbook.206": {
     "zh-CN": "邮件标识",
-    "en-US": "Email ID"
+    "en-US": "Email ID",
+    "vi-VN": "ID thư điện tử"
   },
   "workbook.207": {
     "zh-CN": "配置值或当前序列值",
-    "en-US": "Configuration or sequence value"
+    "en-US": "Configuration or sequence value",
+    "vi-VN": "Giá trị cấu hình hoặc giá trị hiện tại của dãy"
   },
   "workbook.208": {
     "zh-CN": "配置编码",
-    "en-US": "Configuration code"
+    "en-US": "Configuration code",
+    "vi-VN": "Mã cấu hình"
   },
   "workbook.209": {
     "zh-CN": "错误说明",
-    "en-US": "Error description"
+    "en-US": "Error description",
+    "vi-VN": "Lỗi mô tả"
   },
   "workbook.210": {
     "zh-CN": "阅读时间",
-    "en-US": "Read at"
+    "en-US": "Read at",
+    "vi-VN": "Đọc tại"
   },
   "workbook.211": {
     "zh-CN": "附件信息",
-    "en-US": "Attachment information"
+    "en-US": "Attachment information",
+    "vi-VN": "Thông tin đính kèm"
   },
   "workbook.212": {
     "zh-CN": "附件序号",
-    "en-US": "Attachment number"
+    "en-US": "Attachment number",
+    "vi-VN": "Số đính kèm"
   },
   "workbook.213": {
     "zh-CN": "附件说明",
-    "en-US": "Attachment names"
+    "en-US": "Attachment names",
+    "vi-VN": "Tên đính kèm"
   },
   "workbook.214": {
     "zh-CN": "图片1",
-    "en-US": "Image 1"
+    "en-US": "Image 1",
+    "vi-VN": "Ảnh 1"
   },
   "workbook.215": {
     "zh-CN": "图片2",
-    "en-US": "Image 2"
+    "en-US": "Image 2",
+    "vi-VN": "Ảnh 2"
   },
   "workbook.216": {
     "zh-CN": "图片3",
-    "en-US": "Image 3"
+    "en-US": "Image 3",
+    "vi-VN": "Ảnh 3"
   },
   "workbook.217": {
     "zh-CN": "图片4",
-    "en-US": "Image 4"
+    "en-US": "Image 4",
+    "vi-VN": "Ảnh 4"
   },
   "workbook.218": {
     "zh-CN": "图片5",
-    "en-US": "Image 5"
+    "en-US": "Image 5",
+    "vi-VN": "Ảnh 5"
   },
   "workbook.duplicate-header": {
     "zh-CN": "导出列名重复 请检查语言配置",
-    "en-US": "Duplicate export headers. Check the language configuration"
+    "en-US": "Duplicate export headers. Check the language configuration",
+    "vi-VN": "Tên cột xuất bị trùng. Hãy kiểm tra cấu hình ngôn ngữ."
   },
   "workbook.transaction-kind": {
     "zh-CN": "收支类型",
-    "en-US": "Transaction type"
+    "en-US": "Transaction type",
+    "vi-VN": "Loại thu chi"
   },
   "workbook.template-filename": {
     "zh-CN": "{0}导入模板.xlsx",
-    "en-US": "{0} import template.xlsx"
+    "en-US": "{0} import template.xlsx",
+    "vi-VN": "Mẫu nhập {0}.xlsx"
   }
 }

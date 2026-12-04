@@ -1,462 +1,577 @@
 {
   "api.message.0001": {
     "zh-CN": "Cron格式无效，请使用含秒的Quartz六或七字段表达式",
-    "en-US": "Invalid Cron expression; use a Quartz expression with six or seven fields including seconds"
+    "en-US": "Invalid Cron expression; use a Quartz expression with six or seven fields including seconds",
+    "vi-VN": "Biểu thức Cron không hợp lệ; dùng biểu thức Quatz với sáu hay bảy trường bao gồm giây"
   },
   "api.message.0004": {
     "zh-CN": "Redis连接或认证失败，请检查主机、端口和凭据",
-    "en-US": "Redis connection or authentication failed; check the host, port and credentials"
+    "en-US": "Redis connection or authentication failed; check the host, port and credentials",
+    "vi-VN": "Kết nối hoặc xác thực Redis thất bại. Hãy kiểm tra máy chủ, cổng và thông tin xác thực."
   },
   "api.message.0008": {
     "zh-CN": "上级关系不能形成循环",
-    "en-US": "Parent relationships cannot form a cycle"
+    "en-US": "Parent relationships cannot form a cycle",
+    "vi-VN": "Quan hệ cha mẹ không thể hình thành một chu kỳ"
   },
   "api.message.0009": {
     "zh-CN": "上级对象不存在",
-    "en-US": "Parent record does not exist"
+    "en-US": "Parent record does not exist",
+    "vi-VN": "Thành tích cha mẹ không tồn tại"
   },
   "api.message.0012": {
     "zh-CN": "上级菜单必须属于同一组织且不能是按钮",
-    "en-US": "Parent menu must belong to the same organization and cannot be a button"
+    "en-US": "Parent menu must belong to the same organization and cannot be a button",
+    "vi-VN": "Menu cấp trên phải thuộc cùng tổ chức và không được là nút"
   },
   "api.message.0013": {
     "zh-CN": "上级部门已停用",
-    "en-US": "Parent department is disabled"
+    "en-US": "Parent department is disabled",
+    "vi-VN": "Phòng phụ huynh bị vô hiệu hóa"
   },
   "api.message.0017": {
     "zh-CN": "不支持的任务处理器",
-    "en-US": "Unsupported job handler"
+    "en-US": "Unsupported job handler",
+    "vi-VN": "Bộ quản lý công việc không được hỗ trợ"
   },
   "api.message.0021": {
     "zh-CN": "不能修改自己的管理员标记",
-    "en-US": "You cannot change your own administrator status"
+    "en-US": "You cannot change your own administrator status",
+    "vi-VN": "Bạn không thể thay đổi trạng thái quản trị của riêng mình"
   },
   "api.message.0022": {
     "zh-CN": "不能停用当前登录组织",
-    "en-US": "You cannot disable the organization you are signed in to"
+    "en-US": "You cannot disable the organization you are signed in to",
+    "vi-VN": "Bạn không thể vô hiệu hóa tổ chức mà bạn đã ký vào"
   },
   "api.message.0024": {
     "zh-CN": "不能删除当前登录账号",
-    "en-US": "You cannot delete your current account"
+    "en-US": "You cannot delete your current account",
+    "vi-VN": "Bạn không thể xoá tài khoản hiện thời"
   },
   "api.message.0028": {
     "zh-CN": "不能禁用当前登录账号",
-    "en-US": "You cannot disable your current account"
+    "en-US": "You cannot disable your current account",
+    "vi-VN": "Bạn không thể tắt tài khoản hiện thời"
   },
   "api.message.0035": {
     "zh-CN": "仅允许删除草稿",
-    "en-US": "Only drafts can be deleted"
+    "en-US": "Only drafts can be deleted",
+    "vi-VN": "Chỉ có khả năng xoá bản nháp"
   },
   "api.message.0039": {
     "zh-CN": "任务不存在",
-    "en-US": "Job does not exist"
+    "en-US": "Job does not exist",
+    "vi-VN": "Công việc không tồn tại"
   },
   "api.message.0040": {
     "zh-CN": "任务参数必须为JSON对象",
-    "en-US": "Job parameters must be a JSON object"
+    "en-US": "Job parameters must be a JSON object",
+    "vi-VN": "Tham số công việc phải là đối tượng JSON"
   },
   "api.message.0042": {
     "zh-CN": "修改密码请使用独立密码接口",
-    "en-US": "Use the dedicated password endpoint to change passwords"
+    "en-US": "Use the dedicated password endpoint to change passwords",
+    "vi-VN": "Hãy dùng API đổi mật khẩu riêng để đổi mật khẩu"
   },
   "api.message.0045": {
     "zh-CN": "共享账号只能由平台管理员维护",
-    "en-US": "Only platform administrators can maintain shared accounts"
+    "en-US": "Only platform administrators can maintain shared accounts",
+    "vi-VN": "Chỉ quản trị nền tảng có khả năng duy trì tài khoản chung"
   },
   "api.message.0046": {
     "zh-CN": "共享账号只能由平台管理员维护 请在组织成员页面管理成员",
-    "en-US": "Only platform administrators can maintain shared accounts; manage memberships on the organization members page"
+    "en-US": "Only platform administrators can maintain shared accounts; manage memberships on the organization members page",
+    "vi-VN": "Chỉ quản trị nền tảng có thể duy trì tài khoản chung; quản lý thành viên trên trang tổ chức"
   },
   "api.message.0047": {
     "zh-CN": "共享账号密码只能由平台管理员重置",
-    "en-US": "Only platform administrators can reset shared account passwords"
+    "en-US": "Only platform administrators can reset shared account passwords",
+    "vi-VN": "Chỉ quản trị nền tảng có khả năng đặt lại mật khẩu chia sẻ tài khoản"
   },
   "api.message.0048": {
     "zh-CN": "关联数量超限或包含重复标识",
-    "en-US": "Too many associations or duplicate identifiers"
+    "en-US": "Too many associations or duplicate identifiers",
+    "vi-VN": "Quá nhiều kết hợp hoặc bản sao nhận diện"
   },
   "api.message.0050": {
     "zh-CN": "分页参数无效",
-    "en-US": "Invalid pagination parameters"
+    "en-US": "Invalid pagination parameters",
+    "vi-VN": "Tham số phân trang không hợp lệ"
   },
   "api.message.0055": {
     "zh-CN": "发送前请填写有效的收件人、主题和正文",
-    "en-US": "Enter a valid recipient, subject and body before sending"
+    "en-US": "Enter a valid recipient, subject and body before sending",
+    "vi-VN": "Nhập một người nhận hợp lệ, chủ đề và cơ thể trước khi gửi"
   },
   "api.message.0058": {
     "zh-CN": "只有管理员可以维护管理员账号",
-    "en-US": "Only administrators can maintain administrator accounts"
+    "en-US": "Only administrators can maintain administrator accounts",
+    "vi-VN": "Chỉ nhà quản trị mới có khả năng duy trì tài khoản nhà quản trị"
   },
   "api.message.0059": {
     "zh-CN": "只有管理员可以维护组织",
-    "en-US": "Only administrators can maintain organizations"
+    "en-US": "Only administrators can maintain organizations",
+    "vi-VN": "Chỉ nhà quản trị mới có khả năng duy trì tổ chức"
   },
   "api.message.0060": {
     "zh-CN": "只有管理员可以重置管理员密码",
-    "en-US": "Only administrators can reset administrator passwords"
+    "en-US": "Only administrators can reset administrator passwords",
+    "vi-VN": "Chỉ nhà quản trị mới có khả năng đặt lại mật khẩu nhà quản trị"
   },
   "api.message.0062": {
     "zh-CN": "字典名称长度必须为 1 至 100",
-    "en-US": "Dictionary name must contain 1 to 100 characters"
+    "en-US": "Dictionary name must contain 1 to 100 characters",
+    "vi-VN": "Tên danh mục phải có từ 1 đến 100 ký tự"
   },
   "api.message.0069": {
     "zh-CN": "定时任务未启用",
-    "en-US": "Scheduled jobs are disabled"
+    "en-US": "Scheduled jobs are disabled",
+    "vi-VN": "Các công việc đã lập lịch bị tắt"
   },
   "api.message.0070": {
     "zh-CN": "审计动作或目标长度无效",
-    "en-US": "Invalid audit action or target length"
+    "en-US": "Invalid audit action or target length",
+    "vi-VN": "Hành động kiểm toán không hợp lệ hoặc chiều dài đích"
   },
   "api.message.0074": {
     "zh-CN": "对象不属于目标组织或无权访问",
-    "en-US": "Record does not belong to the target organization or access is denied"
+    "en-US": "Record does not belong to the target organization or access is denied",
+    "vi-VN": "Ghi âm không thuộc về tổ chức mục tiêu hoặc truy cập bị từ chối"
   },
   "api.message.0079": {
     "zh-CN": "岗位仍被用户使用",
-    "en-US": "Position is still assigned to users"
+    "en-US": "Position is still assigned to users",
+    "vi-VN": "Vị trí vẫn được chỉ định cho người dùng"
   },
   "api.message.0090": {
     "zh-CN": "已发送或正在发送的邮件不能编辑",
-    "en-US": "Sent or sending emails cannot be edited"
+    "en-US": "Sent or sending emails cannot be edited",
+    "vi-VN": "Không thể gửi hoặc gửi thư"
   },
   "api.message.0091": {
     "zh-CN": "平台管理员身份只能在默认组织中授予",
-    "en-US": "Platform administrator status can only be granted in the default organization"
+    "en-US": "Platform administrator status can only be granted in the default organization",
+    "vi-VN": "Trạng thái quản trị nền tảng chỉ có thể được chấp nhận trong tổ chức mặc định"
   },
   "api.message.0097": {
     "zh-CN": "按钮必须填写权限编码",
-    "en-US": "Buttons must specify a permission code"
+    "en-US": "Buttons must specify a permission code",
+    "vi-VN": "Nút cần phải ghi rõ mã cho phép"
   },
   "api.message.0098": {
     "zh-CN": "收件人不是本组织启用成员",
-    "en-US": "Recipient is not an enabled member of this organization"
+    "en-US": "Recipient is not an enabled member of this organization",
+    "vi-VN": "Người nhận không phải là một thành viên của tổ chức này."
   },
   "api.message.0104": {
     "zh-CN": "文件为空或超过上传限制",
-    "en-US": "File is empty or exceeds the upload limit"
+    "en-US": "File is empty or exceeds the upload limit",
+    "vi-VN": "Tập tin rỗng hoặc vượt quá giới hạn tải lên"
   },
   "api.message.0108": {
     "zh-CN": "新建用户必须提供初始密码",
-    "en-US": "An initial password is required for new users"
+    "en-US": "An initial password is required for new users",
+    "vi-VN": "Cần thiết mật khẩu ban đầu cho người dùng mới"
   },
   "api.message.0111": {
     "zh-CN": "时区无效",
-    "en-US": "Invalid time zone"
+    "en-US": "Invalid time zone",
+    "vi-VN": "Vùng thời gian không hợp lệ"
   },
   "api.message.0117": {
     "zh-CN": "最多选择10个附件",
-    "en-US": "Select no more than 10 attachments"
+    "en-US": "Select no more than 10 attachments",
+    "vi-VN": "Chọn không quá 10 đính kèm"
   },
   "api.message.0119": {
     "zh-CN": "未知关联",
-    "en-US": "Unknown association"
+    "en-US": "Unknown association",
+    "vi-VN": "Kết hợp không rõ"
   },
   "api.message.0129": {
     "zh-CN": "没有全部组织查询权限",
-    "en-US": "Permission to query all organizations is required"
+    "en-US": "Permission to query all organizations is required",
+    "vi-VN": "Cần thiết quyền truy vấn mọi tổ chức"
   },
   "api.message.0132": {
     "zh-CN": "没有目标组织管理资格",
-    "en-US": "Administrator permission for the target organization is required"
+    "en-US": "Administrator permission for the target organization is required",
+    "vi-VN": "Cần thiết quyền quản trị cho tổ chức đích"
   },
   "api.message.0139": {
     "zh-CN": "登录账号创建后不可修改",
-    "en-US": "Login account cannot be changed after creation"
+    "en-US": "Login account cannot be changed after creation",
+    "vi-VN": "Không thể thay đổi tài khoản đăng nhập sau khi tạo"
   },
   "api.message.0141": {
     "zh-CN": "目标成员不存在 已停用或超出数据范围",
-    "en-US": "Target member does not exist, is disabled or is outside your data scope"
+    "en-US": "Target member does not exist, is disabled or is outside your data scope",
+    "vi-VN": "Thành viên đích không tồn tại, bị tắt hoặc nằm ngoài phạm vi dữ liệu của bạn"
   },
   "api.message.0148": {
     "zh-CN": "组织不存在",
-    "en-US": "Organization does not exist"
+    "en-US": "Organization does not exist",
+    "vi-VN": "Tổ chức không tồn tại"
   },
   "api.message.0156": {
     "zh-CN": "组织编码决定数据库名称 创建后不能修改",
-    "en-US": "Organization code determines the database name and cannot be changed after creation"
+    "en-US": "Organization code determines the database name and cannot be changed after creation",
+    "vi-VN": "Mã tổ chức quyết định tên cơ sở dữ liệu và không thể thay đổi sau khi tạo"
   },
   "api.message.0161": {
     "zh-CN": "编码仅允许字母、数字、下划线、冒号和短横线，最多 100 字符",
-    "en-US": "Code may only contain letters, digits, underscores, colons and hyphens, up to 100 characters"
+    "en-US": "Code may only contain letters, digits, underscores, colons and hyphens, up to 100 characters",
+    "vi-VN": "Mã chỉ được chứa chữ cái, chữ số, dấu gạch dưới, dấu hai chấm và dấu gạch ngang, tối đa 100 ký tự"
   },
   "api.message.0168": {
     "zh-CN": "菜单仍有子菜单或角色关联",
-    "en-US": "Menu still has child menus or role associations"
+    "en-US": "Menu still has child menus or role associations",
+    "vi-VN": "Trình đơn vẫn còn có trình đơn con hoặc kết hợp vai trò"
   },
   "api.message.0170": {
     "zh-CN": "菜单无效或属于其他组织",
-    "en-US": "Menu is invalid or belongs to another organization"
+    "en-US": "Menu is invalid or belongs to another organization",
+    "vi-VN": "Trình đơn không hợp lệ hoặc thuộc về một tổ chức khác"
   },
   "api.message.0171": {
     "zh-CN": "菜单树超出配置上限",
-    "en-US": "Menu tree exceeds the configured limit"
+    "en-US": "Menu tree exceeds the configured limit",
+    "vi-VN": "Cây menu vượt giới hạn đã đặt"
   },
   "api.message.0178": {
     "zh-CN": "角色不存在",
-    "en-US": "Role does not exist"
+    "en-US": "Role does not exist",
+    "vi-VN": "Vai trò không tồn tại"
   },
   "api.message.0179": {
     "zh-CN": "角色仍被用户使用 请先解除关联",
-    "en-US": "Role is still assigned to users; remove the associations first"
+    "en-US": "Role is still assigned to users; remove the associations first",
+    "vi-VN": "Vai trò vẫn được gán cho người dùng; gỡ bỏ các liên kết trước"
   },
   "api.message.0181": {
     "zh-CN": "角色无效或属于其他组织",
-    "en-US": "Role is invalid or belongs to another organization"
+    "en-US": "Role is invalid or belongs to another organization",
+    "vi-VN": "Vai trò không hợp lệ hoặc thuộc về một tổ chức khác"
   },
   "api.message.0183": {
     "zh-CN": "角色选项超出配置上限",
-    "en-US": "Role options exceed the configured limit"
+    "en-US": "Role options exceed the configured limit",
+    "vi-VN": "Tùy chọn vai trò vượt quá giới hạn đã cấu hình"
   },
   "api.message.0186": {
     "zh-CN": "请保存并启用当前组织的Redis配置",
-    "en-US": "Save and enable the current organization's Redis configuration"
+    "en-US": "Save and enable the current organization's Redis configuration",
+    "vi-VN": "Lưu và kích hoạt cấu hình Redis của tổ chức hiện thời"
   },
   "api.message.0187": {
     "zh-CN": "请保存并启用当前组织的邮件配置",
-    "en-US": "Save and enable the current organization's email configuration"
+    "en-US": "Save and enable the current organization's email configuration",
+    "vi-VN": "Lưu và bật cấu hình email của tổ chức hiện thời"
   },
   "api.message.0191": {
     "zh-CN": "请先配置邮件",
-    "en-US": "Configure email first"
+    "en-US": "Configure email first",
+    "vi-VN": "Cấu hình thư trước"
   },
   "api.message.0194": {
     "zh-CN": "请输入主机名或IP，不要填写URL或连接字符串",
-    "en-US": "Enter a hostname or IP address, not a URL or connection string"
+    "en-US": "Enter a hostname or IP address, not a URL or connection string",
+    "vi-VN": "Nhập tên máy hay địa chỉ IP, không phải một địa chỉ URL hay chuỗi kết nối"
   },
   "api.message.0197": {
     "zh-CN": "请选择有效的邮件加密方式",
-    "en-US": "Select a valid email encryption method"
+    "en-US": "Select a valid email encryption method",
+    "vi-VN": "Chọn phương pháp mã hóa thư điện tử hợp lệ"
   },
   "api.message.0198": {
     "zh-CN": "请通过组织初始化接口创建数据库",
-    "en-US": "Use the organization initialization endpoint to create the database"
+    "en-US": "Use the organization initialization endpoint to create the database",
+    "vi-VN": "Hãy dùng API khởi tạo tổ chức để tạo cơ sở dữ liệu"
   },
   "api.message.0199": {
     "zh-CN": "调度器未启用，请设置Infrastructure:Scheduler:Enabled",
-    "en-US": "Scheduler is disabled; configure Infrastructure:Scheduler:Enabled"
+    "en-US": "Scheduler is disabled; configure Infrastructure:Scheduler:Enabled",
+    "vi-VN": "Bộ lập lịch bị tắt; cấu hình cơ cấu Infra:Scheduler:Enabled"
   },
   "api.message.0205": {
     "zh-CN": "通知标题或正文长度无效",
-    "en-US": "Invalid notification title or body length"
+    "en-US": "Invalid notification title or body length",
+    "vi-VN": "Độ dài tiêu đề hoặc nội dung thông báo không hợp lệ"
   },
   "api.message.0206": {
     "zh-CN": "邮件不存在",
-    "en-US": "Email does not exist"
+    "en-US": "Email does not exist",
+    "vi-VN": "Email không tồn tại"
   },
   "api.message.0207": {
     "zh-CN": "邮件已经发送或正在发送，请刷新列表",
-    "en-US": "Email has already been sent or is being sent; refresh the list"
+    "en-US": "Email has already been sent or is being sent; refresh the list",
+    "vi-VN": "Thư điện tử đã được gửi hoặc đang được gửi; phần mở rộng danh sách"
   },
   "api.message.0208": {
     "zh-CN": "邮件状态已改变，请刷新列表",
-    "en-US": "Email status has changed; refresh the list"
+    "en-US": "Email status has changed; refresh the list",
+    "vi-VN": "Trạng thái thư điện tử đã thay đổi; làm mới danh sách"
   },
   "api.message.0209": {
     "zh-CN": "邮件连接或认证失败，请检查主机、端口、加密方式和凭据",
-    "en-US": "Email connection or authentication failed; check the host, port, encryption method and credentials"
+    "en-US": "Email connection or authentication failed; check the host, port, encryption method and credentials",
+    "vi-VN": "Việc kết nối thư điện tử hoặc xác thực bị lỗi; kiểm tra máy, cổng, phương pháp mã hóa và giấy ủy nhiệm"
   },
   "api.message.0211": {
     "zh-CN": "部门仍有下级部门或用户",
-    "en-US": "Department still has child departments or users"
+    "en-US": "Department still has child departments or users",
+    "vi-VN": "Sở cảnh sát vẫn có bộ phận trẻ em hay người dùng."
   },
   "api.message.0212": {
     "zh-CN": "部门仍有启用的下级部门或用户",
-    "en-US": "Department still has enabled child departments or users"
+    "en-US": "Department still has enabled child departments or users",
+    "vi-VN": "Sở vẫn đã cho phép bộ phận trẻ em hoặc người dùng"
   },
   "api.message.0215": {
     "zh-CN": "配置名称或值长度无效",
-    "en-US": "Invalid configuration name or value length"
+    "en-US": "Invalid configuration name or value length",
+    "vi-VN": "Độ dài tên hoặc giá trị cấu hình không hợp lệ"
   },
   "api.message.0216": {
     "zh-CN": "附件信息不能为空",
-    "en-US": "Attachment information is required"
+    "en-US": "Attachment information is required",
+    "vi-VN": "Cần thông tin về việc gắn kết"
   },
   "api.message.0217": {
     "zh-CN": "附件名称无效",
-    "en-US": "Invalid attachment name"
+    "en-US": "Invalid attachment name",
+    "vi-VN": "Tên đính kèm không hợp lệ"
   },
   "api.message.0218": {
     "zh-CN": "附件名称过长",
-    "en-US": "Attachment name is too long"
+    "en-US": "Attachment name is too long",
+    "vi-VN": "Tên đính kèm quá dài"
   },
   "api.message.0219": {
     "zh-CN": "附件总大小超过上传限制",
-    "en-US": "Total attachment size exceeds the upload limit"
+    "en-US": "Total attachment size exceeds the upload limit",
+    "vi-VN": "Tổng dung lượng tệp đính kèm vượt giới hạn tải lên"
   },
   "pagination.maxSize": {
     "zh-CN": "每页不能超过 {0} 条",
-    "en-US": "Page size cannot exceed {0} records"
+    "en-US": "Page size cannot exceed {0} records",
+    "vi-VN": "Cỡ trang không thể vượt quá {0} hồ sơ"
   },
   "mail.sendFailed": {
     "zh-CN": "邮件发送失败 请检查邮件配置并查看日志",
-    "en-US": "Email delivery failed; check email configuration and logs"
+    "en-US": "Email delivery failed; check email configuration and logs",
+    "vi-VN": "Việc gửi thư bị lỗi; kiểm tra cấu hình thư điện tử và bản ghi"
   },
   "config.builtinDelete": {
     "zh-CN": "内置界面参数不能删除，可修改其配置值",
-    "en-US": "Built-in interface settings cannot be deleted; their values can be changed"
+    "en-US": "Built-in interface settings cannot be deleted; their values can be changed",
+    "vi-VN": "Không thể xoá các thiết lập giao diện xây dựng; giá trị của chúng có thể được thay đổi"
   },
   "config.welcomeLength": {
     "zh-CN": "工作台欢迎语最多 200 字符",
-    "en-US": "Dashboard welcome message cannot exceed 200 characters"
+    "en-US": "Dashboard welcome message cannot exceed 200 characters",
+    "vi-VN": "Lời chào trên bảng điều khiển dài tối đa 200 ký tự"
   },
   "mail.recipientUnavailable": {
     "zh-CN": "收件人账号已停用或不存在",
-    "en-US": "Recipient account is disabled or does not exist"
+    "en-US": "Recipient account is disabled or does not exist",
+    "vi-VN": "Tài khoản người dùng bị tắt hay không tồn tại"
   },
   "config.purposeLength": {
     "zh-CN": "用途说明最多 1000 字符",
-    "en-US": "Purpose description cannot exceed 1000 characters"
+    "en-US": "Purpose description cannot exceed 1000 characters",
+    "vi-VN": "Mô tả mục đích không thể vượt quá 1000 ký tự"
   },
   "dictionary.invalidType": {
     "zh-CN": "类型名称或说明长度无效",
-    "en-US": "Invalid dictionary type name or description length"
+    "en-US": "Invalid dictionary type name or description length",
+    "vi-VN": "Độ dài tên hoặc mô tả loại danh mục không hợp lệ"
   },
   "config.systemNameLength": {
     "zh-CN": "系统名称必须为 1 至 40 字符",
-    "en-US": "System name must contain 1 to 40 characters"
+    "en-US": "System name must contain 1 to 40 characters",
+    "vi-VN": "Tên hệ thống phải chứa 1 đến 40 ký tự"
   },
   "dictionary.typeDelete": {
     "zh-CN": "请先删除该类型下的字典项，或确认类型仍然存在",
-    "en-US": "Delete the dictionary items in this type first, or check that the type still exists"
+    "en-US": "Delete the dictionary items in this type first, or check that the type still exists",
+    "vi-VN": "Hãy xóa các mục trong loại danh mục này trước hoặc kiểm tra xem loại đó còn tồn tại không"
   },
   "config.notificationBoolean": {
     "zh-CN": "通知弹窗提醒只能设置为 true 或 false",
-    "en-US": "Notification popup setting must be true or false"
+    "en-US": "Notification popup setting must be true or false",
+    "vi-VN": "Thiết lập bật lên thông báo phải là đúng hoặc sai"
   },
   "notification.categoryUnavailable": {
     "zh-CN": "通知类别不存在或已停用，请重新选择",
-    "en-US": "Notification category does not exist or is disabled; select another category"
+    "en-US": "Notification category does not exist or is disabled; select another category",
+    "vi-VN": "Phân loại thông báo không tồn tại hoặc bị tắt; hãy chọn phân loại khác"
   },
   "dictionary.notificationTypeInUse": {
     "zh-CN": "通知类别已被通知功能使用，不能删除类型",
-    "en-US": "Notification categories are in use; this dictionary type cannot be deleted"
+    "en-US": "Notification categories are in use; this dictionary type cannot be deleted",
+    "vi-VN": "Loại thông báo đang được sử dụng nên không thể xóa"
   },
   "runtime.unknownSetting": {
     "zh-CN": "包含不支持热更新的配置项",
-    "en-US": "One or more settings do not support runtime updates"
+    "en-US": "One or more settings do not support runtime updates",
+    "vi-VN": "Một hay nhiều thiết lập không hỗ trợ cập nhật thời gian chạy"
   },
   "runtime.invalidSetting": {
     "zh-CN": "参数 {0} 超出允许范围",
-    "en-US": "Setting {0} is outside the allowed range"
+    "en-US": "Setting {0} is outside the allowed range",
+    "vi-VN": "Thiết lập {0} nằm ngoài phạm vi được phép"
   },
   "runtime.invalidCombination": {
     "zh-CN": "参数组合无效 请检查树节点与分页上限以及上传与解压上限",
-    "en-US": "Invalid setting combination; check tree and page limits, and upload and expanded size limits"
+    "en-US": "Invalid setting combination; check tree and page limits, and upload and expanded size limits",
+    "vi-VN": "Tổ hợp thiết lập không hợp lệ; kiểm tra giới hạn của cây và trang, và tải lên và mở rộng giới hạn kích cỡ"
   },
   "runtime.reservedSetting": {
     "zh-CN": "运行参数请在实时参数页面维护",
-    "en-US": "Maintain runtime settings on the runtime parameters tab"
+    "en-US": "Maintain runtime settings on the runtime parameters tab",
+    "vi-VN": "Duy trì thiết lập thời gian chạy trên trang các tham số thời gian chạy"
   },
   "language.invalidValue": {
     "zh-CN": "模块和翻译内容不能为空或超过长度限制",
-    "en-US": "Module and translation are required and must comply with length limits"
+    "en-US": "Module and translation are required and must comply with length limits",
+    "vi-VN": "Mô- đun và bản dịch là cần thiết và phải tuân theo giới hạn dài"
   },
   "language.placeholderMismatch": {
     "zh-CN": "翻译参数与源文案不一致 请保留全部参数索引",
-    "en-US": "Translation placeholders must match the source message"
+    "en-US": "Translation placeholders must match the source message",
+    "vi-VN": "Bộ giữ chỗ dịch phải khớp với thông điệp nguồn"
   },
   "language.invalidTemplate": {
     "zh-CN": "翻译模板格式无效 请检查花括号与参数索引",
-    "en-US": "Invalid translation format; check braces and placeholder indexes"
+    "en-US": "Invalid translation format; check braces and placeholder indexes",
+    "vi-VN": "Định dạng dịch không hợp lệ; hãy kiểm tra các thanh tiêu đề và chỉ mục giữ chỗ"
   },
   "language.limitExceeded": {
     "zh-CN": "组织语言资源数量已达到上限",
-    "en-US": "Organization language resource limit has been reached"
+    "en-US": "Organization language resource limit has been reached",
+    "vi-VN": "Đã đạt đến giới hạn về tài nguyên ngôn ngữ"
   },
   "language.duplicateSource": {
     "zh-CN": "源文案已由其他资源键使用",
-    "en-US": "Source message is already assigned to another resource key"
+    "en-US": "Source message is already assigned to another resource key",
+    "vi-VN": "Thông điệp nguồn đã được gán cho một khóa tài nguyên khác"
   },
   "language.invalidKey": {
     "zh-CN": "文案键或语言编码无效",
-    "en-US": "Invalid message key or language code"
+    "en-US": "Invalid message key or language code",
+    "vi-VN": "Khóa thông điệp hoặc mã ngôn ngữ không hợp lệ"
   },
   "language.metadataMismatch": {
     "zh-CN": "同一文案键的模块和源文案必须一致",
-    "en-US": "Translations sharing a message key must use the same module and source message"
+    "en-US": "Translations sharing a message key must use the same module and source message",
+    "vi-VN": "Các bản dịch chia sẻ một phím thông điệp phải dùng cùng mô- đun và thông điệp mã nguồn"
   },
   "mail.invalidHost": {
     "zh-CN": "SMTP主机请填写域名或IP地址 不要填写网址",
-    "en-US": "Enter an SMTP hostname or IP address, not a URL"
+    "en-US": "Enter an SMTP hostname or IP address, not a URL",
+    "vi-VN": "Nhập tên miền hoặc địa chỉ IP của máy chủ SMTP. Trường này không nhận URL."
   },
   "mail.credentialsRequired": {
     "zh-CN": "启用邮件认证时请填写当前账号的密码或邮箱授权码",
-    "en-US": "Enter the current account password or email authorization code before enabling SMTP authentication"
+    "en-US": "Enter the current account password or email authorization code before enabling SMTP authentication",
+    "vi-VN": "Khi bật xác thực SMTP, hãy nhập mật khẩu tài khoản hiện tại hoặc mã ủy quyền email."
   },
   "mail.tlsFailed": {
     "zh-CN": "SMTP证书或加密握手失败 请核对端口和加密方式",
-    "en-US": "SMTP certificate or TLS handshake failed; check the port and encryption mode"
+    "en-US": "SMTP certificate or TLS handshake failed; check the port and encryption mode",
+    "vi-VN": "Chứng chỉ SMTP hoặc bắt tay TLS thất bại. Hãy kiểm tra cổng và chế độ mã hóa."
   },
   "mail.authenticationFailed": {
     "zh-CN": "SMTP认证失败 请检查账号并使用邮箱授权码或应用专用密码",
-    "en-US": "SMTP authentication failed; check the account and use an authorization code or app password"
+    "en-US": "SMTP authentication failed; check the account and use an authorization code or app password",
+    "vi-VN": "Xác thực SMTP thất bại. Hãy kiểm tra tài khoản và dùng mã ủy quyền email hoặc mật khẩu dành riêng cho ứng dụng."
   },
   "mail.decryptionFailed": {
     "zh-CN": "已保存的邮件凭据无法解密 请重新填写密码并保存配置",
-    "en-US": "Saved email credentials cannot be decrypted; enter the password again and save the configuration"
+    "en-US": "Saved email credentials cannot be decrypted; enter the password again and save the configuration",
+    "vi-VN": "Không thể giải mã chứng nhận thư; hãy nhập mật khẩu lần nữa và lưu cấu hình"
   },
   "mail.connectionFailed": {
     "zh-CN": "无法连接SMTP服务器 请检查主机端口和网络",
-    "en-US": "Unable to connect to the SMTP server; check the host, port and network"
+    "en-US": "Unable to connect to the SMTP server; check the host, port and network",
+    "vi-VN": "Không thể kết nối máy chủ SMTP. Hãy kiểm tra tên máy chủ, cổng và mạng."
   },
   "mail.rejected": {
     "zh-CN": "SMTP服务器拒绝邮件 请检查发件人收件人及邮箱发送限制",
-    "en-US": "SMTP server rejected the message; check sender, recipient and email sending limits"
+    "en-US": "SMTP server rejected the message; check sender, recipient and email sending limits",
+    "vi-VN": "Máy chủ SMTP từ chối email. Hãy kiểm tra người gửi, người nhận và giới hạn gửi."
   },
   "mail.timeout": {
     "zh-CN": "邮件操作超时 请检查网络并确认发送历史后再重试",
-    "en-US": "Email operation timed out; check the network and delivery history before retrying"
+    "en-US": "Email operation timed out; check the network and delivery history before retrying",
+    "vi-VN": "Thao tác thư điện tử đã quá giờ; kiểm tra lại mạng và lịch sử phát trước khi thử lại"
   },
   "mail.disconnected": {
     "zh-CN": "邮件连接中断 请检查网络并确认发送历史后再重试",
-    "en-US": "Email connection was interrupted; check the network and delivery history before retrying"
+    "en-US": "Email connection was interrupted; check the network and delivery history before retrying",
+    "vi-VN": "Kết nối thư điện tử bị ngắt quãng; kiểm tra lại mạng và lịch sử phát lại trước khi thử lại"
   },
   "mail.configuration.test-required": {
     "zh-CN": "请先保存并测试邮件配置",
-    "en-US": "Save and test the mail configuration first"
+    "en-US": "Save and test the mail configuration first",
+    "vi-VN": "Lưu và thử ra cấu hình thư trước"
   },
   "api.integration.104": {
     "zh-CN": "数据已被其他人修改，请刷新后重试",
-    "en-US": "This record was changed by another user. Refresh and try again."
+    "en-US": "This record was changed by another user. Refresh and try again.",
+    "vi-VN": "Một người dùng khác đã thay đổi kỷ lục này. Làm tươi và thử lại."
   },
   "api.integration.105": {
     "zh-CN": "请勿重复提交，请稍后重试",
-    "en-US": "Duplicate submission. Please wait before trying again."
+    "en-US": "Duplicate submission. Please wait before trying again.",
+    "vi-VN": "Đang sao chép lại thư. Hãy đợi trước khi thử lại."
   },
   "api.integration.106": {
     "zh-CN": "RabbitMQ主机地址无效",
-    "en-US": "Invalid RabbitMQ host."
+    "en-US": "Invalid RabbitMQ host.",
+    "vi-VN": "Máy RabbitMQ không hợp lệ."
   },
   "api.integration.107": {
     "zh-CN": "RabbitMQ配置不存在",
-    "en-US": "RabbitMQ profile does not exist."
+    "en-US": "RabbitMQ profile does not exist.",
+    "vi-VN": "Hồ sơ RabbitMQ không tồn tại."
   },
   "api.integration.108": {
     "zh-CN": "RabbitMQ消息端口连接失败",
-    "en-US": "Unable to connect to the RabbitMQ AMQP port."
+    "en-US": "Unable to connect to the RabbitMQ AMQP port.",
+    "vi-VN": "Không thể kết nối tới cổng RabbitMQ AMQP."
   },
   "api.integration.109": {
     "zh-CN": "请先测试RabbitMQ连接",
-    "en-US": "Test the RabbitMQ connection first."
+    "en-US": "Test the RabbitMQ connection first.",
+    "vi-VN": "Kiểm tra kết nối RabbitMQ trước."
   },
   "api.integration.110": {
     "zh-CN": "RabbitMQ消息未路由到队列",
-    "en-US": "The RabbitMQ message was not routed to the queue."
+    "en-US": "The RabbitMQ message was not routed to the queue.",
+    "vi-VN": "Thông điệp RabbitMQ không được chuyển đến hàng đợi."
   },
   "api.integration.111": {
     "zh-CN": "RabbitMQ配置不存在或未启用",
-    "en-US": "RabbitMQ profile does not exist or is disabled."
+    "en-US": "RabbitMQ profile does not exist or is disabled.",
+    "vi-VN": "Hồ sơ RabbitMQ không tồn tại hoặc bị tắt."
   },
   "api.integration.112": {
     "zh-CN": "RabbitMQ密码无法解密，请重新保存密码",
-    "en-US": "Unable to decrypt the RabbitMQ password. Save the password again."
+    "en-US": "Unable to decrypt the RabbitMQ password. Save the password again.",
+    "vi-VN": "Không thể giải mã mật khẩu RabbitMQ. Hãy lưu lại mật khẩu."
   },
   "api.integration.113": {
     "zh-CN": "RabbitMQ管理接口请求失败，请检查连接、权限及队列",
-    "en-US": "RabbitMQ management request failed. Check the connection, permissions and queue."
+    "en-US": "RabbitMQ management request failed. Check the connection, permissions and queue.",
+    "vi-VN": "Yêu cầu quản lý RabbitMQ bị lỗi. Hãy kiểm tra kết nối, quyền hạn và hàng đợi."
   },
   "api.integration.114": {
     "zh-CN": "RabbitMQ连接失败，请检查管理端口和认证信息",
-    "en-US": "RabbitMQ connection failed. Check the management port and credentials."
+    "en-US": "RabbitMQ connection failed. Check the management port and credentials.",
+    "vi-VN": "Lỗi kết nối RabbitMQ. Kiểm tra cổng quản lý và giấy ủy nhiệm."
   }
 }

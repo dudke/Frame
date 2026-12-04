@@ -1,182 +1,227 @@
 {
   "api.message.0026": {
     "zh-CN": "不能授予超出自身的数据范围",
-    "en-US": "You cannot grant a data scope beyond your own"
+    "en-US": "You cannot grant a data scope beyond your own",
+    "vi-VN": "Không thể cấp phạm vi dữ liệu vượt quá quyền của mình"
   },
   "api.message.0036": {
     "zh-CN": "仅本人数据范围不能创建其他账号或调整所属部门",
-    "en-US": "An own-records-only data scope cannot create other accounts or change their departments"
+    "en-US": "An own-records-only data scope cannot create other accounts or change their departments",
+    "vi-VN": "Phạm vi dữ liệu cá nhân không cho phép tạo tài khoản khác hoặc đổi phòng ban"
   },
   "api.message.0041": {
     "zh-CN": "会话不存在或无权访问",
-    "en-US": "Session does not exist or access is denied"
+    "en-US": "Session does not exist or access is denied",
+    "vi-VN": "Phiên không tồn tại hoặc không có quyền truy cập"
   },
   "api.message.0051": {
     "zh-CN": "刷新令牌失效或已使用 请重新登录",
-    "en-US": "Refresh token has expired or has already been used; sign in again"
+    "en-US": "Refresh token has expired or has already been used; sign in again",
+    "vi-VN": "Mã làm mới đã hết hạn hoặc đã được sử dụng. Vui lòng đăng nhập lại"
   },
   "api.message.0052": {
     "zh-CN": "刷新令牌无效",
-    "en-US": "Invalid refresh token"
+    "en-US": "Invalid refresh token",
+    "vi-VN": "Mã làm mới không hợp lệ"
   },
   "api.message.0094": {
     "zh-CN": "当前部门不可用",
-    "en-US": "Current department is unavailable"
+    "en-US": "Current department is unavailable",
+    "vi-VN": "Phòng ban hiện tại không khả dụng"
   },
   "api.message.0130": {
     "zh-CN": "没有目标组织的会话管理资格",
-    "en-US": "Session management permission for the target organization is required"
+    "en-US": "Session management permission for the target organization is required",
+    "vi-VN": "Không có quyền quản lý phiên của tổ chức đích"
   },
   "api.message.0133": {
     "zh-CN": "没有该操作的权限",
-    "en-US": "Permission for this operation is required"
+    "en-US": "Permission for this operation is required",
+    "vi-VN": "Không có quyền thực hiện thao tác này"
   },
   "api.message.0144": {
     "zh-CN": "目标部门超出自身数据范围",
-    "en-US": "Target department is outside your data scope"
+    "en-US": "Target department is outside your data scope",
+    "vi-VN": "Phòng ban đích nằm ngoài phạm vi dữ liệu của bạn"
   },
   "api.message.0188": {
     "zh-CN": "请先分配有效部门",
-    "en-US": "Assign a valid department first"
+    "en-US": "Assign a valid department first",
+    "vi-VN": "Vui lòng chỉ định phòng ban hợp lệ trước"
   },
   "api.message.0192": {
     "zh-CN": "请填写原密码",
-    "en-US": "Enter the current password"
+    "en-US": "Enter the current password",
+    "vi-VN": "Nhập mật khẩu hiện tại"
   },
   "api.message.0196": {
     "zh-CN": "请选择有效的所属组织",
-    "en-US": "Select a valid organization you belong to"
+    "en-US": "Select a valid organization you belong to",
+    "vi-VN": "Chọn tổ chức hợp lệ mà bạn thuộc về"
   },
   "api.message.0200": {
     "zh-CN": "账号不可用",
-    "en-US": "Account is unavailable"
+    "en-US": "Account is unavailable",
+    "vi-VN": "Tài khoản không khả dụng"
   },
   "api.message.0202": {
     "zh-CN": "账号或组织不可用",
-    "en-US": "Account or organization is unavailable"
+    "en-US": "Account or organization is unavailable",
+    "vi-VN": "Tài khoản hoặc tổ chức không khả dụng"
   },
   "api.message.0213": {
     "zh-CN": "部门树超出配置上限",
-    "en-US": "Department tree exceeds the configured limit"
+    "en-US": "Department tree exceeds the configured limit",
+    "vi-VN": "Cây phòng ban vượt giới hạn cấu hình"
   },
   "auth.invalidCredentials": {
     "zh-CN": "账号或密码错误",
-    "en-US": "Invalid account or password"
+    "en-US": "Invalid account or password",
+    "vi-VN": "Tài khoản hoặc mật khẩu không đúng"
   },
   "auth.locked": {
     "zh-CN": "账号暂时锁定 请稍后重试",
-    "en-US": "Account is temporarily locked; try again later"
+    "en-US": "Account is temporarily locked; try again later",
+    "vi-VN": "Tài khoản tạm thời bị khóa. Vui lòng thử lại sau"
   },
   "auth.passwordLength": {
     "zh-CN": "密码长度必须为 {0} 至 {1} 字符",
-    "en-US": "Password must contain {0} to {1} characters"
+    "en-US": "Password must contain {0} to {1} characters",
+    "vi-VN": "Mật khẩu phải có từ {0} đến {1} ký tự"
   },
   "auth.identityInvalid": {
     "zh-CN": "账号或密码不符合要求",
-    "en-US": "Account or password does not meet requirements"
+    "en-US": "Account or password does not meet requirements",
+    "vi-VN": "Tài khoản hoặc mật khẩu không đáp ứng yêu cầu"
   },
   "identity.PasswordTooShort": {
     "zh-CN": "密码太短 请按密码长度要求填写",
-    "en-US": "Password is too short; follow the configured length requirements"
+    "en-US": "Password is too short; follow the configured length requirements",
+    "vi-VN": "Mật khẩu quá ngắn. Vui lòng tuân theo yêu cầu độ dài"
   },
   "identity.PasswordRequiresNonAlphanumeric": {
     "zh-CN": "密码必须包含特殊字符",
-    "en-US": "Password must contain a special character"
+    "en-US": "Password must contain a special character",
+    "vi-VN": "Mật khẩu phải chứa ký tự đặc biệt"
   },
   "identity.PasswordRequiresDigit": {
     "zh-CN": "密码必须包含数字",
-    "en-US": "Password must contain a digit"
+    "en-US": "Password must contain a digit",
+    "vi-VN": "Mật khẩu phải chứa chữ số"
   },
   "identity.PasswordRequiresLower": {
     "zh-CN": "密码必须包含小写字母",
-    "en-US": "Password must contain a lowercase letter"
+    "en-US": "Password must contain a lowercase letter",
+    "vi-VN": "Mật khẩu phải chứa chữ thường"
   },
   "identity.PasswordRequiresUpper": {
     "zh-CN": "密码必须包含大写字母",
-    "en-US": "Password must contain an uppercase letter"
+    "en-US": "Password must contain an uppercase letter",
+    "vi-VN": "Mật khẩu phải chứa chữ hoa"
   },
   "identity.PasswordRequiresUniqueChars": {
     "zh-CN": "密码中不同字符的数量不足",
-    "en-US": "Password contains too few distinct characters"
+    "en-US": "Password contains too few distinct characters",
+    "vi-VN": "Mật khẩu không có đủ ký tự khác nhau"
   },
   "identity.DuplicateUserName": {
     "zh-CN": "登录账号已被使用",
-    "en-US": "Login account is already in use"
+    "en-US": "Login account is already in use",
+    "vi-VN": "Tên tài khoản đăng nhập đã được sử dụng"
   },
   "identity.InvalidUserName": {
     "zh-CN": "登录账号包含不允许的字符",
-    "en-US": "Login account contains unsupported characters"
+    "en-US": "Login account contains unsupported characters",
+    "vi-VN": "Tên tài khoản chứa ký tự không được phép"
   },
   "identity.InvalidEmail": {
     "zh-CN": "电子邮箱格式无效",
-    "en-US": "Invalid email address format"
+    "en-US": "Invalid email address format",
+    "vi-VN": "Định dạng email không hợp lệ"
   },
   "identity.DuplicateEmail": {
     "zh-CN": "电子邮箱已被使用",
-    "en-US": "Email address is already in use"
+    "en-US": "Email address is already in use",
+    "vi-VN": "Email đã được sử dụng"
   },
   "identity.PasswordMismatch": {
     "zh-CN": "原密码不正确",
-    "en-US": "Current password is incorrect"
+    "en-US": "Current password is incorrect",
+    "vi-VN": "Mật khẩu hiện tại không đúng"
   },
   "identity.InvalidToken": {
     "zh-CN": "验证令牌无效",
-    "en-US": "Invalid verification token"
+    "en-US": "Invalid verification token",
+    "vi-VN": "Mã xác thực không hợp lệ"
   },
   "identity.ConcurrencyFailure": {
     "zh-CN": "数据已被修改 请刷新后重试",
-    "en-US": "Record has changed; refresh and try again"
+    "en-US": "Record has changed; refresh and try again",
+    "vi-VN": "Dữ liệu đã thay đổi. Vui lòng làm mới và thử lại"
   },
   "identity.DefaultError": {
     "zh-CN": "账号操作失败 请稍后重试",
-    "en-US": "Account operation failed; try again later"
+    "en-US": "Account operation failed; try again later",
+    "vi-VN": "Thao tác tài khoản thất bại. Vui lòng thử lại sau"
   },
   "identity.UserAlreadyHasPassword": {
     "zh-CN": "账号已设置密码",
-    "en-US": "Account already has a password"
+    "en-US": "Account already has a password",
+    "vi-VN": "Tài khoản đã có mật khẩu"
   },
   "identity.UserLockoutNotEnabled": {
     "zh-CN": "账号未启用锁定功能",
-    "en-US": "Account lockout is not enabled"
+    "en-US": "Account lockout is not enabled",
+    "vi-VN": "Chức năng khóa tài khoản chưa được bật"
   },
   "identity.UserAlreadyInRole": {
     "zh-CN": "账号已拥有该角色",
-    "en-US": "Account already has this role"
+    "en-US": "Account already has this role",
+    "vi-VN": "Tài khoản đã có vai trò này"
   },
   "identity.UserNotInRole": {
     "zh-CN": "账号未拥有该角色",
-    "en-US": "Account does not have this role"
+    "en-US": "Account does not have this role",
+    "vi-VN": "Tài khoản chưa có vai trò này"
   },
   "identity.InvalidRoleName": {
     "zh-CN": "角色名称无效",
-    "en-US": "Invalid role name"
+    "en-US": "Invalid role name",
+    "vi-VN": "Tên vai trò không hợp lệ"
   },
   "identity.DuplicateRoleName": {
     "zh-CN": "角色名称已被使用",
-    "en-US": "Role name is already in use"
+    "en-US": "Role name is already in use",
+    "vi-VN": "Tên vai trò đã được sử dụng"
   },
   "identity.LoginAlreadyAssociated": {
     "zh-CN": "外部登录已关联其他账号",
-    "en-US": "External login is already associated with another account"
+    "en-US": "External login is already associated with another account",
+    "vi-VN": "Đăng nhập bên ngoài đã liên kết với tài khoản khác"
   },
   "identity.RecoveryCodeRedemptionFailed": {
     "zh-CN": "恢复代码无效",
-    "en-US": "Invalid recovery code"
+    "en-US": "Invalid recovery code",
+    "vi-VN": "Mã khôi phục không hợp lệ"
   },
   "security.invalidPolicy": {
     "zh-CN": "账号安全策略无效 请检查密码长度和锁定范围",
-    "en-US": "Invalid account security policy; check password lengths and lockout ranges"
+    "en-US": "Invalid account security policy; check password lengths and lockout ranges",
+    "vi-VN": "Chính sách bảo mật tài khoản không hợp lệ. Kiểm tra độ dài mật khẩu và phạm vi khóa"
   },
   "security.platformOnly": {
     "zh-CN": "仅平台管理员可以维护共享账号策略",
-    "en-US": "Only platform administrators can maintain shared account policies"
+    "en-US": "Only platform administrators can maintain shared account policies",
+    "vi-VN": "Chỉ quản trị viên nền tảng có thể quản lý chính sách tài khoản dùng chung"
   },
   "profile.gender.required": {
     "zh-CN": "请选择男或女",
-    "en-US": "Select male or female"
+    "en-US": "Select male or female",
+    "vi-VN": "Chọn nam hoặc nữ"
   },
   "session.revokeFailed": {
     "zh-CN": "会话退出失败 请刷新后重试",
-    "en-US": "Unable to terminate the session; refresh and try again"
+    "en-US": "Unable to terminate the session; refresh and try again",
+    "vi-VN": "Không thể kết thúc phiên. Vui lòng làm mới và thử lại"
   }
 }

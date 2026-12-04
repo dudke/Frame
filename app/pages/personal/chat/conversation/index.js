@@ -30,13 +30,15 @@ function getRecorder() {
 
 Page({
     data: {
-        messages: [], images: {}, imageStates: {}, mediaErrors: {}, voiceLoading: "", inputFocus: false, inputCursor: 0, name: "会话", peerInitial: "聊", selfInitial: "我", body: "",
+        historyMode: false, keyword: "", searchFrom: "", searchUntil: "", kindIndex: 0, kindNames: ["全部类型", "图片", "文件", "语音"], messages: [], images: {}, imageStates: {}, mediaErrors: {}, voiceLoading: "", inputFocus: false, inputCursor: 0, name: "会话", peerInitial: "聊", selfInitial: "我", body: "",
         loadingHistory: false, hasMore: false, canSend: false, recording: false, startingVoice: false,
         saving: false, filePending: false, error: "", sendError: "", playing: "", anchor: ""
     },
     onLoad(options) {
-        if (!session.guard("chat-messages:read") || !/^\d+$/.test(options.id || "")) return;
+        if (!session.guard("chat-messages:read") || !/^\d+$/.test(options.id || options.contactId || "")) return;
         this.id = options.id;
+        this.historyContact = options.history === "1" ? options.contactId : "";
+        this.setData({ historyMode: options.history === "1" });
         this.fromContacts = options.from === "contacts";
         const app = getApp(), user = app.globalData.profile.user;
         this.accountId = user.id;
@@ -46,7 +48,7 @@ Page({
         const barHeight = capsule.height ? capsule.height + 2 * Math.max(0, capsule.top - statusHeight) : 44;
         this.setData({
             statusHeight, barHeight, sideWidth: capsule.width ? capsule.width + 20 : 100,
-            canSend: session.can("chat-messages:send"), selfInitial: (user.displayName || user.userName || "我").slice(0, 1),
+            canSend: !this.data.historyMode && session.can("chat-messages:send"), selfInitial: (user.displayName || user.userName || "我").slice(0, 1),
             selfAvatar: user.avatarData || ""
         });
         const channel = this.getOpenerEventChannel();
@@ -60,11 +62,26 @@ Page({
         this.contactId = /^\d+$/.test(peer.contactId || "") && String(peer.contactId) !== "0" ? peer.contactId : "";
         this.setData({ name, peerAvatar: peer.avatar || "", peerInitial: name.slice(0, 1), canDetail: !!this.contactId && session.can("chat-contacts:read") });
     },
-    onShow() {
+    async onShow() {
+        if (this.historyContact && !this.id) {
+            try {
+                const [conversation, peer] = await Promise.all([http.request(base + "/contact/" + this.historyContact), http.request("/personal/chat/contacts/" + this.historyContact)]);
+                if (this.disposed) return;
+                this.id = conversation.id;
+                this.setPeer({ name: peer.remark || peer.name || peer.userName, avatar: peer.avatarData, contactId: peer.id });
+                if (!this.id) this.setData({ error: "暂无聊天记录" });
+            } catch (error) { if (!this.disposed) this.setData({ error: error.message }); return; }
+        }
         if (!this.id || !session.guard("chat-messages:read")) return;
         this.visible = true;
         this.loadRecentImages(this.data.messages);
-        this.poll();
+        if (this.data.historyMode) {
+            if (!this.historyLoaded || this.historySearchPending) {
+                this.historyLoaded = true;
+                this.searchHistory();
+            }
+        }
+        else this.poll();
         if (this.refreshPeer && this.contactId && session.can("chat-contacts:read")) {
             this.refreshPeer = false;
             const id = this.contactId;
@@ -76,6 +93,8 @@ Page({
     onHide() {
         this.visible = false;
         clearTimeout(this.pollTimer);
+        clearTimeout(this.historySearchTimer);
+        this.historySearchTimer = null;
         this.stopAudio();
         if (recordingPage === this) {
             this.discardRecording = true;
@@ -88,7 +107,7 @@ Page({
         if (this.audio) this.audio.destroy();
     },
     back() {
-        if (this.fromContacts || getCurrentPages().length <= 1)
+        if ((!this.data.historyMode && this.fromContacts) || getCurrentPages().length <= 1)
             wx.switchTab({ url: "/pages/personal/chat/messages/index" });
         else wx.navigateBack();
     },
@@ -103,14 +122,6 @@ Page({
     confirmSend(e) {
         this.setData({ body: e.detail.value });
         this.send();
-    },
-    sendTap() {
-        if (Date.now() < (this.ignoreSendUntil || 0)) return;
-        this.send();
-    },
-    longSend() {
-        this.ignoreSendUntil = Date.now() + 800;
-        this.newline();
     },
     newline() {
         if (this.data.recording || this.data.startingVoice || this.data.body.length >= 4000) return;
@@ -159,6 +170,7 @@ Page({
     },
     async load(older = false) {
         if (!this.visible || this.fetching) return;
+        const historyRevision = this.historyRevision;
         const current = this.data.messages.filter(item => !item.local);
         const edge = older ? current[0] : current[current.length - 1];
         if (older && !edge) return;
@@ -166,17 +178,18 @@ Page({
         if (older) this.setData({ loadingHistory: true });
         try {
             const cursor = edge ? "&" + (older ? "before" : "after") + "=" + edge.sequence : "";
-            const result = await http.request(base + "/" + this.id + "?pageSize=50" + cursor);
-            if (this.disposed || !this.visible) return;
+            const result = await http.request(base + "/" + this.id + "?" + http.query({ pageSize: 20, kind: this.historyKind || "", filters: JSON.stringify(this.historyFilters || []) }) + cursor);
+            if (this.disposed || !this.visible || historyRevision !== this.historyRevision) return;
             // 使用响应到达时的列表，保留请求途中新增的本地发送记录。
             const confirmed = new Set(result.items.map(item => item.clientRequestId));
-            const latest = this.data.messages.filter(item => !item.local || !confirmed.has(item.clientRequestId));
+            const latest = this.data.messages.filter(item => item.local ? !confirmed.has(item.clientRequestId) : Number(item.sequence) > Number(result.clearedSequence || 0));
+            const cleared = latest.length < this.data.messages.length;
             const existing = latest.filter(item => !item.local);
             const pending = latest.filter(item => item.local);
             const seen = new Set(existing.map(item => item.id));
             const added = result.items.filter(item => !seen.has(item.id)).map(item => this.present(item));
             const messages = (older ? added.concat(existing) : existing.concat(added)).concat(pending);
-            if (added.length || !edge) {
+            if (cleared || older || added.length || !edge) {
                 const anchor = older ? edge : messages[messages.length - 1];
                 this.setData({ messages, hasMore: older || !edge ? result.hasMore : this.data.hasMore,
                     anchor: anchor ? "msg-" + anchor.id : "" });
@@ -185,18 +198,51 @@ Page({
             if (this.data.error) this.setData({ error: "" });
             const saved = messages.filter(item => !item.local);
             const last = saved[saved.length - 1];
-            if (!older && last && this.lastRead !== last.id && session.can("chat-messages:read-state")) {
+            if (!this.data.historyMode && !older && last && this.lastRead !== last.id && session.can("chat-messages:read-state")) {
                 await http.request(base + "/" + this.id + "/read", { method: "POST", data: { messageId: last.id } });
                 this.lastRead = last.id;
+                require("../../../../services/notifications").refresh();
             }
         } catch (error) {
-            if (!this.disposed && this.visible) this.setData({ error: error.message || "读取消息失败" });
+            if (!this.disposed && this.visible && historyRevision === this.historyRevision) this.setData({ error: error.message || "读取消息失败" });
         } finally {
             this.fetching = false;
             if (!this.disposed && older) this.setData({ loadingHistory: false });
+            if (this.historySearchPending && !this.historySearchTimer) this.searchHistory();
         }
     },
-    older() { this.load(true); },
+    historyInput(e) {
+        const field = e.currentTarget.dataset.field;
+        this.setData({ [field]: e.detail.value });
+        this.queueHistorySearch(field === "keyword" ? 300 : 0);
+    },
+    queueHistorySearch(delay = 0) {
+        clearTimeout(this.historySearchTimer);
+        this.historySearchTimer = null;
+        this.historyRevision = (this.historyRevision || 0) + 1;
+        this.historySearchPending = true;
+        if (delay) {
+            this.historySearchTimer = setTimeout(() => {
+                this.historySearchTimer = null;
+                this.searchHistory();
+            }, delay);
+        } else this.searchHistory();
+    },
+    async searchHistory() {
+        if (this.fetching || !this.visible || !this.id) return;
+        this.historySearchPending = false;
+        if (this.data.searchFrom && this.data.searchUntil && this.data.searchFrom > this.data.searchUntil) return this.setData({ error: "开始日期不能晚于结束日期" });
+        const filters = [];
+        if (this.data.keyword.trim()) filters.push({ field: "body", operator: "contains", values: [this.data.keyword.trim()] });
+        if (this.data.searchFrom) filters.push({ field: "createdAt", operator: "gte", values: [new Date(this.data.searchFrom + "T00:00:00").toISOString()] });
+        if (this.data.searchUntil) { const end = new Date(this.data.searchUntil + "T00:00:00"); end.setDate(end.getDate() + 1); filters.push({ field: "createdAt", operator: "lt", values: [end.toISOString()] }); }
+        this.historyKind = ["", "image", "file", "voice"][Number(this.data.kindIndex)];
+        this.historyFilters = filters;
+        this.setData({ messages: [], anchor: "", hasMore: false, error: "" });
+        await this.load();
+    },
+    resetHistory() { this.setData({ keyword: "", searchFrom: "", searchUntil: "", kindIndex: 0 }); this.queueHistorySearch(); },
+    older() { if (this.data.hasMore && !this.historySearchPending) this.load(true); },
     attachmentPath(id) { return base + "/" + this.id + "/attachments/" + id; },
     localAttachment(attachment) {
         const id = attachment.id;

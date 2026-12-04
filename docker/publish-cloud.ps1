@@ -21,7 +21,12 @@ $totalWatch = [Diagnostics.Stopwatch]::StartNew()
 Write-Host "[提示] 发布开始：$($startedAt.ToString('yyyy-MM-dd HH:mm:ss zzz'))"
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $stage = $null
-$server = 'root@8.134.213.31'
+$server = $env:FRAME_DEPLOY_SERVER
+if ([string]::IsNullOrWhiteSpace($server)) {
+    . (Join-Path $PSScriptRoot 'cloud-settings.ps1')
+    $server = [string](Read-DeploymentJson -Path (Join-Path $projectRoot 'api/appsettings.json')).Deployment.Server
+}
+if ([string]::IsNullOrWhiteSpace($server) -or $server.StartsWith('-') -or $server -notmatch '^[a-zA-Z0-9_.@:-]+$') { throw '请在 api/appsettings.Local.json 中设置 Deployment.Server，或设置 FRAME_DEPLOY_SERVER（user@host）。' }
 $connectionOptions = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=2', '-o', 'ClearAllForwardings=yes')
 $sshOptions = @('-n', '-T') + $connectionOptions
 function Invoke-Checked {
@@ -207,11 +212,9 @@ try {
     if ($buildTimes.ContainsKey('backend')) { Write-Host ('后端构建和打包耗时：{0:N1} 秒' -f $buildTimes.backend) }
     Write-Host ('上传区间（包含等待构建）：{0:N1} 秒' -f $uploadWatch.Elapsed.TotalSeconds)
     Write-Host ('发布总耗时：{0:N1} 秒' -f $totalWatch.Elapsed.TotalSeconds)
-    Write-Host '前端地址：http://8.134.213.31/'
-    Write-Host '后端接口前缀：http://8.134.213.31/api（接口基础路径）'
-    Write-Host '后端健康检查：http://8.134.213.31/health/ready'
+    Write-Host '发布完成，请通过所配置的公开域名访问前端、/api 和 /health/ready。'
     if ($Target -in @('all', 'backend') -and $settings.Swagger.Enabled) {
-        Write-Host '接口文档地址：http://8.134.213.31/swagger/'
+        Write-Host '接口文档路径：/swagger/'
     }
     exit 0
 } catch {
