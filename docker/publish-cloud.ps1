@@ -49,6 +49,9 @@ try {
         $syncConnections = Read-DatabaseSyncConnections -Path (Join-Path $projectRoot 'api/appsettings.json')
         $syncSource = Convert-DatabaseSyncConnection $syncConnections.Source
         $syncTarget = Convert-DatabaseSyncConnection $syncConnections.Target
+        if ($syncSource.host -eq '127.0.0.1' -and $syncSource.port -eq 15432 -and $syncTarget.host -eq '127.0.0.1' -and $syncTarget.port -eq 5432) {
+            throw '当前连接配置用于从云端拉取到本机。请关闭 Deployment.SyncDatabase，并使用 docker/pull-database.ps1。'
+        }
         if ($syncSource.database -cne $syncTarget.database) { throw '数据库同步来源和目标的主库名必须一致，以保持组织库引用有效。' }
         $tunnelPort = Get-Random -Minimum 30000 -Maximum 60000
     }
@@ -87,13 +90,11 @@ try {
                 $remoteCommand = 'test -f /opt/frame/.env && docker network inspect frame_frame-network >/dev/null && docker inspect postgres redis rabbitmq nginx >/dev/null'
                 if ($checkRuntime) {
                     $remoteCommand += ' && python3 - preflight'
+                } else {
+                    $remoteCommand += ' && python3 - preflight-frontend'
                 }
                 $remoteCommand += " && mkdir -p /opt/frame/releases && mkdir /opt/frame/releases/$releaseVersion"
-                if ($checkRuntime) {
-                    Get-Content -LiteralPath (Join-Path $dockerRoot 'deploy-cloud.py') -Raw -Encoding UTF8 | & ssh @options -T $hostName $remoteCommand
-                } else {
-                    & ssh -n -T @options $hostName $remoteCommand
-                }
+                Get-Content -LiteralPath (Join-Path $dockerRoot 'deploy-cloud.py') -Raw -Encoding UTF8 | & ssh @options -T $hostName $remoteCommand
                 if ($LASTEXITCODE -ne 0) { throw '服务器检查或发布目录准备失败。' }
                 [pscustomobject]@{ ServerCheck = $true }
             } -ArgumentList @($PSScriptRoot,$server,$connectionOptions,($Target -in @('all','backend')),$Version)
@@ -156,8 +157,14 @@ try {
                     $uploadJobs += Start-Job -ScriptBlock {
                         param($files, $options, $destination, $names)
                         $ErrorActionPreference = 'Continue'
-                        & scp -B @options @files $destination
-                        if ($LASTEXITCODE -ne 0) { throw "SCP 上传失败：$names（退出码 $LASTEXITCODE）" }
+                        for ($attempt = 1; $attempt -le 3; $attempt++) {
+                            & scp -B @options @files $destination
+                            $code = $LASTEXITCODE
+                            if ($code -eq 0) { break }
+                            if ($code -ne 255 -or $attempt -eq 3) { throw "SCP 上传失败：$names（退出码 $code，第 $attempt 次尝试）" }
+                            Write-Host "[提示] 上传连接中断，3 秒后重试（第 $($attempt + 1)/3 次）：$names"
+                            Start-Sleep -Seconds 3
+                        }
                         Write-Host "[上传完成] $names"
                     } -ArgumentList @($paths, $connectionOptions, "${server}:/opt/frame/releases/$Version/", $fileNames)
                 }
@@ -196,7 +203,9 @@ try {
         $payload = @{ source=$syncSource; target=$syncTarget; tunnel_port=$tunnelPort } | ConvertTo-Json -Compress
         $forward = "127.0.0.1:${tunnelPort}:$($syncSource.host):$($syncSource.port)"
         # ClearAllForwardings=yes also removes an explicitly supplied -R.
-        $tunnelOptions = $connectionOptions[0..($connectionOptions.Count - 3)]
+        # A database copy runs much longer than a normal SSH command.
+        $tunnelOptions = @('-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10',
+            '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=8', '-o', 'ClearAllForwardings=no')
         $payload | & ssh @tunnelOptions -o ExitOnForwardFailure=yes -R $forward -T $server "python3 /opt/frame/releases/$Version/deploy-cloud.py $Target $Version sync-database"
         if ($LASTEXITCODE -ne 0) { throw "数据库同步或发布失败（退出码 $LASTEXITCODE）。" }
     } else {

@@ -282,9 +282,13 @@ def ready(backend=True, version=None):
         try:
             if backend:
                 info = inspect('backend')
-                if not info['State']['Running']:
-                    raise RuntimeError('后端容器未运行')
-                ip = info['NetworkSettings']['Networks'][NETWORK]['IPAddress']
+                state = info['State']
+                if state.get('Restarting') or not state['Running']:
+                    raise RuntimeError(f"后端容器状态：{state['Status']}，退出码：{state['ExitCode']}，重启次数：{info['RestartCount']}")
+                network = info['NetworkSettings']['Networks'].get(NETWORK) or {}
+                ip = network.get('IPAddress')
+                if not ip:
+                    raise RuntimeError('后端容器尚未获得 Docker 网络 IPv4 地址')
                 with opener.open(f'http://{ip}:8080/health/ready', timeout=3) as response:
                     if response.status != 200:
                         raise RuntimeError('后端就绪检查失败')
@@ -303,6 +307,17 @@ def ready(backend=True, version=None):
             last = error
             time.sleep(2)
     raise RuntimeError(f'健康检查超时： {last}')
+
+
+def save_backend_logs(release):
+    path = release / 'backend-startup.log'
+    try:
+        with path.open('w', encoding='utf-8') as output:
+            subprocess.run(['docker', 'logs', '--tail', '200', 'backend'],
+                           stdout=output, stderr=subprocess.STDOUT, timeout=10, check=True)
+        print(f'[提示] 后端启动日志已保存在服务器：{path}', file=sys.stderr, flush=True)
+    except (OSError, subprocess.SubprocessError) as error:
+        print(f'[警告] 无法保存后端启动日志：{error}', file=sys.stderr, flush=True)
 
 
 def activate_web(release):
@@ -324,6 +339,27 @@ def restore(snapshot):
     run('docker', 'cp', str(snapshot / 'html') + '/.', 'nginx:/usr/share/nginx/html/')
 
 
+def check_database_sync():
+    """Called with the deployment lock held."""
+    for journal in (ROOT / 'releases').glob('*/database-sync.json'):
+        record = json.loads(journal.read_text(encoding='utf-8'))
+        state = record.get('state')
+        if state in ('committed', 'rolled-back'):
+            continue
+        # The preparing state is persisted before creating staging databases.
+        # Only switching can rename live databases. Keep staging copies for inspection.
+        release = journal.parent
+        if state == 'preparing' and not (release / 'committed').exists():
+            active = ROOT / 'backend.cloud.json'
+            if not active.exists() or inspect('backend')['State']['Running']:
+                record['state'] = 'rolled-back'
+                record['recovery'] = 'abandoned-before-switch; staging databases retained'
+                write_json(journal, record)
+                print('[提示] 已解除切库前中断的同步记录，保留临时库：' + release.name, flush=True)
+                continue
+        raise RuntimeError(f'数据库同步需要人工恢复（状态：{state}）：{journal}')
+
+
 def main():
     if sys.argv[1:] == ['backend-inventory']:
         print(json.dumps(backend_inventory()))
@@ -331,8 +367,13 @@ def main():
     if sys.argv[1:] == ['frontend-inventory']:
         print(json.dumps(frontend_inventory()))
         return
-    if sys.argv[1:] == ['preflight']:
-        find_runtime()
+    if sys.argv[1:] in (['preflight'], ['preflight-frontend']):
+        os.umask(0o077)
+        with (ROOT / '.deploy.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            check_database_sync()
+        if sys.argv[1:] == ['preflight']:
+            find_runtime()
         return
     arguments = sys.argv[1:]
     sync_requested = len(arguments) == 3 and arguments[2] == 'sync-database'
@@ -347,10 +388,7 @@ def main():
     os.umask(0o077)
     lock = (ROOT / '.deploy.lock').open('w')
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    for journal in (ROOT / 'releases').glob('*/database-sync.json'):
-        state = json.loads(journal.read_text(encoding='utf-8')).get('state')
-        if state not in ('committed', 'rolled-back'):
-            raise RuntimeError('存在未完成的数据库同步记录，请先检查并恢复：' + str(journal))
+    check_database_sync()
     release = ROOT / 'releases' / version
     snapshot = release / 'before'
     active = ROOT / 'backend.cloud.json'
@@ -404,7 +442,8 @@ def main():
             raise RuntimeError('存在不受本发布脚本管理的后端容器，已停止替换')
         if not existing:
             (snapshot / 'created-backend').touch()
-        source_settings = json.loads((release / 'appsettings.json').read_text())
+        appsettings = release / 'appsettings.json'
+        source_settings = json.loads(appsettings.read_text(encoding='utf-8'))
         deployment_catalog(release)
         data = ROOT / 'app-data'
         data.mkdir(exist_ok=True)
@@ -432,7 +471,9 @@ def main():
                    'networks': ['existing']}
         # Compose interpolates dollar signs even in JSON values. Preserve literal credentials.
         service['environment'] = {key: value.replace('$', '$$') for key, value in settings.items()}
-        (release / 'appsettings.json').chmod(0o600)
+        # The bind mount retains host ownership. Only the backend UID needs read access.
+        appsettings.chmod(0o600)
+        os.chown(appsettings, 1654, 1654)
         if overrides.exists():
             service['env_file'] = [str(overrides)]
         write_json(candidate, {'services': {'backend': service}, 'networks': {'existing': {'external': True, 'name': NETWORK}}})
@@ -445,6 +486,8 @@ def main():
         (release / 'index.html').chmod(0o644)
     print(f'[耗时] 回滚快照和发布配置准备：{time.monotonic() - phase:.1f} 秒', flush=True)
     db_sync = None
+    activation_started = False
+    backend_update_started = False
     try:
         phase = time.monotonic()
         if sync_requested:
@@ -456,11 +499,14 @@ def main():
             db_sync = module.DatabaseSync(release, version, sync_payload, inspect)
             print('[提示] 正在准备来源数据库副本；请保持本机应用停止写入。', flush=True)
             db_sync.prepare()
+            activation_started = True
             if existing and inspect('backend')['State']['Running']:
                 run('docker', 'stop', 'backend')
             db_sync.switch()
             print('[完成] 数据库已切换；云端原数据库已保留为备份。', flush=True)
+        activation_started = True
         if action in ('all', 'backend'):
+            backend_update_started = True
             compose(candidate)
         run('docker', 'cp', str(release / 'nginx.conf'), 'nginx:/etc/nginx/conf.d/default.conf')
         run('docker', 'exec', 'nginx', 'chmod', '644', '/etc/nginx/conf.d/default.conf')
@@ -480,7 +526,13 @@ def main():
         (release / 'committed').touch()
         print('[完成] Docker 更新成功，服务健康检查通过', flush=True)
     except Exception:
+        if not activation_started:
+            if db_sync:
+                db_sync.rollback()
+            raise
         print('发布启用失败，正在恢复应用快照', file=sys.stderr, flush=True)
+        if backend_update_started:
+            save_backend_logs(release)
         (release / 'committed').unlink(missing_ok=True)
         if db_sync:
             if existing and inspect('backend')['State']['Running']:

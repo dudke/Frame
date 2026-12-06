@@ -1,15 +1,19 @@
-"""Prepare PostgreSQL copies and retain cloud databases for recovery.
+"""Prepare PostgreSQL copies and retain target databases for recovery.
 
 All PostgreSQL clients run in the existing postgres image with host networking;
-the source is reachable only through the SSH reverse tunnel on loopback.
+the source is reachable through an SSH tunnel on loopback. Local pulls use
+locally installed PostgreSQL clients.
 """
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
+import sys
 import tempfile
+import uuid
 
 
 def quoted(value):
@@ -19,15 +23,17 @@ def quoted(value):
 
 
 class DatabaseSync:
-    def __init__(self, release, version, payload, inspect):
+    def __init__(self, release, version, payload, inspect=None):
         self.release = release
-        self.payload = payload
-        self.source = payload['source']
+        self.source = dict(payload['source'])
         self.target = dict(payload['target'])
-        self.image = inspect('postgres')['Image']
-        if self.target['host'] == 'postgres':
-            self.target['host'] = inspect('postgres')['NetworkSettings']['Networks']['frame_frame-network']['IPAddress']
-        self.source = dict(self.source, host='127.0.0.1', port=int(payload['tunnel_port']))
+        self.image = None
+        if inspect is not None:
+            postgres = inspect('postgres')
+            self.image = postgres['Image']
+            if self.target['host'] == 'postgres':
+                self.target['host'] = postgres['NetworkSettings']['Networks']['frame_frame-network']['IPAddress']
+            self.source.update(host='127.0.0.1', port=int(payload['tunnel_port']))
         if not 1 <= self.source['port'] <= 65535:
             raise ValueError('数据库隧道端口无效')
         if self.source['database'] != self.target['database']:
@@ -57,19 +63,31 @@ class DatabaseSync:
                 stream.write(key + '=' + value + '\n')
         return path
 
-    def client(self, connection, command, args, input=None, output=None):
-        env = self.env_file(connection)
+    def client(self, connection, command, args, input=None, output=None, stdin=None):
+        env = self.env_file(connection) if self.image else None
+        if env:
+            runner = ['docker', 'run', '--rm', '--network', 'host', '--env-file', str(env),
+                      '-i', '--entrypoint', command, self.image]
+            environment = None
+        else:
+            runner = [command]
+            environment = {key: value for key, value in os.environ.items() if not key.upper().startswith('PG')}
+            environment.update(PGHOST=connection['host'], PGPORT=str(connection['port']),
+                               PGUSER=connection['user'], PGPASSWORD=connection['password'],
+                               PGCONNECT_TIMEOUT='15', PGCLIENTENCODING='UTF8')
+            if connection is self.source:
+                environment['PGOPTIONS'] = '-c default_transaction_read_only=on'
         try:
-            return subprocess.run(['docker', 'run', '--rm', '--network', 'host', '--env-file', str(env),
-                                   '-i', '--entrypoint', command, self.image, *args],
-                                  input=input, stdout=output or subprocess.PIPE, stderr=subprocess.PIPE,
+            return subprocess.run([*runner, *args], input=input, stdin=stdin, stdout=output or subprocess.PIPE,
+                                  env=environment, stderr=subprocess.PIPE,
                                   check=True).stdout
         except subprocess.CalledProcessError as error:
             # Client errors may include credentials or connection details; do not print them.
             raise RuntimeError(f'{command} 执行失败（退出码 {error.returncode}），同步已停止') from None
         finally:
-            env.unlink(missing_ok=True)
-            self.env_paths.remove(env)
+            if env:
+                env.unlink(missing_ok=True)
+                self.env_paths.remove(env)
 
     def sql(self, connection, statement):
         return self.client(connection, 'psql', ['-X', '-q', '-A', '-t', '-v', 'ON_ERROR_STOP=1', '-d', 'postgres'],
@@ -98,6 +116,8 @@ class DatabaseSync:
             raise RuntimeError('来源业务主库不存在')
         source_names = {name for name in source_names if name == catalog or name.startswith(catalog + '-')}
         target_names = {name for name in target_names if name == catalog or name.startswith(catalog + '-')}
+        if not self.image:
+            target_names &= source_names
         for index, name in enumerate(sorted(source_names | target_names)):
             stage = f'{self.prefix}_s{index}'
             backup = f'{self.prefix}_b{index}'
@@ -109,14 +129,26 @@ class DatabaseSync:
         for item in self.entries:
             if not item['stage']:
                 continue
+            print(f"[提示] 正在为 {item['name']} 创建目标临时库", flush=True)
             self.sql(self.target, 'CREATE DATABASE ' + quoted(item['stage']) + ' TEMPLATE template0;')
             with tempfile.TemporaryFile(dir=self.release) as dump:
-                self.client(self.source, 'pg_dump', ['-Fc', '--no-owner', '--no-privileges', '-d', item['name']], output=dump)
+                print(f"[提示] 正在通过 SSH 导出来源库 {item['name']}", flush=True)
+                try:
+                    self.client(self.source, 'pg_dump', ['-Fc', '--no-owner', '--no-privileges',
+                                                         '--lock-wait-timeout=30s', '-d', item['name']], output=dump)
+                except RuntimeError as error:
+                    raise RuntimeError(f"来源库 {item['name']} 导出失败：{error}") from None
+                print(f"[提示] 来源库 {item['name']} 已导出 {dump.tell() / (1024 ** 2):.1f} MB，正在恢复到目标临时库", flush=True)
                 dump.seek(0)
                 self.restore_dump(item['stage'], dump)
+                print(f"[完成] {item['name']} 的目标副本已准备好", flush=True)
         self.persist('prepared')
 
     def restore_dump(self, database, dump):
+        if not self.image:
+            self.client(self.target, 'pg_restore', ['--exit-on-error', '--no-owner', '--no-privileges',
+                                                   '-d', database], stdin=dump, output=subprocess.DEVNULL)
+            return
         env = self.env_file(self.target)
         try:
             result = subprocess.run(['docker', 'run', '--rm', '--network', 'host', '--env-file', str(env),
@@ -142,8 +174,10 @@ class DatabaseSync:
         catalog = self.target['database']
         current = {name for name in current if name == catalog or name.startswith(catalog + '-')}
         expected = {item['name'] for item in self.entries if item['backup']}
+        if not self.image:
+            current &= {item['name'] for item in self.entries}
         if current != expected:
-            raise RuntimeError('准备期间云端数据库列表发生变化，已停止同步')
+            raise RuntimeError('准备期间目标数据库列表发生变化，已停止同步')
         self.persist('switching')
         self.switching = True
         for item in self.entries:
@@ -195,3 +229,36 @@ class DatabaseSync:
                 remaining.append(name)
         self.persist('committed', remaining_backups=remaining)
         return remaining
+
+
+def pull_local():
+    payload = json.load(sys.stdin)
+    source, target = payload['source'], payload['target']
+    if (source['host'], source['port'], target['host'], target['port']) != ('127.0.0.1', 15432, '127.0.0.1', 5432):
+        raise RuntimeError('云端读取须使用本机 SSH 隧道 15432，写入目标须为本机 PostgreSQL 5432')
+    for command in ('psql', 'pg_dump', 'pg_restore'):
+        if not shutil.which(command):
+            raise RuntimeError(f'找不到 PostgreSQL 客户端 {command}，请将其 bin 目录加入 PATH')
+    version = uuid.uuid4().hex
+    release = Path(sys.argv[2]) / version
+    release.mkdir(parents=True, mode=0o700)
+    sync = DatabaseSync(release, version, payload)
+    try:
+        if sync.sql(target, "SELECT inet_server_addr() = '127.0.0.1'::inet;") != 't':
+            raise RuntimeError('目标连接未到达本机回环地址，已停止')
+        if sync.sql(source, 'SELECT pg_postmaster_start_time();') == sync.sql(target, 'SELECT pg_postmaster_start_time();'):
+            raise RuntimeError('来源和目标似乎属于同一个 PostgreSQL 实例，已停止')
+        sync.prepare()
+        sync.switch()
+        sync.persist('committed')
+        print(f'[完成] 已同步到本地，原本地库保留为备份。记录：{sync.journal}', flush=True)
+    except (Exception, KeyboardInterrupt):
+        if sync.journal.exists():
+            sync.rollback()
+        raise
+    finally:
+        sync.close()
+
+
+if __name__ == '__main__' and len(sys.argv) == 3 and sys.argv[1] == '--pull-local':
+    pull_local()
