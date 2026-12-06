@@ -29,7 +29,7 @@ const draft=reactive({id:'',kind:'expense',currency:'CNY',categoryId:null as str
 const categoryPickerOpen = ref(false), categoryQuery = ref('')
 // 金额精度读取当前币种配置
 function formatAmount(value: string) {
-  const [integer, ...fraction] = value.replace(/,/g, '').split('.')
+  const [integer = '', ...fraction] = value.replace(/,/g, '').split('.')
   return [integer.replace(/\B(?=(\d{3})+(?!\d))/g, ','), ...fraction].join('.')
 }
 const parseAmount = (value: string) => value.replace(/,/g, '')
