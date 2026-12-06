@@ -28,6 +28,11 @@ const files=ref<{file:File;url:string}[]>([]),retained=ref<AccountingFile[]>([])
 const draft=reactive({id:'',kind:'expense',currency:'CNY',categoryId:null as string|null,amount:undefined as number|undefined,occurredAt:new Date(),tags:'',remark:'',content:'',clientRequestId:'',version:undefined as string|undefined,source:'web',accountId:0 as string|number,toAccountId:null as string|null})
 const categoryPickerOpen = ref(false), categoryQuery = ref('')
 // 金额精度读取当前币种配置
+function formatAmount(value: string) {
+  const [integer, ...fraction] = value.replace(/,/g, '').split('.')
+  return [integer.replace(/\B(?=(\d{3})+(?!\d))/g, ','), ...fraction].join('.')
+}
+const parseAmount = (value: string) => value.replace(/,/g, '')
 const currencyDecimals=computed(()=>context.value.currencies?.find(c=>c.code===draft.currency)?.decimals??2)
 const availableCategories = computed(() => {
   const owner = context.value.accounts.find(account => account.id === draft.accountId)?.createdByUserId
@@ -193,7 +198,7 @@ onBeforeUnmount(()=>{revision++;clearFiles();stopCamera();window.removeEventList
       </el-radio-group>
       <div class="simple-amount">
         <label>{{t('金额')}}</label>
-        <div><el-select v-model="draft.currency" class="currency-select" :aria-label="t('币种')" @change="rememberCurrency(draft.currency,organizationId,auth.profile?.user.id||'')"><el-option v-for="currency in context.currencies||[]" :key="currency.code" :value="currency.code" :label="currency.name"/></el-select><el-input-number v-model="draft.amount" :aria-label="t('金额')" :controls="false" :precision="currencyDecimals" :min="10**(-currencyDecimals)" :max="999999999999.99" placeholder="0.00"/></div>
+        <div><el-select v-model="draft.currency" class="currency-select" :aria-label="t('币种')" @change="rememberCurrency(draft.currency,organizationId,auth.profile?.user.id||'')"><el-option v-for="currency in context.currencies||[]" :key="currency.code" :value="currency.code" :label="currency.name"/></el-select><el-input-number v-model="draft.amount" :formatter="formatAmount" :parser="parseAmount" :aria-label="t('金额')" :controls="false" :precision="currencyDecimals" :min="10**(-currencyDecimals)" :max="999999999999.99" placeholder="0.00"/></div>
         <button type="button" class="capture-camera" @click="openCamera"><AppIcon name="camera" :size="23"/><span>{{t('拍照')}}</span><small v-if="photos.length+files.length">{{photos.length+files.length}} / 5</small></button>
       </div>
       <div v-if="draft.kind==='transfer'" class="capture-transfer">

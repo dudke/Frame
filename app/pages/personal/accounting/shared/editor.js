@@ -1,6 +1,11 @@
 const http = require('../../../../services/request')
 const session = require('../../../../services/session')
 const ui = require('../../../../services/ui')
+function formatAmount(value) {
+  const [integer, ...fraction] = value.replace(/,/g, '').split('.')
+  return [integer.replace(/\B(?=(\d{3})+(?!\d))/g, ','), ...fraction].join('.')
+}
+
 module.exports = {
   data: { id: '', kind: 'expense', amount: '', currency: 'CNY', accountId: '', toAccountId: '', categoryId: '', date: '', time: '', remark: '', content: '', merchant: '', tags: '', attachments: [], files: [], accounts: [], categories: [], filteredCategories: [], currencies: [], accountIndex: 0, toAccountIndex: 0, categoryIndex: 0, currencyIndex: 0, saving: false, ready: false, error: '', editable: false, canDelete: false, version: '', clientRequestId: '', maxUploadMB: 0, templates: [], historyTags: [], categoryOpen: false, categoryQuery: '', expandedCategoryId: '', categoryRows: [], categoryGroups: [], categorySearching: false, bodyLoading: true, insertingImages: false },
   async onLoad(options) {
@@ -17,7 +22,7 @@ module.exports = {
         const date = new Date(item.occurredAt)
         this.originalOccurredAt = item.occurredAt
         this.originalCategoryId = item.categoryId
-        this.setData(Object.assign({}, item, { amount: String(item.amount), date: ui.date(item.occurredAt), time: String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0'), version: item.updatedAt || item.createdAt, editable: !item.readOnly && this.data.editable, canDelete: !item.readOnly && this.data.canDelete }))
+        this.setData(Object.assign({}, item, { amount: formatAmount(String(item.amount)), date: ui.date(item.occurredAt), time: String(date.getHours()).padStart(2, '0') + ':' + String(date.getMinutes()).padStart(2, '0'), version: item.updatedAt || item.createdAt, editable: !item.readOnly && this.data.editable, canDelete: !item.readOnly && this.data.canDelete }))
       }
       if (this.data.editable) {
         const context = await http.request('/personal/accounting/capture-context' + (id ? '/' + id : ''))
@@ -92,7 +97,14 @@ module.exports = {
     if(value.length>200)return this.setData({error:'标签总长度不能超过 200 字'})
     this.setData({tags:value})
   },
-  input(event) { this.setData({ [event.currentTarget.dataset.field]: event.detail.value }) },
+  input(event) {
+    const { field } = event.currentTarget.dataset
+    const value = event.detail.value
+    if (field !== 'amount') { this.setData({ [field]: value }); return }
+    const amount = formatAmount(value)
+    this.setData({ amount })
+    return amount
+  },
   kind(event) { this.setData({ kind: event.currentTarget.dataset.kind, categoryId: '', categoryOpen: false, categoryQuery: '' }); this.sync() },
   picker(event) {
     const field = event.currentTarget.dataset.field
@@ -190,9 +202,10 @@ module.exports = {
   async preview(event) { const file = this.data.attachments.find(item => item.id === event.currentTarget.dataset.id); try { await require('../../../../services/files').open('/personal/accounting/attachments/' + file.id, file.fileName) } catch (failure) { ui.error(this, failure) } },
   async save() {
     if (this.data.saving || this.data.insertingImages || !this.data.ready || !this.data.editable) return
-    if (!/^\d+(\.\d{1,2})?$/.test(this.data.amount) || Number(this.data.amount) <= 0 || !this.data.accountId) return this.setData({ error: '请填写正确金额并选择账户' })
+    const amount = this.data.amount.replace(/,/g, '')
+    if (!/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0 || !this.data.accountId) return this.setData({ error: '请填写正确金额并选择账户' })
     const selectedCurrency = this.data.currencies.find(item => item.code === this.data.currency)
-    if (selectedCurrency && selectedCurrency.decimals === 0 && !/^\d+$/.test(this.data.amount)) return this.setData({ error: '当前币种金额不支持小数' })
+    if (selectedCurrency && selectedCurrency.decimals === 0 && !/^\d+$/.test(amount)) return this.setData({ error: '当前币种金额不支持小数' })
     if (this.data.kind !== 'transfer' && !this.data.categoryId) return this.setData({ error: '请选择分类' })
     if (this.data.kind === 'transfer' && (!this.data.toAccountId || this.data.toAccountId === this.data.accountId)) return this.setData({ error: '请选择不同的转入账户' })
     if (this.quickPending) return this.setData({ error: '上次快捷记账结果未确认，请点击原模板重试' })
@@ -201,7 +214,7 @@ module.exports = {
       const body = this.pending ? null : await this.bodyPayload()
       // 失败后锁定首次提交内容 网络重试沿用同一 UUID 与相同载荷
       if (!this.pending) this.pending = {
-        fields: { payload: JSON.stringify({ kind: this.data.kind, amount: Number(this.data.amount), currency: this.data.currency, accountId: this.data.accountId, toAccountId: this.data.kind === 'transfer' ? this.data.toAccountId : null, categoryId: this.data.kind === 'transfer' ? null : this.data.categoryId || null, occurredAt: this.originalOccurredAt && !this.changedTime ? this.originalOccurredAt : new Date(this.data.date + 'T' + this.data.time + ':00').toISOString(), remark: this.data.remark, content: body.content, merchant: this.data.merchant, tags: this.data.tags, source: 'app', clientRequestId: this.data.clientRequestId, version: this.data.version || null }), retainedAttachmentIds: body.retained },
+        fields: { payload: JSON.stringify({ kind: this.data.kind, amount: Number(amount), currency: this.data.currency, accountId: this.data.accountId, toAccountId: this.data.kind === 'transfer' ? this.data.toAccountId : null, categoryId: this.data.kind === 'transfer' ? null : this.data.categoryId || null, occurredAt: this.originalOccurredAt && !this.changedTime ? this.originalOccurredAt : new Date(this.data.date + 'T' + this.data.time + ':00').toISOString(), remark: this.data.remark, content: body.content, merchant: this.data.merchant, tags: this.data.tags, source: 'app', clientRequestId: this.data.clientRequestId, version: this.data.version || null }), retainedAttachmentIds: body.retained },
         files: body.files,
       }
       await http.multipart('/personal/accounting/capture' + (this.data.id ? '/' + this.data.id : ''), this.pending.fields, this.pending.files, this.data.id ? 'PUT' : 'POST')
