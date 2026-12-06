@@ -24,7 +24,7 @@ module.exports = function management(section) {
           const selectedMonth = this.data.month
           const result = await http.request(base + 'budgets?' + http.query(Object.assign(ui.monthRange(selectedMonth), { recurring: true })))
           if (selectedMonth !== this.data.month) return
-          const rows = categoryView.visible(result.categories)
+          const rows = result.categories
           const budgetRows = rows.filter(item => !item.parentId && item.kind === 'expense').map(item => ({ categoryId: item.id, name: item.name, amount: (result.items.find(value => value.categoryId === item.id) || {}).amount || 0, spent: (result.spent.find(value => value.categoryId === item.id) || {}).amount || 0 }))
           this.setData({ items: rows, total: rows.length, budgetVersion: result.version, budgetRows, budgetTotal: result.total, groups: categoryView.groups(rows, this.data.expanded) })
           this.budgetSummary()
@@ -48,7 +48,7 @@ module.exports = function management(section) {
       if (this.data.saving) return
       try {
         const item = this.data.items.find(value => value.id === event.currentTarget.dataset.id)
-        if (!item || item.readOnly || !this.data.canUpdate) return
+        if (!item || item.readOnly || (section === 'categories' && item.isDefault) || !this.data.canUpdate) return
         const detail = section === 'categories' ? item : await http.request(base + section + '/' + item.id)
         const draft = Object.assign({}, detail, section === 'templates' ? detail.content : {}, { version: detail.updatedAt || detail.createdAt })
         this.setData({ draft, categorySearch:'', categorySelecting:false }); this.prepareOptions()
@@ -69,7 +69,7 @@ module.exports = function management(section) {
       if (!draft) return
       const parentOptions = [{ id: '', name: '无上级分类' }].concat(this.data.items.filter(item => !item.parentId && item.kind === draft.kind && item.id !== draft.id))
       const context = this.templateContext || { categories: [], currencies: [] }
-      const rows = categoryView.visible(context.categories).filter(item => item.kind === draft.kind)
+      const rows = context.categories.filter(item => item.kind === draft.kind)
       const categoryOptions = [{ id: '', name: '请选择分类' }]
       const append = (item, depth, ancestors) => {
         categoryOptions.push(Object.assign({},item,{depth,path:ancestors.concat(item.name).join(' / ')}))
@@ -116,7 +116,7 @@ module.exports = function management(section) {
     async remove(event) {
       if (this.data.saving) return
       const item = this.data.items.find(value => value.id === event.currentTarget.dataset.id)
-      if (!item || item.readOnly || !this.data.canDelete) return
+      if (!item || item.readOnly || (section === 'categories' && item.isDefault) || !this.data.canDelete) return
       if (!await ui.confirm('删除“' + item.name + '”？')) return
       this.setData({ saving: true, error: '' })
       try { await http.request(base + section + '/' + item.id + '?version=' + encodeURIComponent(item.updatedAt || item.createdAt), { method: 'DELETE' }); await this.load(true) } catch (failure) { ui.error(this, failure) } finally { this.setData({ saving: false }) }

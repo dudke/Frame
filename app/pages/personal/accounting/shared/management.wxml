@@ -1,7 +1,7 @@
 <template name="record-actions">
   <view class="record-actions">
-    <button size="mini" wx:if="{{canUpdate && !item.readOnly}}" class="small edit-button" data-id="{{item.id}}" catchtap="edit"><text class="button-icon">✎</text>编辑</button>
-    <button size="mini" wx:if="{{canDelete && !item.readOnly}}" class="small danger" data-id="{{item.id}}" catchtap="remove" disabled="{{saving}}"><text class="button-icon">×</text>删除</button>
+    <button size="mini" wx:if="{{canUpdate && !item.readOnly && !lockedCategory}}" class="small edit-button" data-id="{{item.id}}" catchtap="edit"><text class="button-icon">✎</text>编辑</button>
+    <button size="mini" wx:if="{{canDelete && !item.readOnly && !lockedCategory}}" class="small danger" data-id="{{item.id}}" catchtap="remove" disabled="{{saving}}"><text class="button-icon">×</text>删除</button>
   </view>
 </template>
 <view class="page accounting-page">
@@ -19,8 +19,8 @@
       <view class="group-label"><text class="group-dot {{group.kind}}"></text>{{group.name}}</view>
       <view class="card category-tree" wx:if="{{group.roots.length}}">
         <view wx:for="{{group.roots}}" wx:key="id" wx:for-item="root" class="category-root">
-          <view class="tree-line"><view class="tree-toggle" data-id="{{root.id}}" bindtap="toggleCategory"><text class="tree-chevron {{root.expanded ? 'expanded' : ''}}">›</text><view class="grow"><view class="name">{{root.name}}</view><view class="muted">{{root.children.length}} 个子分类</view></view></view><template is="record-actions" data="{{item:root, canUpdate, canDelete, saving}}"/></view>
-          <view wx:if="{{root.expanded}}" class="tree-children"><view wx:for="{{root.children}}" wx:key="id" wx:for-item="child" class="tree-line"><text class="child-name grow">{{child.name}}</text><template is="record-actions" data="{{item:child, canUpdate, canDelete, saving}}"/></view><view wx:if="{{!root.children.length}}" class="muted">暂无子分类</view></view>
+          <view class="tree-line"><view class="tree-toggle" data-id="{{root.id}}" bindtap="toggleCategory"><text class="tree-chevron {{root.expanded ? 'expanded' : ''}}">›</text><view class="grow"><view class="name">{{root.name}}</view><view class="muted">{{root.children.length}} 个子分类</view></view></view><template is="record-actions" data="{{item:root, lockedCategory:root.isDefault, canUpdate, canDelete, saving}}"/></view>
+          <view wx:if="{{root.expanded}}" class="tree-children"><view wx:for="{{root.children}}" wx:key="id" wx:for-item="child" class="tree-line"><text class="child-name grow">{{child.name}}</text><template is="record-actions" data="{{item:child, lockedCategory:child.isDefault, canUpdate, canDelete, saving}}"/></view><view wx:if="{{!root.children.length}}" class="muted">暂无子分类</view></view>
         </view>
       </view><view wx:else class="empty">暂无{{group.name}}</view>
     </view>

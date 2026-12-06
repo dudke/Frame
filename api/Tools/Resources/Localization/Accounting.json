@@ -1,4 +1,9 @@
 {
+  "accounting.default-category-protected": {
+    "zh-CN": "默认记账分类不能修改或删除",
+    "en-US": "Default accounting categories cannot be edited or deleted",
+    "vi-VN": "Không thể chỉnh sửa hoặc xóa danh mục thu chi mặc định"
+  },
   "accounting.0": {
     "zh-CN": "记账记录已变更 请刷新后重试",
     "en-US": "The record has changed. Refresh and try again",

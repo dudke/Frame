@@ -572,12 +572,14 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         }
         if (type != "categories" || input.Kind is not ("expense" or "income") || input.Kind == "income" && input.MonthlyBudget != 0) throw new BusinessException("记账分类或预算无效");
         var category = id.HasValue ? await Required<AccountingCategory>(id.Value) : new AccountingCategory();
+        if (id.HasValue) await EnsureCustomCategoryAsync(category);
         if (input.ParentId.HasValue)
         {
             var parent = await Required<AccountingCategory>(input.ParentId.Value);
             if (parent.ParentId.HasValue || parent.Id == id || parent.Kind != input.Kind) throw new BusinessException("请选择同收支类型的一级分类");
         }
-        if (await repository.Owned<AccountingCategory>().Where(x => x.Name == name && x.Kind == input.Kind && x.Id != (id ?? 0)).AnyAsync()) throw new BusinessException("记账名称重复");
+        if (await repository.Owned<AccountingCategory>().Where(x => x.Name == name && x.Kind == input.Kind
+            && x.ParentId == input.ParentId && x.Id != (id ?? 0)).AnyAsync()) throw new BusinessException("记账名称重复");
         var version = category.UpdatedAt; if (id.HasValue) Version(category, input.Version);
         if (id.HasValue && category.Kind != input.Kind && await repository.CategoryHasEntriesAsync(id.Value)) throw new BusinessException("已使用的记账分类不能改变类型");
         if (id.HasValue && (category.Kind != input.Kind || input.ParentId.HasValue) && await repository.Owned<AccountingCategory>().Where(x => x.ParentId == id).AnyAsync()) throw new BusinessException("请先处理该分类下的子分类");
@@ -610,6 +612,7 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         }
         else if (type == "categories")
         {
+            await EnsureCustomCategoryAsync(await Required<AccountingCategory>(id));
             if (await repository.Owned<AccountingCategory>().Where(x => x.ParentId == id).AnyAsync()) throw new BusinessException("请先处理该分类下的子分类");
             if (await repository.CategoryHasEntriesAsync(id)) throw new BusinessException("账户或分类仍被流水引用");
             await Remove<AccountingCategory>(id, version);
@@ -617,6 +620,15 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         else throw new BusinessException("记账维护类型无效");
         return true;
     }, LockKey, catalog: true);
+
+    private async Task EnsureCustomCategoryAsync(AccountingCategory category)
+    {
+        var parent = category.ParentId is long parentId
+            ? await repository.Owned<AccountingCategory>(true).Where(x => x.Id == parentId).FirstAsync()
+            : null;
+        if (AccountingDefaultsService.IsDefaultCategory(category, parent))
+            throw new BusinessException("默认记账分类不能修改或删除");
+    }
     /// <summary>
     /// 按归属及版本执行软删除
     /// </summary>
@@ -909,13 +921,17 @@ public sealed class AccountingService(AccountingRepository repository, DatabaseU
         await defaults.EnsureAsync();
         var allCategories = await repository.Owned<AccountingCategory>()
             .OrderBy(x => x.CreatedAt).OrderBy(x => x.Id).ToListAsync();
-        // 与分类迁移使用相同的保留规则，使旧副本的预算和支出仍能按分类汇总。
-        var categoryGroups = allCategories.GroupBy(x => (x.Kind, x.Name.Trim())).ToArray();
+        // 相同路径的旧副本沿用原分类编号汇总，区分同名大类和子分类。
+        var categoriesById = allCategories.ToDictionary(x => x.Id);
+        var categoryGroups = allCategories.GroupBy(x => (x.Kind, x.Name.Trim(),
+            Parent: x.ParentId is long parentId ? categoriesById.GetValueOrDefault(parentId)?.Name.Trim() : null)).ToArray();
         var canonicalIds = categoryGroups.SelectMany(group => group.Select(x => (x.Id, KeepId: group.First().Id)))
             .ToDictionary(x => x.Id, x => x.KeepId);
         var categories = categoryGroups.Select(group =>
         {
             var category = BaseRepository<AccountingCategory>.NormalizeUtc(group.First())!;
+            category.IsDefault = AccountingDefaultsService.IsDefaultCategory(category,
+                category.ParentId is long parentId ? categoriesById.GetValueOrDefault(parentId) : null);
             category.ParentId = group.Any(x => !x.ParentId.HasValue) ? null
                 : canonicalIds.GetValueOrDefault(category.ParentId!.Value, category.ParentId.Value);
             return category;

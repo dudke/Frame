@@ -10,6 +10,8 @@ namespace API.Domains.Personal.Entities;
 [SugarTable("personal_accounting_category", TableDescription = "个人记账分类")]
 public sealed class AccountingCategory : BaseEntity
 {
+    /// <summary>按通用分类目录计算的只读标记。</summary>
+    [SugarColumn(IsIgnore = true)] public bool IsDefault { get; set; }
     /// <summary>共享分类随空间授权 私有分类按账号授权</summary>
     [SugarColumn(IsNullable = true)] public long? SharedSpaceId { get; set; }
     /// <summary>来源分类标识。</summary>

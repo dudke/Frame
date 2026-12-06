@@ -12,7 +12,7 @@ import type { FieldDefinition, Page, Query, Row } from '@/api/Common/admin'
 export interface AccountingFile { id: string; entryId: string; fileName: string; length: string }
 export interface Entry { id: string; kind: string; readOnly?:boolean; transferDirection?:'in'|'out'|'both'; amount: number; currency:string; exchangeRate:number; baseAmount:number; accountId: string; toAccountId: string | null; categoryId: string | null; occurredAt: string; remark: string; content: string; merchant: string; tags: string; attachments: AccountingFile[]; source: string; clientRequestId: string; updatedAt: string }
 export interface Account { sharedSpaceId?:string|null; createdByUserId?:string|null; id: string; name: string; openingBalance: number; balance: number; updatedAt: string }
-export interface Category { sharedSpaceId?:string|null; createdByUserId?:string|null; isOwn?:boolean; id: string; name: string; kind: string; parentId: string|null; monthlyBudget: number; updatedAt: string }
+export interface Category { isDefault?:boolean; sharedSpaceId?:string|null; createdByUserId?:string|null; isOwn?:boolean; id: string; name: string; kind: string; parentId: string|null; monthlyBudget: number; updatedAt: string }
 export interface Settings { accounts: Account[]; categories: Category[] }
 export interface EntryPage { items: Entry[]; total: number; totals: { kind: string; amount: number }[] }
 export interface Statistic { categoryId: string|null; kind: string; amount: number }

@@ -36,10 +36,14 @@ const availableCategories = computed(() => {
     && (category.isOwn || (owner != null && category.createdByUserId === owner) || category.id === original))
   choices.sort((a, b) => Number(b.id === draft.categoryId) - Number(a.id === draft.categoryId)
     || Number(b.createdByUserId === owner) - Number(a.createdByUserId === owner))
-  const byName = new Map<string, EntryContext['categories'][number]>()
-  for (const category of choices) if (!byName.has(category.name)) byName.set(category.name, category)
-  const aliases = new Map(choices.map(category => [category.id, byName.get(category.name)!.id]))
-  return [...byName.values()].map(category => ({ ...category, parentId: aliases.get(category.parentId ?? '') ?? category.parentId }))
+  const byId = new Map(choices.map(category => [category.id, category]))
+  const key = (category: EntryContext['categories'][number]) => JSON.stringify([
+    category.parentId ? byId.get(category.parentId)?.name ?? category.parentId : null, category.name,
+  ])
+  const byPath = new Map<string, EntryContext['categories'][number]>()
+  for (const category of choices) if (!byPath.has(key(category))) byPath.set(key(category), category)
+  const aliases = new Map(choices.map(category => [category.id, byPath.get(key(category))!.id]))
+  return [...byPath.values()].map(category => ({ ...category, parentId: aliases.get(category.parentId ?? '') ?? category.parentId }))
 })
 const parents=computed(()=>availableCategories.value.filter(c=>c.kind===draft.kind&&!c.parentId))
 const ownParents=computed(()=>context.value.categories.filter(c=>c.isOwn&&c.kind===draft.kind&&!c.parentId))

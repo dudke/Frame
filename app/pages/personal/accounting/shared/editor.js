@@ -1,7 +1,6 @@
 const http = require('../../../../services/request')
 const session = require('../../../../services/session')
 const ui = require('../../../../services/ui')
-const categoryView = require('./categories')
 module.exports = {
   data: { id: '', kind: 'expense', amount: '', currency: 'CNY', accountId: '', toAccountId: '', categoryId: '', date: '', time: '', remark: '', content: '', merchant: '', tags: '', attachments: [], files: [], accounts: [], categories: [], filteredCategories: [], currencies: [], accountIndex: 0, toAccountIndex: 0, categoryIndex: 0, currencyIndex: 0, saving: false, ready: false, error: '', editable: false, canDelete: false, version: '', clientRequestId: '', maxUploadMB: 0, templates: [], historyTags: [], categoryOpen: false, categoryQuery: '', expandedCategoryId: '', categoryRows: [], categoryGroups: [], categorySearching: false, bodyLoading: true, insertingImages: false },
   async onLoad(options) {
@@ -24,7 +23,7 @@ module.exports = {
         const context = await http.request('/personal/accounting/capture-context' + (id ? '/' + id : ''))
         const accounts = context.accounts
         const currencies = context.currencies || []
-        this.setData({ accounts, categories: categoryView.visible(context.categories), currencies, maxUploadMB: context.maxUploadMB, templates: context.templates || [], historyTags: context.historyTags || [],
+        this.setData({ accounts, categories: context.categories, currencies, maxUploadMB: context.maxUploadMB, templates: context.templates || [], historyTags: context.historyTags || [],
           accountId: this.data.accountId || (accounts.some(account => account.id === context.selectedAccountId) ? context.selectedAccountId : (accounts[0] || {}).id) || '',
           currency: id ? this.data.currency : context.selectedCurrency || 'CNY' })
         this.sync()
@@ -38,10 +37,12 @@ module.exports = {
       && (item.isOwn || account && item.createdByUserId === account.createdByUserId || item.id === this.originalCategoryId))
     choices.sort((a, b) => Number(b.id === this.originalCategoryId) - Number(a.id === this.originalCategoryId)
       || Number(b.createdByUserId === account?.createdByUserId) - Number(a.createdByUserId === account?.createdByUserId))
-    const byName = new Map()
-    for (const item of choices) if (!byName.has(item.name)) byName.set(item.name, item)
-    const aliases = new Map(choices.map(item => [item.id, byName.get(item.name).id]))
-    const available = [...byName.values()].map(item => ({ ...item, parentId: aliases.get(item.parentId) || item.parentId }))
+    const choicesById = new Map(choices.map(item => [item.id, item]))
+    const key = item => JSON.stringify([item.parentId ? choicesById.get(item.parentId)?.name || item.parentId : null, item.name])
+    const byPath = new Map()
+    for (const item of choices) if (!byPath.has(key(item))) byPath.set(key(item), item)
+    const aliases = new Map(choices.map(item => [item.id, byPath.get(key(item)).id]))
+    const available = [...byPath.values()].map(item => ({ ...item, parentId: aliases.get(item.parentId) || item.parentId }))
     const byId = new Map(available.map(item => [item.id, item]))
     const filteredCategories = [{ id: '', name: '请选择分类', path: '请选择分类' }].concat(available.map(item => {
       const names = [item.name], visited = new Set([item.id])
